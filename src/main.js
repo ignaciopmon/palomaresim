@@ -35,6 +35,7 @@ scene.add(sun, sun.target);
 
 async function start() {
   const town = await (await fetch('data/town.json')).json();
+  try { town.realTrees = await (await fetch('data/trees.json')).json(); } catch { /* sin detección de árboles */ }
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
   const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
   const terrain = await loadTerrain(town.meta, renderer, town);
