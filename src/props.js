@@ -149,6 +149,8 @@ function box(w, h, d, color, o = {}) {
 }
 
 // copa low-poly: icosaedro deformado con degradado vertical (oscuro abajo, claro arriba)
+let LEAF_CARDS = true;      // false → geometría ligera para árboles lejanos
+const treeLOD = [];         // {cx, cz, near: Mesh, far: Mesh}
 // UV de las partes macizas (tronco, masa interior): texel opaco de la textura de hojas
 const SOLID_UV = [0.03, 0.5];
 function withSolidUv(g) {
@@ -180,7 +182,7 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   const g0 = new THREE.IcosahedronGeometry(1, detail);
   const pos = g0.attributes.position;
   const leafy = !(detail === 0 && radius < 0.7);
-  const core = leafy ? 0.86 : 1;
+  const core = leafy && LEAF_CARDS ? 0.86 : 1;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     // mismo desplazamiento para vértices coincidentes -> sin grietas
@@ -198,7 +200,7 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   const P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3();
   for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i) / squash, P.getZ(i)).normalize(); Nn.setXYZ(i, v.x, v.y, v.z); }
   withSolidUv(g);
-  if (!leafy) return g;
+  if (!leafy || !LEAF_CARDS) return g;
   const R = rng(seed * 131 + 7), n = Math.max(14, Math.min(64, Math.round(radius * radius * 15)));
   const sz = 0.5 + radius * 0.3, ps = [], ns = [], cs = [], us = [];
   const d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
@@ -238,11 +240,11 @@ function geoNaranjo() {
   parts.push(canopy);
   // naranjas
   const R = rng(77);
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < (LEAF_CARDS ? 12 : 0); i++) {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
     const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.3;
-    const o = new THREE.IcosahedronGeometry(0.065, 1);
+    const o = new THREE.IcosahedronGeometry(0.065, 0);
     o.translate(Math.cos(th) * rr, 2.75 + y * 0.88, Math.sin(th) * rr);
     parts.push(paint(o, '#f08a1c'));
   }
@@ -643,7 +645,17 @@ export function buildProps(town, groundHeight) {
   for (const type of TYPES) {
     counts[type] = trees[type].length;
     if (!trees[type].length) continue;
-    group.add(instanced('trees-' + type, treeGeo[type](), treeMat, trees[type]));
+    // dos niveles de detalle por celdas de 100 m: completo cerca, masa simple lejos
+    LEAF_CARDS = true; const gNear = treeGeo[type]();
+    LEAF_CARDS = false; const gFar = treeGeo[type](); LEAF_CARDS = true;
+    const byCell = new Map();
+    for (const t of trees[type]) { const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(t); }
+    for (const list of byCell.values()) {
+      const cx = (Math.floor(list[0].x / 100) + 0.5) * 100, cz = (Math.floor(list[0].z / 100) + 0.5) * 100;
+      const near = instanced('trees-' + type, gNear, treeMat, list), far = instanced('trees-' + type + '-lejos', gFar, treeMat, list);
+      far.visible = false;
+      group.add(near, far); treeLOD.push({ cx, cz, near, far });
+    }
   }
 
   // --- farolas
@@ -805,4 +817,7 @@ export function buildProps(town, groundHeight) {
 }
 
 /** Actualización por fotograma (no hay nada animado por ahora). */
-export function updateProps(dt, camera) {}
+export function updateProps(dt, camera) {
+  const x = camera.position.x, z = camera.position.z;
+  for (const c of treeLOD) { const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n; }
+}

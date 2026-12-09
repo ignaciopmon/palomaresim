@@ -112,7 +112,7 @@ export function init(ctx) {
     if (!list.length) return null;
     const m = new THREE.InstancedMesh(geo, mat, list.length);
     list.forEach((it, i) => { m4.compose(v3.set(it.x, it.y, it.z), it.q, sc.set(1, it.ys, 1)); m.setMatrixAt(i, m4); });
-    m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; return m;
+    m.castShadow = shadow; m.receiveShadow = true; return m;
   };
   let tris = 0, n = 0;
   for (const c of cells.values()) {
@@ -121,7 +121,7 @@ export function init(ctx) {
     if (c.boxes.length) {
       const m = new THREE.InstancedMesh(gUnit, stone, c.boxes.length);
       c.boxes.forEach((b, i) => { m4.compose(v3.set(b.x, b.y, b.z), b.q, sc.set(b.w, b.h, b.d)); m.setMatrixAt(i, m4); m.setColorAt(i, b.c); });
-      m.castShadow = m.receiveShadow = true; m.frustumCulled = false; g.add(m); tris += m.count * 12; n += m.count;
+      m.castShadow = m.receiveShadow = true; g.add(m); tris += m.count * 12; n += m.count;
     }
     if (c.trim.idx.length) {
       const bg = new THREE.BufferGeometry();
