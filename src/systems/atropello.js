@@ -176,7 +176,8 @@ export function init(ctx) {
     vic.porJugador = !!b.byPlayer;
     if (b.byPlayer) {
       player.shake?.(Math.min(0.6, 0.1 + rel * 0.03));
-      ctx.policia?._debug?.infraction?.('atropello', x, z, null, vic.p);
+      if (ctx.npc?.emit) ctx.npc.emit('pedHit', { x, z, speed: rel, ped: vic.p, jugador: vic.kind === 'jugador' });
+      else ctx.policia?._debug?.infraction?.('atropello', x, z, null, vic.p);
     }
     player.emit?.({ type: 'atropello', x, z, v: rel, quien: vic.kind });
     emit('atropello', { x, z, v: rel, quien: vic.kind, victima: vic, porJugador: vic.porJugador, vehiculo: b.npc || b.car });
@@ -263,15 +264,16 @@ export function init(ctx) {
   }
   // raíz del dibujo: la pelvis en planta, pero fuera de cualquier vehículo (npc.js no debe volver a «atropellarlo»)
   function rootFor(vic, list) {
-    let x = vic.rd.x[0], z = vic.rd.x[2];
+    let x = vic.rd.x[0], z = vic.rd.x[2], skip = null;
     for (const b of list) {
       if (!inBox(b, x, z, 0.4)) continue;
+      if (b.car?.body) skip = b.car.body; else if (b.npc?.body) skip = b.npc.body;
       const fx = Math.sin(b.h), fz = -Math.cos(b.h), dx = x - b.x, dz = z - b.z, lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
       if (b.hl + 0.45 - Math.abs(lo) < b.hw + 0.45 - Math.abs(la)) { const k = Math.sign(lo || 1) * (b.hl + 0.45) - lo; x += fx * k; z += fz * k; }
       else { const k = Math.sign(la || 1) * (b.hw + 0.45) - la; x += -fz * k; z += fx * k; }
     }
     _wake.x = x; _wake.z = z;
-    if (collider.crosses(vic.rd.x[0], vic.rd.x[2], x, z)) { _wake.x = vic.rd.x[0]; _wake.z = vic.rd.x[2]; }
+    if (collider.crosses(vic.rd.x[0], vic.rd.x[2], x, z, skip)) { _wake.x = vic.rd.x[0]; _wake.z = vic.rd.x[2]; }
     return _wake;
   }
   function writePose(vic, list) {

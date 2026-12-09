@@ -289,7 +289,10 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const imp = -r.vn;
     const narrow = kind !== 'muro';
     hitEffects(c, imp, r.j / CAR.m);
-    damageCar(c, px, pz, nx, nz, r.dE * (narrow ? 0.9 : 0.95), { narrow, y: 0.5 });
+    const dNew = damageCar(c, px, pz, nx, nz, r.dE * (narrow ? 0.9 : 0.95), { narrow, y: 0.5 });
+    // la chapa se ha hundido dNew: el coche llega hasta donde le deja el morro arrugado (el contorno de
+    // colisión ya ha encogido lo mismo), así el golpe dura lo que tarda en aplastarse y no queda hueco
+    if (dNew > 0.01 && !narrow) { const k = Math.min(dNew, 0.6) * 0.92; if (!collider.crosses(c.x, c.z, c.x - nx * k, c.z - nz * k, c.body)) { c.x -= nx * k; c.z -= nz * k; } c.lastCrush = dNew; }
     emit({ type: 'impacto', kind, x: px, z: pz, y: c.y + 0.5, nx, nz, v: imp, vt: Math.abs(r.vt), E: r.dE, body: null, ref, seg, car: c });
     return imp;
   }
@@ -408,33 +411,45 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       any = true;
     }
     // tráfico y patrullas
-    for (const v of others) {
-      if ((v.x - c.x) ** 2 + (v.z - c.z) ** 2 > (v.halfL + 3) ** 2) continue;
-      OB.x = v.x; OB.z = v.z; OB.h = v.h; OB.hl = v.halfL || 2.05; OB.hw = v.halfW || 0.9;
-      if (!obbContact(OA, OB, CT)) continue;
-      const ms = npcMass(v), share = ms.m / (ms.m + CAR.m);
-      // separar repartiendo según la masa (sin meter al otro en un muro)
-      c.x += CT.nx * CT.depth * share; c.z += CT.nz * CT.depth * share;
-      const ox = v.x - CT.nx * CT.depth * (1 - share), oz = v.z - CT.nz * CT.depth * (1 - share);
-      if (!collider.crosses(v.x, v.z, ox, oz)) { v.x = ox; v.z = oz; }
-      bodyFromCar(c, BA); npcBody(v, BB);
-      const r = solveContact(BA, BB, CT.px, CT.pz, CT.nx, CT.nz, 0.12, 0.35);
-      if (r.j) {
-        carFromBody(c, BA);
-        const imp = -r.vn;
-        hitEffects(c, imp, r.j / CAR.m);
-        // el otro: sale despedido según la física (su conductor ya no lo controla durante el golpe)
-        if (r.j / ms.m > 0.25 || imp > 1.2) startNpcCrash(v, BB);
-        const eMine = r.dE * (v.tp?.bus ? 0.8 : 0.5);
-        damageCar(c, CT.px, CT.pz, CT.nx, CT.nz, eMine, { y: 0.55 });
-        damageNpc(v, CT.px, CT.pz, -CT.nx, -CT.nz, r.dE - eMine);
-        emit({ type: 'impacto', kind: 'trafico', x: CT.px, z: CT.pz, y: c.y + 0.55, nx: CT.nx, nz: CT.nz, v: imp, vt: Math.abs(r.vt), E: r.dE, vehicle: v, car: c });
-        if (imp > 1.2) api.onTrafficCrash?.(v, imp, r.dE, c);
-      }
-      any = true;
-    }
+    for (const v of others) if (npcVsCar(c, v)) any = true;
     return any;
   }
+  // choque físico coche suelto ↔ vehículo del tráfico (también lo llama npc.js cuando es el tráfico el que se
+  // mete en uno de nuestros coches)
+  function npcVsCar(c, v) {
+    if ((v.x - c.x) ** 2 + (v.z - c.z) ** 2 > (v.halfL + 3) ** 2) return false;
+    obbOf(c, OA);
+    OB.x = v.x; OB.z = v.z; OB.h = v.h; OB.hl = v.halfL || 2.05; OB.hw = v.halfW || 0.9;
+    if (!obbContact(OA, OB, CT)) return false;
+    const ms = npcMass(v), share = ms.m / (ms.m + CAR.m);
+    // separar repartiendo según la masa (sin meter al otro en un muro)
+    c.x += CT.nx * CT.depth * share; c.z += CT.nz * CT.depth * share;
+    const ox = v.x - CT.nx * CT.depth * (1 - share), oz = v.z - CT.nz * CT.depth * (1 - share);
+    if (!collider.crosses(v.x, v.z, ox, oz, v.body)) { v.x = ox; v.z = oz; }
+    bodyFromCar(c, BA); npcBody(v, BB);
+    const r = solveContact(BA, BB, CT.px, CT.pz, CT.nx, CT.nz, 0.12, 0.35);
+    if (r.j) {
+      carFromBody(c, BA); c.settled = 0; c.wake = 1;
+      const imp = -r.vn;
+      hitEffects(c, imp, r.j / CAR.m);
+      // el otro: sale despedido según la física (su conductor ya no lo controla durante el golpe)
+      if (r.j / ms.m > 0.25 || imp > 1.2) startNpcCrash(v, BB);
+      const eMine = r.dE * (v.tp?.bus ? 0.8 : 0.5);
+      damageCar(c, CT.px, CT.pz, CT.nx, CT.nz, eMine, { y: 0.55 });
+      damageNpc(v, CT.px, CT.pz, -CT.nx, -CT.nz, r.dE - eMine);
+      emit({ type: 'impacto', kind: 'trafico', x: CT.px, z: CT.pz, y: c.y + 0.55, nx: CT.nx, nz: CT.nz, v: imp, vt: Math.abs(r.vt), E: r.dE, vehicle: v, car: c });
+      if (imp > 1.2) {
+        v.choqueCon = c; v.choqueT = now; v.choqueE = r.dE;
+        // ¿quién se ha metido en quién? (la velocidad de cada uno hacia el otro)
+        const vc = -(BA.vx * CT.nx + BA.vz * CT.nz), vv = (BB.vx * CT.nx + BB.vz * CT.nz);
+        v.culpa = vv > vc + 1 ? 'suya' : 'otro';
+        api.onTrafficCrash?.(v, imp, r.dE, c);
+        gctx()?.npc?.emit?.('crash', { x: CT.px, z: CT.pz, speed: imp, strength: clamp(imp / 10, 0.3, 1), vehicle: v, porJugador: c === st.car && st.mode === 'coche' });
+      }
+    }
+    return true;
+  }
+  api.collideNpc = v => { let any = false; for (const c of cars) if (npcVsCar(c, v)) any = true; return any; };
   // golpe a un vehículo del tráfico: su estado de daños (los mismos que el nuestro)
   function damageNpc(v, px, pz, nx, nz, E) {
     if (E < 300) return;

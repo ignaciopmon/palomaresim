@@ -2617,8 +2617,9 @@ export async function init(ctx) {
     v0 = Math.min(v0, aheadLimit(v, v0));
     if (v.offT !== 0 && Math.abs(v.off) > 0.5) v0 = Math.min(v0, 4);
     const rem = v.P[v.P.length - 1].s - v.s;
-    const look = clamp(12 + v.v * 3, 14, 48);
+    const look = clamp(12 + v.v * 3, 14, v.v > 12 ? 75 : 48);
     let a = scanLeaders(v, v0, look);
+    a = perceive(v, a, dt);
     if (nearOnc) { v0 = Math.min(v0, 2.2); a = Math.min(a, idm(v, 2.2, Infinity, 0, 0, 0)); v.limit = 'cruzarse'; }
     const L = LEAD.o ? { ...LEAD } : null;
     if (L && L.o.kind === 'veh' || L?.o.kind === 'patrulla' || L?.o.kind === 'jugador') v.limit = L.o.kind;
@@ -2874,6 +2875,38 @@ export async function init(ctx) {
     v.s = 0; v.k = 0; v.off = v.offT = 0; v.mode = 'drive';
     pathExtend(v);
   }
+  // Percepción y reacción del conductor ante alguien a pie en la calzada (el jugador, o un vecino fuera de un paso):
+  // hasta que «lo ve» pasa su tiempo de reacción (0,7–1,3 s, más si va distraído) sin frenar; luego frena con todo
+  // el agarre (≈ 0,8 g, el tope de la integración) y, si no le da para parar y hay hueco al lado, da un volantazo.
+  // Si no le da tiempo, hay atropello (atropello.js). Tras un susto conduce más despacio un rato y pita.
+  function perceive(v, a, dt) {
+    if (v.tr == null) v.tr = 0.7 + rand() * 0.6;
+    if (v.susto && simT > v.susto) { v.susto = 0; if (v.drv0) v.drv = v.drv0; }
+    const o = LEAD.o;
+    const hazard = o && (o.kind === 'jugador' && o.circ || (o.ped && o.ref && !o.ref.cross && !o.ref.marked));
+    if (!hazard || v.v < 2.5) { if (!hazard) v.rx = null; return a; }
+    const key = o.ref || 'jugador';
+    if (!v.rx || v.rx.key !== key) {
+      // se le ve con tiempo (lejos y sin frenar fuerte): reacción normal, sin susto
+      if (a > -2) { v.rx = { key, t: 0, tr: 0, done: true }; return a; }
+      v.rx = { key, t: 0, tr: v.tr + (rand() < 0.12 ? 0.6 + rand() * 0.6 : 0), done: false, gap0: LEAD.gap };
+    }
+    const r = v.rx;
+    if (!r.done) {
+      r.t += dt;
+      if (r.t < r.tr) return Math.max(a, -0.3);          // aún no ha reaccionado: sigue (soltando gas)
+      r.done = true;
+      // frenada de emergencia: ¿le da para parar? si no, volantazo si hay hueco
+      const stopD = v.v * v.v / (2 * 7.8);
+      if (stopD > LEAD.gap - 0.5 && v.offT === 0 && v.v > 5) {
+        for (const sg of [1, -1]) { const cand = LEAD.la + sg * (LEAD.latE + v.halfW + 0.7); if (Math.abs(cand) < 3.8 && passFree(v, cand, LEAD, false)) { v.offT = cand; v.passS = v.s + LEAD.ds + 6; v.evade = simT; break; } }
+      }
+      if (!v.susto) { v.drv0 = v.drv; v.drv *= 0.82; }
+      v.susto = simT + 30; v.honkCD = 0; honk(v, true);
+      emit('frenazo', { x: v.x, z: v.z, vehicle: v, v: v.v, gap: LEAD.gap, quien: key });
+    }
+    return Math.min(a, LEAD.gap < v.v * v.v / (2 * 6) + 2 ? -8 : a);
+  }
   // obstáculo delante (en modo normal)
   function obstacleLogic(v, dt, L) {
     const o = L.o;
@@ -2881,7 +2914,7 @@ export async function init(ctx) {
     if (o.ped && Math.abs(o.v) < 0.25 && L.gap < 8 && v.v < 0.3) {
       v.pedWait = (v.pedWait || 0) + dt;
       if (v.pedWait > 3 && !v.honked) { honk(v); v.honked = true; }
-      if (v.pedWait > 10) { const p = o.ref; if (p?.active && p.state !== 'down' && p.state !== 'getup') { p.busSt = null; resume(p); } v.pedWait = 0; v.honked = false; }
+      if (v.pedWait > 10) { const p = o.ref; if (p?.active && !p.rag && !p.ext && p.state !== 'down' && p.state !== 'getup') { p.busSt = null; resume(p); } v.pedWait = 0; v.honked = false; }
     } else v.pedWait = 0;
     const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? false : o.still;
     // en una glorieta todos van en el mismo sentido: lo que «parece» venir de frente es la curva del anillo
@@ -3164,6 +3197,8 @@ export async function init(ctx) {
 
   // ---- contacto con el coche del jugador: separar sin meter a nadie en un muro; ceder si le empujan
   function contactPlayerCar(v, dt) {
+    // choque físico de verdad con los coches sueltos (impulso, daños, deslizamiento): player.js
+    if (player.collideNpc) { player.collideNpc(v); return; }
     const c = ps.car; if ((v.x - c.x) ** 2 + (v.z - c.z) ** 2 > (v.halfL + 2.4) ** 2) return;
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), cfx = Math.sin(c.heading), cfz = -Math.cos(c.heading);
     let m = 1e9, nx = 0, nz = 0;
@@ -3312,7 +3347,7 @@ export async function init(ctx) {
   function hornReact(x, z, h, range = 20, fromPlayer = false) {
     const fx = Math.sin(h), fz = -Math.cos(h);
     for (const p of nearPed.near(x, z, range, _hr)) {
-      if (!p.active || p.state === 'sit' || p.state === 'down' || p.state === 'getup') continue;
+      if (!p.active || p.rag || p.ext || p.state === 'sit' || p.state === 'down' || p.state === 'getup') continue;
       const dx = p.x - x, dz = p.z - z, lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
       p.headYawT = clamp(-wrap(Math.atan2(-dx, dz) - p.h), -1.15, 1.15); p.headT = Math.max(p.headT, 1.5);
       if (lo > -1 && lo < range && Math.abs(la) < 2.6 && (R.at(p.x, p.z) !== 1 || fromPlayer)) {
@@ -3330,6 +3365,8 @@ export async function init(ctx) {
   let sirenNear = null;
   function updatePed(p, dt) {
     const L = p.look;
+    // en manos de otro sistema (atropello.js: muñeco o curioso; testigos.js): solo se le pega al suelo
+    if (p.rag || p.ext) { p.y = terrain.height(p.x, p.z); p.lx = p.x; p.lz = p.z; p.v = p.v || 0; return; }
     p.headT -= dt;
     if (p.headT < 0) { p.headT = 2 + rand() * 5; p.headYawT = rand() < 0.5 ? 0 : (rand() - 0.5) * 1.4; }
     // el jugador pasa cerca: se le mira (y a veces se le saluda)
@@ -3366,6 +3403,7 @@ export async function init(ctx) {
         const sv = m.v;
         if (Math.abs(lo) < m.halfL + 0.25 && Math.abs(la) < m.halfW + 0.25) {
           if (Math.abs(sv) > 2.6 && m.player) {
+            if (ctx.atropello) break;            // el golpe lo resuelve atropello.js (muñeco articulado, lesiones)
             knock(p, fx * sv, fz * sv, Math.abs(sv));
             ps.car.speed *= 0.94;
             break;
@@ -3387,7 +3425,7 @@ export async function init(ctx) {
         }
       }
       // el jugador a pie empuja
-      if (ps.mode === 'pie' && !riding()) {
+      if (ps.mode === 'pie' && !riding() && !ps.rag && !player.onBump) {
         const dx = p.x - ps.x, dz = p.z - ps.z, d = Math.hypot(dx, dz);
         if (d < 0.65 && d > 1e-3) step(p, p.x + dx / d * (0.65 - d), p.z + dz / d * (0.65 - d));
       }
@@ -3780,8 +3818,16 @@ export async function init(ctx) {
       addMov(q.x, q.z, q.h, q.v, 2.2, 0.95, null, false);
       if (q.siren) { sirens.push(q); const d = (q.x - px) ** 2 + (q.z - pz) ** 2; if (d < sd) { sd = d; sirenNear = q; } }
     }
-    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 220 * 220 && (p.cross || p.state === 'down' || p.state === 'getup' || R.at(p.x, p.z) !== 1))
-      addSol(p.x, p.z, p.h, p.v, 0.3, 0.3, 'peaton', p, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.v < 0.2, false, 0, true);
+    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 220 * 220 && (p.cross || p.rag || p.state === 'down' || p.state === 'getup' || R.at(p.x, p.z) !== 1))
+      addSol(p.x, p.z, p.h, p.v, 0.3, 0.3, 'peaton', p, !!p.rag || p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.v < 0.2, false, 0, true);
+    // coches sueltos (robados, abandonados, aparcados tras un golpe: player.cars) y ambulancias: obstáculos
+    for (const o of player.cars || []) if (o !== c && (o.x - px) ** 2 + (o.z - pz) ** 2 < 260 * 260)
+      addSol(o.x, o.z, o.heading, o.speed, 2.03, 0.9, 'suelto', o, Math.abs(o.speed) < 0.3, false, 0, false);
+    for (const a of ctx.ambulancia?.vehiculos || []) if (a.active) {
+      addSol(a.x, a.z, a.h, a.v, a.halfL, a.halfW, 'patrulla', a, Math.abs(a.v) < 0.2, false, 0, false);
+      addMov(a.x, a.z, a.h, a.v, a.halfL, a.halfW, null, false);
+      if (a.siren) sirens.push(a);
+    }
 
     const tB = performance.now();
     routeBudget = 2;
@@ -3806,11 +3852,11 @@ export async function init(ctx) {
       const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
       // de noche se recogen casi todos (desaparecen cuando nadie los ve)
       if (fewer && !p.nightKeep) {
-        if (p.active && p.state !== 'down' && p.state !== 'getup' && (d2 > 45 * 45 || !visible(p.x, p.z, 0.25))) { if (p.role === 'sit') unseat(p); else { p.active = false; hidePed(p); if (p.home) { p.x = p.home.x; p.z = p.home.z; p.state = p.role; } } }
+        if (p.active && !p.rag && !p.ext && p.state !== 'down' && p.state !== 'getup' && (d2 > 45 * 45 || !visible(p.x, p.z, 0.25))) { if (p.role === 'sit') unseat(p); else { p.active = false; hidePed(p); if (p.home) { p.x = p.home.x; p.z = p.home.z; p.state = p.role; } } }
         if (!p.active) continue;
       }
       if (p.role === 'walk') {
-        if (p.active && p.state !== 'down' && p.state !== 'getup' && ((d2 > 170 * 170 && !visible(p.x, p.z, 0.1)) || d2 > 230 * 230)) { p.active = false; activeWalk--; if (p.follower) { p.follower.lead = null; p.follower = null; } }
+        if (p.active && !p.rag && !p.ext && p.state !== 'down' && p.state !== 'getup' && ((d2 > 170 * 170 && !visible(p.x, p.z, 0.1)) || d2 > 230 * 230)) { p.active = false; activeWalk--; if (p.follower) { p.follower.lead = null; p.follower = null; } }
         // sobran (zona con poca gente): se van cuando nadie mira
         if (p.active && activeWalk > walkTarget + 2 && !p.lead && !p.follower && (frame + p.i) % 30 === 0 && !visible(p.x, p.z, 0.2) && p.state === 'walk') { p.active = false; activeWalk--; }
         if (!p.active) {
@@ -3918,7 +3964,7 @@ export async function init(ctx) {
   stats.init = performance.now() - t0;
   console.info(`npc: ${peds.length} peatones (${statics.length} en corrillos, ${peds.filter(p => p.role === 'sit').length} para bancos, ${benchSeen.size} bancos vistos), ${vehicles.length} vehículos, grafo peatonal ${PG.good.length} nodos, ${RG.lanes.length} carriles, ${nSign} stop/ceda, ${busStops.length} paradas de bus, init ${stats.init.toFixed(0)} ms`);
   return {
-    update, pedestrians: peds, vehicles, stats,
+    update, pedestrians: peds, vehicles, stats, emit,
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },
