@@ -991,7 +991,7 @@ export function init(ctx) {
     }
     for (const o of defs) { o.marker.visible = true; o.armed = dist(ppos(), o.start) > o.marker.userData.r + 2; }
     save(); bumpStatus(); renderJournal();
-    dq.length = 0;
+    dq.length = 0; dCur = null; dialogEl.classList.add('is-off');
   }
   function abort(silent) {
     if (!active) return false;
@@ -1135,21 +1135,23 @@ export function init(ctx) {
     const y = (st.mode === 'coche' ? st.car.y || hy(p.x, p.z) : hy(p.x, p.z)) + (st.mode === 'coche' ? 2.9 : 2.5) + (active?.paso ? 1.4 : 0);
     arrow.visible = d > 6;
     arrow.position.set(p.x, y + Math.sin(T.value * 3) * 0.08, p.z);
-    arrow.rotation.set(0, -Math.atan2(dx, -dz), 0);
+    arrow.rotation.set(0.75, -Math.atan2(dx, -dz), 0, 'YXZ');   // inclinada hacia la cámara para que se lea
     if (!active?.hot) updateCrumbs(tgt, dt); else updateCrumbs(null);
     // etiqueta en pantalla (se pega al borde si el objetivo queda fuera)
     _p.set(tgt.x, hy(tgt.x, tgt.z) + 3, tgt.z).project(camera);
     const W = innerWidth, Hh = innerHeight, behind = _p.z > 1;
     let sx = (_p.x * 0.5 + 0.5) * W, sy = (-_p.y * 0.5 + 0.5) * Hh;
     if (behind) { sx = W - sx; sy = Hh - sy; }
-    const m = 46, off = behind || sx < m || sx > W - m || sy < m + 30 || sy > Hh - m;
+    const mx = 70, my = 135, off = behind || sx < mx || sx > W - mx || sy < my || sy > Hh - my;
     if (off) {
-      const cx = W / 2, cy = Hh / 2; let vx = sx - cx, vy = sy - cy; if (behind && Math.abs(vy) < 1) vy = 1;
-      const k = Math.min((W / 2 - m) / Math.abs(vx || 1e-6), (Hh / 2 - m - 20) / Math.abs(vy || 1e-6));
+      const cx = W / 2, cy = Hh / 2; let vx = sx - cx, vy = sy - cy; if (behind && vy < 1) vy = Math.max(vy, Hh * 0.1);
+      const k = Math.min((W / 2 - mx) / Math.abs(vx || 1e-6), (Hh / 2 - my) / Math.abs(vy || 1e-6));
       sx = cx + vx * k; sy = cy + vy * k;
+      if (sx < 300 && sy < 250) sx = 300;   // no tapar el panel del encargo
       labelEl.querySelector('.ms-target-arrow').style.transform = `rotate(${Math.atan2(vy, vx)}rad)`;
     }
     labelEl.classList.toggle('is-edge', off);
+    labelEl.classList.toggle('is-r', off && sx > W * 0.66); labelEl.classList.toggle('is-l', off && sx < W * 0.34);
     labelEl.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
     const txt = `${tgt.label ? esc(tgt.label) + ' · ' : ''}<b>${fmtD(d)}</b>`;
     const te = labelEl.querySelector('.ms-target-txt'); if (te._t !== txt) { te._t = txt; te.innerHTML = txt; }

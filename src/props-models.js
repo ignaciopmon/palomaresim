@@ -543,11 +543,14 @@ export function geoSenal(kind, size = 0.6) {
   plate(k, kind, size, [0, yc, 0]);
   return k;
 }
-// placa en fachada (pletina contra la pared en z=0)
-export function geoSenalPared(kind, size = 0.5) {
-  const k = new Kit();
-  k.box(0.06, 0.3, 0.06, '#8a9094', { t: [0, 0, 0.03] });
-  plate(k, kind, size, [0, 0, 0.07]);
+// señal en bandera sobre fachada: pletina en la pared (z=0), ménsula hacia +z y placa mirando a +x
+export function geoSenalBandera(kind, size = 0.5) {
+  const k = new Kit(), p = new Kit();
+  k.box(0.08, 0.36, 0.02, '#8a9094', { t: [0, 0, 0.01] });
+  k.box(0.04, 0.04, size * 0.5 + 0.12, '#8a9094', { t: [0, size * 0.25, size * 0.25 + 0.06] });
+  k.box(0.04, 0.04, size * 0.5 + 0.12, '#8a9094', { t: [0, -size * 0.25, size * 0.25 + 0.06] });
+  plate(p, kind, size, [0, 0, 0]);
+  k.kit(p, { t: [0.02, 0, size / 2 + 0.14], r: [0, Math.PI / 2, 0] });
   return k;
 }
 // espejo convexo sobre poste, mirando a +z (algo inclinado hacia abajo)

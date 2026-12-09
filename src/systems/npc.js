@@ -46,6 +46,36 @@ function makeRaster(town) {
     const i = Math.floor((x + H) / RES), j = Math.floor((z + H) / RES);
     return i < 0 || j < 0 || i >= N || j >= N ? 0 : g[j * N + i];
   };
+  // calles sin calzada/aceras dibujadas (zonas del mapa aún sin ese detalle): calzada y aceras
+  // "virtuales" a lo largo del eje, solo sobre celdas vacías
+  const WIDTH = { secondary: 7, tertiary: 6.5, residential: 5.5, unclassified: 5, living_street: 4.5, secondary_link: 6, tertiary_link: 5.5, service: 3.5, pedestrian: 3, footway: 1.8, path: 1.5 };
+  function strip(a, b, half, code, keepOuter) {
+    const x0 = Math.min(a[0], b[0]) - half, x1 = Math.max(a[0], b[0]) + half, z0 = Math.min(a[1], b[1]) - half, z1 = Math.max(a[1], b[1]) + half;
+    const i0 = Math.max(0, Math.floor((x0 + H) / RES)), i1 = Math.min(N - 1, Math.floor((x1 + H) / RES));
+    const j0 = Math.max(0, Math.floor((z0 + H) / RES)), j1 = Math.min(N - 1, Math.floor((z1 + H) / RES));
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const o = j * N + i; if (g[o] !== 0) continue;
+      const x = -H + (i + 0.5) * RES, z = -H + (j + 0.5) * RES;
+      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if ((x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2 < half * half) g[o] = code;
+    }
+  }
+  const vsegs = [];
+  for (const r of town.roads || []) {
+    const w = WIDTH[r.k]; if (!w || r.p.length < 2) continue;
+    const foot = w < 3.2;
+    for (let k = 0; k + 1 < r.p.length; k++) {
+      const a = r.p[k], b = r.p[k + 1];
+      if (Math.max(Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1])) > H) continue;
+      // solo donde el eje cae en terreno sin clasificar
+      if (at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) !== 0 && at(a[0], a[1]) !== 0) continue;
+      strip(a, b, w / 2, foot ? 1 : 2);
+      if (!foot && r.k !== 'service') vsegs.push([a, b, w]);
+    }
+  }
+  for (const [a, b, w] of vsegs) strip(a, b, w / 2 + 1.8, 1);
+  const virt = vsegs.length;
   // recorre el segmento: devuelve false si toca algún código prohibido; cuenta muestras de calzada
   function los(ax, az, bx, bz, maxRoad, max0 = 1) {
     const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / 0.3));
@@ -58,7 +88,7 @@ function makeRaster(town) {
     }
     return true;
   }
-  return { at, los, N, H };
+  return { at, los, N, H, virt };
 }
 
 class Grid {
@@ -829,14 +859,14 @@ export function init(ctx) {
     p.t += speed > 0.05 ? dt * speed / stride * Math.PI : dt * 1.2;
     const A = p.amp * (L.elder ? 0.7 : 1), Rn = p.run, s = Math.sin(p.t), c = Math.cos(p.t);
     const thighA = A * (0.42 + 0.38 * Rn), kneeA = A * (0.55 + 0.75 * Rn);
-    for (const [k, sg] of [[0, 1], [1, -1]]) {
+    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1;
       const ss = s * sg, cc = c * sg, lg = P.leg[k];
       lg[0] = thighA * ss + Rn * 0.15 * A; lg[1] = 0;
       lg[2] = -(kneeA * Math.max(0, cc) + 0.08 * A + Rn * 0.35 * A * Math.max(0, -ss));
       lg[3] = -lg[0] - lg[2] * 0.6 + A * 0.25 * Math.max(0, -ss);
     }
     const armA = A * (0.35 + 0.35 * Rn);
-    for (const [k, sg] of [[0, 1], [1, -1]]) {
+    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1;
       const ar = P.arm[k];
       ar[0] = -armA * s * sg; ar[1] = 0.06; ar[2] = 0.18 + A * 0.15 + Rn * 1.25 + Math.max(0, -s * sg) * 0.25 * A;
     }
@@ -850,8 +880,8 @@ export function init(ctx) {
   function sitPose(p) {
     const P = P0;
     P.hipsY = 0.5; P.hipYaw = 0; P.hipRoll = 0; P.spX = 0.08 - (p.look.elder ? 0.12 : 0); P.spY = 0; P.hdX = 0.05; P.hdY = p.headYaw;
-    for (const [k, sg] of [[0, 1], [1, -1]]) { const lg = P.leg[k]; lg[0] = 1.5; lg[1] = sg * 0.06; lg[2] = -1.45 - (p.i % 3) * 0.08; lg[3] = 0; }
-    for (const [k] of [[0], [1]]) { const ar = P.arm[k]; ar[0] = 0.45; ar[1] = 0.12; ar[2] = 0.75; }
+    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1; const lg = P.leg[k]; lg[0] = 1.5; lg[1] = sg * 0.06; lg[2] = -1.45 - (p.i % 3) * 0.08; lg[3] = 0; }
+    for (let k = 0; k < 2; k++) { const ar = P.arm[k]; ar[0] = 0.45; ar[1] = 0.12; ar[2] = 0.75; }
   }
   function chatPose(p, dt) {
     walkPose(p, 0, dt);
@@ -938,6 +968,13 @@ export function init(ctx) {
     p.headT -= dt;
     if (p.headT < 0) { p.headT = 2 + rand() * 5; p.headYawT = rand() < 0.5 ? 0 : (rand() - 0.5) * 1.4; }
     p.headYaw += ((p.headYawT || 0) - p.headYaw) * Math.min(1, dt * 3);
+    // por si algo lo ha metido en un edificio: devolverlo a la acera más cercana
+    const c0 = R.at(p.x, p.z);
+    p.inWall = c0 === 3 || c0 === 4 ? (p.inWall || 0) + dt : 0;
+    if (p.inWall > 0.5 && p.state !== 'sit' && p.state !== 'chat') {
+      const n = nearestNode(p.x, p.z, false);
+      if (n) { p.x = n.x; p.z = n.z; p.inWall = 0; if (p.role === 'walk' && p.state !== 'down') { p.prev = null; p.from = n; chooseNext(p, n); p.state = 'walk'; } }
+    }
 
     // --- atropellos / sustos
     if (p.state !== 'down' && p.state !== 'getup') {
@@ -953,7 +990,7 @@ export function init(ctx) {
           }
           // empujón suave fuera de la carrocería
           const ex = m.halfW + 0.3 - Math.abs(la);
-          p.x += -fz * Math.sign(la || 1) * ex; p.z += fx * Math.sign(la || 1) * ex;
+          step(p, p.x - fz * Math.sign(la || 1) * ex, p.z + fx * Math.sign(la || 1) * ex);
           continue;
         }
         // un coche viene rápido hacia mí: apartarse corriendo
@@ -967,7 +1004,7 @@ export function init(ctx) {
       // el jugador a pie empuja
       if (ps.mode === 'pie') {
         const dx = p.x - ps.x, dz = p.z - ps.z, d = Math.hypot(dx, dz);
-        if (d < 0.65 && d > 1e-3) { p.x += dx / d * (0.65 - d); p.z += dz / d * (0.65 - d); }
+        if (d < 0.65 && d > 1e-3) step(p, p.x + dx / d * (0.65 - d), p.z + dz / d * (0.65 - d));
       }
     }
 
@@ -1084,7 +1121,10 @@ export function init(ctx) {
     probe.x = nx; probe.z = nz; collider.resolve(probe, 0.3);
     // nada de meterse en edificios ni en fuentes
     const c = R.at(probe.x, probe.z);
-    if (c === 3 || c === 4) { probe.x = p.x; probe.z = p.z; }
+    if (c === 3 || c === 4) {
+      const c0 = R.at(p.x, p.z);
+      if (c0 !== 3 && c0 !== 4) { probe.x = p.x; probe.z = p.z; }      // (si ya estaba dentro, dejarle salir)
+    }
     p.x = probe.x; p.z = probe.z;
   }
   function moveToward(p, tx, tz, speed, dt) {
@@ -1175,7 +1215,8 @@ export function init(ctx) {
       const d = j.s - v.s; if (d > 16) break;
       if (d < -6) continue;
       const L = locks.get(j.node);
-      const free = !L || L.v === v || !L.v.active || simT - L.t > 8 || (v.lockWait > 3 && L.v.v < 0.3 && L.v.limit === 'cruce');
+      // ya metido en el cruce: no se para ahí en medio
+      const free = d < 4 || !L || L.v === v || !L.v.active || simT - L.t > 8 || (v.lockWait > 3 && L.v.v < 0.3 && L.v.limit === 'cruce');
       if (free) { if (!L || L.v !== v) locks.set(j.node, { v, t: simT }); v.lockWait = 0; continue; }
       v.lockWait += dt;
       const va = Math.sqrt(2 * 3.2 * Math.max(0, d - 7.5));
@@ -1276,18 +1317,19 @@ export function init(ctx) {
       if (m.material === VT.tail) m.setColorAt(v.slot, col.setHex(v.braking ? 0xff2a18 : 0x6a0c0a));
     }
     v.spin -= v.v * dt / tp.wheelR;
-    tp.wheels.forEach(([lx, lz, front], w) => {
+    for (let w = 0; w < tp.wheels.length; w++) {
+      const [lx, lz, front] = tp.wheels[w];
       child(mJ, mR, lx, tp.wheelR, lz, 0, front ? -clamp(v.steer, -0.6, 0.6) : 0, 0);
       mJ.multiply(loc(0, 0, 0, v.spin, 0, 0));
       mJ.scale(_s.set(tp.wheelW, tp.wheelR, tp.wheelR));
       tires.setMatrixAt(v.wheel0 + w, mJ);
       mJ.scale(_s.set(1, 0.98, 0.98));
       rims.setMatrixAt(v.wheel0 + w, mJ);
-    });
+    }
   }
 
   // ------------------------------------------------------------ bucle
-  const stats = { ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length };
+  const stats = { prof: { obs: 0, peds: 0, veh: 0, draw: 0 }, ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length };
   let frame = 0, msAcc = 0, msN = 0;
   // reservas de objetos para no generar basura en cada fotograma
   const obsPool = [], movPool = []; let nObs = 0, nMov = 0;
@@ -1310,17 +1352,18 @@ export function init(ctx) {
     obstacles.length = 0; movers.length = 0; nObs = 0; nMov = 0;
     const c = ps.car;
     // el coche del jugador como 3 puntos a lo largo de la carrocería
-    for (const o of [-1.4, 0, 1.4]) addObs(c.x + Math.sin(c.heading) * o, c.z - Math.cos(c.heading) * o, c.heading, c.speed, 1.0, 'jugador', true, false, false, null);
+    for (let o = -1.4; o < 1.5; o += 1.4) addObs(c.x + Math.sin(c.heading) * o, c.z - Math.cos(c.heading) * o, c.heading, c.speed, 1.0, 'jugador', true, false, false, null);
     if (ps.mode === 'coche') addMov(c.x, c.z, c.heading, c.speed, 2.05, 0.9, null, true);
     else addObs(ps.x, ps.z, ps.heading, 0, 0.4, 'jugador', false, true, false, null);
     for (const v of vehicles) if (v.active) {
       const fx = Math.sin(v.h), fz = -Math.cos(v.h), off = v.halfL * 0.6;
       if (v.tp.moto) addObs(v.x, v.z, v.h, v.v, 0.9, 'veh', true, false, false, v);
-      else for (const o of [-off, off]) addObs(v.x + fx * o, v.z + fz * o, v.h, v.v, v.halfW + 0.1, 'veh', true, false, false, v);
+      else for (let o = -off; o <= off; o += 2 * off) addObs(v.x + fx * o, v.z + fz * o, v.h, v.v, v.halfW + 0.1, 'veh', true, false, false, v);
       addMov(v.x, v.z, v.h, v.v, v.halfL, v.halfW, v, false);
     }
     for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) addObs(p.x, p.z, p.h, p.v, p.state === 'down' ? 0.9 : 0.35, 'peaton', false, true, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat', null);
 
+    const tB = performance.now();
     // --- peatones
     nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
     let na = 0;
@@ -1343,6 +1386,7 @@ export function init(ctx) {
       updatePed(p, dt);
       if (p.active) { renderPed(p); na++; }
     }
+    const tC = performance.now();
     // --- vehículos
     let nv = 0;
     for (const v of vehicles) {
@@ -1360,6 +1404,7 @@ export function init(ctx) {
       if (d < m && d > 1e-3) { const k = (m - d) / d * 0.5; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
     }
     for (const v of vehicles) if (v.active) { probe.x = v.x; probe.z = v.z; if (collider.resolve(probe, v.halfW * 0.9)) { v.x = probe.x; v.z = probe.z; } }
+    const tD = performance.now();
     for (const v of vehicles) renderVehicle(v, dt);
     // luces: faros encendidos al anochecer y charcos de luz en el suelo
     VT.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
@@ -1379,6 +1424,7 @@ export function init(ctx) {
     tires.instanceMatrix.needsUpdate = true; rims.instanceMatrix.needsUpdate = true;
 
     const ms = performance.now() - tA;
+    const pr = stats.prof; pr.obs = Math.max(pr.obs, tB - tA); pr.peds = Math.max(pr.peds, tC - tB); pr.veh = Math.max(pr.veh, tD - tC); pr.draw = Math.max(pr.draw, tA + ms - tD);
     msAcc += ms; msN++;
     if (msN >= 60) { stats.ms = msAcc / msN; msAcc = 0; msN = 0; }
     stats.msMax = Math.max(stats.msMax * 0.995, ms);

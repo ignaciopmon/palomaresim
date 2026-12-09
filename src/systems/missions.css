@@ -397,6 +397,8 @@
 }
 .ms-target.is-edge .ms-target-arrow { display: block; }
 .ms-target.is-edge .ms-target-txt { transform: translate(-50%, 18px); margin-top: 0; }
+.ms-target.is-edge.is-r .ms-target-txt { transform: translate(calc(-100% - 18px), -50%); }
+.ms-target.is-edge.is-l .ms-target-txt { transform: translate(18px, -50%); }
 
 /* ─────────────────────────────── diario (J) */
 .ms-journal {

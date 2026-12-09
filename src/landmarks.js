@@ -316,6 +316,11 @@ function pitchedRoof(ms, ring, planes, gh, opts = {}) {
     for (let k = 0; k + 1 < pts.length; k++) {
       const a = pts[k], c = pts[k + 1], ha = hAt(planes, ...a), hc = hAt(planes, ...c);
       ms.quad(opts.fasciaK || roofK, [a[0], ha - fas, a[1]], [c[0], hc - fas, c[1]], [c[0], hc, c[1]], [a[0], ha, a[1]], null, [n[0], 0, n[1]]);
+      // bocatejas: canales y cobijas con volumen asomando en los aleros (no en los piñones)
+      if ((opts.tiles ?? roofK.startsWith('teja')) && Math.abs(ha - hc) < 0.02) {
+        const m = [(a[0] + c[0]) / 2 - n[0] * 0.3, (a[1] + c[1]) / 2 - n[1] * 0.3];
+        if (hAt(planes, ...m) - (ha + hc) / 2 > 0.08) eaveTiles(ms, roofK, a, c, n, (ha + hc) / 2, (hAt(planes, ...m) - (ha + hc) / 2) / 0.3);
+      }
     }
   }
   // paredes hasta el tejado (los piñones salen solos)
@@ -332,6 +337,22 @@ function pitchedRoof(ms, ring, planes, gh, opts = {}) {
     edges.push({ i, a: r[i], c: r[(i + 1) % r.length], n, ha: hAt(planes, ...r[i]), hc: hAt(planes, ...r[(i + 1) % r.length]) });
   }
   return { ring: r, edges };
+}
+// fila de tejas árabes en el alero a-c (n: normal exterior, y: altura del alero, slope: pendiente)
+const _tileCover = new THREE.CylinderGeometry(0.085, 0.075, 0.42, 7, 1, true, -Math.PI / 2, Math.PI);   // cobija (convexa)
+const _tileCanal = new THREE.CylinderGeometry(0.1, 0.09, 0.42, 7, 1, true, Math.PI / 2, Math.PI);       // canal (cóncava)
+function eaveTiles(ms, k, a, c, n, y, slope) {
+  const d = sub(c, a), L = len2(d); if (L < 0.6) return;
+  const ex = [d[0] / L, d[1] / L], step = 0.27, cnt = Math.floor((L - 0.1) / step), s0 = (L - (cnt - 1) * step) / 2;
+  const tilt = Math.atan(slope);
+  const base = new THREE.Matrix4().makeBasis(new THREE.Vector3(ex[0], 0, ex[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(n[0], 0, n[1]));
+  for (let i = 0; i < cnt; i++) {
+    const s = s0 + i * step, p = [a[0] + ex[0] * s, a[1] + ex[1] * s];
+    // eje del cilindro (Y) → hacia fuera y hacia abajo según la pendiente
+    const m = mul(new THREE.Matrix4().setPosition(p[0], y, p[1]), base, rotX(tilt), tr(0, 0, -0.1), rotX(Math.PI / 2));
+    if (i % 2) ms.geo(k, _tileCover, mul(m, tr(0, 0, -0.07)));
+    else ms.geo(k, _tileCanal, mul(m, tr(0, 0, 0.02)));
+  }
 }
 // banda en relieve alrededor del anillo (zócalo, impostas, cornisas). yA/yB: (x,z,i)->altura
 function band(ms, k, r, d, y0f, y1f, filter = null, caps = true) {
@@ -475,9 +496,11 @@ function buildChurch(ms, town, gh) {
   if (fvs.length < 2) return null;
   const fv0 = Math.min(...fvs.map(q => q[1])), fv1 = Math.max(...fvs.map(q => q[1]));
   const vr = (fv0 + fv1) / 2, half = (fv1 - fv0) / 2;
-  const R = base + Math.max(8.2, Math.min(10, 5.3 + half * 0.5));      // cumbrera
-  const k = (R - (base + 5.2)) / half;                                    // alero del hastial a ~5.2 m
-  const kh = 1.0, uh = F.u1 - (R - (base + 5.0)) / kh;                    // faldón trasero (cabecera)
+  // calibrado con LiDAR PNOA (celdas de 2.5 m): cumbrera de la nave ~9.3 m y aleros ~5.6 m
+  // (antes 8.4 / 5.2: el modelo quedaba ~1 m por debajo en toda la nave)
+  const R = base + Math.max(9.1, Math.min(10.9, 6.2 + half * 0.5));     // cumbrera
+  const k = (R - (base + 5.6)) / half;                                    // alero del hastial a ~5.6 m
+  const kh = 0.9, uh = F.u1 - (R - (base + 5.6)) / kh;                    // faldón trasero (cabecera)
   const e2 = F.e2, e1 = F.e1;
   const planes = [
     planeFrom(-k * e2[0], -k * e2[1], ...F.w(0, vr), R),   // faldón hacia +v
@@ -628,8 +651,10 @@ function buildTownHall(ms, town, gh) {
   const ref = plaza ? centroid(plaza.p) : [poi.p[0], poi.p[1] + 10];
   F = frameFacing(F, ...ref);                         // +v hacia la plaza (fachada)
   const base = b.g1 - 0.25, nF = main.f;
-  const E = base + nF * 3.45 + 0.2;                   // alero (~7.1 m con 2 plantas)
-  const k = 0.5, o = 0;
+  // LiDAR: cuerpo principal 7–8 m en celdas interiores → alero ~6.7 m y faldones tendidos
+  // (antes alero 7.1 m y pendiente 0.5: el modelo salía 1–2 m por encima)
+  const E = base + nF * 3.3 + 0.1;                    // alero (~6.7 m con 2 plantas)
+  const k = 0.36, o = 0;
   const e1 = F.e1, e2 = F.e2;
   // cubierta a cuatro aguas sobre el rectángulo envolvente
   const planes = [
@@ -657,7 +682,7 @@ function buildTownHall(ms, town, gh) {
   const tfront = F.v1 + 0.15, tcv = tfront - TW / 2;
   const T = frameM(F, tcu, base, tcv);
   const gyT = gh(...F.w(tcu, tfront)) - base;
-  const Hc = nF * 3.45 + 3.9;                // cornisa volada de la torre (~10.9)
+  const Hc = nF * 3.3 + 3.6;                 // cornisa volada de la torre (~10.2; LiDAR 13 m en el mirador)
   box(ms, 'cal', T, 0, (gyT - 1 + Hc) / 2, 0, TW, Hc - gyT + 1, TW);
   // ventanas de la fachada (dos plantas), evitando la torre
   const tw0 = tcu - TW / 2 - 0.3, tw1 = tcu + TW / 2 + 0.3;
@@ -752,7 +777,7 @@ function buildTownHall(ms, town, gh) {
   // anexos de menos plantas: volumen sencillo con azotea
   for (const p of parts) {
     if (p === main || p === tp) continue;
-    const top = base + p.f * 3.45 + 0.2;
+    const top = base + p.f * 3.3 + 0.1;
     const r = cleanRing(p.p, 0.2);
     pitchedRoof(ms, r, [{ a: 0, b: 0, c: top }], gh, { over: 0.0, fascia: 0, roof: 'azotea' });
     band(ms, 'ladrillo', r, 0.05, (x, z) => gh(x, z) - 0.5, (x, z) => gh(x, z) + 1.2);
@@ -860,9 +885,13 @@ function buildHaciendaUlloa(ms, town, gh) {
     }
   }
   // muros encalados casi ciegos + tejado de teja árabe a dos aguas (cumbrera a lo largo de la crujía)
-  const k = 0.5;
+  // alturas por crujía calibradas con LiDAR: la crujía oeste (la de la foto con la torre,
+  // frente a C/ Cortinales) da 8–9.5 m → alero 7.0 / cumbrera ~9.2; la oriental, hacia la
+  // iglesia, solo 5–7 m → alero 4.9 / cumbrera ~7 (antes todas 6.45 / ~8.5)
+  const k = 0.5, EAVE_W = 7.0, EAVE_E = 4.9;
+  const westWing = pa => { const c = centroid(pa.p); return (F0.e1[0] * (c[0] - tc[0]) + F0.e1[1] * (c[1] - tc[1])) * Math.sign(F0.e1[0] || 1) < 0; };   // al oeste de la torre
   for (const pa of parts) {
-    const top = b.g1 + pa.f * FLOOR_H + 0.25, r = cleanRing(pa.p, 0.2);
+    const top = b.g1 + (westWing(pa) ? EAVE_W : EAVE_E), r = cleanRing(pa.p, 0.2);
     let v0 = Infinity, v1 = -Infinity;
     for (const q of r) { const v = F0.uv(...q)[1]; v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
     const vr = (v0 + v1) / 2, e2 = F0.e2;
@@ -881,7 +910,7 @@ function buildHaciendaUlloa(ms, town, gh) {
         const x = (l - (cnt - 1) * 7.5) / 2 + j * 7.5, P = [em.A[0] + (em.C[0] - em.A[0]) * x / l, em.A[1] + (em.C[1] - em.A[1]) * x / l];
         if (Math.hypot(P[0] - tc[0], P[1] - tc[1]) < 3.8 || (door && Math.hypot(P[0] - door.p[0], P[1] - door.p[1]) < 2.8)) continue;
         const gy = gh(...P) - b.g1;
-        if (pa.f >= 2) {
+        if (top - b.g1 > 6) {
           windowAt(ms, em.m, x, top - b.g1 - 2.6, 1.0, 1.35, { bars: true });
           box(ms, 'almagra', em.m, x, top - b.g1 - 1.1, 0.08, 1.5, 0.14, 0.16);
         }
@@ -892,7 +921,7 @@ function buildHaciendaUlloa(ms, town, gh) {
 
   const [tu, tv] = F0.uv(...tc);
   const T = frameM(F0, tu, b.g1, tv), gy = gh(...tc) - b.g1;
-  const a = 4.0, c = 5.0, H = (best ? best.top - b.g1 : 6.5) + 2.7;
+  const a = 4.0, c = 5.0, H = EAVE_W + 3.0;   // cornisa ~10 m: la foto la da ~1.5 m más alta que antes (LiDAR 12 = cota inferior)
   box(ms, 'cal', T, 0, (gy - 1 + H) / 2, 0, a, H - gy + 1, c);
   for (const y of [H - 2.4, H - 0.25]) box(ms, 'almagra', T, 0, y, 0, a + 0.1, 0.16, c + 0.1);
   box(ms, 'cal', T, 0, H + 0.12, 0, a + 0.35, 0.24, c + 0.35);

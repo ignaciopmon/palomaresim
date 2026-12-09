@@ -1,7 +1,9 @@
-// Mobiliario urbano y vegetación de Palomares del Río: árboles, farolas, bancos y paradas.
-// Todo va en InstancedMesh (un draw call por tipo de objeto).
+// Mobiliario urbano y vegetación de Palomares del Río: árboles (aquí) y calle (props-street.js:
+// farolas, señales, bancos, papeleras, contenedores, marquesinas, cableado…).
+// Todo va en InstancedMesh / mallas fusionadas (un draw call por tipo de objeto).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { buildStreet, setStreetGlow } from './props-street.js';
 
 // ---------------------------------------------------------------- utilidades
 function rng(seed) {
@@ -40,15 +42,6 @@ function bbox(p) {
     if (q[1] > z1) z1 = q[1];
   }
   return [x0, z0, x1, z1];
-}
-
-function centroid(p) {
-  let x = 0, z = 0;
-  for (const q of p) {
-    x += q[0];
-    z += q[1];
-  }
-  return [x / p.length, z / p.length];
 }
 
 class Grid {
@@ -346,98 +339,6 @@ function geoPalmera() {
   return mergeTree(parts);
 }
 
-function geoFarola() {
-  // farola fernandina: basa, fuste estriado, capitel, brazos y farol
-  const iron = '#161719';
-  const prof = [
-    [0.0, 0.0], [0.2, 0.0], [0.2, 0.12], [0.15, 0.2], [0.15, 0.62], [0.11, 0.72], [0.085, 0.8], [0.1, 0.86],
-    [0.075, 0.95], [0.065, 2.2], [0.085, 2.26], [0.06, 2.34], [0.05, 3.3], [0.085, 3.36], [0.05, 3.44], [0.04, 3.62],
-    [0.13, 3.68], [0.13, 3.72], [0.0, 3.72],
-  ].map(([r, y]) => new THREE.Vector2(r, y));
-  const post = paint(new THREE.LatheGeometry(prof, 8), iron);
-  const parts = [post];
-  // corona real simplificada + remate
-  const cap = new THREE.ConeGeometry(0.3, 0.2, 6);
-  cap.translate(0, 4.32, 0);
-  parts.push(paint(cap, iron));
-  const fin = new THREE.SphereGeometry(0.06, 6, 4);
-  fin.translate(0, 4.47, 0);
-  parts.push(paint(fin, iron));
-  const fin2 = new THREE.ConeGeometry(0.03, 0.14, 5);
-  fin2.translate(0, 4.57, 0);
-  parts.push(paint(fin2, iron));
-  // aros y montantes del farol
-  const ringB = new THREE.CylinderGeometry(0.15, 0.13, 0.04, 6);
-  ringB.translate(0, 3.74, 0);
-  parts.push(paint(ringB, iron));
-  const ringT = new THREE.CylinderGeometry(0.29, 0.27, 0.04, 6);
-  ringT.translate(0, 4.22, 0);
-  parts.push(paint(ringT, iron));
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const bar = new THREE.BoxGeometry(0.022, 0.5, 0.022);
-    xform(bar, { t: [Math.sin(a) * 0.205, 3.98, Math.cos(a) * 0.205], r: [0.27, a, 0] });
-    parts.push(paint(bar, iron));
-  }
-  return mergeGeometries(parts);
-}
-
-function geoFarolaGlass() {
-  const g = new THREE.CylinderGeometry(0.255, 0.125, 0.46, 6, 1, false);
-  g.translate(0, 3.98, 0);
-  return paint(g, '#fff1c4');
-}
-
-function geoBanco() {
-  const wood = '#7b4b27';
-  const wood2 = '#8a5630';
-  const iron = '#1b1c1e';
-  const L = 1.8;
-  const parts = [];
-  // asiento (3 listones) y respaldo (3 listones inclinados); el banco mira a +z
-  for (let i = 0; i < 3; i++) parts.push(box(L, 0.035, 0.13, i % 2 ? wood2 : wood, { t: [0, 0.45, -0.14 + i * 0.15] }));
-  for (let i = 0; i < 3; i++) {
-    parts.push(box(L, 0.11, 0.03, i % 2 ? wood : wood2, { t: [0, 0.58 + i * 0.13, -0.24 - i * 0.035], r: [-0.26, 0, 0] }));
-  }
-  for (const sx of [-1, 1]) {
-    const x = sx * (L / 2 - 0.12);
-    parts.push(box(0.05, 0.45, 0.05, iron, { t: [x, 0.225, 0.18] }));
-    parts.push(box(0.05, 0.92, 0.05, iron, { t: [x, 0.46, -0.27], r: [-0.2, 0, 0] }));
-    parts.push(box(0.05, 0.04, 0.5, iron, { t: [x, 0.42, -0.03] }));
-    parts.push(box(0.05, 0.035, 0.42, iron, { t: [x, 0.66, 0.0] })); // reposabrazos
-    parts.push(box(0.05, 0.22, 0.04, iron, { t: [x, 0.55, 0.19] }));
-  }
-  return mergeGeometries(parts);
-}
-
-function geoMarquesina() {
-  // marquesina abierta hacia +z (la calzada), 3.6 m de largo
-  const metal = '#4a5257';
-  const glass = '#a9cbd6';
-  const parts = [];
-  const L = 3.6, D = 1.45, H = 2.45;
-  for (const x of [-L / 2 + 0.05, 0, L / 2 - 0.05]) parts.push(box(0.08, H, 0.08, metal, { t: [x, H / 2, -D / 2] }));
-  for (const x of [-L / 2 + 0.05, L / 2 - 0.05]) parts.push(box(0.08, H - 0.1, 0.08, metal, { t: [x, (H - 0.1) / 2, D / 2 - 0.25] }));
-  // cubierta ligeramente inclinada
-  parts.push(box(L + 0.3, 0.07, D + 0.35, '#3a4146', { t: [0, H + 0.02, 0.02], r: [0.06, 0, 0] }));
-  parts.push(box(L + 0.3, 0.12, 0.06, '#1f6a4a', { t: [0, H - 0.07, D / 2 + 0.17] })); // frontal verde del Consorcio
-  // cerramiento trasero de vidrio y panel lateral
-  parts.push(box(L - 0.2, 1.5, 0.03, glass, { t: [0, 1.35, -D / 2] }));
-  parts.push(box(L - 0.2, 0.05, 0.05, metal, { t: [0, 0.58, -D / 2] }));
-  parts.push(box(L - 0.2, 0.05, 0.05, metal, { t: [0, 2.12, -D / 2] }));
-  parts.push(box(0.05, 1.75, D - 0.45, '#e9e6dc', { t: [-L / 2 + 0.05, 1.3, -0.12] }));
-  parts.push(box(0.06, 1.2, D - 0.75, '#c9552f', { t: [-L / 2 + 0.05, 1.35, -0.12] }));
-  // banco
-  parts.push(box(2.0, 0.05, 0.36, '#8a8f92', { t: [0.4, 0.48, -D / 2 + 0.3] }));
-  for (const x of [-0.45, 1.25]) parts.push(box(0.05, 0.48, 0.05, metal, { t: [x, 0.24, -D / 2 + 0.3] }));
-  // poste de parada con disco
-  parts.push(box(0.07, 2.7, 0.07, metal, { t: [L / 2 + 0.7, 1.35, D / 2 - 0.1] }));
-  parts.push(box(0.5, 0.5, 0.04, '#1f6a4a', { t: [L / 2 + 0.7, 2.5, D / 2 - 0.1] }));
-  parts.push(box(0.34, 0.2, 0.05, '#f4f1e6', { t: [L / 2 + 0.7, 2.52, D / 2 - 0.1] }));
-  parts.push(box(0.4, 0.55, 0.04, '#f4f1e6', { t: [L / 2 + 0.7, 1.85, D / 2 - 0.1] }));
-  return mergeGeometries(parts);
-}
-
 // ---------------------------------------------------------------- instancias
 const _m = new THREE.Matrix4();
 const _q = new THREE.Quaternion();
@@ -467,13 +368,13 @@ function instanced(name, geo, mat, list, { cast = true, receive = false } = {}) 
   return mesh;
 }
 
-let lampGlassMaterial = null;
+let streetState = null;
 
 /**
  * Enciende/apaga (0..1) el brillo de los faroles. Opcional.
  */
 export function setLampGlow(k) {
-  if (lampGlassMaterial) lampGlassMaterial.emissiveIntensity = 0.15 + 2.6 * THREE.MathUtils.clamp(k, 0, 1);
+  setStreetGlow(k);
 }
 
 /**
@@ -535,19 +436,6 @@ export function buildProps(town, groundHeight) {
       if (segDist(x, z, s.ax, s.az, s.bx, s.bz)[0] < s.hw + margin) return true;
     }
     return false;
-  };
-  const nearestSeg = (x, z) => {
-    let best = null, bd = Infinity, bx = 0, bz = 0;
-    for (const s of segs) {
-      const [d, px, pz] = segDist(x, z, s.ax, s.az, s.bx, s.bz);
-      if (d < bd) {
-        bd = d;
-        best = s;
-        bx = px;
-        bz = pz;
-      }
-    }
-    return best && { seg: best, d: bd, px: bx, pz: bz };
   };
 
   // --- árboles
@@ -658,166 +546,25 @@ export function buildProps(town, groundHeight) {
     }
   }
 
-  // --- farolas
-  const lamps = [];
-  const lGrid = new Grid(12);
-  const LAMP_KINDS = new Set(['residential', 'tertiary', 'secondary']);
-  const SPACING = 25;
-  (town.roads || []).forEach((r, ri) => {
-    if (!LAMP_KINDS.has(r.k) || !r.p || r.p.length < 2) return;
-    const hw = roadHalfWidth(r);
-    const off = Math.max(3.0, hw + 0.9);
-    let side = h2(r.p[0][0], r.p[0][1], 40) < 0.5 ? 1 : -1;
-    let next = SPACING * (0.3 + 0.4 * h2(r.p[0][0], r.p[0][1], 41));
-    let acc = 0;
-    for (let i = 0; i + 1 < r.p.length; i++) {
-      const ax = r.p[i][0], az = r.p[i][1], bx = r.p[i + 1][0], bz = r.p[i + 1][1];
-      const len = Math.hypot(bx - ax, bz - az);
-      if (len < 1e-6) continue;
-      const dx = (bx - ax) / len, dz = (bz - az) / len;
-      while (next <= acc + len) {
-        const t = next - acc;
-        const cx = ax + dx * t, cz = az + dz * t;
-        next += SPACING;
-        let placed = false;
-        // lado preferido, luego el contrario; también se prueba algo más pegado al bordillo
-        for (const sd of [side, -side]) {
-          for (const o of [off, off - 0.6, off + 1.0]) {
-            const x = cx - dz * sd * o, z = cz + dx * sd * o;
-            if (!inBounds(x, z) || inBuilding(x, z, 0.45)) continue;
-            if (onRoad(x, z, 0.25, ri) || lGrid.near(x, z, 11) || tGrid.near(x, z, 1.6)) continue;
-            lamps.push({ x, z, y: gh(x, z) - 0.03, yaw: Math.atan2(dx, dz), s: 1 });
-            lGrid.addPoint(x, z);
-            placed = true;
-            break;
-          }
-          if (placed) break;
-        }
-        side = -side;
-      }
-      acc += len;
-    }
+  // --- mobiliario urbano, señales, farolas y cableado (props-street.js)
+  const street = buildStreet({
+    town, gh, half, inBuilding, tGrid, roadHalfWidth,
+    trees: TYPES.flatMap(t => trees[t].map(q => [q.x, q.z])),
   });
-  counts.farolas = lamps.length;
-  if (lamps.length) {
-    const ironMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.35 });
-    group.add(instanced('lamps', geoFarola(), ironMat, lamps));
-    lampGlassMaterial = new THREE.MeshStandardMaterial({
-      vertexColors: true, roughness: 0.3, metalness: 0, emissive: new THREE.Color('#ffd58a'), emissiveIntensity: 0.15,
-    });
-    group.add(instanced('lamp-glass', geoFarolaGlass(), lampGlassMaterial, lamps, { cast: false }));
-  }
-  group.userData.lampPositions = lamps.map((l) => [l.x, l.y + 4.0, l.z]);
-
-  // --- bancos
-  const benches = [];
-  const benchGrid = new Grid(8);
-  const addBench = (x, z, yaw) => {
-    if (!inBounds(x, z) || inBuilding(x, z, 0.9) || onRoad(x, z, 0.8)) return false;
-    if (tGrid.near(x, z, 1.5) || lGrid.near(x, z, 1.3) || benchGrid.near(x, z, 5)) return false;
-    benches.push({ x, z, y: gh(x, z), yaw, s: 1 });
-    benchGrid.addPoint(x, z);
-    return true;
-  };
-  for (const a of town.areas || []) {
-    const p = a.p;
-    if (!p || p.length < 3) continue;
-    if (a.k === 'plaza' || a.k === 'playground') {
-      // a lo largo del perímetro, metidos hacia dentro y mirando al centro
-      const [cx, cz] = centroid(p);
-      const step = a.k === 'plaza' ? 11 : 9;
-      let next = step * 0.5, acc = 0;
-      for (let i = 0; i < p.length; i++) {
-        const a0 = p[i], a1 = p[(i + 1) % p.length];
-        const len = Math.hypot(a1[0] - a0[0], a1[1] - a0[1]);
-        if (len < 1e-6) continue;
-        const dx = (a1[0] - a0[0]) / len, dz = (a1[1] - a0[1]) / len;
-        while (next <= acc + len) {
-          const t = next - acc;
-          next += step;
-          const ex = a0[0] + dx * t, ez = a0[1] + dz * t;
-          // normal interior
-          let nx = -dz, nz = dx;
-          if (nx * (cx - ex) + nz * (cz - ez) < 0) {
-            nx = -nx;
-            nz = -nz;
-          }
-          const x = ex + nx * 2.2, z = ez + nz * 2.2;
-          if (!pointInPoly(x, z, p)) continue;
-          addBench(x, z, Math.atan2(nx, nz));
-        }
-        acc += len;
-      }
-    } else if (a.k === 'park' || a.k === 'garden') {
-      const bb = bbox(p);
-      const sp = 19;
-      for (let gx = Math.ceil(Math.max(bb[0], -half) / sp); gx * sp <= Math.min(bb[2], half); gx++) {
-        for (let gz = Math.ceil(Math.max(bb[1], -half) / sp); gz * sp <= Math.min(bb[3], half); gz++) {
-          const cx = gx * sp, cz = gz * sp;
-          if (h2(cx, cz, 60) > 0.6) continue;
-          const x = cx + (h2(cx, cz, 61) - 0.5) * sp * 0.7;
-          const z = cz + (h2(cx, cz, 62) - 0.5) * sp * 0.7;
-          if (!pointInPoly(x, z, p)) continue;
-          addBench(x, z, Math.floor(h2(cx, cz, 63) * 8) * (Math.PI / 4));
-        }
-      }
-    }
-  }
-  counts.bancos = benches.length;
-  const furnMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, metalness: 0.1 });
-  if (benches.length) group.add(instanced('benches', geoBanco(), furnMat, benches, { receive: true }));
-
-  // --- paradas de autobús
-  const stops = [];
-  for (const poi of town.pois || []) {
-    if (poi.k !== 'bus_stop' || !poi.p) continue;
-    let [x, z] = poi.p;
-    let yaw = 0;
-    const n = nearestSeg(x, z);
-    if (n && n.d < 30) {
-      let dx = x - n.px, dz = z - n.pz;
-      let d = Math.hypot(dx, dz);
-      if (d < 0.05) {
-        // el nodo está sobre el eje: elegir el lado libre
-        const s = n.seg;
-        const l = Math.hypot(s.bx - s.ax, s.bz - s.az) || 1;
-        dx = -(s.bz - s.az) / l;
-        dz = (s.bx - s.ax) / l;
-        d = 1;
-        const want0 = s.hw + 1.7;
-        if (inBuilding(n.px + dx * want0, n.pz + dz * want0, 1)) {
-          dx = -dx;
-          dz = -dz;
-        }
-      } else {
-        dx /= d;
-        dz /= d;
-      }
-      // sobre la acera: a semiancho + 1.7 m del eje; si cae en un edificio, al otro lado
-      const want = n.seg.hw + 1.7;
-      let px = n.px + dx * want, pz = n.pz + dz * want;
-      if (inBuilding(px, pz, 0.8) && !inBuilding(n.px - dx * want, n.pz - dz * want, 0.8)) {
-        dx = -dx;
-        dz = -dz;
-        px = n.px + dx * want;
-        pz = n.pz + dz * want;
-      }
-      x = px;
-      z = pz;
-      yaw = Math.atan2(-dx, -dz); // el frente abierto (+z local) mira a la calzada
-    }
-    if (!inBounds(x, z)) continue;
-    stops.push({ x, z, y: gh(x, z), yaw, s: 1 });
-  }
-  counts.paradas = stops.length;
-  if (stops.length) group.add(instanced('bus-stops', geoMarquesina(), furnMat, stops, { receive: true }));
+  group.add(street.group);
+  streetState = street;
+  Object.assign(counts, street.counts);
+  counts.farolas = street.lampPositions.length;
+  group.userData.lampPositions = street.lampPositions;
+  group.userData.stats = street.counts;
 
   group.userData.counts = counts;
   return group;
 }
 
-/** Actualización por fotograma (no hay nada animado por ahora). */
+/** Actualización por fotograma: niveles de detalle de árboles y mobiliario visible alrededor de la cámara. */
 export function updateProps(dt, camera) {
   const x = camera.position.x, z = camera.position.z;
   for (const c of treeLOD) { const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n; }
+  streetState?.update(x, z);
 }
