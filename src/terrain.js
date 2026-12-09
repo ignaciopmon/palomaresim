@@ -26,7 +26,7 @@ function drawPaving(g, S) {
   speckle(g, 9000, S, 0.05);
 }
 // texturas neutras (media ≈ 0.5) que se MULTIPLICAN por la ortofoto: dan nitidez sin perder el dibujo real
-function drawGrain(g, S) { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); speckle(g, 60000, S, 0.16); }
+function drawGrain(g, S) { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); speckle(g, 90000, S, 0.34); }
 function drawSlabs(g, S) {           // losas de plaza de 60 cm con junta
   g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, S, S);
   const n = 4, w = S / n;
@@ -126,7 +126,7 @@ export async function loadTerrain(meta, renderer, town) {
             float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
             float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
             vec3 ortho = diffuseColor.rgb;
-            diffuseColor.rgb = ortho * (0.55 + 0.9 * texture2D(uGrain, w / 1.7).r) ;                    // patios, solares y campo
+            diffuseColor.rgb = ortho * (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g) ;                    // patios, solares y campo
             diffuseColor.rgb = mix(diffuseColor.rgb, ortho * 2.0 * texture2D(uSlabs, w / 2.4).rgb, fPlaza); // plazas: dibujo real + despiece de losas
             diffuseColor.rgb = mix(diffuseColor.rgb, side, fSide);
             vec3 pt = texture2D(uPaint, vMapUv).rgb;
