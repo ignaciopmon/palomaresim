@@ -381,7 +381,7 @@ export function init(ctx) {
   // ---- movimiento de una patrulla
   const probe = { x: 0, z: 0 };
   const CIRC = [-1.3, 0, 1.3];
-  function drive(v, dt, chase, direct) {
+  function drive(v, dt, chase, direct, slow = 1) {
     const fx = Math.sin(v.h), fz = -Math.cos(v.h);
     const P = v.P;
     while (v.k < P.length - 2) {
@@ -391,7 +391,7 @@ export function init(ctx) {
     }
     pathExtend(v, chase);
     const lvl = nivel();
-    const vmax = chase ? Math.min(20, 12.5 + 1.5 * lvl) : 8.3;
+    const vmax = (chase ? Math.min(20, 12.5 + 1.5 * lvl) : 8.3) * slow;
     let vt = vmax, tx, tz;
     if (direct) {
       tx = direct.x; tz = direct.z;
@@ -587,7 +587,7 @@ export function init(ctx) {
     const head = lv > before ? (before === 0 ? `Te han visto · <em>Te buscan</em>` : `Te han visto · <em>Lío ${lv}</em>`) : 'Te han visto';
     const sub = w.tipo === 'patrulla' ? 'La patrulla lo ha visto todo' : lv >= 1 ? 'Un vecino ha llamado a la Policía Local' : 'Un vecino toma nota… y te mira mal';
     notify(`<b>${head}</b> · ${esc(INF[tipo].txt)}<small>${sub}${lv > before && lv >= 3 ? ' · Han pedido refuerzos' : ''}</small>`, lv >= 1 ? 'is-hunt' : 'is-seen');
-    if (lv !== lastLevel) { if (lastLevel === 0 && seenT > 1) seenT = 0.5; lostSaid = false; emit('nivel', { nivel: lv, antes: lastLevel }); lastLevel = lv; }
+    if (lv !== lastLevel) { lostSaid = false; emit('nivel', { nivel: lv, antes: lastLevel }); lastLevel = lv; }
     emit('infraccion', { tipo, texto: INF[tipo].txt, testigo: w.tipo, lio: heat, nivel: lv, x, z });
     return true;
   }
@@ -653,7 +653,7 @@ export function init(ctx) {
   function renderMeter(dt) {
     const lv = nivel(), hunting = lv >= 1 && !sensitive();
     meterShownT = heat > 0.01 ? 4 : Math.max(0, meterShownT - dt);
-    const st = !hunting ? (heat > 0.01 ? 'Te miran mal' : 'Tranquilo') : seenT < 1.5 ? 'Te persiguen' : seenT < loseTime() ? 'Te buscan' : 'Despistados';
+    const st = !hunting ? (heat > 0.01 ? 'Te miran mal' : 'Tranquilo') : seenT < 1.5 ? 'Te persiguen' : lostFor() < loseTime() ? 'Te buscan' : 'Despistados';
     const blink = hunting && seenT < 1.5 && Math.floor(now * 4) % 2 === 0;
     const sig = `${heat.toFixed(2)}|${st}|${blink}|${meterShownT > 0}`;
     if (sig === uiSig) return; uiSig = sig;
@@ -795,7 +795,8 @@ export function init(ctx) {
     nearT = 0;
     for (const v of patrols) { v.siren = false; if (v.mode !== 'multa') { v.mode = 'patrulla'; v.route = null; } v.offT = 0; }
   }
-  const loseTime = () => 6 + 2 * nivel();
+  const loseTime = () => 10 + 3 * nivel();
+  const lostFor = () => Math.min(seenT, now - lastKnown.t);
   const fineOf = (lv, vol) => Math.round(FINES[clamp(lv, 1, 5)] / (vol ? 2 : 1));
 
   // ================================================================ cerebro: persecución
@@ -824,7 +825,7 @@ export function init(ctx) {
         if (d < R0 && los(v.x, v.z, pp.x, pp.z)) { v.sees = true; any = true; }
       }
       if (any && hunting) {
-        if (seenT > loseTime()) notify('<b>¡Te tienen a la vista!</b><small>La patrulla te ha vuelto a encontrar</small>', 'is-hunt');
+        if (lostFor() > loseTime()) notify('<b>¡Te tienen a la vista!</b><small>La patrulla te ha vuelto a encontrar</small>', 'is-hunt');
         seenT = 0; lostSaid = false; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now;
         emit('visto', { x: pp.x, z: pp.z });
       }
@@ -867,15 +868,15 @@ export function init(ctx) {
     // lío: sube un poco si huyes a la vista; baja si los despistas
     if (hunting) {
       if (seenT < 1 && pp.speed > 12) heat = Math.min(MAXLIO, heat + 0.03 * dt);
-      if (seenT > loseTime()) {
+      if (lostFor() > loseTime()) {
         if (!lostSaid) { lostSaid = true; notify('<b>Despistados</b><small>Ya no te ven. Quédate quietecito y el lío irá bajando</small>', 'is-lost'); emit('despistados', { nivel: lv }); }
-        heat = Math.max(0, heat - (hidden ? 0.35 : 0.12) * dt);
+        heat = Math.max(0, heat - (hidden ? 0.25 : 0.08) * dt);
       }
     } else heat = Math.max(0, heat - (sensitive() ? 0.12 : 0.04) * dt);
     const lv2 = nivel();
     if (lv2 !== lastLevel) {
       if (lv2 > lastLevel) {
-        if (lastLevel === 0) { notify(`<b>Te buscan</b><small>La Policía Local va a por ti · Lío ${lv2}</small>`, 'is-hunt'); if (seenT > 1) seenT = 0.5; lostSaid = false; }
+        if (lastLevel === 0) { notify(`<b>Te buscan</b><small>La Policía Local va a por ti · Lío ${lv2}</small>`, 'is-hunt'); lostSaid = false; }
         else notify(`<b>Más lío: ${lv2}</b><small>${lv2 >= 3 ? 'Han pedido refuerzos al turno de tarde' : 'Ahora van más en serio'}</small>`, 'is-hunt');
       } else if (lv2 === 0) { notify('<b>Asunto olvidado</b><small>La Policía Local vuelve a la ronda</small>', 'is-lost'); mainReason = 'general'; }
       emit('nivel', { nivel: lv2, antes: lastLevel });
@@ -912,7 +913,8 @@ export function init(ctx) {
     if (v.mode !== 'busca' && Math.hypot(v.x - tx, v.z - tz) < 14 && !fresh) v.mode = 'busca';
     if (v.mode === 'busca') {
       if (fresh) { v.mode = 'persigue'; v.planT = 0; }
-      else { if (v.route) { v.route = null; } drive(v, dt, true, null); return; }
+      else if (Math.hypot(v.x - lastKnown.x, v.z - lastKnown.z) > 60) { v.mode = 'persigue'; v.planT = 0; }   // no alejarse de la zona
+      else { if (v.route) { v.route = null; } drive(v, dt, true, null, 0.6); return; }
     }
     v.mode = 'persigue';
     v.planT -= dt;

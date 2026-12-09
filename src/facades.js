@@ -581,7 +581,7 @@ function drawShop(G, S, R) {
   fill(G, alu, dx, 0.03, 1.0, 0.05);
   rough(G, 0.1, dx, 0.07, 0.95, y);
   drawRecess(G, x, y, w, h);
-  if (S.awning && R() < 0.6) {
+  if (S.awning && R() < 0.6 && !RELIEF_3D) {   // con relieve, el toldo es 3D
     // toldo de rayas
     const ay = 2.05;
     const ah = 0.42;
@@ -611,6 +611,37 @@ function drawShutter(G, S, R) {
   rough(G, 0.45, x, 0, w, h);
   drawRecess(G, x, 0, w, h);
   drawSign(G, S, R, 0.25, MODULE_W - 0.5);
+}
+
+function drawPortal(G, S, R) {
+  // portal de bloque: puerta de aluminio y vidrio con montante
+  const w = 1.6, h = 2.5, x = (MODULE_W - w) / 2, y = 0.05, alu = '#7d8285';
+  fill(G, alu, x - 0.06, 0, w + 0.12, h + y + 0.06);
+  drawGlass(G, x, y, w, h, R);
+  fill(G, 'rgba(20,24,28,0.45)', x, y, w, h * 0.78);
+  fill(G, alu, x, y + h * 0.78, w, 0.05);
+  fill(G, alu, x + w / 2 - 0.03, y, 0.06, h * 0.78);
+  fill(G, '#c9c9c4', x + w / 2 - 0.14, y + 1.0, 0.04, 0.3);
+  fill(G, '#b9b6ad', x - 0.25, 0, w + 0.5, 0.05);
+  rough(G, 0.25, x, y, w, h);
+  drawRecess(G, x, y, w, h);
+  // número de portal
+  fill(G, '#2a2c2e', MODULE_W / 2 - 0.12, y + h + 0.12, 0.24, 0.18);
+}
+
+function paintBrick(G, S, R) {
+  // ladrillo visto a soga: hiladas de 7.5 cm, piezas de 24 cm con llaga de 1 cm
+  const c = G.c, sx = TW / (MODULE_W * FACADE_COLS), sy = TH / (FLOOR_H * 2);
+  const bh = 0.075 * sy, bw = 0.25 * sx;
+  c.fillStyle = '#cfc6b6'; c.fillRect(0, 0, TW, TH);
+  for (let r = 0, y = 0; y < TH; r++, y += bh) {
+    for (let x = (r % 2) * bw / 2 - bw; x < TW; x += bw) {
+      c.fillStyle = shade(S.wall, (R() - 0.5) * 0.22);
+      c.fillRect(x + 0.6, y + 0.6, bw - 1.2, bh - 1.2);
+    }
+  }
+  G.r.fillStyle = 'rgb(225,225,225)';
+  G.r.fillRect(0, 0, G.r.canvas.width, G.r.canvas.height);
 }
 
 function floorBand(G, top) {
@@ -717,7 +748,7 @@ function paintIndustrial(G, S, R) {
 }
 
 function paintStyle(G, S, R) {
-  paintWallBase(G, S, R);
+  if (S.brick) paintBrick(G, S, R); else paintWallBase(G, S, R);
   if (S.kind === 'ind') {
     paintIndustrial(G, S, R);
     speckle(G, R);
@@ -729,12 +760,13 @@ function paintStyle(G, S, R) {
       floorBand(G, false);
       drawZocalo(G, S, R, pub ? 1.0 : 0.9);
       const kind = S.ground[col];
+      const d = holeDims(S, kind, true);
       if (kind === 'win') {
         drawWindow(G, S, R, pub
-          ? { w: 1.15, h: 1.65, y: 1.12, reja: true }
-          : { reja: !S.modern, blind: R() < 0.75 ? 0.25 + R() * 0.75 : 0 });
-      } else if (kind === 'door') {
-        drawDoor(G, S, R, { fan: !S.modern && R() < 0.6 });
+          ? { ...d, reja: true }
+          : { ...d, reja: !S.modern, blind: R() < 0.75 ? 0.25 + R() * 0.75 : 0 });
+      } else if (kind === 'door' || kind === 'porch') {
+        drawDoor(G, S, R, { fan: S.fan[col] });
       } else if (kind === 'bigdoor') {
         drawDoor(G, S, R, { w: 1.7, h: 2.6, leaves: 2, fan: true });
       } else if (kind === 'garage') {
@@ -743,17 +775,18 @@ function paintStyle(G, S, R) {
         drawShop(G, S, R);
       } else if (kind === 'shutter') {
         drawShutter(G, S, R);
+      } else if (kind === 'portal') {
+        drawPortal(G, S, R);
       }
     });
     cell(G, col, 1, () => {
       floorBand(G, true);
       const kind = S.upper[col];
+      const d = holeDims(S, kind, false);
       if (kind === 'balcony') {
         drawBalcony(G, S, R, pub ? { blind: 0 } : { blind: 0.15 + R() * 0.6, flowers: R() < 0.6 });
-      } else {
-        drawWindow(G, S, R, pub
-          ? { w: 1.15, h: 1.65, y: 0.85 }
-          : { y: 0.95, h: 1.3, w: 1.05, blind: R() < 0.85 ? 0.2 + R() * 0.8 : 0 });
+      } else if (kind === 'win') {
+        drawWindow(G, S, R, pub ? d : { ...d, blind: R() < 0.85 ? 0.2 + R() * 0.8 : 0 });
       }
     });
   }
