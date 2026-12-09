@@ -326,10 +326,10 @@ export function geoBaculo(H = 9) {
 
 // farol lejano (todos los tipos de poste): fuste y farol en cajas; escala vertical = altura real
 export function geoFarolLejos() {
-  const k = new Kit();
-  k.box(0.14, 0.86, 0.14, IRON, { t: [0, 0.43, 0] });
-  k.box(0.34, 0.12, 0.34, GLASS, { t: [0, 0.92, 0], glow: 1 });
-  k.box(0.4, 0.03, 0.4, IRON, { t: [0, 0.995, 0] });
+  const k = new Kit();   // blanco: se tiñe por instancia (hierro o galvanizado)
+  k.box(0.14, 0.86, 0.14, '#ffffff', { t: [0, 0.43, 0] });
+  k.box(0.34, 0.12, 0.34, '#ffffff', { t: [0, 0.92, 0], glow: 1 });
+  k.box(0.4, 0.03, 0.4, '#ffffff', { t: [0, 0.995, 0] });
   return k.geo();
 }
 

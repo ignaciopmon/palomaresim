@@ -803,7 +803,9 @@ export function init(ctx) {
   }
   function pathExtend(v) {
     while (v.P[v.P.length - 1].s - v.s < 70) {
-      const nx = v.last.next; if (!nx.length) break;
+      let nx = v.last.next; if (!nx.length) break;
+      // evitar calles cortadas (p. ej. por el coche del jugador mal aparcado)
+      if (nx.some(l => l.closed > simT)) { const open = nx.filter(l => !(l.closed > simT)); if (open.length) nx = open; }
       const straight = nx.filter(l => l.d0.x * v.last.d1.x + l.d0.z * v.last.d1.z > 0.7);
       const pickL = straight.length && rand() < 0.45 ? pick(straight) : pick(nx);
       pathAppend(v, pickL);
@@ -1194,7 +1196,7 @@ export function init(ctx) {
     let limit = '';
     // obstáculos en la trayectoria (la trayectoria puede ir desplazada v.off m a la izquierda al esquivar)
     const look = 8 + v.v * 2.2;
-    let blocker = null, bLa = 0, bLo = 0;
+    let blocker = null, bLa = 0, bLo = 0, bOn = false;
     pointAt(v, v.s, _pt3);
     const curLat = (v.x - _pt3.x) * _pt3.dz - (v.z - _pt3.z) * _pt3.dx;     // desplazamiento lateral real ahora (+ izquierda)
     for (const o of obstacles) {
@@ -1203,16 +1205,16 @@ export function init(ctx) {
       if (dx * dx + dz * dz > (look + 4) ** 2) continue;
       const lo = dx * fx + dz * fz;
       if (lo <= 0.3) continue;
-      if (v.ghost > 0 && o.veh) continue;
       pointAt(v, v.s + lo, _pt);
       const lx = _pt.dz, lz = -_pt.dx, la = (o.x - _pt.x) * lx + (o.z - _pt.z) * lz;
       const lat = Math.abs(la - (curLat + (v.off - curLat) * clamp((lo - v.halfL) / 7, 0, 1)));
       const oncoming = o.veh && Math.cos(o.h - v.h) < -0.4;
+      if (v.ghost > 0 && oncoming && o.ref) continue;           // cruce apretado con otro coche de frente
       const thr = oncoming ? v.halfW + 0.6 : v.halfW + o.r + 0.35;
       if (lat > thr) continue;
       const gap = lo - v.halfL - o.r - (o.ped ? 2.2 : 1.6);
       const va = Math.sqrt(2 * 3.2 * Math.max(0, gap)) + (o.veh && !oncoming ? Math.max(0, o.v) * 0.3 : 0);
-      if (va < vt) { vt = va; limit = o.kind; blocker = o; bLa = la; bLo = lo; }
+      if (va < vt) { vt = va; limit = o.kind; blocker = o; bLa = la; bLo = lo; bOn = oncoming; }
     }
     // obstáculo quieto (el jugador, su coche aparcado, alguien en el suelo): esperar, pitar y rodearlo
     if (blocker && v.v < 0.6) v.waitT += dt; else if (!blocker) v.waitT = 0;
@@ -1222,7 +1224,16 @@ export function init(ctx) {
       for (const cand of [bLa + need, bLa - need]) {
         if (Math.abs(cand) > 4.6) continue;
         let ok = true;
+        // no invadir el otro carril si viene alguien de frente
+        for (const o of obstacles) {
+          if (!o.ref || o.ref === v || o.v < 0.5 || Math.cos(o.h - v.h) > -0.4) continue;
+          const dx = o.x - v.x, dz = o.z - v.z, lo = dx * fx + dz * fz;
+          if (lo < 0 || lo > 40) continue;
+          pointAt(v, v.s + lo, _pt2);
+          if (Math.abs((o.x - _pt2.x) * _pt2.dz - (o.z - _pt2.z) * _pt2.dx - cand) < v.halfW + o.r + 0.6) { ok = false; break; }
+        }
         for (const t of [bLo - 4, bLo, bLo + 4]) {
+          if (!ok) break;
           pointAt(v, v.s + t, _pt2);
           probe.x = _pt2.x + _pt2.dz * cand; probe.z = _pt2.z - _pt2.dx * cand;
           const c = R.at(probe.x, probe.z);
@@ -1230,6 +1241,8 @@ export function init(ctx) {
         }
         if (ok) { v.offT = cand; v.passS = v.s + bLo + v.halfL + (blocker.veh ? 8 : 4); break; }
       }
+      // imposible rodearlo: la calle queda "cortada" un rato para los que vengan detrás
+      if (v.offT === 0 && blocker.kind === 'jugador' && blocker.veh && v.last) v.last.closed = simT + 25;
       v.waitT = 0;
     }
     if (v.offT !== 0 && v.s > v.passS) v.offT = 0;
@@ -1263,7 +1276,7 @@ export function init(ctx) {
     }
     if (v.stun > 0) { v.stun -= dt; vt = 0; }
     // atascos (dos coches frente a frente en calle estrecha): uno pasa "de lado"
-    if (vt < 0.3 && limit === 'veh') { v.blockT += dt; if (v.blockT > 5) { v.ghost = 2.5; v.blockT = 0; } } else if (limit !== 'jugador') v.blockT = 0;
+    if (vt < 0.3 && limit === 'veh' && bOn) { v.blockT += dt; if (v.blockT > 5) { v.ghost = 2.5; v.blockT = 0; } } else if (limit !== 'jugador') v.blockT = 0;
     v.ghost = Math.max(0, v.ghost - dt);
     // pitido si el jugador estorba
     v.honkCD -= dt;
@@ -1291,7 +1304,7 @@ export function init(ctx) {
     probe.x = v.x; probe.z = v.z;
     if (collider.resolve(probe, v.halfW * 0.9)) { v.x = probe.x; v.z = probe.z; }
     // muy fuera de la ruta (tras un choque) o atasco eterno: reaparecer en otro sitio
-    if (dist > 25 || (v.stall > 30 && !visible(v.x, v.z, 0.2))) v.active = false;
+    if (dist > 25 || (v.stall > (limit === 'jugador' ? 10 : 30) && (!visible(v.x, v.z, 0.2) || v.stall > 60))) v.active = false;
   }
 
   function vehicleVsPlayer(v, dt) {

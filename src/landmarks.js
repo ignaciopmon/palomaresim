@@ -1289,12 +1289,12 @@ function buildCasaLuces(ms, town, gh) {
     for (let k = 1; k < 4; k++) box(ms, 'chapa', em.m, (x0 + x1) / 2, k * 0.8, 0.09, x1 - x0 - 0.1, 0.03, 0.02);
   });
   // marquesina-friso blanca con el rótulo
-  extraMats.rotuloLuces = new THREE.MeshStandardMaterial({ roughness: 0.6, map: signTex(1024, 96, (g, w, h) => {
+  extraMats.rotuloLuces = new THREE.MeshStandardMaterial({ roughness: 0.6, map: signTex(1024, 128, (g, w, h) => {
     g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h);
     g.fillStyle = '#151515'; g.textBaseline = 'middle';
-    g.font = '600 40px Helvetica, Arial, sans-serif'; g.fillText('Manuel Casado Moreno', 26, h / 2 + 2);
-    g.fillRect(476, 14, 4, h - 28);
-    g.font = 'bold 54px Helvetica, Arial, sans-serif'; g.fillText('Casa de las Luces', 510, h / 2 + 3);
+    g.font = '600 50px Helvetica, Arial, sans-serif'; g.fillText('Manuel Casado Moreno', 18, h / 2 + 3, 470);
+    g.fillRect(500, 18, 5, h - 36);
+    g.font = 'bold 78px Helvetica, Arial, sans-serif'; g.fillText('Casa de las Luces', 528, h / 2 + 4, 482);
   }) });
   alongFront(pts, outs, gF, sA, sF, (em, x0, x1) => {
     const m = em.m, xc = (x0 + x1) / 2, w = x1 - x0;
@@ -1309,8 +1309,8 @@ function buildCasaLuces(ms, town, gh) {
   {
     let bestSeg = null;
     alongFront(pts, outs, gF, sA, sF, (em, x0, x1) => { if (!bestSeg || x1 - x0 > bestSeg.x1 - bestSeg.x0) bestSeg = { em, x0, x1 }; });
-    const { em, x0, x1 } = bestSeg, wl = Math.min(x1 - x0 - 0.3, 9.6);
-    ms.geo('rotuloLuces', new THREE.PlaneGeometry(wl, wl * 96 / 1024), mul(em.m, tr((x0 + x1) / 2, 3.75, 0.81)));
+    const { em, x0, x1 } = bestSeg, wl = Math.min(x1 - x0 - 0.3, 6.6);
+    ms.geo('rotuloLuces', new THREE.PlaneGeometry(wl, wl * 128 / 1024), mul(em.m, tr((x0 + x1) / 2, 3.75, 0.81)));
   }
   // resto de la fachada: franja de ventanales con lamas grises
   if (Ltot > sP + 1) alongFront(pts, outs, gF, sP + 0.8, Ltot - 0.8, (em, x0, x1) => {
@@ -1367,7 +1367,7 @@ function buildOmbu(ms, x, y, z) {
   // copa: masas de follaje (núcleo opaco oscuro) + ramilletes de hojas con alpha-test
   const masses = [[0, 7.0, 0, 4.4], ...tips.map(t => [t[0] * 0.95, t[1] + 0.9, t[2] * 0.95, 2.4 + R() * 0.7])];
   for (let i = 0; i < 6; i++) { const a = R() * Math.PI * 2, rr = 3.5 + R() * 1.8; masses.push([Math.cos(a) * rr, 5.0 + R() * 1.2, Math.sin(a) * rr, 2.0 + R() * 0.6]); }
-  const dark = new THREE.Color(0x173a16), light = new THREE.Color(0x4f8a2e), tmp = new THREE.Color();
+  const dark = new THREE.Color(0x2e5424), light = new THREE.Color(0x7aa84a), tmp = new THREE.Color();
   for (const [bx, by, bz, br] of masses) {
     const g = new THREE.IcosahedronGeometry(br * 0.86, 2), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) {
@@ -1460,9 +1460,9 @@ export function buildLandmarks(town, groundHeight) {
     portonN: std(0x151516, { roughness: 0.6, metalness: 0.2 }),
     grisOsc: std(0x3a3d41, { roughness: 0.5, metalness: 0.3 }),
     chapa: std(0x8d9196, { roughness: 0.45, metalness: 0.5 }),
-    lama: std(0x6e7378, { roughness: 0.45, metalness: 0.45 }),
+    lama: std(0x8c9298, { roughness: 0.45, metalness: 0.35 }),
     ocreLuces: std(0xd8a531, { roughness: 0.6 }),
-    panoLuces: std(0x9c5a34, { roughness: 0.8 }),
+    panoLuces: std(0xb56d3e, { roughness: 0.8 }),
     albardilla: std(0xd8d4ca, { roughness: 0.9 }),
     hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
     azulejo: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.34), roughness: 0.3, metalness: 0.05 }),

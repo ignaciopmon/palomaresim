@@ -122,6 +122,7 @@ class Occ {
 }
 
 // ───────────────────────── instancias compactadas por celdas ─────────────────────────
+let lastPut = null;   // última colocación (para el índice de depuración userData.debug)
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _col = new THREE.Color();
 class CellSet {
   // r1: radio máximo de visibilidad; r0: radio mínimo (para el nivel lejano)
@@ -130,6 +131,7 @@ class CellSet {
     this.mats = []; this.cols = []; this.pos = []; this.hasColor = false;
   }
   add(x, y, z, yaw = 0, s = 1, sy = 1, color = null, tilt = 0) {
+    lastPut = [x, z, yaw];
     _e.set(tilt, yaw, 0, 'YXZ'); _q.setFromEuler(_e);
     _m.compose(_p.set(x, y, z), _q, _s.set(s, s * sy, s));
     this.mats.push(..._m.elements); this.pos.push(x, z);
@@ -179,6 +181,7 @@ class CellSet {
 class DynMerged {
   constructor(name, mat, { r1 = 250, cast = true } = {}) { Object.assign(this, { name, mat, r1, cast }); this.cells = new Map(); this.cap = 0; this.items = 0; }
   put(src, x, y, z, yaw = 0, s = 1) {
+    lastPut = [x, z, yaw];
     const g = src.clone();
     _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, 'YXZ')), _s.set(s, s, s));
     g.applyMatrix4(_m);
@@ -243,6 +246,41 @@ export function buildStreet(o) {
   const parts = [];
   for (const b of town.buildings || []) for (const pa of b.parts || []) if (pa.f > 0 && pa.p?.length > 2) parts.push({ p: pa.p, bb: bbox(pa.p), top: (b.g1 ?? 0) + pa.f * 3.1, g1: b.g1 ?? 0, f: pa.f });
   const partAt = polyIndex(parts, 16);
+  // anclaje en fachada sin chocar con balcones/rejas: src/systems/facade3d.js pone un hueco centrado en
+  // cada módulo completo de 3.6 m medido desde el inicio del anillo (u acumulada), así que los entrepaños
+  // entre módulos y los tramos parciales de los extremos quedan libres.
+  const MOD = 3.6;
+  const edgesOf = part => {
+    if (part.E) return part.E;
+    let u = 0; part.E = [];
+    for (let i = 0, n = part.p.length; i < n; i++) {
+      const a = part.p[i], c = part.p[(i + 1) % n], len = Math.hypot(c[0] - a[0], c[1] - a[1]);
+      if (len < 0.02) continue;
+      part.E.push({ a, c, len, u0: u }); u += len;
+    }
+    return part.E;
+  };
+  // (x,z) sobre la fachada, n = normal hacia la fachada; devuelve punto libre {x,z,part} o null
+  const wallMount = (x, z, nx, nz, halfW = 0.3, maxShift = 2.2) => {
+    const part = partAt(x + nx * 0.3, z + nz * 0.3); if (!part) return null;
+    let best = null;
+    for (const e of edgesOf(part)) {
+      const ex = (e.c[0] - e.a[0]) / e.len, ez = (e.c[1] - e.a[1]) / e.len;
+      const t = (x - e.a[0]) * ex + (z - e.a[1]) * ez, d = Math.abs((x - e.a[0]) * ez - (z - e.a[1]) * ex);
+      if (t < -0.2 || t > e.len + 0.2 || d > 0.3) continue;
+      if (!best || d < best.d) best = { e, t, d, ex, ez };
+    }
+    if (!best) return null;
+    const { e, t, ex, ez } = best;
+    const k0 = Math.ceil((e.u0 - 0.05) / MOD), k1 = Math.floor((e.u0 + e.len + 0.05) / MOD) - 1;
+    const free = tt => { if (tt < halfW + 0.15 || tt > e.len - halfW - 0.15) return false; for (let k = k0; k <= k1; k++) if (Math.abs((k + 0.5) * MOD - e.u0 - tt) < 1.05 + halfW) return false; return true; };
+    const cand = [t, Math.round((e.u0 + t) / MOD) * MOD - e.u0, halfW + 0.2, e.len - halfW - 0.2];
+    for (let k = k0; k <= k1 + 1; k++) cand.push(k * MOD - e.u0);
+    let bt = null;
+    for (const c of cand) if (free(c) && Math.abs(c - t) <= maxShift && (bt == null || Math.abs(c - t) < Math.abs(bt - t))) bt = c;
+    if (bt == null) return null;
+    return { x: e.a[0] + ex * bt, z: e.a[1] + ez * bt, part, top: part.top + 0.25 };
+  };
   const bEdges = edgeIndex(parts.map(q => q.p), 8);
   const areas = (town.areas || []).filter(a => a.p?.length > 2).map(a => ({ ...a, bb: bbox(a.p) }));
   const areaAt = polyIndex(areas, 25);
@@ -322,7 +360,8 @@ export function buildStreet(o) {
   const solid = new DynMerged('street-fijos', matMetal, { r1: 260, cast: true }), flat = new DynMerged('street-suelo', matFlat, { r1: 110, cast: false });
   const lampPositions = [];
   const counts = {};
-  const inc = k => (counts[k] = (counts[k] || 0) + 1);
+  const debug = {};
+  const inc = k => { counts[k] = (counts[k] || 0) + 1; if (lastPut) (debug[k] ||= []).push(lastPut); };
   const lampOcc = new Occ(12);
   const addLampLights = (lights, x, y, z, yaw) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
@@ -422,9 +461,9 @@ export function buildStreet(o) {
     // calle estrecha: placa en la fachada
     const bf = bEdges.ray(x, z, rx, rz, 12);
     if (bf < 12 && Math.abs(bf - fac) < 0.6) {
-      const px = x + rx * (bf - 0.01), pz = z + rz * (bf - 0.01), part = partAt(px + rx * 0.3, pz + rz * 0.3);
-      const y = gh(px, pz) + 2.6;
-      if (part && part.top > y - gh(px, pz) + 0.6) { solid.put(G.prohibidaPared, px, y, pz, Math.atan2(-rx, -rz)); inc('direccionProhibida'); }
+      const W = wallMount(x + rx * bf, z + rz * bf, rx, rz, 0.2, 3); if (!W) return;
+      const px = W.x - rx * 0.01, pz = W.z - rz * 0.01, y = gh(px, pz) + 2.7;
+      if (W.top > y + 0.4) { solid.put(G.prohibidaPared, px, y, pz, Math.atan2(-rx, -rz)); inc('direccionProhibida'); }
     }
   });
 
@@ -455,16 +494,16 @@ export function buildStreet(o) {
   // ════════════════ 2. FAROLAS ════════════════
   const addPostLamp = (kind, x, z, yaw) => {
     const y = gh(x, z) - 0.03;
-    if (kind === 'baculo') { sets.baculo.add(x, y, z, yaw); addLampLights(bac.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 9.1); }
-    else { sets.fernandina.add(x, y, z, yaw); addLampLights(fern.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 4.5); }
+    if (kind === 'baculo') { sets.baculo.add(x, y, z, yaw); addLampLights(bac.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 9.1, '#8f969b'); }
+    else { sets.fernandina.add(x, y, z, yaw); addLampLights(fern.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 4.5, '#1a1b1d'); }
     occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'baculo' ? 'baculos' : 'fernandinas');
   };
   const addWallLamp = (smp, S) => {
     if (S.bfac > 25 || S.bfac - S.fac > 0.5) return false;
-    const x = smp.x + S.nx * (S.bfac - 0.01), z = smp.z + S.nz * (S.bfac - 0.01);
-    const part = partAt(x + S.nx * 0.3, z + S.nz * 0.3); if (!part) return false;
-    const g = gh(x, z), y = Math.min(g + 4.2, part.top - 0.75);
-    if (y - g < 3.0) return false;
+    const W = wallMount(smp.x + S.nx * S.bfac, smp.z + S.nz * S.bfac, S.nx, S.nz, 0.25); if (!W) return false;
+    const x = W.x - S.nx * 0.01, z = W.z - S.nz * 0.01;
+    const g = gh(x, z), y = Math.min(g + 3.4, W.top - 1.15);
+    if (y - g < 2.5 || lampOcc.near(x, z, 8)) return false;
     const yaw = Math.atan2(-S.nx, -S.nz);
     sets.farolPared.add(x, y, z, yaw); addLampLights(wall.lights, x, y, z, yaw);
     lampOcc.add(x, z, 0); inc('farolesPared');
@@ -515,7 +554,7 @@ export function buildStreet(o) {
     for (const [x, z] of cands) {
       if (n >= want || lampOcc.near(x, z, 12)) continue;
       const g = A > 900 ? brazos3 : brazos2, y = gh(x, z) - 0.03, yaw = h2(x, z, 7) * Math.PI;
-      solid.put(g.geo, x, y, z, yaw); addLampLights(g.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, 0, 1.3, 4.9);
+      solid.put(g.geo, x, y, z, yaw); addLampLights(g.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, 0, 1.3, 4.9, '#1a1b1d');
       occ.add(x, z, 0.4); lampOcc.add(x, z, 0); n++; inc('fernandinasBrazos');
     }
     // perímetro
@@ -791,12 +830,13 @@ export function buildStreet(o) {
       wires.push(...P(t0), ...P(t1));
     }
   };
-  const wallPt = (smp, S, hWant) => {
+  // punto de grapa bajo el alero (por encima de balcones y rejas)
+  const wallPt = (smp, S, drop) => {
     if (S.bfac > 25 || S.bfac - S.fac > 0.4) return null;
     const x = smp.x + S.nx * (S.bfac - 0.06), z = smp.z + S.nz * (S.bfac - 0.06);
     const part = partAt(x + S.nx * 0.3, z + S.nz * 0.3); if (!part) return null;
-    const g = gh(x, z), y = Math.min(g + hWant, part.top - 0.45);
-    if (y - g < 3.4) return null;
+    const g = gh(x, z), y = part.top + 0.25 - drop;
+    if (y - g < 2.9) return null;
     return [x, y, z];
   };
   const poleGeo = M.geoPosteMadera(8), poleWires = M.POLE_WIRES(8);
@@ -810,16 +850,16 @@ export function buildStreet(o) {
       const inCore = core(smp.x, smp.z);
       if (!inCore || smp.W > 10) { flush(0); flush(1); continue; }
       for (const k of [0, 1]) {
-        const S = smp.side[k], p = h2(r.p[0][0], r.p[0][1], 131 + k) < 0.7 ? wallPt(smp, S, 4.6 + 0.4 * k) : null;
+        const S = smp.side[k], p = h2(r.p[0][0], r.p[0][1], 131 + k) < 0.7 ? wallPt(smp, S, 0.45 + 0.08 * k) : null;
         const R = runs[k];
-        if (!p || (R.length && Math.hypot(p[0] - R[R.length - 1][0], p[2] - R[R.length - 1][2]) > 3.6) || (R.length && Math.abs(p[1] - R[R.length - 1][1]) > 0.5)) flush(k);
+        if (!p || (R.length && Math.hypot(p[0] - R[R.length - 1][0], p[2] - R[R.length - 1][2]) > 3.6) || (R.length && Math.abs(p[1] - R[R.length - 1][1]) > 0.35)) flush(k);
         if (p) runs[k].push(p);
       }
       if (smp.s >= nextX && smp.W < 8.5 && !jOcc.near(smp.x, smp.z, 4)) {
-        const a = wallPt(smp, smp.side[0], 5.2), skew = (h2(smp.x, smp.z, 133) - 0.5) * 4;
+        const a = wallPt(smp, smp.side[0], 0.6), skew = (h2(smp.x, smp.z, 133) - 0.5) * 4;
         const smp2 = list.find(q => q.s >= smp.s + skew - 1.3 && q.s <= smp.s + skew + 1.3) || smp;
-        const b = wallPt(smp2, smp2.side[1], 5.2);
-        if (a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < 11) {
+        const b = wallPt(smp2, smp2.side[1], 0.6);
+        if (a && b && Math.hypot(a[0] - b[0], a[2] - b[2]) < 11 && Math.abs(a[1] - b[1]) < 2.5) {
           catenary(a, b, 0.25, 8);
           if (h2(smp.x, smp.z, 134) < 0.35) catenary([a[0], a[1] - 0.25, a[2]], [b[0], b[1] - 0.2, b[2]], 0.3, 8);
           inc('cablesCruce'); nextX = smp.s + 14 + h2(smp.x, smp.z, 135) * 12;
@@ -874,7 +914,7 @@ export function buildStreet(o) {
   hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
   hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
   group.add(hook);
-  group.userData.sets = sets;
+  group.userData.sets = sets; group.userData.debug = debug;
   return { group, lampPositions, counts, update };
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)
