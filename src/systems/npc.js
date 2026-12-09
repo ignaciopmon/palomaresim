@@ -877,8 +877,10 @@ function boxDist(px, pz, x, z, fx, fz, hl, hw) {
 //  · nunca se teletransporta ni desaparece un coche a la vista: solo se recoloca fuera de cámara y a > 120 m.
 //  · peatones: rutas con sentido según la hora (colegio, compras, bares, plazas), pasos de peatones reales,
 //    charlas al cruzarse, perros, reacción al claxon, a la sirena y a un coche por la acera.
-export function init(ctx) {
+export async function init(ctx) {
   const { THREE, scene, camera, town, terrain, player, collider } = ctx;
+  // recorridos reales de las líneas de autobús (tools/build_bus.py → public/data/bus.json)
+  const busData = await fetch((ctx.query?.get('d') || 'data') + '/bus.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
   const t0 = performance.now();
   const rand = mulberry(20240611);
   const pick = a => a[Math.floor(rand() * a.length)];
@@ -1208,46 +1210,207 @@ export function init(ctx) {
   // calles de doble sentido donde no caben dos coches: se espera en la esquina si viene alguien de frente
   { const byE = new Map(); for (const l of RG.lanes) { let L = byE.get(l.e); if (!L) byE.set(l.e, L = []); L.push(l); }
     for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 4.2) for (const l of L) l.narrow = true; }
-  // paradas de autobús (a la derecha del carril)
-  const busStops = [];
-  for (const poi of town.pois || []) {
-    if (poi.k !== 'bus_stop') continue;
-    const [x, z] = poi.p; let best = null, bd = 13;
-    for (const q of laneG.near(x, z, 13, _nb)) {
-      const l = q.l; if (l.e.ring || l.rank < 1) continue;
-      const a = l.pts[q.i], b = l.pts[q.i + 1], d = norm(b.x - a.x, b.z - a.z);
-      if ((x - a.x) * -d.z + (z - a.z) * d.x < 0.5) continue;
-      const dist = Math.hypot(x - a.x, z - a.z);
-      if (dist < bd && a.s > 14 && l.len - a.s > 6) { bd = dist; best = { l, s: a.s, i: q.i }; }
+  // ------------------------------------------------------------ líneas reales de autobús (public/data/bus.json)
+  // Recorrido del Consorcio (api.ctan.es) dentro del término: se casa la polilínea real con el grafo de carriles
+  // (Dijkstra con coste de pasillo: lejos de la polilínea o a contramano sale carísimo), parada a parada; en los
+  // extremos donde la línea real sale del término, el autobús da la vuelta por el camino más corto sin salir de
+  // él (glorieta o manzana) y hace el sentido contrario. Solo carriles y giros por los que cabe un autobús.
+  const BL = { lines: [], stops: [], log: [] };
+  const muniRing = busData?.muni || null;
+  const inMuni = (x, z) => !muniRing || pointInPoly(x, z, muniRing);
+  const BHL = 5.8, BHW = 1.25;
+  const laneBusC = new Map(), transBusC = new Map();
+  function laneOkBus(l) {
+    let r = laneBusC.get(l); if (r !== undefined) return r;
+    r = l.wAvg >= 4.4 && !l.e.k.startsWith('living');
+    for (let i = 0; r && i < l.pts.length; i++) {
+      const a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)], p = l.pts[i];
+      const back = Math.min(BHL, p.s + 2), fwd = Math.min(BHL, l.len - p.s + 2), c = (fwd - back) / 2, h = Math.atan2(b.x - a.x, -(b.z - a.z));
+      if (SX.box(p.x + Math.sin(h) * c, p.z - Math.cos(h) * c, h, (fwd + back) / 2, BHW)) r = false;
     }
-    if (best) { const st = { ...best, x, z, name: poi.n || '', id: busStops.length }; busStops.push(st); best.l.stops.push(st); }
+    laneBusC.set(l, r); return r;
   }
-  const busB = new Buckets(80); for (const st of busStops) busB.add(st.x, st.z, st);
-  // rutas entre carriles (Dijkstra): para el autobús
-  const NL = RG.lanes.length, ld = new Float32Array(NL), lst = new Int32Array(NL), lpv = new Int32Array(NL); let lgen = 0;
-  function laneRoute(from, to, maxPops = 4000) {
-    lgen++; hp.length = 0;
-    for (const o of from.next) { ld[o.ix] = o.len; lst[o.ix] = lgen; lpv[o.ix] = -1; hpush(o.len, o.ix); }
+  function transBus(l, m) {            // curvatura de enlace con la que cabe el autobús (o -1)
+    const k = l.ix * 16384 + m.ix; let r = transBusC.get(k); if (r !== undefined) return r;
+    r = -1;
+    for (const kf of [l.nkf?.[l.next.indexOf(m)] ?? 0.42, 0.55, 0.68, 0.3]) if (RG.connClear(l, m, BHL, BHW, kf)) { r = kf; break; }
+    transBusC.set(k, r); return r;
+  }
+  const laneInC = new Map();
+  function laneIn(l) { let r = laneInC.get(l); if (r === undefined) { r = l.pts.every((p, i) => i % 3 || inMuni(p.x, p.z)) && inMuni(l.pts[l.pts.length - 1].x, l.pts[l.pts.length - 1].z); laneInC.set(l, r); } return r; }
+  // pasillo: distancia (con penalización por sentido) de un punto a un trozo de la polilínea real
+  function makeCorr(P) {
+    const C = 25, g = new Map(), S = [];
+    for (let k = 0; k + 1 < P.length; k++) {
+      const [ax, az] = P[k], [bx, bz] = P[k + 1], L = Math.hypot(bx - ax, bz - az); if (L < 0.2) continue;
+      const sg = { ax, az, dx: (bx - ax) / L, dz: (bz - az) / L, L }; S.push(sg);
+      for (let i = Math.floor(Math.min(ax, bx) / C) - 1; i <= Math.floor(Math.max(ax, bx) / C) + 1; i++) for (let j = Math.floor(Math.min(az, bz) / C) - 1; j <= Math.floor(Math.max(az, bz) / C) + 1; j++) { const key = i * 100003 + j; let L2 = g.get(key); if (!L2) g.set(key, L2 = []); L2.push(sg); }
+    }
+    return (x, z, dx, dz) => {
+      const L = g.get(Math.floor(x / C) * 100003 + Math.floor(z / C)); let best = 60;
+      if (L) for (const sg of L) {
+        let t = (x - sg.ax) * sg.dx + (z - sg.az) * sg.dz; t = t < 0 ? 0 : t > sg.L ? sg.L : t;
+        const d = Math.hypot(x - sg.ax - sg.dx * t, z - sg.az - sg.dz * t), dot = dx * sg.dx + dz * sg.dz;
+        const pn = d + (dot < 0.4 ? 40 : (1 - dot) * 8); if (pn < best) best = pn;
+      }
+      return best;
+    };
+  }
+  function laneCost(l, corr) {
+    let c;
+    if (corr) {
+      let sum = 0, n = 0;
+      for (let i = 0; i + 1 < l.pts.length; i++) { const a = l.pts[i], b = l.pts[i + 1], d = norm(b.x - a.x, b.z - a.z); sum += corr((a.x + b.x) / 2, (a.z + b.z) / 2, d.x, d.z); n++; }
+      const m = sum / Math.max(1, n); c = l.len * (1 + (m / 4) ** 2) + 2;
+    } else c = l.len * (l.wAvg < 5 ? 3 : 1) * (l.rank < 1 ? 3 : 1) + 4;
+    return laneIn(l) ? c : c + 1e5;
+  }
+  // Dijkstra entre carriles (montículo propio con coste)
+  const NL = RG.lanes.length, ld = new Float64Array(NL), lst = new Int32Array(NL), lpv = new Int32Array(NL); let lgen = 0;
+  function busLeg(la, lb, corr) {
+    lgen++; const H = []; const push = (c, i) => { H.push([c, i]); let k = H.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (H[q][0] <= H[k][0]) break; [H[q], H[k]] = [H[k], H[q]]; k = q; } };
+    const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < H.length && H[a][0] < H[m][0]) m = a; if (b < H.length && H[b][0] < H[m][0]) m = b; if (m === k) break; [H[m], H[k]] = [H[k], H[m]]; k = m; } } return top; };
+    const cost = new Map(), cOf = l => { let c = cost.get(l); if (c === undefined) cost.set(l, c = laneCost(l, corr)); return c; };
+    for (const o of la.next) { if (!laneOkBus(o) || transBus(la, o) < 0) continue; const c = cOf(o); ld[o.ix] = c; lst[o.ix] = lgen; lpv[o.ix] = -1; push(c, o.ix); }
     let pops = 0, found = false;
-    while (hp.length) {
-      const u = hpop(); if (u === to.ix) { found = true; break; }
-      if (++pops > maxPops) break;
+    while (H.length) {
+      const [c, u] = pop(); if (c > ld[u]) continue;
+      if (u === lb.ix) { found = true; break; }
+      if (++pops > 30000) break;
       const lu = RG.lanes[u];
       for (const o of lu.next) {
-        const c = ld[u] + o.len + 6 + (o.rank < 1 ? 60 : 0) + (o.wAvg < 5 ? 40 : 0);
         if (lst[o.ix] === lgen && ld[o.ix] <= c) continue;
-        lst[o.ix] = lgen; ld[o.ix] = c; lpv[o.ix] = u; hpush(c, o.ix);
+        if (!laneOkBus(o) || transBus(lu, o) < 0) continue;
+        const cc = c + cOf(o);
+        if (lst[o.ix] === lgen && ld[o.ix] <= cc) continue;
+        lst[o.ix] = lgen; ld[o.ix] = cc; lpv[o.ix] = u; push(cc, o.ix);
       }
     }
     if (!found) return null;
-    const out = []; for (let u = to.ix; u !== -1; u = lpv[u]) out.push(RG.lanes[u]);
+    const out = []; for (let u = lb.ix; u !== -1; u = lpv[u]) out.push(RG.lanes[u]);
     return out.reverse();
+  }
+  // punto de la polilínea más cercano a (x,z), buscando hacia delante desde k0
+  function projPoly(P, x, z, k0 = 0) {
+    let best = 1e9, bk = k0, bt = 0;
+    for (let k = k0; k + 1 < P.length; k++) {
+      const [ax, az] = P[k], [bx, bz] = P[k + 1], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      let t = ((x - ax) * dx + (z - az) * dz) / L2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(x - ax - dx * t, z - az - dz * t);
+      if (d < best - 1e-6) { best = d; bk = k; bt = t; }
+    }
+    const [ax, az] = P[bk], [bx, bz] = P[Math.min(bk + 1, P.length - 1)], dd = norm(bx - ax, bz - az);
+    return { k: bk, t: bt, d: best, x: ax + (bx - ax) * bt, z: az + (bz - az) * bt, dx: dd.x, dz: dd.z };
+  }
+  // carril (apto para el autobús) en el sentido dado más cercano a un punto; con «right», el punto a la derecha
+  function snapWay(x, z, dx, dz, right, maxD = 32) {
+    let best = null, bs = 1e9;
+    for (const q of laneG.near(x, z, maxD, [])) {
+      const l = q.l, a = l.pts[q.i], b = l.pts[q.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
+      const dot = ux * dx + uz * dz; if (dot < 0.5) continue;
+      let t = ((x - a.x) * ux + (z - a.z) * uz); const tc = clamp(t, 0, L);
+      const lat = (x - a.x) * -uz + (z - a.z) * ux;
+      if (right && lat < -0.5) continue;
+      const dist = Math.hypot(x - a.x - ux * tc, z - a.z - uz * tc);
+      const sc = dist + (1 - dot) * 6 + (laneOkBus(l) ? 0 : 400) + (laneIn(l) ? 0 : 300) + (right && lat > 9 ? 20 : 0);
+      const s = a.s + tc;
+      if (sc < bs && s > 3 && s < l.len - 3) { bs = sc; best = { l, s, i: q.i, x: a.x + ux * tc, z: a.z + uz * tc, lat, sc }; }
+    }
+    return best;
+  }
+  const osmStops = (town.pois || []).filter(p => p.k === 'bus_stop');
+  for (const LD of busData?.lines || []) {
+    const W = [];
+    LD.dirs.forEach((D, di) => {
+      const P = D.pts; if (!P || P.length < 2) return;
+      // entrada desde fuera del término: el primer punto de dentro
+      if (D.in) { let k = 0; while (k < P.length - 1 && !inMuni(P[k][0], P[k][1])) k++; k = Math.min(k + 1, P.length - 2); const pr = projPoly(P, P[k][0], P[k][1], 0); W.push({ kind: 'entrada', di, x: pr.x, z: pr.z, pk: pr.k, dx: pr.dx, dz: pr.dz }); }
+      let k0 = 0;
+      for (const st of D.stops) {
+        const pr = projPoly(P, st.p[0], st.p[1], Math.max(0, k0 - 1));
+        // marquesina de OpenStreetMap junto a la parada real (mismo lado): se para a su altura
+        let shelter = null;
+        for (const o of osmStops) { const lat = (o.p[0] - pr.x) * -pr.dz + (o.p[1] - pr.z) * pr.dx; if (Math.hypot(o.p[0] - st.p[0], o.p[1] - st.p[1]) < 28 && lat > 0) shelter = o; }
+        const sp = shelter ? shelter.p : st.p;
+        W.push({ kind: 'parada', di, x: sp[0], z: sp[1], pk: pr.k, dx: pr.dx, dz: pr.dz, stop: { id: st.id, name: st.n, x: st.p[0], z: st.p[1], shelter: !!shelter, sx: sp[0], sz: sp[1] } });
+        k0 = pr.k;
+      }
+      if (D.out) { let k = P.length - 1; while (k > 0 && !inMuni(P[k][0], P[k][1])) k--; k = Math.max(k - 1, 1); const pr = projPoly(P, P[k][0], P[k][1], Math.max(0, k0 - 1)); W.push({ kind: 'salida', di, x: pr.x, z: pr.z, pk: pr.k, dx: pr.dx, dz: pr.dz }); }
+    });
+    // encajar cada punto de paso en un carril
+    const WW = [];
+    for (const w of W) {
+      const sn = snapWay(w.x, w.z, w.dx, w.dz, w.kind === 'parada');
+      if (!sn || sn.sc > 60) { BL.log.push(`${LD.id}: sin carril para ${w.kind} ${w.stop?.name || ''} (${w.x.toFixed(0)}, ${w.z.toFixed(0)})`); continue; }
+      w.l = sn.l; w.s = sn.s; w.i = sn.i; WW.push(w);
+    }
+    if (WW.length < 3) { BL.log.push(`${LD.id}: recorrido sin puntos suficientes`); continue; }
+    // tramos entre puntos de paso consecutivos (pasillo = trozo de la polilínea real; la vuelta, libre)
+    const loop = [WW[0].l]; WW[0].li = 0;
+    let ok = true;
+    for (let i = 0; i < WW.length; i++) {
+      const A = WW[i], B = WW[(i + 1) % WW.length];
+      let lanesAB;
+      if (A.l === B.l && B.s > A.s + 2 && i + 1 < WW.length) lanesAB = [];
+      else {
+        let corr = null;
+        if (A.di === B.di) { const P = LD.dirs[A.di].pts; corr = makeCorr(P.slice(Math.max(0, A.pk - 1), Math.min(P.length, B.pk + 3))); }
+        lanesAB = busLeg(A.l, B.l, corr);
+        if (!lanesAB) { BL.log.push(`${LD.id}: sin camino de ${A.stop?.name || A.kind} a ${B.stop?.name || B.kind}`); ok = false; break; }
+      }
+      if (i + 1 < WW.length) { for (const l of lanesAB) loop.push(l); B.li = loop.length - 1; }
+      else { for (let k = 0; k < lanesAB.length - 1; k++) loop.push(lanesAB[k]); }    // el último cierra el ciclo en loop[0]
+    }
+    if (!ok) continue;
+    // longitudes acumuladas, paradas y sentido (para el letrero) a lo largo del ciclo
+    const s0 = [0]; for (let j = 0; j < loop.length; j++) s0.push(s0[j] + loop[j].len + 6);
+    const line = { id: LD.id, ref: LD.ref || LD.id, name: LD.name, loop, s0, len: s0[loop.length], stops: [], dirs: LD.dirs.map(D => D.dest), signAt: [] };
+    for (const w of WW) {
+      if (w.kind === 'parada') {
+        const l = loop[w.li], p = l.pts[Math.min(l.pts.length - 1, w.i + 1)];
+        const st = { ...w.stop, line, li: w.li, s: w.s, ls: s0[w.li] + w.s, di: w.di, lane: l, rc: l.pts[w.i].rc, id: BL.stops.length };
+        line.stops.push(st); BL.stops.push(st);
+      }
+    }
+    line.stops.sort((a, b) => a.ls - b.ls);
+    // el letrero cambia al terminar cada sentido (tras su última parada / salida)
+    for (let di = 0; di < LD.dirs.length; di++) { const ws = WW.filter(w => w.di === di); if (ws.length) line.signAt.push({ li: ws[0].li, di }); }
+    line.signAt.sort((a, b) => a.li - b.li);
+    line.byLi = new Map(); for (const st of line.stops) { let L = line.byLi.get(st.li); if (!L) line.byLi.set(st.li, L = []); L.push(st); }
+    // horario: velocidad comercial ~26 km/h y ~16 s por parada; autobuses repartidos cada 6–10 min
+    const VAV = 7.2, DW = 16;
+    line.T = line.len / VAV + line.stops.length * DW;
+    line.nb = Math.max(1, Math.round(line.T / 480)); if (line.T / line.nb > 600) line.nb++;
+    line.head = line.T / line.nb; line.VAV = VAV; line.DW = DW;
+    // tiempo de llegada a cada parada dentro del ciclo
+    let t = 0, sPrev = 0;
+    for (const st of line.stops) { t += (st.ls - sPrev) / VAV; st.tArr = t; t += DW; st.tDep = t; sPrev = st.ls; }
+    line.streets = []; for (const l of loop) { const n = l.e.name || '(sin nombre)'; if (line.streets[line.streets.length - 1] !== n) line.streets.push(n); }
+    BL.lines.push(line);
+    BL.log.push(`${LD.id}: ${loop.length} carriles, ${(line.len / 1000).toFixed(2)} km, ${line.stops.length} paradas, vuelta ${(line.T / 60).toFixed(1)} min, ${line.nb} autobuses (cada ${(line.head / 60).toFixed(1)} min)`);
+  }
+  for (const m of BL.log) console.info('npc: autobús ' + m);
+  const busStops = BL.stops;
+  // posición en el ciclo de la línea a partir del tiempo de horario τ ∈ [0, T)
+  function busTauToS(line, tau) {
+    let sPrev = 0, tPrev = 0;
+    for (const st of line.stops) {
+      if (tau < st.tArr) return sPrev + (tau - tPrev) * line.VAV;
+      if (tau < st.tDep) return st.ls;
+      sPrev = st.ls; tPrev = st.tDep;
+    }
+    return Math.min(line.len - 1, sPrev + (tau - tPrev) * line.VAV);
+  }
+  function busSToTau(line, s) {
+    let sPrev = 0, tPrev = 0;
+    for (const st of line.stops) { if (s <= st.ls) return tPrev + (s - sPrev) / line.VAV; sPrev = st.ls; tPrev = st.tDep; }
+    return (tPrev + (s - sPrev) / line.VAV) % line.T;
   }
 
   // ------------------------------------------------------------ vehículos
   const VT = vehicleTemplates(THREE);
   const vehicles = [];
-  const fleet = [...Array(14).fill('car'), 'van', 'van', 'van', 'moto', 'moto', 'bus', 'tractor'];
+  const fleet = [...Array(14).fill('car'), 'van', 'van', 'van', 'moto', 'moto', 'tractor', ...Array(BL.lines.length ? 4 : 0).fill('bus')];
   const vMeshes = {};
   for (const type of Object.keys(VT.T)) {
     const n = fleet.filter(f => f === type).length, tp = VT.T[type]; if (!n) continue;
@@ -1271,7 +1434,7 @@ export function init(ctx) {
         drv: lerp(0.9, 1.08, rand()), T: lerp(1.0, 1.5, rand()), color: pick(tp.colors), halfL: tp.halfL, halfW: tp.halfW, limit: '',
         off: 0, offT: 0, passS: 0, waitT: 0, faceT: 0, holdT: 0, revS: 0, revBlk: 0, backReq: 0, stall: 0, stun: 0, vetoT: 0,
         honked: false, honkCD: 0, crashCD: 0, sirenT: 0, plan: null, nextPark: 60 + rand() * 200, route: null, avoid: null, yieldC: null,
-        bus: tp.bus ? { stop: null, done: [] } : null, retryT: 0, sol: null, rerouteT: 0, stuckLong: 0, cantBack: -1e9, stillWait: 0, passFailT: 0, revWhy: "",
+        bus: tp.bus ? { queue: [], at: null, doors: 0, req: false, hold: 0, vb: null } : null, line: null, liApp: 0, lsegs: [], retryT: 0, sol: null, rerouteT: 0, stuckLong: 0, cantBack: -1e9, stillWait: 0, passFailT: 0, revWhy: "",
       };
       wi += tp.wheels.length;
       vMeshes[type].forEach(m => { if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(v.color)); });
@@ -1387,7 +1550,7 @@ export function init(ctx) {
     if (v.last && i0 === 0) {
       // curva de enlace (Bézier cúbica) entre el final del carril anterior y el inicio del nuevo
       const inL = v.last, a = inL.pts[inL.pts.length - 1], b = lane.pts[0], d0 = inL.d1, d1 = lane.d0;
-      const kf = inL.nkf?.[inL.next.indexOf(lane)] ?? 0.42;
+      const kf = v.line ? Math.max(0.3, transBus(inL, lane)) : inL.nkf?.[inL.next.indexOf(lane)] ?? 0.42;
       const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * kf;
       const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
       const n = Math.max(2, Math.ceil(dist / 1.5)), s0 = s, cp = [{ x: a.x, z: a.z }];
@@ -1406,14 +1569,16 @@ export function init(ctx) {
     for (let i = i0; i < lane.pts.length; i++) { const p = lane.pts[i]; push(p.x, p.z, p.rc, p.lc, lane); if (i === i0) sL = s; }
     const base = sL - lane.pts[i0].s;
     for (const c of lane.cross) if (c.s >= lane.pts[i0].s) v.CR.push({ s: base + c.s, x: c.c.x, z: c.c.z });
-    if (v.bus?.stop && v.bus.stop.l === lane && !v.plan && v.bus.stop.s > lane.pts[i0].s) {
-      const st = v.bus.stop, p = lane.pts[st.i];
-      v.plan = { s: base + st.s, off: -clamp(p.rc - v.halfW - 0.25, 0, 2), mode: 'bus', dur: 10 + rand() * 8 };
+    if (v.line) {
+      // autobús de línea: tramo del ciclo y paradas que trae este carril
+      v.lsegs.push({ s: sL, li: v.liApp, s0: lane.pts[i0].s });
+      for (const st of v.line.byLi.get(v.liApp) || []) if (st.s > lane.pts[i0].s + 1) v.bus.queue.push({ s: base + st.s, st });
     }
     v.last = lane;
   }
   function chooseVehNext(v) {
     const nx = v.last.next; if (!nx.length) return null;
+    if (v.line) { const L = v.line.loop, j = (v.liApp + 1) % L.length; v.liApp = j; return L[j]; }
     if (v.route && v.route.length) { const r = v.route.shift(); if (nx.includes(r) && !(r.closed > simT)) return r; v.route = null; }
     let open = nx.filter(l => !(l.closed > simT) && l !== v.avoid);
     if (!open.length) open = nx.filter(l => l !== v.avoid);
@@ -1667,6 +1832,7 @@ export function init(ctx) {
   }
   // tomar otro camino en el cruce j (que aún no se ha cruzado)
   function rerouteAt(v, j) {
+    if (v.line) return false;                   // el autobús de línea no se sale de su recorrido
     if (v.s > j.s0 - v.halfL * 0.3) return false;
     const alt = j.inL.next.filter(l => l !== j.outL && !(l.closed > simT));
     if (!alt.length) return false;
@@ -1675,7 +1841,7 @@ export function init(ctx) {
     for (const q of v.J) if (q.s0 >= j.s0 - 0.01) release(q);
     v.J = v.J.filter(q => q.s0 < j.s0 - 0.01); v.CR = v.CR.filter(c => c.s < j.s0);
     if (v.plan && v.plan.s > j.s0) v.plan = null;
-    v.last = j.inL; v.avoid = j.outL; v.route = null; if (v.bus) v.bus.stop = null;
+    v.last = j.inL; v.avoid = j.outL; v.route = null;
     pathExtend(v); v.avoid = null;
     return true;
   }
@@ -1849,8 +2015,6 @@ export function init(ctx) {
     if (v.rerouteT < 0) {
       v.rerouteT = 0.5;
       for (const j of v.J) { const d = j.s0 - v.s; if (d < v.halfL + 2) continue; if (d > 70) break; if (j.outL.closed > simT && !j.held) { rerouteAt(v, j); break; } }
-      // el autobús busca su siguiente parada
-      if (v.bus && !v.bus.stop && !v.plan) busNext(v);
     }
   }
   const _zp = [];
@@ -2065,7 +2229,7 @@ export function init(ctx) {
     v.blink = v.mode === 'deliver' ? 2 : 0;
     v.parkT -= dt;
     if (v.mode === 'bus' && v.parkT < 2) v.blink = -1;
-    if (v.parkT < 0) { v.mode = 'unpark'; v.modeT = 0; if (v.bus) { v.bus.stop = null; busNext(v); } }
+    if (v.parkT < 0) { v.mode = 'unpark'; v.modeT = 0; }
   }
   function unparkLogic(v, dt) {
     v.v = 0; v.blink = -1; v.limit = 'salir';
@@ -2079,13 +2243,7 @@ export function init(ctx) {
     }
     v.mode = 'drive'; v.offT = 0; v.passS = v.s; v.modeT = 0;
   }
-  function busNext(v) {
-    const lane = laneAt(v);
-    const st = busB.sample(v.x, v.z, 120, 750, rand, q => q, q => !v.bus.done.includes(q.id) && q.l !== lane, 25);
-    if (!st || !v.last) { v.bus.stop = null; return; }
-    const r = laneRoute(v.last, st.l); if (!r) { v.bus.stop = null; v.bus.done.push(st.id); return; }
-    v.route = r; v.bus.stop = st; v.bus.done.push(st.id); if (v.bus.done.length > 6) v.bus.done.shift();
-  }
+
 
   // ---- contacto con el coche del jugador: separar sin meter a nadie en un muro; ceder si le empujan
   function contactPlayerCar(v, dt) {
