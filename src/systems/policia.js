@@ -467,6 +467,8 @@ export function init(ctx) {
     else {
       v.stuck = Math.abs(v.v) < 0.4 && vt > 1 ? v.stuck + dt : Math.max(0, v.stuck - dt);
       if (v.stuck > 2.5) { v.stuck = 0; v.rev = 1.4; v.planT = 0; }
+      // un coche parado delante que no se aparta (calle estrecha, de frente): dejarle sitio
+      if (v.blockT > 6 && v.lim === 'coche') { v.blockT = 0; v.rev = 1.8; v.planT = 0; }
     }
     // aceleración y dirección (persecución pura)
     const acc = vt > v.v ? (chase ? 5 : 2.5) : -Math.min(10, (v.v - vt) * 3 + 2);

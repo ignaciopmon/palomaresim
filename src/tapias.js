@@ -600,7 +600,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
   });
   let plateMat = null;
   if (plates.length) {
-    const atlas = makeAtlas([...new Set(plates.map(p => p.n))], 384, 224, drawPlate);
+    // 256×150 px por placa (≈ 430 px/m): el atlas de todo el término cabe sin reescalar (antes 1920×10752 → 64 MB en la GPU)
+    const atlas = makeAtlas([...new Set(plates.map(p => p.n))], 256, 150, drawPlate);
     tile.kind = 1;
     for (const p of plates) tile(null, p.e, p.sp.x, p.sp.z, p.y, 0.6, 0.35, atlas.uv.get(p.n));
     plateMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 });

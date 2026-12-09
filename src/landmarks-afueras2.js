@@ -115,6 +115,8 @@ const CAMPO = { x: -875.4, z: 1298.0, ang: Math.atan2(0.946, -0.324), L: 105.2, 
 const FOCOS = [[-901.0, 1259.0, 24], [-830.5, 1286.0, 22], [-854.1, 1347.7, 22]];
 function buildPolideportivo(H, far, near, gh, hide) {
   const F = frameAt(CAMPO.x, CAMPO.z, CAMPO.ang);
+  // el detector de copas de la ortofoto confunde el césped artificial oscuro con arbolado: se retira
+  for (let u = -CAMPO.L / 2; u <= CAMPO.L / 2; u += 6) for (let v = -CAMPO.W / 2; v <= CAMPO.W / 2 + 8; v += 6) hide.push([...F.w(u, v), 3.4]);
   // torres de iluminación: fuste troncocónico de acero galvanizado, escalerilla y corona de proyectores
   for (const [x, z, h] of FOCOS) {
     hide.push([x, z, 4]);
@@ -396,7 +398,7 @@ function buildHaciendas(H, far, near, town, gh, mats) {
   const A = [150.2, 2.3], B = [157.3, -0.2];
   const E = edgeFrame(A, B, [0.33, 0.94], 0), L = E.L, ys = gh((A[0] + B[0]) / 2, (A[1] + B[1]) / 2);
   const M = new THREE.Matrix4().copy(E.m).setPosition((A[0] + B[0]) / 2, ys, (A[1] + B[1]) / 2);
-  const red = C(0x9b2a2c), white = C(0xf1eee6), Hp = Math.max(7.6, g1 + 8.3 - ys), aw = 1.7, spring = 3.3, d = 0.55, yC = 6.05;
+  const red = C(0x9b2a2c), white = C(0xf1eee6), Hp = Math.max(7.4, g1 + 7.9 - ys), aw = 1.7, spring = 3.3, d = 0.55, yC = 6.05;
   const pier = (L - 2 * aw) / 2;
   for (const s of [-1, 1]) H.box(far, 'pintura', M, s * (aw + pier / 2), (Hp - 0.4) / 2, d / 2, pier, Hp + 0.4, d, red);
   const fill = new THREE.Shape();

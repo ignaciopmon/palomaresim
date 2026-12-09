@@ -350,7 +350,6 @@ export function buildStreet(o) {
       acc += L;
     }
   });
-  window.__phase?.('st:indices+muestreo');
   const hwOf = r => roadHalfWidth(r);
   // punto en la acera a `off` m del bordillo (o del borde supuesto si no hay calzada catastral)
   const sidewalkPt = (smp, sd, off, r) => {
@@ -509,7 +508,6 @@ export function buildStreet(o) {
     }
   }
 
-  window.__phase?.('st:senales');
   // ════════════════ 2. FAROLAS ════════════════
   const addPostLamp = (kind, x, z, yaw) => {
     const y = gh(x, z) - 0.03;
@@ -593,7 +591,6 @@ export function buildStreet(o) {
     }
   }
 
-  window.__phase?.('st:farolas');
   // ════════════════ 3. MOBILIARIO ════════════════
   // paradas de autobús con marquesina, papelera
   const marquesina = M.geoMarquesina();
@@ -842,7 +839,6 @@ export function buildStreet(o) {
     sets.alcorque.add(x, gh(x, z) + 0.004, z, yaw); inc('alcorques');
   }
 
-  window.__phase?.('st:mobiliario');
   // ════════════════ 4. CABLEADO AÉREO ════════════════
   const wires = [];   // pares de puntos (LineSegments)
   const catenary = (a, b, sag, n = 6) => {
@@ -921,7 +917,6 @@ export function buildStreet(o) {
     flushChain();
   });
 
-  window.__phase?.('st:cableado');
   // ── mallas ──
   for (const s of Object.values(sets)) { s.build(group); counts['n_' + s.name] = s.count; }
   solid.build(group); flat.build(group);
@@ -932,8 +927,7 @@ export function buildStreet(o) {
     lines.name = 'street-cables'; lines.frustumCulled = true; g.computeBoundingSphere();
     group.add(lines); counts.cableSegs = wires.length / 6;
   }
-  window.__phase?.('st:mallas');
-  counts.ms = Math.round(performance.now() - t0); console.log('STREETDBG', JSON.stringify({solid: solid.tris, flat: flat.tris, wires: wires.length, counts}));
+  counts.ms = Math.round(performance.now() - t0);
 
   // el actualizador se crea fuera de esta función: así su cierre no retiene los índices y muestras de la
   // construcción (cientos de MB en el término completo)

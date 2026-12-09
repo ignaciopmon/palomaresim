@@ -955,6 +955,9 @@ export function init(ctx) {
     if (best) { best.sign = poi.k === 'stop' ? 'stop' : best.sign || 'give_way'; nSign++; }
   }
   for (const l of RG.lanes) { const n = l.to; n.maxIn = Math.max(n.maxIn || 0, l.e.ring ? 0 : l.rank); if (l.e.ring) n.ring = true; }
+  // calles de doble sentido donde no caben dos coches: se espera en la esquina si viene alguien de frente
+  { const byE = new Map(); for (const l of RG.lanes) { let L = byE.get(l.e); if (!L) byE.set(l.e, L = []); L.push(l); }
+    for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 5.0) for (const l of L) l.narrow = true; }
   // paradas de autobús (a la derecha del carril)
   const busStops = [];
   for (const poi of town.pois || []) {
@@ -1079,16 +1082,25 @@ export function init(ctx) {
     const d = j.inL.d1, e = k.inL.d1;
     return e.x * -d.z + e.z * d.x < -0.5;                       // iguales: el que viene por la derecha
   }
+  // ¿alguien en la calle estrecha j.outL en sentido contrario (o ya comprometido a entrar por el otro lado)?
+  function edgeBusy(lane, v) {
+    for (const o of vehicles) {
+      if (o === v || !o.active) continue;
+      const ol = laneAt(o);
+      if (ol && ol.e === lane.e && ol !== lane) return true;
+      for (const k of o.J) if (k.held && k.outL.e === lane.e && k.outL !== lane) return true;
+    }
+    return false;
+  }
   function gapOk(v, j) {
     for (const o of vehicles) {
-      if (o === v || !o.active || o.mode === 'parked' || o.mode === 'deliver' || o.mode === 'bus') continue;
+      if (o === v || !o.active || o.mode !== 'drive' || Math.abs(o.v) < 0.5) continue;      // los parados no amenazan: si arrancan, reservan antes
       if ((o.x - j.node.x) ** 2 + (o.z - j.node.z) ** 2 > 50 * 50) continue;
       for (const k of o.J) {
         if (k.node !== j.node) continue;
         const d = k.s0 - o.s;
         if (d < -1 || d > 42 || k.s1 < o.s - o.halfL) break;
         if (!mvConflict(k, j) || !prio(k, j)) break;
-        if (o.v < 0.5 && d > 3.5) break;                        // parado esperando su turno
         if (d / Math.max(o.v, 0.5) < 4.5 || k.held) return false;
         break;
       }
@@ -1252,18 +1264,19 @@ export function init(ctx) {
     solids.push(o); return o;
   }
   // penetración máxima de una caja (x,z,h,hl,hw) con lo que hay alrededor (con márgenes de respeto)
+  let penBy = null;
   function pen(x, z, h, hl, hw, self, skipPlayerCar = false) {
-    const fx = Math.sin(h), fz = -Math.cos(h); let w = -1;
+    const fx = Math.sin(h), fz = -Math.cos(h); let w = -1; penBy = null;
     for (const o of solids) {
       if (o.ped || (self && o.ref === self) || (skipPlayerCar && o.kind === 'jugador' && o.veh)) continue;
       const dx = o.x - x, dz = o.z - z, rr = hl + o.hl + 1.2; if (dx * dx + dz * dz > rr * rr) continue;
       const p = o.circ ? o.circ + 0.6 - boxDist(o.x, o.z, x, z, fx, fz, hl, hw)
         : obbDepth(x, z, fx, fz, hl, hw, o.x, o.z, Math.sin(o.h), -Math.cos(o.h), o.hl, o.hw) + 0.06;
-      if (p > w) w = p;
+      if (p > w) { w = p; penBy = o; }
     }
     for (const p of nearPed.near(x, z, hl + 1.5, _vp)) {
       if (!p.active || p.state === 'sit') continue;
-      const q = 0.5 - boxDist(p.x, p.z, x, z, fx, fz, hl, hw); if (q > w) w = q;
+      const q = 0.5 - boxDist(p.x, p.z, x, z, fx, fz, hl, hw); if (q > w) { w = q; penBy = p; }
     }
     return w;
   }
@@ -1274,9 +1287,9 @@ export function init(ctx) {
   }
   // mover solo si la nueva posición no se mete en nada (o no empeora un contacto que ya había)
   function tryMove(v, nx, nz, nh) {
-    const pa = pen(nx, nz, nh, v.halfL, v.halfW, v);
-    if (pa > 0 && pa > pen(v.x, v.z, v.h, v.halfL, v.halfW, v) + 1e-3) return false;
-    const wa = wallHits(nx, nz, nh, v.halfL); if (wa && wa > wallHits(v.x, v.z, v.h, v.halfL)) return false;
+    const pa = pen(nx, nz, nh, v.halfL, v.halfW, v), by = penBy;
+    if (pa > 0 && pa > pen(v.x, v.z, v.h, v.halfL, v.halfW, v) + 1e-3) { v.vetoBy = by; return false; }
+    const wa = wallHits(nx, nz, nh, v.halfL); if (wa && wa > wallHits(v.x, v.z, v.h, v.halfL)) { v.vetoBy = 'muro'; return false; }
     v.x = nx; v.z = nz; v.h = nh;
     if (v.sol) { v.sol.x = nx; v.sol.z = nz; v.sol.h = nh; }
     return true;
@@ -1338,6 +1351,12 @@ export function init(ctx) {
       if (a < aMin) { aMin = a; LEAD.o = o; LEAD.gap = gap; LEAD.vl = vl; LEAD.la = _pr.la; LEAD.latE = latE; LEAD.lonE = lonE; LEAD.c = c; LEAD.ds = ds; LEAD.latGap = latGap; }
     }
     return aMin;
+  }
+  // holgura a la derecha mínima en los próximos metros (para arrimarse sin rozar)
+  function rcAhead(v, d) {
+    let m = 9;
+    for (let i = Math.max(0, v.k - 1); i < v.P.length; i++) { const p = v.P[i]; if (p.s > v.s + d) break; if (p.s >= v.s - v.halfL && p.rc < m) m = p.rc; }
+    return m === 9 ? 1.5 : m;
   }
   function lastJExit(v) { let s = v.P[0].s; for (const j of v.J) if (j.s1 <= v.s) s = j.s1; return s; }
   function prevJ(v) { let r = null; for (const j of v.J) if (j.s1 <= v.s - v.halfL) r = j; return r; }
@@ -1434,13 +1453,15 @@ export function init(ctx) {
       let ok = true;
       if (j.sign === 'stop' && !j.stopped) {
         if (v.v < 0.25 && d < 2.2) { j.stopT += dt; if (j.stopT > 0.9) j.stopped = true; }
-        ok = false;
+        ok = false; v.jwhy = 'stop';
       }
-      if (ok && !lockFree(v, j)) ok = false;
+      if (ok && !lockFree(v, j)) { ok = false; v.jwhy = 'lock'; }
       // ceder el paso a quien tenga preferencia (gapOk solo mira a esos); tras una espera larga se entra igual
-      if (ok && !(j.waitT > (minor ? 14 : 5)) && !gapOk(v, j)) ok = false;
+      if (ok && !(j.waitT > (minor ? 14 : 5)) && !gapOk(v, j)) { ok = false; v.jwhy = 'gap'; }
       // no entrar si no hay sitio a la salida (no bloquear el cruce)
-      if (ok && L && L.o.veh && Math.abs(L.vl) < 1 && L.ds - L.lonE < j.s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) ok = false;
+      if (ok && L && L.o.veh && Math.abs(L.vl) < 1 && L.ds - L.lonE < j.s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) { ok = false; v.jwhy = 'salida'; }
+      // calle estrecha con alguien de frente: esperar en la esquina
+      if (ok && j.outL.narrow && edgeBusy(j.outL, v)) { ok = false; v.jwhy = 'estrecha'; }
       if (!ok) {
         if (v.v < 0.3 && d < 3) j.waitT += dt;
         stopS = j.s0; blocked = true; break;
@@ -1453,7 +1474,7 @@ export function init(ctx) {
       // ceda el paso: llegar despacio
       if (stopS - v.s < 30) v0 = Math.min(v0, Math.sqrt(3 * 3 + 2 * 2 * Math.max(0, stopS - v.s - v.halfL)));
     }
-    for (const j of v.J) if (j.held && v.s - v.halfL > j.s1) release(j);
+    for (const j of v.J) if (j.held && (v.s - v.halfL > j.s1 || (v.v < 0.8 && j.s0 - v.s - v.halfL > 3))) release(j);   // pasado, o parado antes de llegar (no se acapara)
     // ---- fin de la ruta (sin salida): parar
     if (rem < 40) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
     // ---- planes: aparcar, repartir, parada de autobús
@@ -1475,7 +1496,7 @@ export function init(ctx) {
     // ---- sirena: a la derecha y casi parado
     const inBox = v.J.some(j => v.s > j.s0 - 1 && v.s < j.s1 + v.halfL);
     if (v.sirenT > 0 && !inBox && v.mode === 'drive') {
-      const rc = Pk?.rc ?? 1.5, sq = -clamp(rc - v.halfW - 0.2, 0, 2.6);
+      const sq = -clamp(rcAhead(v, 12) - v.halfW - 0.2, 0, 2.6);
       if (v.offT > sq || v.offT === 0) { v.offT = sq; v.passS = v.s + 6; }
       v0 = Math.min(v0, 1.0); a = Math.min(a, idm(v, 1.0, Infinity, 0, 0, 0)); v.blink = 1; v.limit = 'sirena';
     }
@@ -1495,6 +1516,13 @@ export function init(ctx) {
     if (v.offT > 0.4 && Math.abs(v.off - v.offT) > 0.2) v.blink = -1;
     else if (v.offT === 0 && v.off > 0.5) v.blink = 1;
     if (v.stun > 0) { v.stun -= dt; a = -8; }
+    // bloqueado por el veto (rozaría un muro, un coche o a alguien): volver al centro, recular un poco, esperar
+    if (v.vetoT > 1.5 && v.offT !== 0 && !v.plan) v.offT = 0;
+    if (v.vetoT > 4) {
+      const by = v.vetoBy;
+      if (by === 'muro' || (by && by.veh)) { if (startReverse(v, v.s - 3, 'veto')) { v.vetoT = 0; return; } }
+      else if (by && (by.circ || by === ps) && !v.honked) { honk(v); v.honked = true; }
+    }
     // ---- integración
     const acc = clamp(a, -8, tp.acc);
     v.braking = acc < -0.7 || (v.v < 0.15 && a < 0.05);
@@ -1552,12 +1580,12 @@ export function init(ctx) {
   }
   // obstáculo delante (en modo normal)
   function obstacleLogic(v, dt, L) {
-    const o = L.o, Pk = v.P[v.k];
+    const o = L.o;
     const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? false : o.still;
     const oncoming = L.c < -0.5 && !o.ped && !o.circ;
     if (oncoming && L.gap < 16) {
       // de frente en calle estrecha: arrimarse a la derecha; si no cabemos, uno de los dos recula
-      const sq = -clamp((Pk?.rc ?? 1.5) - v.halfW - 0.2, 0, 2.4);
+      const sq = -clamp(rcAhead(v, 10) - v.halfW - 0.2, 0, 2.4);
       if (v.offT > sq || v.offT === 0) { v.offT = sq; v.passS = v.s + L.ds + L.lonE + v.halfL + 2; }
       if (v.v < 0.3 && L.latGap < 0.3) v.faceT += dt; else v.faceT = Math.max(0, v.faceT - dt * 0.5);
       if (o.kind === 'jugador' && v.faceT > 1.5 && !v.honked) { honk(v); v.honked = true; }
@@ -1626,13 +1654,18 @@ export function init(ctx) {
   }
   function holdLogic(v, dt, L) {
     v.holdT += dt; v.waitT = 0;
-    const Pk = v.P[v.k];
-    const sq = -clamp((Pk?.rc ?? 1.5) - v.halfW - 0.2, 0, 2.4);
-    v.offT = sq; v.passS = v.s + 1e5;
+    if (v.revWhy === 'frente' || v.revWhy === 'cortada') { v.offT = -clamp(rcAhead(v, 6) - v.halfW - 0.2, 0, 2.4); v.passS = v.s + 1e5; }
     // ¿la calle que venía cortada? → otro camino en el próximo cruce
     for (const j of v.J) { const d = j.s0 - v.s; if (d < v.halfL * 0.3) continue; if (d > 60) break; if ((j.outL.closed > simT || v.revWhy === 'cortada') && rerouteAt(v, j)) { v.mode = 'drive'; v.offT = 0; v.passS = 0; v.revWhy = ''; return; } break; }
-    const blockedAhead = L && L.gap < 22 && (L.c < -0.3 || Math.abs(L.vl) < 0.5);
+    // se espera solo a quien viene de frente (con los de delante en mi sentido, a la cola normal)
+    const blockedAhead = L && L.gap < 22 && L.c < -0.3;
     if (!blockedAhead && v.holdT > 1.2) { v.mode = 'drive'; v.offT = 0; v.passS = v.s; v.honked = false; return; }
+    // dos esperando cara a cara: sigue el que no tiene que ceder
+    if (blockedAhead && L.o.npc && L.o.ref.mode === 'hold' && v.holdT > 2 && L.o.ref.holdT > 2) {
+      const w = L.o.ref, mine = v.s - lastJExit(v), theirs = w.s - lastJExit(w);
+      const iYield = w.cantBack > simT - 6 ? true : v.cantBack > simT - 6 ? false : mine < theirs - 1 || (Math.abs(mine - theirs) <= 1 && v.id > w.id);
+      if (!iYield) { v.mode = 'drive'; v.offT = 0; v.passS = v.s; v.faceT = 0; return; }
+    }
     // sigo estorbando al que viene de frente (parado delante de mí): recular más si se puede; si no, que ceda él
     if (blockedAhead && L.c < -0.5 && L.latGap < 0.3 && L.o.npc && L.o.ref.faceT > 2 && v.holdT > 3) {
       const need = 2 * v.halfW + 2 * L.latE + 0.9;
@@ -1640,6 +1673,8 @@ export function init(ctx) {
       v.holdT = 0; return;
     }
     if (v.holdT > 12) v.blink = 2;
+    if (v.holdT > 16 && blockedAhead && L.o.npc) { v.mode = 'drive'; v.faceT = 0; v.offT = 0; v.passS = v.s; return; }   // volver a negociar
+    for (const j of v.J) if (j.held && j.s0 - v.s - v.halfL > 1) release(j);
     if (v.holdT > 25 && L?.o.kind === 'jugador' && !v.honked2) { honk(v); v.honked2 = true; }
   }
   function reverseLogic(v, dt) {

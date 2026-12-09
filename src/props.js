@@ -561,7 +561,6 @@ export function buildProps(town, groundHeight, opt = {}) {
   }
   if (!treeStream) { for (const c of treeLOD) { buildTreeMesh(c.near); buildTreeMesh(c.far); } for (const su of treeSuper) buildTreeMesh(su); }
 
-  window.__phase?.('props:mallas-arboles');
   // --- mobiliario urbano, señales, farolas y cableado (props-street.js)
   const street = buildStreet({
     town, gh, half, inBuilding, tGrid, roadHalfWidth,
