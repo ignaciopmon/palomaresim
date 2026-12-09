@@ -49,7 +49,7 @@ areas = {}
 for a in town.get('areas', []):
     if len(a['p']) >= 3: areas.setdefault(a['k'], []).append(a)
 IDX = {
-    'road': PolyIndex(town['roadway']), 'walk': PolyIndex(town['sidewalks']), 'parcel': PolyIndex(town['parcels']),
+    'road': PolyIndex(town['roadway']), 'walk': PolyIndex(town['sidewalks']), 'parcel': PolyIndex([p for p in town['parcels'] if P(p).area < 4000]),      # parcelas urbanas (las rústicas son campo)
     'bld': PolyIndex([{'p': pt['p']} for b in town['buildings'] for pt in b['parts'] if pt['f'] > 0 and len(pt['p']) >= 3]),
     'pool': PolyIndex(list(town.get('pools', [])) + areas.get('swimming_pool', [])),
 }
@@ -259,9 +259,14 @@ def classify(ij, win, cob, XS, STOPS):
     zone = ndi.distance_transform_edt(~(parcel | walk | road)) < 30 * K if (parcel | walk | road).any() else np.zeros((H, W), bool)
     cls = np.full((H, W), C['tierra'], np.uint8)
     # campo y descampados
-    nat = np.where(veg, C['matorral'], np.where(zone, C['tierra'], C['cultivo'])).astype(np.uint8)
+    bigveg_ = opening(veg, int(3 * K))                    # sembrados verdes (grandes) frente a matas y árboles sueltos
+    nat = np.where(zone, np.where(veg, C['matorral'], C['tierra']), np.where(veg & ~bigveg_, C['matorral'], C['cultivo'])).astype(np.uint8)
     nat = majority(nat, np.ones_like(veg), [C['matorral'], C['tierra'], C['cultivo']], 9)
     cls[:] = nat
+    # explanadas pavimentadas y edificios fuera del casco (naves, cortijos, subestaciones)
+    L00 = img.mean(2); std0 = np.sqrt(np.maximum(ndi.gaussian_filter(L00 * L00, 2) - ndi.gaussian_filter(L00, 2) ** 2, 0))
+    cls[opening(paved & (std0 < 0.04) & ((r_ - b_) < 0.06), int(1.5 * K))] = C['patio']
+    cls[bld] = C['patio']
     for k, v in [('farmland', 'cultivo'), ('orchard', 'olivar'), ('wood', 'matorral'), ('scrub', 'matorral'), ('heath', 'matorral'), ('greenfield', 'tierra')]:
         cls[A[k]] = C[v]
     # zonas verdes y áreas de OSM
@@ -330,6 +335,17 @@ def classify(ij, win, cob, XS, STOPS):
         rc[(kind == 'track') & ~opening(asph, 4)] = C['camino']
         rc[kind == 'pedestrian'] = C['losas']
     cls[road] = rc[road]
+    # carreteras y caminos sin polígono de calzada (campo): eje de OSM con su ancho
+    rl = Image.new('L', (W, H), 0)
+    RW = {'motorway': 9, 'trunk': 8, 'primary': 7.5, 'secondary': 7, 'tertiary': 6.5, 'unclassified': 5.5, 'residential': 5.5,
+          'living_street': 4.5, 'service': 4, 'track': 3}
+    for ri in near:
+        k = ROADS[ri]['k'].replace('_link', '')
+        if k in RW: draw_lines([(ROADS[ri]['p'], 2 if k == 'track' else 1)], R0, R1, C0, C1, RW[k] - 0.6, im=rl)
+    rl = np.asarray(rl); free = ~(road | walk | parcel | bld | pool)
+    asph = (sat < 0.08) & (lum < 0.52)
+    cls[(rl == 1) & free] = C['asfalto']
+    cls[(rl == 2) & free] = np.where(opening(asph, 4), C['asfalto'], C['camino'])[(rl == 2) & free]
     cls[A['fountain']] = C['losas']; cls[A['water'] | pool] = C['piscina']
 
     # ---------------------------------------------------------- distancia con signo al borde de la calzada (exacta)
@@ -704,10 +720,13 @@ def main():
     old = json.load(open(js)) if os.path.exists(js) and only else None
     refs = []
     for c in range(len(CLASSES)):
-        if stats[c, 3] > 50: refs.append([round(float(v), 4) for v in stats[c, :3] / stats[c, 3]])
-        elif old: refs.append(old['refs'][c])
+        if old and old['refs'][c]: refs.append(old['refs'][c])          # tirada parcial: referencias del término
+        elif stats[c, 3] > 50: refs.append([round(float(v), 4) for v in stats[c, :3] / stats[c, 3]])
         else: refs.append(None)
-    json.dump({'classes': CLASSES, 'refs': refs, 'curb': CURB_H}, open(js, 'w'))
+    # vías adoquinadas (índices en town.roads y nombres): para que física y mobiliario usen el mismo casco
+    cob_i = sorted(town['roads'].index(ROADS[ri]) for ri in cob)
+    json.dump({'classes': CLASSES, 'refs': refs, 'curb': CURB_H, 'cobbleRoads': cob_i,
+               'cobbleNames': sorted({ROADS[ri]['n'] for ri in cob if ROADS[ri]['n']})}, open(js, 'w'), ensure_ascii=False)
     R = [np.array(r, np.float32) if r else None for r in refs]
     for (i, j) in todo: tint(i, j, R)
     print(f'clases {[(CLASSES[c], int(stats[c, 3])) for c in range(len(CLASSES))]}')

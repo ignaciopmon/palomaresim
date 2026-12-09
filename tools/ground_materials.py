@@ -87,16 +87,16 @@ def m_tierra():
     return c, h * 0.004, 0.25 * crack
 
 def m_asfalto():
-    fine = fnoise(11, 0.6, 30); mid = fnoise(12, 2, 2)
-    d1, d2, i, n = worley(13, 9000, 1.0)                  # árido de 6–10 mm
+    fine = fnoise(11, 0.6, 30); mid = fnoise(12, 2, 2); micro = fnoise(15, 0.0, 120)
+    d1, d2, i, n = worley(13, 16000, 1.0)                 # árido de 4–8 mm, casi enrasado
     pr = piece_rand(i, 14)
-    stone = np.clip(1 - d1 / 2.6, 0, 1) ** 0.7
-    tone = np.where(pr > 0.8, 0.30, np.where(pr > 0.45, 0.08, -0.12))
-    h = 0.55 * stone * (0.5 + pr) + 0.25 * fine
-    lum = 0.30 + 0.05 * (mid - 0.5) + stone * tone + 0.06 * (fine - 0.5)
-    c = np.stack([lum * 0.98, lum * 0.98, lum * 1.02], -1)
+    stone = np.clip(1 - d1 / 2.0, 0, 1) ** 0.8
+    tone = np.where(pr > 0.88, 0.16, np.where(pr > 0.5, 0.05, -0.06))
+    h = 0.5 * stone * (0.5 + pr) + 0.25 * fine + 0.15 * micro
+    lum = 0.29 + 0.035 * (mid - 0.5) + stone * tone + 0.04 * (fine - 0.5) + 0.03 * (micro - 0.5)
+    c = np.stack([lum * 0.99, lum * 0.99, lum * 1.02], -1)
     cav = np.clip(0.6 - stone, 0, 1) * 0.6
-    return c, h * 0.0015, cav
+    return c, h * 0.0012, cav
 
 def m_adoquin():
     cw = ch = S / 16; u, v, ids = bond_grid(cw, ch, cw / 2)
@@ -243,12 +243,13 @@ def m_patio():
     return c, (1 - joint) * 0.002 + fine * 0.0003, joint * 0.7
 
 def m_bordillo():
-    d1, d2, i, n = worley(151, 30000, 1.0)
+    d1, d2, i, n = worley(151, 40000, 1.0)                # granito gris de grano fino
     pr = piece_rand(i, 152)
-    crystal = np.where(pr > 0.85, 0.28, np.where(pr > 0.55, 0.62, np.where(pr > 0.2, 0.5, 0.42)))
-    fine = fnoise(153, 0.3, 100); mid = fnoise(154, 2, 2)
-    lum = crystal * (0.92 + 0.08 * fine) + 0.04 * (mid - 0.5)
-    c = np.stack([lum, lum * 0.99, lum * 0.98], -1)
+    crystal = np.where(pr > 0.9, 0.36, np.where(pr > 0.6, 0.6, np.where(pr > 0.2, 0.54, 0.49)))
+    crystal = blur(crystal, 0.6)
+    fine = fnoise(153, 0.3, 100); mid = fnoise(154, 2, 2); dirt = fnoise(155, 1.8, 2)
+    lum = crystal * (0.94 + 0.06 * fine) + 0.05 * (mid - 0.5) - 0.06 * np.clip(dirt - 0.55, 0, 1) * 2
+    c = np.stack([lum, lum * 0.99, lum * 0.97], -1)
     return c, (fine * 0.3 + mid * 0.7) * 0.0008, np.zeros((S, S), np.float32) + 0.05
 
 FUN = dict(tierra=m_tierra, asfalto=m_asfalto, adoquin=m_adoquin, acera=m_acera, losas=m_losas, albero=m_albero,

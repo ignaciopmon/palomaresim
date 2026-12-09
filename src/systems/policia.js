@@ -496,6 +496,7 @@ export function init(ctx) {
       if (pa > 0 && pa > TS.pen(v.x, v.z, v.h, 2.05, 0.9, v) + 1e-3) { v.v = 0; v.yawRate = 0; v.vetoT = (v.vetoT || 0) + dt; return; }
     }
     v.vetoT = 0;
+    const oh = v.h;
     v.h = nh; v.x = nx; v.z = nz;
     // muros: tres círculos a lo largo de la carrocería
     let hit = false;
@@ -507,7 +508,8 @@ export function init(ctx) {
     if (hit) v.v *= Math.exp(-dt * 3);
     // ninguna parte de la carrocería dentro de un edificio (polígonos reales, como el tráfico de npc.js)
     const SXp = npc.graph.solids;
-    if (R.at(v.x, v.z) === 3 || collider.crosses(ox, oz, v.x, v.z) || (SXp && SXp.box(v.x, v.z, v.h, 2.05, 0.9) > SXp.box(ox, oz, v.h, 2.05, 0.9))) { v.x = ox; v.z = oz; v.v *= 0.5; }
+    const fhN = SXp ? SXp.box(v.x, v.z, v.h, 2.05, 0.9) : 0;
+    if (R.at(v.x, v.z) === 3 || collider.crosses(ox, oz, v.x, v.z) || (fhN && !(SXp.box(ox, oz, oh, 2.05, 0.9) > fhN))) { v.x = ox; v.z = oz; v.h = oh; v.v *= 0.5; v.yawRate = 0; v.stuck += dt; }
     // fuera de la ruta (tras un empujón): replanificar
     if (!direct && dist > 22) v.planT = 0;
   }

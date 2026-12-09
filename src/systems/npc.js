@@ -4,6 +4,12 @@
 // Escala con el mapa: la rejilla de usos y los grafos se precalculan una vez (≈0,3–0,5 s en 2,4 km), pero solo
 // se simulan y dibujan ~64 peatones y 16 vehículos alrededor del jugador (aparecen fuera de cámara).
 // De noche (ctx.ambience.night > 0.6) se recogen casi todos los peatones.
+// Ningún vehículo pisa un edificio: los carriles se validan al construir el grafo contra las plantas reales
+// (makeSolids), las tapias del colisionador y la calzada (fitLane); las curvas de enlace, igual (connClear); al
+// aparecer se comprueba toda la huella (footFree) y en marcha cada movimiento (tryMove) y una salvaguarda final.
+// Autobuses de línea M-152 por su recorrido real (public/data/bus.json, tools/build_bus.py), con horario,
+// paradas, puertas y pasajeros; ir de pasajero: src/systems/autobus.js (API en .bus).
+// URL: ?buslog=1 detalla la reconstrucción de los recorridos; ?nobus=1 los desactiva (pruebas).
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Models from '../models.js';
@@ -1284,7 +1290,7 @@ export async function init(ctx) {
       for (const o of [...u.next, ...u.to.out, ...u.from.inn]) if (o.e.ring && o.ringG === undefined) { o.ringG = g.id; st.push(o); }
     }
   }
-  for (const g of rings) g.cap = Math.max(1, Math.floor(g.len / 13));
+  for (const g of rings) g.cap = Math.max(2, Math.floor(g.len / 9));
   // calles de doble sentido donde no caben dos coches: se espera en la esquina si viene alguien de frente
   { const byE = new Map(); for (const l of RG.lanes) { let L = byE.get(l.e); if (!L) byE.set(l.e, L = []); L.push(l); }
     for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 4.2) for (const l of L) l.narrow = true;
@@ -1366,7 +1372,7 @@ export async function init(ctx) {
     lgen++; const H = []; const push = (c, i) => { H.push([c, i]); let k = H.length - 1; while (k > 0) { const q = (k - 1) >> 1; if (H[q][0] <= H[k][0]) break; [H[q], H[k]] = [H[k], H[q]]; k = q; } };
     const pop = () => { const top = H[0], last = H.pop(); if (H.length) { H[0] = last; let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < H.length && H[a][0] < H[m][0]) m = a; if (b < H.length && H[b][0] < H[m][0]) m = b; if (m === k) break; [H[m], H[k]] = [H[k], H[m]]; k = m; } } return top; };
     const cost = new Map(), cOf = l => { let c = cost.get(l); if (c === undefined) cost.set(l, c = laneCost(l, corr)); return c; };
-    for (const o of la.next) { if (!laneOkBus(o) || transBus(la, o) < 0 || (strict && laneOut(o) >= 25)) continue; const c = cOf(o); ld[o.ix] = c; lst[o.ix] = lgen; lpv[o.ix] = -1; push(c, o.ix); }
+    for (const o of la.next) { if (!laneOkBus(o) || transBus(la, o) < 0 || (strict && laneOut(o) >= 6)) continue; const c = cOf(o); ld[o.ix] = c; lst[o.ix] = lgen; lpv[o.ix] = -1; push(c, o.ix); }
     let pops = 0, found = false;
     while (H.length) {
       const [c, u] = pop(); if (c > ld[u]) continue;
@@ -1375,7 +1381,7 @@ export async function init(ctx) {
       const lu = RG.lanes[u];
       for (const o of lu.next) {
         if (lst[o.ix] === lgen && ld[o.ix] <= c) continue;
-        if (!laneOkBus(o) || transBus(lu, o) < 0 || (strict && laneOut(o) >= 25)) continue;
+        if (!laneOkBus(o) || transBus(lu, o) < 0 || (strict && laneOut(o) >= 6)) continue;
         // media vuelta encubierta (dos giros seguidos por un tramo corto, sin glorieta): un autobús no la hace
         const uturn = !o.e.ring && o.len < 28 && lu.d1.x * o.d1.x + lu.d1.z * o.d1.z < -0.7 ? 3000 : 0;
         const cc = c + cOf(o) + uturn;
@@ -1831,7 +1837,6 @@ export async function init(ctx) {
       if (!inside) for (const k of o.J) if (k.node.ringG === gid && o.s > k.s0 - 1 && o.s < k.s1 + o.halfL) { inside = true; break; }
       if (!inside) continue;
       n += o.tp.bus ? 3 : 1;
-      if (Math.abs(o.v) < 0.3 && o.stall > 3) return true;
     }
     return n >= g.cap;
   }
@@ -2307,7 +2312,7 @@ export async function init(ctx) {
       // (tras mucho rato esperando, las reservas lógicas dejan de mandar: el veto de solapes sigue impidiendo
       // cualquier choque, y así se deshacen los bloqueos circulares en glorietas y cruces)
       const longWait = j.waitT > 25 + (v.id % 4) * 3;
-      if (ok && j.node.ringG !== undefined && !j.inL.e.ring && j.waitT < 45 && ringBusy(j.node.ringG, v)) { ok = false; v.jwhy = 'glorieta'; }
+      if (ok && j.node.ringG !== undefined && !j.inL.e.ring && j.waitT < 15 && ringBusy(j.node.ringG, v)) { ok = false; v.jwhy = 'glorieta'; }
       if (ok && !longWait && !lockFree(v, j)) { ok = false; v.jwhy = 'lock'; }
       // turno: si alguien lleva bastante más rato esperando para un movimiento que se cruza con el mío, primero él
       if (ok && !longWait && !turnOk(v, j)) { ok = false; v.jwhy = 'turno'; }
@@ -3184,7 +3189,18 @@ export async function init(ctx) {
     for (const m of movers) {
       const dx = nx - m.x, dz = nz - m.z; if (dx * dx + dz * dz > (m.halfL + 1.5) ** 2) continue;
       const fx = Math.sin(m.h), fz = -Math.cos(m.h), dn = boxDist(nx, nz, m.x, m.z, fx, fz, m.halfL, m.halfW);
-      if (dn < 0.32 && dn < boxDist(p.x, p.z, m.x, m.z, fx, fz, m.halfL, m.halfW)) return;
+      if (dn < 0.32 && dn < boxDist(p.x, p.z, m.x, m.z, fx, fz, m.halfL, m.halfW)) {
+        // rodearlo: deslizar a lo largo de la carrocería (se quita la parte del paso que va hacia ella)
+        const ox = p.x - m.x, oz = p.z - m.z, lo = ox * fx + oz * fz, la = -ox * fz + oz * fx;
+        const lat = Math.abs(la) - m.halfW > Math.abs(lo) - m.halfL;
+        const nX = lat ? -fz * Math.sign(la || 1) : fx * Math.sign(lo || 1), nZ = lat ? fx * Math.sign(la || 1) : fz * Math.sign(lo || 1);
+        const mx = nx - p.x, mz = nz - p.z, into = mx * nX + mz * nZ;
+        if (into >= 0) return;
+        let sx = mx - nX * into, sz = mz - nZ * into; const sl = Math.hypot(sx, sz), ml = Math.hypot(mx, mz);
+        if (sl < 1e-4) { sx = lat ? fx : -fz; sz = lat ? fz : fx; } else { sx *= ml / sl; sz *= ml / sl; }
+        nx = p.x + sx; nz = p.z + sz;
+        if (boxDist(nx, nz, m.x, m.z, fx, fz, m.halfL, m.halfW) < 0.3) return;
+      }
     }
     probe.x = nx; probe.z = nz; collider.resolve(probe, 0.3);
     // nada de meterse en edificios ni en fuentes

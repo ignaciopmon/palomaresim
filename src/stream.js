@@ -21,7 +21,7 @@ export function makeStream() {
     const t0 = performance.now();
     if (!order) order = [...jobs.values()].sort((a, b) => a.pri - b.pri);
     let k = 0;
-    while (k < order.length) {
+    while (order && k < order.length) {
       const j = order[k];
       if (!jobs.has(j.key)) { k++; continue; }
       if (j.pri >= maxPri) break;
@@ -35,7 +35,7 @@ export function makeStream() {
       if (r.done) { jobs.delete(j.key); k++; stats.done++; }
       if (performance.now() - t0 >= budget) break;
     }
-    if (k) order = order.slice(k).filter(j => jobs.has(j.key));
+    if (k && order) order = order.slice(k).filter(j => jobs.has(j.key));
     const ms = performance.now() - t0; stats.ms += ms; stats.pending = jobs.size;
     return ms;
   }
