@@ -339,8 +339,8 @@ function pitchedRoof(ms, ring, planes, gh, opts = {}) {
   return { ring: r, edges };
 }
 // fila de tejas árabes en el alero a-c (n: normal exterior, y: altura del alero, slope: pendiente)
-const _tileCover = new THREE.CylinderGeometry(0.085, 0.075, 0.42, 7, 1, true, -Math.PI / 2, Math.PI);   // cobija (convexa)
-const _tileCanal = new THREE.CylinderGeometry(0.1, 0.09, 0.42, 7, 1, true, Math.PI / 2, Math.PI);       // canal (cóncava)
+const _tileCover = new THREE.CylinderGeometry(0.085, 0.075, 0.42, 7, 1, true, Math.PI / 2, Math.PI);    // cobija (convexa, hacia arriba)
+const _tileCanal = new THREE.CylinderGeometry(0.1, 0.09, 0.42, 7, 1, true, -Math.PI / 2, Math.PI);      // canal (cóncava)
 function eaveTiles(ms, k, a, c, n, y, slope) {
   const d = sub(c, a), L = len2(d); if (L < 0.6) return;
   const ex = [d[0] / L, d[1] / L], step = 0.27, cnt = Math.floor((L - 0.1) / step), s0 = (L - (cnt - 1) * step) / 2;
@@ -1004,27 +1004,12 @@ function buildMoreras(ms, town, gh) {
   // parterre circular
   ms.geo('seto', ringGeo(4.2, 4.85, 0.5, 40), mul(m, tr(0, 0.45, 0), rotX(Math.PI / 2)));
 
-  // ombú delante de la Casa de las Luces
-  const luces = findPoi(town, 'community_centre', /luces/i);
-  if (luces) {
-    let ox = luces.p[0] - 17.8, oz = luces.p[1] + 11.3;
-    if (!pointInPoly(ox, oz, park.p)) { ox = luces.p[0] - 12; oz = luces.p[1] + 6; }
-    const oy = gh(ox, oz), om = tr(ox, oy, oz);
-    ms.geo('corteza', lathe([[0, -0.4], [2.6, -0.4], [2.4, 0.1], [1.7, 0.5], [1.25, 1.1], [1.05, 2.0], [1.0, 2.9], [0.8, 3.4], [0, 3.5]], 11), om);
-    const branches = [[0.4, 0.7, 1.0], [2.3, 0.8, 0.9], [4.2, 0.65, 1.0], [5.5, 0.85, 0.8], [1.3, 0.5, 0.7]];
-    for (const [a, tilt, r] of branches) {
-      ms.geo('corteza', new THREE.CylinderGeometry(r * 0.35, r * 0.6, 5.5, 7), mul(om, rotY(a), tr(0, 2.8, 0), rotZ(tilt), tr(0, 2.5, 0)));
-    }
-    seed = 12345;
-    const blobs = [[0, 8.6, 0, 5.2], [4.5, 7.4, 1.5, 4.2], [-4.2, 7.6, -1.0, 4.4], [1.2, 7.2, -4.6, 4.0], [-1.6, 7.4, 4.4, 4.1], [3.4, 8.3, -3.0, 3.6], [-3.6, 8.4, 3.0, 3.5], [0, 10.0, 0.5, 3.8]];
-    for (const [bx, by, bz, br] of blobs) {
-      const g = new THREE.IcosahedronGeometry(br, 1);
-      const p = g.attributes.position;
-      for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), h = Math.sin(X * 12.99 + Y * 78.23 + Z * 37.72 + bx) * 43758.5, k = 0.85 + (h - Math.floor(h)) * 0.3; p.setXYZ(i, X * k, Y * k * 0.72, Z * k); }
-      g.computeVertexNormals();
-      ms.geo('copa', g, mul(om, tr(bx, by, bz)));
-    }
-  }
+  // ombú: el gran árbol de copa redonda entre la fuente y la Casa de las Luces (ortofoto: copa
+  // de ~13 m centrada ~11 m al E de la fuente; LiDAR de vegetación 8–9 m)
+  let ox = fx + 11.0, oz = fz + 1.2;
+  if (!pointInPoly(ox, oz, park.p)) [ox, oz] = [fx + 8, fz];
+  buildOmbu(ms, ox, gh(ox, oz), oz);
+  return [ox, oz];
 }
 
 // ───────────────────────── API ─────────────────────────

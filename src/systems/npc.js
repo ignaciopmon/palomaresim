@@ -1438,6 +1438,6 @@ export function init(ctx) {
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },
-    graph: { ped: PG, road: RG, raster: R },
+    graph: { ped: PG, road: RG, raster: R }, _locks: locks,
   };
 }
