@@ -19,15 +19,33 @@ function mulberry(seed) {
 
 // ======================================================================= rejilla de usos
 // 0 = privado/fuera, 1 = acera o plaza, 2 = calzada, 3 = edificio, 4 = fuente u obstáculo
+// Resolución 0,5 m en todo el término (12 800 × 12 800 celdas), pero guardada por filas en tramos
+// (run-length): cada fila es un Uint32Array de (inicio << 3 | código). Se rellena por bandas de filas
+// densas que se comprimen al terminar: ~5 MB en vez de 164 MB, y la consulta es una búsqueda binaria.
 const RES = 0.5;
 function makeRaster(town) {
-  const H = town.meta.half, N = Math.ceil(2 * H / RES), g = new Uint8Array(N * N);
-  function fill(rings, code, keep) {
+  const H = town.meta.half, N = Math.ceil(2 * H / RES), BAND = 128;
+  const band = new Uint8Array(BAND * N);
+  let bj0 = 0, bj1 = -1;                         // filas de la banda en curso
+  // polígonos por capa (el orden importa: cada capa pisa a la anterior)
+  const layers = [];
+  const poly = (rings, code, keepZero) => {
+    let z0 = 1e9, z1 = -1e9; for (const q of rings[0]) { if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+    return { rings, code, keepZero, j0: Math.floor((z0 + H) / RES), j1: Math.ceil((z1 + H) / RES) };
+  };
+  layers.push((town.sidewalks || []).map(s => poly([s.p, ...(s.h || [])], 1)));
+  layers.push((town.roadway || []).map(s => poly([s.p, ...(s.h || [])], 2)));
+  { const L = []; for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) L.push(poly([p.p], 3)); layers.push(L); }
+  layers.push((town.areas || []).filter(a => a.k === 'fountain' && a.p.length > 2).map(a => poly([a.p], 4)));
+  { const L = []; for (const p of town.pools || []) { const r = p.p || p; if (Array.isArray(r) && r.length > 2 && Array.isArray(r[0])) L.push(poly([r], 4, true)); } layers.push(L); }
+  for (const L of layers) L.sort((a, b) => a.j0 - b.j0);
+  const xs = [];
+  function fill(P) {
     const rows = new Map();
-    for (const ring of rings) for (let i = 0, n = ring.length; i < n; i++) {
+    for (const ring of P.rings) for (let i = 0, n = ring.length; i < n; i++) {
       const a = ring[i], b = ring[(i + 1) % n]; if (a[1] === b[1]) continue;
       const z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
-      const j0 = Math.max(0, Math.ceil((z0 + H) / RES - 0.5)), j1 = Math.min(N - 1, Math.ceil((z1 + H) / RES - 0.5) - 1);
+      const j0 = Math.max(bj0, Math.ceil((z0 + H) / RES - 0.5)), j1 = Math.min(bj1, Math.ceil((z1 + H) / RES - 0.5) - 1);
       for (let j = j0; j <= j1; j++) {
         const zc = -H + (j + 0.5) * RES, x = a[0] + (b[0] - a[0]) * (zc - a[1]) / (b[1] - a[1]);
         let L = rows.get(j); if (!L) rows.set(j, L = []); L.push(x);
@@ -35,50 +53,95 @@ function makeRaster(town) {
     }
     for (const [j, L] of rows) {
       L.sort((p, q) => p - q);
+      const o0 = (j - bj0) * N;
       for (let k = 0; k + 1 < L.length; k += 2) {
         const i0 = Math.max(0, Math.ceil((L[k] + H) / RES - 0.5)), i1 = Math.min(N - 1, Math.ceil((L[k + 1] + H) / RES - 0.5) - 1);
-        for (let i = i0; i <= i1; i++) { const o = j * N + i; if (!keep || !keep(g[o])) g[o] = code; }
+        if (P.keepZero) { for (let i = i0; i <= i1; i++) if (band[o0 + i] === 0) band[o0 + i] = P.code; }
+        else band.fill(P.code, o0 + i0, o0 + i1 + 1);
       }
     }
   }
-  for (const s of town.sidewalks || []) fill([s.p, ...(s.h || [])], 1);
-  for (const s of town.roadway || []) fill([s.p, ...(s.h || [])], 2);
-  for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) fill([p.p], 3);
-  for (const a of town.areas || []) if (a.k === 'fountain' && a.p.length > 2) fill([a.p], 4);
-  for (const p of town.pools || []) { const r = p.p || p; if (Array.isArray(r) && r.length > 2 && Array.isArray(r[0])) fill([r], 4, c => c === 0); }
-  const at = (x, z) => {
-    const i = Math.floor((x + H) / RES), j = Math.floor((z + H) / RES);
-    return i < 0 || j < 0 || i >= N || j >= N ? 0 : g[j * N + i];
-  };
+  const ptr = layers.map(() => 0);
+  function fillBand(j0) {
+    bj0 = j0; bj1 = Math.min(N - 1, j0 + BAND - 1); band.fill(0);
+    layers.forEach((L, li) => {
+      while (ptr[li] < L.length && L[ptr[li]].j1 < bj0) ptr[li]++;      // (ordenados por j0: los ya pasados no vuelven)
+      for (let k = ptr[li]; k < L.length && L[k].j0 <= bj1; k++) if (L[k].j1 >= bj0) fill(L[k]);
+    });
+  }
   // calles sin calzada/aceras dibujadas (zonas del mapa aún sin ese detalle): calzada y aceras
   // "virtuales" a lo largo del eje, solo sobre celdas vacías
   const WIDTH = { secondary: 7, tertiary: 6.5, residential: 5.5, unclassified: 5, living_street: 4.5, secondary_link: 6, tertiary_link: 5.5, service: 3.5, pedestrian: 3, footway: 1.8, path: 1.5 };
-  function strip(a, b, half, code, keepOuter) {
-    const x0 = Math.min(a[0], b[0]) - half, x1 = Math.max(a[0], b[0]) + half, z0 = Math.min(a[1], b[1]) - half, z1 = Math.max(a[1], b[1]) + half;
-    const i0 = Math.max(0, Math.floor((x0 + H) / RES)), i1 = Math.min(N - 1, Math.floor((x1 + H) / RES));
-    const j0 = Math.max(0, Math.floor((z0 + H) / RES)), j1 = Math.min(N - 1, Math.floor((z1 + H) / RES));
-    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
-    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
-      const o = j * N + i; if (g[o] !== 0) continue;
-      const x = -H + (i + 0.5) * RES, z = -H + (j + 0.5) * RES;
-      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-      if ((x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2 < half * half) g[o] = code;
-    }
-  }
-  const vsegs = [];
+  const cand = [];          // tramos candidatos: [a, b, w, foot, filaDelPuntoMedio, filaDeA]
   for (const r of town.roads || []) {
     const w = WIDTH[r.k]; if (!w || r.p.length < 2) continue;
-    const foot = w < 3.2;
     for (let k = 0; k + 1 < r.p.length; k++) {
       const a = r.p[k], b = r.p[k + 1];
       if (Math.max(Math.abs(a[0]), Math.abs(a[1]), Math.abs(b[0]), Math.abs(b[1])) > H) continue;
-      // solo donde el eje cae en terreno sin clasificar
-      if (at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2) !== 0 && at(a[0], a[1]) !== 0) continue;
-      strip(a, b, w / 2, foot ? 1 : 2);
-      if (!foot && r.k !== 'service') vsegs.push([a, b, w]);
+      cand.push({ a, b, w, foot: w < 3.2, svc: r.k === 'service', m: 0, ok: false });
     }
   }
-  for (const [a, b, w] of vsegs) strip(a, b, w / 2 + 1.8, 1);
+  // 1.ª pasada: ¿cae el eje en terreno sin clasificar? (se mira en la banda densa)
+  const byRow = new Map();
+  const cell = (x, z) => [Math.floor((x + H) / RES), Math.floor((z + H) / RES)];
+  cand.forEach((c, k) => {
+    for (const [x, z, bit] of [[(c.a[0] + c.b[0]) / 2, (c.a[1] + c.b[1]) / 2, 1], [c.a[0], c.a[1], 2]]) {
+      const [i, j] = cell(x, z); if (i < 0 || j < 0 || i >= N || j >= N) continue;
+      let L = byRow.get(j); if (!L) byRow.set(j, L = []); L.push(k, i, bit);
+    }
+  });
+  for (let j0 = 0; j0 < N; j0 += BAND) {
+    let any = false; for (let j = j0; j < j0 + BAND && !any; j++) if (byRow.has(j)) any = true;
+    if (!any) continue;
+    fillBand(j0);
+    for (let j = bj0; j <= bj1; j++) {
+      const L = byRow.get(j); if (!L) continue;
+      for (let q = 0; q < L.length; q += 3) if (band[(j - bj0) * N + L[q + 1]] !== 0) cand[L[q]].m |= L[q + 2];
+    }
+  }
+  const vsegs = [], strips = [];
+  for (const c of cand) {
+    if (c.m === 3) continue;                     // punto medio y extremo ya clasificados
+    strips.push([c.a, c.b, c.w / 2, c.foot ? 1 : 2]);
+    if (!c.foot && !c.svc) vsegs.push([c.a, c.b, c.w]);
+  }
+  for (const [a, b, w] of vsegs) strips.push([a, b, w / 2 + 1.8, 1]);
+  for (const s of strips) {
+    const [a, b, half] = s;
+    s.j0 = Math.floor((Math.min(a[1], b[1]) - half + H) / RES); s.j1 = Math.floor((Math.max(a[1], b[1]) + half + H) / RES);
+  }
+  function strip(a, b, half, code) {
+    const x0 = Math.min(a[0], b[0]) - half, x1 = Math.max(a[0], b[0]) + half, z0 = Math.min(a[1], b[1]) - half, z1 = Math.max(a[1], b[1]) + half;
+    const i0 = Math.max(0, Math.floor((x0 + H) / RES)), i1 = Math.min(N - 1, Math.floor((x1 + H) / RES));
+    const j0 = Math.max(bj0, Math.floor((z0 + H) / RES)), j1 = Math.min(bj1, Math.floor((z1 + H) / RES));
+    const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+      const o = (j - bj0) * N + i; if (band[o] !== 0) continue;
+      const x = -H + (i + 0.5) * RES, z = -H + (j + 0.5) * RES;
+      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if ((x - a[0] - dx * t) ** 2 + (z - a[1] - dz * t) ** 2 < half * half) band[o] = code;
+    }
+  }
+  // 2.ª pasada: banda densa (polígonos + franjas virtuales) → tramos por fila
+  ptr.fill(0);
+  const rows = new Array(N), EMPTY = new Uint32Array(1);
+  let runs = 0; const tmp = new Uint32Array(N + 1);
+  for (let j0 = 0; j0 < N; j0 += BAND) {
+    fillBand(j0);
+    for (const s of strips) if (s.j1 >= bj0 && s.j0 <= bj1) strip(s[0], s[1], s[2], s[3]);
+    for (let j = bj0; j <= bj1; j++) {
+      const o = (j - bj0) * N; let n = 0, prev = -1;
+      for (let i = 0; i < N; i++) { const c = band[o + i]; if (c !== prev) { tmp[n++] = (i << 3) | c; prev = c; } }
+      rows[j] = n === 1 && tmp[0] === 0 ? EMPTY : tmp.slice(0, n); runs += n;
+    }
+  }
+  const at = (x, z) => {
+    const i = Math.floor((x + H) / RES), j = Math.floor((z + H) / RES);
+    if (i < 0 || j < 0 || i >= N || j >= N) return 0;
+    const r = rows[j]; let lo = 0, hi = r.length - 1;
+    while (lo < hi) { const m = (lo + hi + 1) >> 1; if ((r[m] >>> 3) <= i) lo = m; else hi = m - 1; }
+    return r[lo] & 7;
+  };
   const virt = vsegs.length;
   // recorre el segmento: devuelve false si toca algún código prohibido; cuenta muestras de calzada
   function los(ax, az, bx, bz, maxRoad, max0 = 1) {
@@ -92,7 +155,7 @@ function makeRaster(town) {
     }
     return true;
   }
-  return { at, los, N, H, virt };
+  return { at, los, N, H, virt, runs, mb: +(runs * 4 / 1048576).toFixed(1) };
 }
 
 class Grid {
@@ -312,7 +375,92 @@ function buildRoadGraph(town, R, collider) {
   // carriles dirigidos con desplazamiento a la derecha según el ancho real de la calzada
   const lanes = [];
   const probe = { x: 0, z: 0 };
-  const dropped = [];
+  const dropped = [], fstat = { shifted: 0, pts: 0, toRoad: 0, dropped: 0 };
+  // ---- validación lateral: perfil de usos perpendicular al carril (cada 0,25 m hasta ±PR)
+  const NEED = 1.1, PR = 4, PS = 0.25, PN = Math.round(PR / PS) * 2 + 1, prof = new Uint8Array(PN);
+  const isHard = c => c === 3 || c === 4;
+  // rango [lo, hi] de desplazamientos laterales (+ = derecha) donde la huella cabe sin tocar nada duro
+  function lateralRange(x, z, nx, nz, out) {
+    for (let k = 0; k < PN; k++) { const t = -PR + k * PS; prof[k] = R.at(x + nx * t, z + nz * t); }
+    // intervalos libres de obstáculos duros; nos quedamos con el factible más cercano a 0
+    let best = null, bd = 1e9;
+    for (let k = 0; k < PN;) {
+      if (isHard(prof[k])) { k++; continue; }
+      let j = k; while (j + 1 < PN && !isHard(prof[j + 1])) j++;
+      const a = k === 0 ? -1e3 : -PR + k * PS - PS / 2, b = j === PN - 1 ? 1e3 : -PR + j * PS + PS / 2;
+      const lo = a + NEED, hi = b - NEED;
+      if (lo <= hi) { const d = lo > 0 ? lo : hi < 0 ? -hi : 0; if (d < bd) { bd = d; best = [Math.max(lo, -PR), Math.min(hi, PR)]; } }
+      k = j + 1;
+    }
+    if (!best) return false;
+    out.lo = best[0]; out.hi = best[1];
+    // dentro del rango: el desplazamiento más pequeño con el eje en la calzada (y mejor si cabe entera)
+    const o0 = clamp(0, out.lo, out.hi);
+    let pick = o0, pd = 1e9;
+    if (prof[Math.round((o0 + PR) / PS)] !== 2 || prof[Math.round((o0 - 0.8 + PR) / PS)] !== 2 || prof[Math.round((o0 + 0.8 + PR) / PS)] !== 2) {
+      for (let k = 0; k < PN; k++) {
+        const t = -PR + k * PS; if (t < out.lo || t > out.hi || prof[k] !== 2) continue;
+        const whole = prof[Math.max(0, k - 3)] === 2 && prof[Math.min(PN - 1, k + 3)] === 2;
+        const d = Math.abs(t - o0) + (whole ? 0 : 1.2);
+        if (d < pd && Math.abs(t - o0) < 2.6) { pd = d; pick = t; }
+      }
+    }
+    out.o = pick;
+    return true;
+  }
+  const _lr = { lo: 0, hi: 0, o: 0 }, _lm = { lo: 0, hi: 0, o: 0 };
+  function fitLane(pts, e) {
+    const n = pts.length, lo = new Float32Array(n), hi = new Float32Array(n), off = new Float32Array(n);
+    const dir = i => { const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)]; return norm(b.x - a.x, b.z - a.z); };
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], d = dir(i), nx = -d.z, nz = d.x;
+      if (!lateralRange(p.x, p.z, nx, nz, _lr)) { fstat.dropped++; dropped.push([+p.x.toFixed(1), +p.z.toFixed(1), 'sin hueco', e.name, e.k]); return null; }
+      lo[i] = _lr.lo; hi[i] = _lr.hi; off[i] = _lr.o;
+      // puntos intermedios (cada ≤ 1 m) hasta el siguiente: el rango tiene que valer en todo el tramo
+      if (i + 1 < n) {
+        const q = pts[i + 1], L = Math.hypot(q.x - p.x, q.z - p.z), m = Math.max(1, Math.ceil(L));
+        for (let k = 1; k < m; k++) {
+          const x = lerp(p.x, q.x, k / m), z = lerp(p.z, q.z, k / m);
+          if (!lateralRange(x, z, nx, nz, _lm)) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'sin hueco', e.name, e.k]); return null; }
+          lo[i] = Math.max(lo[i], _lm.lo); hi[i] = Math.min(hi[i], _lm.hi);
+        }
+        if (lo[i] > hi[i]) { fstat.dropped++; dropped.push([+p.x.toFixed(1), +p.z.toFixed(1), 'estrecho', e.name, e.k]); return null; }
+        off[i] = clamp(off[i], lo[i], hi[i]);
+      }
+    }
+    // suavizado del desplazamiento sin salirse del rango de cada punto
+    const sm = new Float32Array(n);
+    for (let it = 0; it < 2; it++) {
+      for (let i = 0; i < n; i++) { let s = 0, c = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < n) { s += off[j]; c++; } sm[i] = clamp(s / c, lo[i], hi[i]); }
+      off.set(sm);
+    }
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const p = pts[i], d = dir(i), o = off[i];
+      fstat.pts++; if (Math.abs(o) > 0.05) fstat.shifted++;
+      out.push({ x: p.x - d.z * o, z: p.z + d.x * o });
+    }
+    // tapias, muros y coches aparcados (segmentos del colisionador): apartarse si sigue dentro del rango;
+    // comprobación final cada metro (eje y bordes de la huella)
+    for (let i = 0; i < n; i++) {
+      const p = out[i]; probe.x = p.x; probe.z = p.z;
+      if (collider.resolve(probe, NEED - 0.1)) {
+        const d = dir(i), dl = (probe.x - p.x) * -d.z + (probe.z - p.z) * d.x;
+        if (off[i] + dl >= lo[i] - 0.05 && off[i] + dl <= hi[i] + 0.05) { p.x = probe.x; p.z = probe.z; }
+      }
+    }
+    for (let i = 0; i + 1 < n; i++) {
+      const a = out[i], b = out[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), m = Math.max(1, Math.ceil(L)), d = norm(b.x - a.x, b.z - a.z);
+      for (let k = 0; k <= m; k++) {
+        const x = lerp(a.x, b.x, k / m), z = lerp(a.z, b.z, k / m);
+        for (const t of [-NEED + 0.15, 0, NEED - 0.15]) if (isHard(R.at(x - d.z * t, z + d.x * t))) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'edificio', e.name, e.k]); return null; }
+        probe.x = x; probe.z = z; collider.resolve(probe, NEED - 0.25);
+        if (Math.hypot(probe.x - x, probe.z - z) > 0.2) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'tapia', e.name, e.k]); return null; }
+      }
+    }
+    for (const p of out) if (R.at(p.x, p.z) !== 2) fstat.toRoad++;
+    return out;
+  }
   function makeLane(e, fwd) {
     const raw = fwd ? e.pts : e.pts.slice().reverse();
     const from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
@@ -361,16 +509,12 @@ function buildRoadGraph(town, R, collider) {
     const t0 = trimAt(false), t1 = trimAt(true);
     pts = trimPolyline(pts, t0, t1);
     if (pts.length < 2) return null;
-    // carril obstruido (tapia, coche aparcado en medio, edificio): se descarta
-    for (let i = 0; i + 1 < pts.length; i++) {
-      const L = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z), n = Math.max(1, Math.ceil(L));
-      for (let k = 0; k < n; k++) {
-        const x = lerp(pts[i].x, pts[i + 1].x, k / n), z = lerp(pts[i].z, pts[i + 1].z, k / n);
-        probe.x = x; probe.z = z; collider.resolve(probe, 0.75);
-        const c = R.at(x, z);
-        if (Math.hypot(probe.x - x, probe.z - z) > 0.3 || c === 3 || c === 4) { dropped.push([+x.toFixed(1), +z.toFixed(1), c, +Math.hypot(probe.x - x, probe.z - z).toFixed(2), e.name, e.k]); return null; }
-      }
-    }
+    // huella libre: a cada lado del eje del carril tiene que caber medio vehículo (NEED) sin tocar edificios,
+    // fuentes ni tapias. Si no cabe, el carril se desplaza al hueco libre más cercano (y dentro de él, a la
+    // calzada dibujada); si en algún punto no hay hueco, el tramo no tiene paso y se descarta.
+    const fit = fitLane(pts, e);
+    if (!fit) return null;
+    pts = fit;
     let s = 0; pts[0].s = 0;
     for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); pts[i].s = s; }
     const L = pts.length;
@@ -390,9 +534,26 @@ function buildRoadGraph(town, R, collider) {
     return lane;
   }
   for (const e of edges) { makeLane(e, true); if (!e.ow) makeLane(e, false); }
+  // ¿cabe una caja (hl × hw) recorriendo la curva de enlace inL → outL sin tocar nada duro?
+  const _cc = { x: 0, z: 0, dx: 0, dz: 0 };
+  function connClear(inL, outL, hl, hw, kf = 0.42) {
+    const C = linkCurve(inL, outL, kf), n = Math.max(2, Math.ceil(C.dist / 0.8));
+    for (let i = 0; i <= n; i++) {
+      C.at(i / n, _cc);
+      if (footHard(R, _cc.x, _cc.z, Math.atan2(_cc.dx, -_cc.dz), hl, hw)) return false;
+      probe.x = _cc.x; probe.z = _cc.z; collider.resolve(probe, hw);
+      if (Math.hypot(probe.x - _cc.x, probe.z - _cc.z) > 0.25) return false;
+    }
+    return true;
+  }
+  let connCut = 0;
   for (const l of lanes) {
-    // nunca media vuelta; además, nada de giros imposibles (> ~150°)
+    // nunca media vuelta; además, nada de giros imposibles (> ~150°) ni curvas de enlace en las que la
+    // huella del vehículo (furgoneta) pisaría un edificio, una fuente o una tapia
     l.next = l.to.out.filter(o => o.e !== l.e && l.d1.x * o.d0.x + l.d1.z * o.d0.z > -0.85);
+    const n0 = l.next.length;
+    l.next = l.next.filter(o => connClear(l, o, 2.3, 0.95));
+    connCut += n0 - l.next.length;
   }
   // nos quedamos con la mayor componente fuertemente conexa (Kosaraju)
   const n = lanes.length, order = [], seen = new Uint8Array(n);
@@ -417,12 +578,35 @@ function buildRoadGraph(town, R, collider) {
   const live = lanes.filter(l => comp[l.id] === best);
   for (const l of live) l.next = l.next.filter(m => comp[m.id] === best);
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
-  if (dropped.length) console.info(`npc: ${dropped.length} carriles descartados por obstáculos`);
+  console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados`);
   const buckets = new Buckets(40);
   for (const l of live) for (let i = 0; i + 1 < l.pts.length; i += 2) if (l.len - l.pts[i].s > 6) buckets.add(l.pts[i].x, l.pts[i].z, { lane: l, i });
-  return { lanes: live, nodes, edges, buckets, dropped };
+  return { lanes: live, nodes, edges, buckets, dropped, fstat, connCut, connClear };
 }
 function norm(x, z) { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; }
+// curva de enlace entre dos carriles (Bézier cúbica tangente a ambos): punto y tangente en t∈[0,1]
+function linkCurve(inL, outL, kf = 0.42) {
+  const a = inL.pts[inL.pts.length - 1], b = outL.pts[0], d0 = inL.d1, d1 = outL.d0;
+  const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * kf;
+  const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
+  return {
+    a, b, dist, d0, d1,
+    at(t, o) {
+      const u = 1 - t;
+      o.x = u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x;
+      o.z = u * u * u * a.z + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * b.z;
+      const tx = 3 * u * u * (c1x - a.x) + 6 * u * t * (c2x - c1x) + 3 * t * t * (b.x - c2x), tz = 3 * u * u * (c1z - a.z) + 6 * u * t * (c2z - c1z) + 3 * t * t * (b.z - c2z);
+      const l = Math.hypot(tx, tz) || 1; o.dx = tx / l; o.dz = tz / l; return o;
+    },
+  };
+}
+// puntos de la huella de una caja orientada (esquinas, centros de los lados y centro)
+const FOOT = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [0.5, 1], [0.5, -1], [-0.5, 1], [-0.5, -1], [0, 0]];
+function footHard(R, x, z, h, hl, hw) {
+  const fx = Math.sin(h), fz = -Math.cos(h); let n = 0;
+  for (const [a, b] of FOOT) { const c = R.at(x + fx * hl * a - fz * hw * b, z + fz * hl * a + fx * hw * b); if (c === 3 || c === 4) n++; }
+  return n;
+}
 function trimPolyline(pts, a, b) {
   let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
   if (a + b > total - 1) { const k = (total - 1) / Math.max(a + b, 1e-3); a *= k; b *= k; }
@@ -1254,10 +1438,11 @@ export function init(ctx) {
     const cx = ps.mode === 'coche' ? ps.car.x : ps.x, cz = ps.mode === 'coche' ? ps.car.z : ps.z;
     const tp = v.tp;
     let lane = null, i = 0;
-    const clear = (p) => {
+    const clear = (p, h) => {
       for (const o of vehicles) if (o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 14 + o.halfL) return false;
       for (const q of ctx.policia?.patrullas || []) if (q.active && Math.hypot(q.x - p.x, q.z - p.z) < 16) return false;
-      return Math.hypot(ps.car.x - p.x, ps.car.z - p.z) > 12 && Math.hypot(ps.x - p.x, ps.z - p.z) > 10;
+      if (!(Math.hypot(ps.car.x - p.x, ps.car.z - p.z) > 12 && Math.hypot(ps.x - p.x, ps.z - p.z) > 10)) return false;
+      return h === undefined || footFree(p.x, p.z, h, v.halfL, v.halfW, v);
     };
     if (tp.bus) {
       const st = busB.sample(cx, cz, minD, maxD + 80, rand, q => q, q => q.s > 30 && clear(q.l.pts[Math.max(0, q.i - 10)]) && (initial || !visible(q.l.pts[Math.max(0, q.i - 10)].x, q.l.pts[Math.max(0, q.i - 10)].z, 0.15)), 30);
@@ -1270,7 +1455,8 @@ export function init(ctx) {
         if (tp.tractor && q.lane.dens > 0.05) return false;
         if (tp.moto === undefined && q.lane.wAvg < 3.6) return false;
         if (q.lane.narrow && edgeBusy(q.lane, v)) return false;
-        return clear(p);
+        const q2 = q.lane.pts[q.i + 1];
+        return clear(p, Math.atan2(q2.x - p.x, -(q2.z - p.z)));
       }, 60);
       if (!it) return false;
       lane = it.lane; i = it.i;
@@ -1289,6 +1475,17 @@ export function init(ctx) {
     return true;
   }
 
+  // ¿está libre TODA la huella? (edificios, fuentes, tapias y muros, coches aparcados, otros vehículos, peatones)
+  function footFree(x, z, h, hl, hw, self) {
+    if (footHard(R, x, z, h, hl, hw)) return false;
+    const fx = Math.sin(h), fz = -Math.cos(h);
+    for (let a = -1; a <= 1; a += hl > 3 ? 0.25 : 1) {
+      const px = x + fx * (hl - hw) * a, pz = z + fz * (hl - hw) * a;
+      probe.x = px; probe.z = pz; collider.resolve(probe, hw);
+      if (Math.hypot(probe.x - px, probe.z - pz) > 0.05) return false;
+    }
+    return pen(x, z, h, hl + 0.5, hw + 0.2, self) < 0;
+  }
   // ------------------------------------------------------------ espacio compartido: sólidos y veto de solapes
   const solids = [], solPool = []; let nSol = 0;
   function addSol(x, z, h, v, hl, hw, kind, ref, still, npc, circ, ped) {
@@ -1322,8 +1519,11 @@ export function init(ctx) {
   function tryMove(v, nx, nz, nh) {
     const pa = pen(nx, nz, nh, v.halfL, v.halfW, v), by = penBy;
     if (pa > 0 && pa > pen(v.x, v.z, v.h, v.halfL, v.halfW, v) + 1e-3) { v.vetoBy = by; return false; }
-    // muros: solo cuenta al salirse de la trazada (arrimarse, rodear, recular); la trazada ya evita los edificios
-    if (Math.abs(v.off) > 0.3 || v.mode === 'rev') { const wa = wallHits(nx, nz, nh, v.halfL); if (wa && wa > wallHits(v.x, v.z, v.h, v.halfL)) { v.vetoBy = 'muro'; return false; } }
+    // edificios y fuentes: ninguna parte de la huella puede entrar (salvo para salir de donde ya estaba metido)
+    const fh = footHard(R, nx, nz, nh, v.halfL, v.halfW);
+    if (fh && !(footHard(R, v.x, v.z, v.h, v.halfL, v.halfW) > fh)) { v.vetoBy = 'muro'; return false; }
+    // tapias y muros del colisionador: no atravesarlos
+    if (collider.crosses(v.x, v.z, nx, nz)) { v.vetoBy = 'muro'; return false; }
     v.x = nx; v.z = nz; v.h = nh;
     if (v.sol) { v.sol.x = nx; v.sol.z = nz; v.sol.h = nh; }
     return true;
