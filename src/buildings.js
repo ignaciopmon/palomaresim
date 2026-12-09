@@ -61,6 +61,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   const roofs = new Map();          // tile -> {pos,uv,idx}
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
   const TJ = { pos: [], uv: [], col: [], idx: [] };   // tejados de teja
+  const faces = [];                 // fachadas a calle visibles: para añadirles relieve 3D (balcones, rejas, cornisas)
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
   // rejilla de volúmenes para detectar muros medianeros (pegados a otro cuerpo edificado)
@@ -112,6 +113,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           }
           if (hid === 3) continue;                       // tapado por completo por el vecino
           const W = adj >= 2 ? WB : WF;
+          if (adj < 2 && ri === 0 && len > 1.2) faces.push({ a, c, nx, nz, len, u0: u, base, top, vS, floors: part.f, flat, b });
           const wt = flat ? top + PRETIL : top;          // las azoteas llevan pretil
           if (flat) {                                    // cara interior del pretil
             const o2 = WB.pos.length / 3;
@@ -206,5 +208,5 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tile.tex, roughness: .95 }));
     m.castShadow = true; m.receiveShadow = true; group.add(m);
   }
-  return { group, segs };
+  return { group, segs, faces };
 }

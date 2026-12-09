@@ -68,7 +68,7 @@ async function start() {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
-  const ctx = { THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
+  const ctx = { blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
   const systems = [];
   for (const [path, imp] of Object.entries(systemMods)) {
     try { const m = await imp(); const sys = m.init ? await m.init(ctx) : null; if (sys) { systems.push(sys); ctx[path.match(/([^/]+)\.js$/)[1]] = sys; } } catch (e) { console.warn('sistema', path, e); }
@@ -87,7 +87,7 @@ async function start() {
     for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn(e); } } }
     hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps });
     if (freeCam) { camera.position.set(freeCam[0], terrain.height(freeCam[0], freeCam[2]) + freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], terrain.height(freeCam[3], freeCam[5]) + freeCam[4], freeCam[5]); }
-    renderer.render(scene, camera);
+    if (ctx.render) ctx.render(dt); else renderer.render(scene, camera);   // un sistema puede sustituir el render (postprocesado)
   });
 }
 start().catch(e => { console.error(e); document.getElementById('load').textContent = 'Error: ' + e.message; });

@@ -57,7 +57,6 @@ export function init(ctx) {
     horDay: C(0xa9c3e0), horDusk: C(0x6d6c95), horNight: C(0x2b3d66),
     glow: C(0xff8a4a),
   };
-  const tmpC = new THREE.Color(), tmpC2 = new THREE.Color();
   const mix3 = (out, a, b, c, tab, tbc) => out.copy(a).lerp(b, tab).lerp(c, tbc);
 
   // ───────────────────────────────────────────── cúpula nocturna, estrellas y luna
@@ -187,7 +186,7 @@ export function init(ctx) {
     pos: new THREE.Vector3(), prev: new THREE.Vector3(), yaw: 0, i,
   }));
   const bm = new THREE.Matrix4(), wm = new THREE.Matrix4(), rq = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
-  const one = new THREE.Vector3(1, 1, 1), bscale = new THREE.Vector3(1.1, 1.1, 1.1);
+  const bscale = new THREE.Vector3(1.1, 1.1, 1.1);
   let flockT = Math.random() * 100;
   const groundY = (x, z) => (ctx.terrain?.height ? ctx.terrain.height(x, z) : 0);
   const flockBase = groundY(FLOCK.x, FLOCK.z);
@@ -284,7 +283,7 @@ export function init(ctx) {
     u.mieDirectionalG.value = lerp(0.8, 0.88, low);
 
     // exposición y niebla
-    renderer.toneMappingExposure = lerp(0.62, 0.8, low) + 0.12 * night;
+    renderer.toneMappingExposure = lerp(0.62, 0.8, low) + 0.2 * night;
     if (scene.fog) mix3(scene.fog.color, col.fogNight, col.fogDusk, col.fogDay, sstep(-8, 0, e), sstep(3, 15, e));
 
     // cúpula / estrellas / luna
