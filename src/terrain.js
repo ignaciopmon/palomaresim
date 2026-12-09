@@ -77,7 +77,7 @@ export async function loadTerrain(meta, renderer, town) {
   const stream = !!meta.overview;
   const overview = stream ? prep(await loader.loadAsync(DATA + "/overview.jpg")) : null;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
-  const tiles = [];
+  const tiles = [], timeU = { value: 0 };
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
     const x0 = -half + i * S, zN = half - (j + 1) * S;       // esquina noroeste de la tesela
     let low = blank;
@@ -94,9 +94,9 @@ export async function loadTerrain(meta, renderer, town) {
     const mat = tile.mat = new THREE.MeshStandardMaterial({ map: low, roughness: 1, metalness: 0 });
     tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
     mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, tile.uni, { uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs } });
+      Object.assign(sh.uniforms, tile.uni, { uTime: timeU, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs } });
       sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTileUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvTileUv = uv;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile; uniform float uHi; varying vec2 vTileUv;')
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile; uniform float uHi, uTime; varying vec2 vTileUv;')
         .replace('#include <map_fragment>', `#include <map_fragment>
         {
           vec3 mk = texture2D(uMask, vTileUv).rgb * uHi;
@@ -115,7 +115,16 @@ export async function loadTerrain(meta, renderer, town) {
           det = mix(det, mix(vec3(1.0), pav, 0.75), fSide);
           det = mix(det, mix(asp, mix(vec3(1.0), cob, 0.8), core), fRoad);
           diffuseColor.rgb = ortho * clamp(det, 0.45, 1.7);
-          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
+          // piscinas: agua con ondas y cáusticas en movimiento sobre el azul del vaso
+          float fPool = smoothstep(.35, .65, mk.b);
+          if (fPool > 0.01) {
+            vec2 q = w * 1.6;
+            float c1 = sin(q.x * 1.7 + uTime * 1.3 + sin(q.y * 1.1 + uTime * 0.7) * 1.4);
+            float c2 = sin(q.y * 2.1 - uTime * 1.1 + sin(q.x * 0.9 - uTime * 0.5) * 1.6);
+            float ca = pow(max(0.0, 1.0 - abs(c1 + c2) * 0.55), 3.0);
+            vec3 water = mix(vec3(.10,.42,.60), vec3(.20,.62,.74), 0.5 + 0.5 * sin(q.x * 0.35 + q.y * 0.27 + uTime * 0.4)) + ca * vec3(.35,.45,.45);
+            diffuseColor.rgb = mix(diffuseColor.rgb, water, fPool);
+          }
         }`);
     };
     const m = new THREE.Mesh(g, mat);
@@ -142,6 +151,7 @@ export async function loadTerrain(meta, renderer, town) {
   }
   let acc = 1;
   function update(x, z, dt = 1) {
+    timeU.value += Math.min(dt, 0.1);
     if ((acc += dt) < 0.4) return; acc = 0;
     for (const t of tiles) {
       const d = Math.hypot(Math.max(Math.abs(x - t.cx) - S / 2, 0), Math.max(Math.abs(z - t.cz) - S / 2, 0));   // distancia al borde de la tesela

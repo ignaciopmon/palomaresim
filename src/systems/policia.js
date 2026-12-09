@@ -1,0 +1,969 @@
+// Policía Local de Palomares del Río: nivel de «lío», patrullas, persecuciones, multas y sermones.
+//
+// API devuelta por init(ctx) (queda en ctx.policia):
+//   update(dt)       — llamado por main.js cada frame
+//   nivel            — getter: 0..5 (parte entera del lío; 0 = tranquilo)
+//   lio              — getter: valor continuo 0..5,99
+//   patrullas        — coches patrulla [{ x, z, h, v, mode, active, sees }]
+//   limpiar()        — lío a cero y patrullas de vuelta a la ronda
+//   on(evento, fn)   — 'infraccion' {tipo, texto, testigo, lio, nivel, x, z} · 'nivel' {nivel, antes}
+//                      'visto' {x, z} · 'despistados' {nivel} · 'multa' {importe, pagado, nivel, motivo, voluntaria}
+//                      devuelve una función para darse de baja
+//
+// Reglas: las infracciones (atropello, choque con el tráfico, > 60 km/h sostenidos en el casco, coche por plazas
+// y parques, saltarse un stop, dirección prohibida, claxon repetido de noche, embestir a la patrulla) solo
+// cuentan si hay testigos: un peatón o una patrulla a < 40 m con línea de vista. Con lío ≥ 1 te buscan
+// (1–3 patrullas según el nivel). Si te alcanzan y te paras (o te bloquean 3 s): multa, sermón y lío a 0.
+// Si los despistas (fuera de vista unos segundos) el lío baja poco a poco; más rápido si te escondes parado en
+// un callejón o una cochera. También se puede pagar en el Ayuntamiento («pronto pago»: mitad de precio).
+// URL: ?policia=0 desactiva el sistema.
+//
+// Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
+import { makeCar, animateCar, carMaterials, makePerson, animatePerson, CAR_DIMS } from '../models.js';
+import { pointInPoly } from '../collide.js';
+import './policia.css';
+
+const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const lerp = (a, b, t) => a + (b - a) * t;
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const pick = a => a[Math.floor(Math.random() * a.length)];
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'service', 'secondary_link', 'tertiary_link']);
+
+const MAXLIO = 5.99;
+const FINES = [0, 30, 60, 100, 150, 220];          // € por nivel
+const WITNESS_R = 40;                               // m
+const KMH60 = 60 / 3.6;
+const INF = {
+  atropello: { amt: 1.6, txt: 'Atropello a un vecino' },
+  choque: { amt: 0.7, txt: 'Choque con otro coche' },
+  velocidad: { amt: 0.6, txt: 'Más de 60 por el casco' },
+  plaza: { amt: 0.8, txt: 'Coche por zona peatonal' },
+  stop: { amt: 0.7, txt: 'Saltarse un stop' },
+  sentido: { amt: 0.7, txt: 'Dirección prohibida' },
+  claxon: { amt: 0.6, txt: 'Claxon a deshoras' },
+  embestir: { amt: 1.3, txt: 'Embestir a la patrulla' },
+};
+const SERMON = {
+  atropello: ['¡Que el vecino iba a por el pan, no a hacer de bolo! Como lo repitas te pongo a cruzar niños en la puerta del colegio un mes.',
+    'Ese señor lleva cuarenta años cruzando por ahí y nunca le había pasado nada. Hasta hoy. Felicidades.'],
+  choque: ['Esto no son los coches de choque de la feria, que aquí no se paga por ficha. Bueno, sí: se paga ahora.',
+    'El otro conductor dice que le has dado "con alegría". Yo lo pongo en el parte como "sin cuidado".'],
+  velocidad: ['¿A más de sesenta por el casco? Si tienes prisa, te levantas antes. Esto es Palomares, no la autovía.',
+    'Por aquí hay abuelas con el carrito de la compra que van más tranquilas que tú, y llegan antes.'],
+  plaza: ['Por la plaza se va andando, en bici como mucho y despacito, que están los niños con la pelota y los mayores en los bancos.',
+    'Los bancos de la plaza son para sentarse, no para hacer eslalon con el coche.'],
+  stop: ['Esa señal roja de ocho lados no es decoración. Pone STOP, que en el Aljarafe significa lo mismo que en todas partes.',
+    'Stop es pararse. Del todo. No "aflojar un poquito mirando de reojo".'],
+  sentido: ['Esa calle es de dirección única. Única. Una. Como el bar abierto en agosto a las cuatro de la tarde.',
+    'Las flechas del suelo no son una sugerencia, son una flecha. Para un lado. El otro.'],
+  claxon: ['¡Pitando a estas horas! Medio pueblo despierto y la otra mitad llamándome a mí.',
+    'Mi suegra me ha llamado tres veces por tu claxon. TRES. Eso no te lo perdono.'],
+  embestir: ['¿A la patrulla? ¿A la única que tenemos con el aire acondicionado funcionando?',
+    'El coche es del Ayuntamiento, o sea, un poquito tuyo también. Muy listo no has estado.'],
+  general: ['Venga, que nos conocemos todos. A la próxima, con más cabeza.'],
+};
+const CLOSING = ['Y saluda a tu madre de mi parte.', 'Venga, circulando… despacito.', 'Y ponte el cinturón, que te estoy viendo.',
+  'Que no te vuelva a ver hasta la feria, ¿estamos?', 'Ea, ya está. Y no me pongas esa cara.'];
+const AGENTS = ['La agente Reyes', 'El agente Martín', 'La agente Toscano', 'El agente Fuentes'];
+const BROKE = 'Como no llevas suelto, te lo apuntamos: el domingo, a echar una mano barriendo la plaza.';
+
+export function init(ctx) {
+  const { THREE, scene, camera, town, terrain, player, collider } = ctx;
+  if (ctx.query?.get('policia') === '0') return null;
+  const npc = ctx.npc;
+  const RG = npc?.graph?.road, R = npc?.graph?.raster;
+  if (!RG?.lanes?.length || !R) { console.warn('policia: hace falta el grafo de calles de npc.js'); return null; }
+  const t0 = performance.now();
+  const ps = player.state;
+  const listeners = {};
+  const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
+  let now = 0;
+
+  // ================================================================ red de calles (carriles de npc.js)
+  // carriles de vuelta para calles de dirección única: solo los usa la patrulla con la sirena puesta
+  const lanes = RG.lanes.slice();
+  for (const l of RG.lanes) if (l.e.ow) {
+    const pts = l.pts.slice().reverse().map(p => ({ x: p.x, z: p.z, s: 0 }));
+    for (let i = 1; i < pts.length; i++) pts[i].s = pts[i - 1].s + Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
+    lanes.push({ e: l.e, from: l.to, to: l.from, pts, len: l.len, d0: { x: -l.d1.x, z: -l.d1.z }, d1: { x: -l.d0.x, z: -l.d0.z }, vmax: l.vmax, rev: true });
+  }
+  const idx = new Map(lanes.map((l, i) => [l, i]));
+  const outAll = new Map();
+  for (const l of lanes) { let L = outAll.get(l.from); if (!L) outAll.set(l.from, L = []); L.push(l); }
+  const okTurn = (l, o) => o.e !== l.e && l.d1.x * o.d0.x + l.d1.z * o.d0.z > -0.85;
+  const nextF = lanes.map(l => (l.rev ? [] : (l.next || []).filter(o => idx.has(o))).map(o => idx.get(o)));
+  const nextA = lanes.map(l => (outAll.get(l.to) || []).filter(o => okTurn(l, o)).map(o => idx.get(o)));
+  // rejilla de puntos de carril para buscar el más cercano
+  const LC = 16, laneGrid = new Map(), gk = (i, j) => i * 100003 + j;
+  lanes.forEach((l, li) => l.pts.forEach((p, i) => {
+    if (i === l.pts.length - 1) return;
+    const k = gk(Math.floor(p.x / LC), Math.floor(p.z / LC)); let L = laneGrid.get(k); if (!L) laneGrid.set(k, L = []); L.push(li, i);
+  }));
+  // línea de vista sobre la rejilla de usos (3 = edificio)
+  function los(ax, az, bx, bz, step = 1.5) {
+    const d = Math.hypot(bx - ax, bz - az), n = Math.max(1, Math.ceil(d / step));
+    for (let k = 1; k < n; k++) { const t = k / n; if (R.at(ax + (bx - ax) * t, az + (bz - az) * t) === 3) return false; }
+    return true;
+  }
+  // punto de carril más cercano (preferencia por la orientación hx,hz y los carriles normales)
+  function nearestLane(x, z, maxR = 40, hx = 0, hz = 0, allowRev = true, needLos = true) {
+    let best = null, bc = 1e9;
+    const r = Math.ceil(maxR / LC);
+    const ci = Math.floor(x / LC), cj = Math.floor(z / LC);
+    for (let i = ci - r; i <= ci + r; i++) for (let j = cj - r; j <= cj + r; j++) {
+      const L = laneGrid.get(gk(i, j)); if (!L) continue;
+      for (let q = 0; q < L.length; q += 2) {
+        const l = lanes[L[q]], pi = L[q + 1], p = l.pts[pi]; if (l.rev && !allowRev) continue;
+        const d = Math.hypot(p.x - x, p.z - z); if (d > maxR) continue;
+        const nx = l.pts[pi + 1], dx = nx.x - p.x, dz = nx.z - p.z, dl = Math.hypot(dx, dz) || 1;
+        const al = hx || hz ? (dx * hx + dz * hz) / dl : 0;
+        const c = d + (1 - al) * 6 + (l.rev ? 4 : 0);
+        if (c < bc && (!needLos || d < 2 || los(x, z, p.x, p.z, 1))) { bc = c; best = { l, i: pi }; }
+      }
+    }
+    return best;
+  }
+  // Dijkstra entre carriles (montículo binario)
+  const NL = lanes.length, dist = new Float64Array(NL), prev = new Int32Array(NL), seenG = new Int32Array(NL); let gen = 0;
+  const heap = [];
+  const hpush = (c, i) => { heap.push(c, i); let k = heap.length / 2 - 1; while (k > 0) { const p = (k - 1) >> 1; if (heap[2 * p] <= heap[2 * k]) break; [heap[2 * p], heap[2 * k]] = [heap[2 * k], heap[2 * p]]; [heap[2 * p + 1], heap[2 * k + 1]] = [heap[2 * k + 1], heap[2 * p + 1]]; k = p; } };
+  const hpop = () => {
+    const c = heap[0], i = heap[1], n = heap.length / 2 - 1;
+    heap[0] = heap[2 * n]; heap[1] = heap[2 * n + 1]; heap.length -= 2;
+    let k = 0; for (;;) { const a = 2 * k + 1, b = a + 1; let m = k; if (a < n && heap[2 * a] < heap[2 * m]) m = a; if (b < n && heap[2 * b] < heap[2 * m]) m = b; if (m === k) break; [heap[2 * m], heap[2 * k]] = [heap[2 * k], heap[2 * m]]; [heap[2 * m + 1], heap[2 * k + 1]] = [heap[2 * k + 1], heap[2 * m + 1]]; k = m; }
+    return [c, i];
+  };
+  function route(from, goal, allowRev) {
+    const nx = allowRev ? nextA : nextF, s = idx.get(from), g = idx.get(goal);
+    gen++; heap.length = 0;
+    const relax = (o, c, p) => { if (seenG[o] === gen && dist[o] <= c) return; seenG[o] = gen; dist[o] = c; prev[o] = p; hpush(c, o); };
+    for (const o of nx[s]) relax(o, lanes[o].len * (lanes[o].rev ? 1.3 : 1), -1);
+    let found = false, pops = 0;
+    while (heap.length && pops++ < 4000) {
+      const [c, u] = hpop(); if (c > dist[u]) continue;
+      if (u === g) { found = true; break; }
+      for (const o of nx[u]) relax(o, c + lanes[o].len * (lanes[o].rev ? 1.3 : 1) + 4, u);
+    }
+    if (!found) return null;
+    const out = []; for (let u = g; u !== -1; u = prev[u]) out.push(lanes[u]);
+    return out.reverse();
+  }
+
+  // ================================================================ datos para las infracciones
+  // casco urbano: celdas de 25 m con edificios alrededor
+  const CC = 25, cascoCnt = new Map();
+  for (const b of town.buildings) {
+    const p = b.parts?.[0]?.p; if (!p?.length) continue;
+    let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; }
+    const k = gk(Math.floor(x / p.length / CC), Math.floor(z / p.length / CC)); cascoCnt.set(k, (cascoCnt.get(k) || 0) + 1);
+  }
+  function casco(x, z) {
+    const ci = Math.floor(x / CC), cj = Math.floor(z / CC); let n = 0;
+    for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) n += cascoCnt.get(gk(i, j)) || 0;
+    return n >= 4;
+  }
+  // plazas y parques (peatonales)
+  const zones = (town.areas || []).filter(a => (a.k === 'plaza' || a.k === 'park') && a.p?.length > 2).map(a => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of a.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    return { p: a.p, n: a.n || (a.k === 'plaza' ? 'la plaza' : 'el parque'), k: a.k, x0, x1, z0, z1 };
+  });
+  const inZone = (x, z) => { for (const zn of zones) if (x > zn.x0 && x < zn.x1 && z > zn.z0 && z < zn.z1 && pointInPoly(x, z, zn.p)) return zn; return null; };
+  // calles de dirección única: tramos con su sentido
+  const OC = 20, owGrid = new Map();
+  for (const r of town.roads || []) {
+    if (!r.ow || !DRIVE.has(r.k) || r.p.length < 2) continue;
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], len = Math.hypot(bx - ax, bz - az); if (len < 0.3) continue;
+      const s = [ax, az, bx, bz, (bx - ax) / len, (bz - az) / len, len];
+      for (let ci = Math.floor((Math.min(ax, bx) - 4) / OC); ci <= Math.floor((Math.max(ax, bx) + 4) / OC); ci++)
+        for (let cj = Math.floor((Math.min(az, bz) - 4) / OC); cj <= Math.floor((Math.max(az, bz) + 4) / OC); cj++) {
+          const k = gk(ci, cj); let L = owGrid.get(k); if (!L) owGrid.set(k, L = []); L.push(s);
+        }
+    }
+  }
+  function onewayAt(x, z, fx, fz) {       // -1: a contramano, 1: a favor, 0: no es calle de sentido único
+    const L = owGrid.get(gk(Math.floor(x / OC), Math.floor(z / OC))); if (!L) return 0;
+    let best = 3.8, res = 0;
+    for (const s of L) {
+      const t = clamp(((x - s[0]) * s[4] + (z - s[1]) * s[5]) / s[6], 0, 1) * s[6];
+      const d = Math.hypot(x - s[0] - s[4] * t, z - s[1] - s[5] * t);
+      const al = fx * s[4] + fz * s[5];
+      if (d < best && Math.abs(al) > 0.6) { best = d; res = al < 0 ? -1 : 1; }
+    }
+    return res;
+  }
+  // stops: el sentido obligado es hacia el cruce más cercano
+  const junctions = [...RG.nodes.values()].filter(n => n.deg >= 3);
+  const stops = (town.pois || []).filter(p => p.k === 'stop').map(p => {
+    const [x, z] = p.p; let best = null, bd = 45;
+    for (const n of junctions) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd && d > 1) { bd = d; best = n; } }
+    if (!best) return null;
+    return { x, z, dx: (best.x - x) / bd, dz: (best.z - z) / bd, track: false, minV: 99 };
+  }).filter(Boolean);
+
+  // Ayuntamiento: punto de pago (acera libre junto al POI)
+  const ayto = (() => {
+    const poi = (town.pois || []).find(p => p.k === 'townhall') || { p: [19.78, 7.43] };
+    const [x0, z0] = poi.p;
+    for (let r = 0; r < 30; r += 1) for (let a = 0; a < 6.28; a += 0.3) {
+      const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
+      if (R.at(x, z) === 1 && collider.clearance(x, z, 3) >= 2) return { x, z };
+    }
+    return { x: x0 + 6, z: z0 + 6 };
+  })();
+
+  // ================================================================ modelos: coche patrulla y agente
+  function stripeTex() {
+    const c = document.createElement('canvas'); c.width = 512; c.height = 48; const g = c.getContext('2d');
+    g.fillStyle = '#1d4fd8'; g.fillRect(0, 0, 512, 48);
+    g.fillStyle = '#f2f5fa'; for (let i = 0; i < 512; i += 24) { g.fillRect(i, 0, 12, 7); g.fillRect(i + 12, 41, 12, 7); }
+    g.fillStyle = '#ffffff'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('POLICÍA LOCAL', 256, 25);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+  }
+  function glowTex() {
+    const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
+    const gr = g.createRadialGradient(32, 32, 1, 32, 32, 31);
+    gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.25, 'rgba(120,170,255,0.8)'); gr.addColorStop(1, 'rgba(40,90,255,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  }
+  const STRIPE = new THREE.MeshStandardMaterial({ map: stripeTex(), roughness: 0.45, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 });
+  const GLOW = glowTex();
+  const barBase = new THREE.MeshStandardMaterial({ color: 0x1b1d22, roughness: 0.6 });
+  function makePatrolCar() {
+    const M = carMaterials(0xf1f3f5);
+    const g = makeCar(0xf1f3f5, { materials: M });
+    const W = CAR_DIMS.width;
+    // franja azul con rótulo a ambos lados
+    const sg = new THREE.PlaneGeometry(3.55, 0.17);
+    for (const sd of [-1, 1]) {
+      const m = new THREE.Mesh(sg, STRIPE); m.position.set(sd * (W / 2 + 0.012), 0.69, 0.08); m.rotation.y = sd * Math.PI / 2; g.add(m);
+    }
+    // capó: banda azul
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.012, 1.0), new THREE.MeshStandardMaterial({ color: 0x1d4fd8, roughness: 0.45 }));
+    hood.position.set(0, 0.885, -1.4); hood.rotation.x = 0.08; g.add(hood);
+    // rotativos: base oscura + dos tulipas (izquierda/derecha) + halos aditivos
+    const bar = new THREE.Group(); bar.position.set(0, 1.6, 0.55); g.add(bar);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.26), barBase); bar.add(base);
+    const lens = [], glows = [];
+    for (const sd of [-1, 1]) {
+      const mat = new THREE.MeshBasicMaterial({ color: 0x0b1f55 });
+      const l = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.1, 0.22), mat); l.position.set(sd * 0.27, 0.075, 0); bar.add(l); lens.push(mat);
+      const sm = new THREE.SpriteMaterial({ map: GLOW, color: 0x4d86ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0 });
+      const sp = new THREE.Sprite(sm); sp.position.set(sd * 0.3, 0.12, 0); sp.scale.setScalar(1.6); sp.renderOrder = 3; bar.add(sp); glows.push(sp);
+    }
+    g.userData.police = { lens, glows, mats: M };
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+  function makeAgent() {
+    const p = makePerson({ shirt: 0xc8e632, pants: 0x1c2638, hair: 0x2b1d14, skin: 0xc18a62 });
+    // gorra azul marino con visera
+    let head = null; p.traverse(o => { if (!head && o.isMesh && o.geometry?.parameters?.radius === 0.105) head = o; });
+    if (head) {
+      const capM = new THREE.MeshStandardMaterial({ color: 0x15213d, roughness: 0.7 });
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.118, 0.07, 14), capM); cap.position.set(0, 0.2, 0); head.parent.add(cap);
+      const vis = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.08), capM); vis.position.set(0, 0.17, -0.12); head.parent.add(vis);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.119, 0.119, 0.02, 14), new THREE.MeshStandardMaterial({ color: 0xe8edf5 })); band.position.set(0, 0.18, 0); head.parent.add(band);
+    }
+    p.visible = false; scene.add(p);
+    return p;
+  }
+
+  // ================================================================ patrullas
+  const MAXPAT = 3;
+  const patrols = [];
+  for (let i = 0; i < MAXPAT; i++) {
+    const mesh = makePatrolCar(); mesh.visible = false; scene.add(mesh);
+    patrols.push({ id: i, mesh, x: 0, z: 0, y: 0, h: 0, v: 0, steer: 0, yawRate: 0, pitch: 0, roll: 0, active: false, mode: 'patrulla',
+      P: [], k: 0, s: 0, last: null, route: null, planT: 0, planX: 1e9, planZ: 1e9, off: 0, offT: 0, stuck: 0, rev: 0, sees: false, seeT: 0,
+      siren: false, multaT: 0, role: 0, hitCD: 0, lostLos: 0 });
+  }
+  const agent = makeAgent();
+  const pp = { x: 0, z: 0, vx: 0, vz: 0, speed: 0, car: false, fx: 0, fz: -1 };
+  function readPlayer() {
+    const c = ps.car; pp.car = ps.mode === 'coche';
+    if (pp.car) { pp.x = c.x; pp.z = c.z; pp.fx = Math.sin(c.heading); pp.fz = -Math.cos(c.heading); pp.vx = pp.fx * c.speed; pp.vz = pp.fz * c.speed; pp.speed = Math.abs(c.speed); }
+    else { pp.x = ps.x; pp.z = ps.z; pp.fx = Math.sin(ps.heading); pp.fz = -Math.cos(ps.heading); pp.vx = pp.fx * ps.speed; pp.vz = pp.fz * ps.speed; pp.speed = ps.speed; }
+  }
+  const _dir = new THREE.Vector3();
+  function onCamera(x, z, margin = 0) {
+    const dx = x - camera.position.x, dz = z - camera.position.z, d = Math.hypot(dx, dz) || 1;
+    camera.getWorldDirection(_dir); const fl = Math.hypot(_dir.x, _dir.z) || 1;
+    return (dx * _dir.x + dz * _dir.z) / (d * fl) > 0.35 - margin && d < 300;
+  }
+
+  // ---- ruta (polilínea con longitud acumulada; cada punto sabe a qué carril pertenece)
+  function push(v, x, z, lane) {
+    const P = v.P, l = P[P.length - 1]; let s = 0;
+    if (l) { const d = Math.hypot(x - l.x, z - l.z); if (d < 0.05) return; s = l.s + d; }
+    P.push({ x, z, s, lane });
+  }
+  function pathReset(v, lane, i) {
+    v.P = []; v.k = 0; v.s = 0; v.route = null;
+    push(v, v.x, v.z, lane);
+    for (let j = i; j < lane.pts.length; j++) push(v, lane.pts[j].x, lane.pts[j].z, lane);
+    v.last = lane;
+  }
+  function pathAppend(v, lane) {
+    const a = v.P[v.P.length - 1], b = lane.pts[0], d0 = v.last.d1, d1 = lane.d0;
+    const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * 0.42;
+    const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
+    const n = Math.max(2, Math.ceil(dist / 1.5));
+    for (let i = 1; i < n; i++) {
+      const t = i / n, u = 1 - t;
+      push(v, u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x, u * u * u * a.z + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * b.z, lane);
+    }
+    for (const p of lane.pts) push(v, p.x, p.z, lane);
+    v.last = lane;
+  }
+  function pathExtend(v, chase) {
+    const P = v.P;
+    while (P[P.length - 1].s - v.s < 70) {
+      if (v.route) { if (!v.route.length) break; pathAppend(v, v.route.shift()); continue; }
+      const li = idx.get(v.last), nx = chase ? nextA[li] : nextF[li]; if (!nx.length) break;
+      const straight = nx.filter(o => lanes[o].d0.x * v.last.d1.x + lanes[o].d0.z * v.last.d1.z > 0.7);
+      pathAppend(v, lanes[straight.length && Math.random() < 0.5 ? pick(straight) : pick(nx)]);
+    }
+    let cut = 0; while (cut < v.k - 1 && P[cut + 1].s < v.s - 8) cut++;
+    if (cut > 0) { P.splice(0, cut); v.k -= cut; }
+  }
+  const _a = { x: 0, z: 0, dx: 0, dz: 0 }, _b = { x: 0, z: 0, dx: 0, dz: 0 };
+  function pointAt(v, s, out) {
+    const P = v.P; let i = Math.max(0, v.k);
+    while (i < P.length - 2 && P[i + 1].s < s) i++;
+    const a = P[i], b = P[Math.min(i + 1, P.length - 1)], L = b.s - a.s || 1, t = clamp((s - a.s) / L, 0, 1);
+    out.x = a.x + (b.x - a.x) * t; out.z = a.z + (b.z - a.z) * t; out.dx = (b.x - a.x) / L; out.dz = (b.z - a.z) / L;
+    return out;
+  }
+  // replanificar hacia (tx,tz): se conserva el carril actual y se calcula la ruta más corta (con sirena,
+  // también a contramano por las calles de sentido único)
+  function plan(v, tx, tz) {
+    v.planT = 0.9 + Math.random() * 0.3; v.planX = tx; v.planZ = tz;
+    const goal = nearestLane(tx, tz, 45, 0, 0, true, false); if (!goal) return false;
+    let cur = v.P[Math.min(v.k + 1, v.P.length - 1)]?.lane;
+    if (!cur || Math.hypot(v.P[v.k].x - v.x, v.P[v.k].z - v.z) > 12) {      // fuera de la ruta: volver al carril más cercano
+      const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), true); if (!n) return false;
+      pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); cur = n.l;
+    }
+    // recortar la ruta al final del carril actual
+    let end = v.P.length - 1; while (end > v.k + 1 && v.P[end].lane !== cur) end--;
+    v.P.length = end + 1; v.last = cur;
+    if (goal.l === cur) {
+      // ¿el objetivo está por delante en este mismo carril?
+      const gp = goal.l.pts[goal.i]; let ahead = false;
+      for (let j = v.k; j < v.P.length; j++) if (Math.hypot(v.P[j].x - gp.x, v.P[j].z - gp.z) < 3.5) { ahead = true; break; }
+      if (ahead) { v.route = []; return true; }
+    }
+    const r = route(cur, goal.l, true);
+    v.route = r || null;
+    return !!r;
+  }
+  function spawnPatrol(v, minD, maxD, any) {
+    const it = RG.buckets.sample(pp.x, pp.z, minD, maxD, Math.random, q => q.lane.pts[q.i], (q, d, tries) => {
+      const p = q.lane.pts[q.i];
+      if (!any && tries < 40 && onCamera(p.x, p.z, 0.1)) return false;
+      for (const o of patrols) if (o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 25) return false;
+      for (const o of npc.vehicles) if (o.active && Math.hypot(o.x - p.x, o.z - p.z) < 12) return false;
+      return true;
+    }, 60);
+    if (!it) return false;
+    const l = it.lane, p = l.pts[it.i], q = l.pts[it.i + 1];
+    v.x = p.x; v.z = p.z; v.h = Math.atan2(q.x - p.x, -(q.z - p.z)); v.v = 5; v.y = terrain.height(v.x, v.z);
+    v.active = true; v.mode = 'patrulla'; v.stuck = 0; v.rev = 0; v.off = v.offT = 0; v.multaT = 0; v.sees = false;
+    pathReset(v, l, it.i + 1); pathExtend(v, false);
+    v.mesh.visible = true;
+    return true;
+  }
+
+  // ---- movimiento de una patrulla
+  const probe = { x: 0, z: 0 };
+  const CIRC = [-1.3, 0, 1.3];
+  function drive(v, dt, chase, direct) {
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h);
+    const P = v.P;
+    while (v.k < P.length - 2) {
+      const a = P[v.k], b = P[v.k + 1], ex = b.x - a.x, ez = b.z - a.z, L2 = ex * ex + ez * ez || 1;
+      const t = ((v.x - a.x) * ex + (v.z - a.z) * ez) / L2;
+      if (t > 1) v.k++; else { v.s = a.s + clamp(t, 0, 1) * Math.sqrt(L2); break; }
+    }
+    pathExtend(v, chase);
+    const lvl = nivel();
+    const vmax = chase ? Math.min(20, 12.5 + 1.5 * lvl) : 8.3;
+    let vt = vmax, tx, tz;
+    if (direct) {
+      tx = direct.x; tz = direct.z;
+      const d = Math.hypot(tx - v.x, tz - v.z);
+      vt = clamp(direct.v + (d - direct.stop) * 0.9, 0, vmax);
+    } else {
+      // curvas por delante
+      pointAt(v, v.s + 4, _a); pointAt(v, v.s + 4 + Math.max(8, v.v * 1.7), _b);
+      const turn = Math.acos(clamp(_a.dx * _b.dx + _a.dz * _b.dz, -1, 1));
+      const turnNow = Math.acos(clamp(fx * _a.dx + fz * _a.dz, -1, 1));
+      vt = Math.min(vt, lerp(vt, chase ? 5.2 : 3.8, clamp(Math.max(turn, turnNow) / 1.1, 0, 1)));
+      const rem = P[P.length - 1].s - v.s;
+      vt = Math.min(vt, Math.sqrt(2 * 5 * Math.max(0, rem - 2)));
+      const Ld = 3.2 + Math.abs(v.v) * 0.5;
+      pointAt(v, v.s + Ld, _a);
+      tx = _a.x + _a.dz * v.off; tz = _a.z - _a.dx * v.off;
+    }
+    // obstáculos por delante: tráfico, peatones y el jugador (la patrulla no atropella a nadie)
+    let need = 0;
+    const look = 6 + Math.abs(v.v) * 1.3;
+    const check = (ox, oz, r, isCar, ov) => {
+      const dx = ox - v.x, dz = oz - v.z, lo = dx * fx + dz * fz; if (lo < 1 || lo > look + 3) return;
+      const la = Math.abs(dx * -fz + dz * fx); if (la > 1.1 + r) return;
+      const gap = lo - 2.1 - r - (isCar ? 1.2 : 1.8);
+      const va = Math.sqrt(2 * 4 * Math.max(0, gap)) + (isCar ? Math.max(0, ov) * 0.4 : 0);
+      if (va < vt) { vt = va; if (isCar && chase) need = Math.sign(dx * -fz + dz * fx) || 1; }
+    };
+    for (const o of npc.vehicles) if (o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 900) check(o.x, o.z, o.halfW, true, o.v);
+    for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0);
+    if (!direct) check(pp.x, pp.z, pp.car ? 1 : 0.4, pp.car, pp.speed);
+    for (const o of patrols) if (o !== v && o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 400) check(o.x, o.z, 0.9, true, o.v);
+    // adelantar por el otro lado si hay un coche delante (solo con la sirena puesta)
+    if (need && v.offT === 0 && !direct) {
+      for (const cand of [-2.6, 2.6]) {
+        pointAt(v, v.s + 8, _b); const x = _b.x + _b.dz * cand, z = _b.z - _b.dx * cand, c = R.at(x, z);
+        probe.x = x; probe.z = z;
+        if ((c === 1 || c === 2) && !collider.resolve(probe, 1.0)) { v.offT = cand; v.offS = v.s + 16; break; }
+      }
+    }
+    if (v.offT !== 0 && v.s > v.offS) v.offT = 0;
+    v.off += clamp(v.offT - v.off, -dt * 2, dt * 2);
+    if (need && v.offT !== 0) vt = Math.max(vt, 4);
+    // atascado: marcha atrás un momento
+    if (v.rev > 0) { v.rev -= dt; vt = -3; }
+    else {
+      v.stuck = Math.abs(v.v) < 0.4 && vt > 1 ? v.stuck + dt : Math.max(0, v.stuck - dt);
+      if (v.stuck > 2.5) { v.stuck = 0; v.rev = 1.4; v.planT = 0; }
+    }
+    // aceleración y dirección (persecución pura)
+    const acc = vt > v.v ? (chase ? 5 : 2.5) : -Math.min(10, (v.v - vt) * 3 + 2);
+    v.braking = acc < -1.5;
+    v.v = clamp(v.v + acc * dt, -4, vmax);
+    if (Math.abs(vt) < 0.05 && Math.abs(v.v) < 0.2) v.v = 0;
+    const want = Math.atan2(tx - v.x, -(tz - v.z)); let err = wrap(want - v.h);
+    if (v.v < 0) err = -err * 0.6;
+    const dist = Math.hypot(tx - v.x, tz - v.z) || 1;
+    const kappa = clamp(2 * Math.sin(err) / Math.max(dist, 2.5), -1 / 4.4, 1 / 4.4);
+    v.yawRate += (v.v * kappa - v.yawRate) * Math.min(1, dt * 8);
+    v.h = wrap(v.h + v.yawRate * dt);
+    v.steer = Math.atan(kappa * CAR_DIMS.wheelBase) * Math.sign(v.v || 1);
+    const ox = v.x, oz = v.z;
+    v.x += Math.sin(v.h) * v.v * dt; v.z += -Math.cos(v.h) * v.v * dt;
+    // muros: tres círculos a lo largo de la carrocería
+    let hit = false;
+    for (let it = 0; it < 2; it++) for (const o of CIRC) {
+      const cx = v.x + Math.sin(v.h) * o, cz = v.z - Math.cos(v.h) * o;
+      probe.x = cx; probe.z = cz;
+      if (collider.resolve(probe, 0.92)) { v.x += probe.x - cx; v.z += probe.z - cz; hit = true; }
+    }
+    if (hit) v.v *= Math.exp(-dt * 3);
+    if (R.at(v.x, v.z) === 3 || collider.crosses(ox, oz, v.x, v.z)) { v.x = ox; v.z = oz; v.v *= 0.5; }
+    // fuera de la ruta (tras un empujón): replanificar
+    if (!direct && dist > 22) v.planT = 0;
+  }
+
+  // ---- colisiones patrulla ↔ jugador / tráfico (círculos)
+  const PC = [[1.38, 0.86], [0.45, 0.9], [-0.45, 0.9], [-1.38, 0.86]];
+  function separate(v, dt) {
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h);
+    // coche del jugador (aunque esté aparcado)
+    const c = ps.car;
+    if ((c.x - v.x) ** 2 + (c.z - v.z) ** 2 < 36) {
+      const cfx = Math.sin(c.heading), cfz = -Math.cos(c.heading);
+      let px = 0, pz = 0, n = 0;
+      for (const [o1, r1] of PC) for (const [o2, r2] of PC) {
+        const ax = v.x + fx * o1, az = v.z + fz * o1, bx = c.x + cfx * o2, bz = c.z + cfz * o2;
+        const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), m = r1 + r2;
+        if (d < m && d > 1e-4) { px += dx / d * (m - d); pz += dz / d * (m - d); n++; }
+      }
+      if (n) {
+        const l = Math.hypot(px, pz) || 1, nx = px / l, nz = pz / l, depth = Math.min(l / n, 1.2);
+        const vin = (fx * v.v) * nx + (fz * v.v) * nz, pin = -((cfx * c.speed) * nx + (cfz * c.speed) * nz);   // velocidades hacia el otro
+        const closing = vin + pin;
+        c.x += nx * depth * 0.4; c.z += nz * depth * 0.4; v.x -= nx * depth * 0.6; v.z -= nz * depth * 0.6;
+        if (pin > 3.5 && pin > vin && pp.car && v.hitCD <= 0) { v.hitCD = 3; infraction('embestir', c.x, c.z, v); }
+        if (Math.abs(closing) > 0.5) { v.v *= 0.5; if (ps.mode === 'coche') c.speed *= 0.8; }
+      }
+    }
+    // jugador a pie: se le aparta
+    if (!pp.car) {
+      const dx = ps.x - v.x, dz = ps.z - v.z, lo = dx * fx + dz * fz, la = dx * -fz + dz * fx, hl = 2.4, hw = 1.25;
+      if (Math.abs(lo) < hl && Math.abs(la) < hw) {
+        if (hl - Math.abs(lo) < hw - Math.abs(la)) { const k = Math.sign(lo || 1) * hl - lo; ps.x += fx * k; ps.z += fz * k; }
+        else { const k = Math.sign(la || 1) * hw - la; ps.x += -fz * k; ps.z += fx * k; }
+      }
+    }
+    // tráfico: el coche normal se aparta más (sirena)
+    for (const o of npc.vehicles) {
+      if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > 36) continue;
+      const ofx = Math.sin(o.h), ofz = -Math.cos(o.h);
+      let px = 0, pz = 0, n = 0;
+      for (const [o1, r1] of PC) for (const [o2, r2] of o.tp.circles) {
+        const ax = v.x + fx * o1, az = v.z + fz * o1, bx = o.x + ofx * o2, bz = o.z + ofz * o2;
+        const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), m = r1 + r2;
+        if (d < m && d > 1e-4) { px += dx / d * (m - d); pz += dz / d * (m - d); n++; }
+      }
+      if (n) {
+        const l = Math.hypot(px, pz) || 1, nx = px / l, nz = pz / l, depth = Math.min(l / n, 1.2);
+        o.x += nx * depth * 0.6; o.z += nz * depth * 0.6; v.x -= nx * depth * 0.4; v.z -= nz * depth * 0.4;
+        o.v = Math.min(o.v, 1); v.v *= Math.exp(-dt * 4);
+      }
+    }
+    // entre patrullas
+    for (const o of patrols) if (o.id > v.id && o.active) {
+      const dx = o.x - v.x, dz = o.z - v.z, d = Math.hypot(dx, dz);
+      if (d < 2.6 && d > 1e-3) { const k = (2.6 - d) / d * 0.5; v.x -= dx * k; v.z -= dz * k; o.x += dx * k; o.z += dz * k; }
+    }
+    v.hitCD -= dt;
+  }
+
+  // ---- dibujo
+  const _e = new THREE.Euler();
+  function render(v, dt, night) {
+    const g = v.mesh; if (!v.active) { g.visible = false; return; }
+    g.visible = true;
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = 1.3, hw = 0.7;
+    const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);
+    const hR = terrain.height(v.x + rx * hw, v.z + rz * hw), hL = terrain.height(v.x - rx * hw, v.z - rz * hw);
+    const gy = (hF + hB + hR + hL) / 4;
+    v.y += (gy - v.y) * Math.min(1, dt * 12); if (Math.abs(gy - v.y) > 0.5) v.y = gy;
+    v.pitch += (Math.atan2(hF - hB, 2 * hb) - v.pitch) * Math.min(1, dt * 10);
+    v.roll += (Math.atan2(hR - hL, 2 * hw) + clamp(v.v * v.yawRate, -8, 8) * 0.006 - v.roll) * Math.min(1, dt * 6);
+    g.position.set(v.x, v.y, v.z); _e.set(v.pitch, -v.h, -v.roll, 'YXZ'); g.rotation.copy(_e);
+    animateCar(g, v.steer, -(v.v * dt) / CAR_DIMS.wheelR, v.braking, v.v < -0.2);
+    const u = g.userData.police;
+    u.mats.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
+    // rotativos: destellos alternos (patrón doble) con la sirena; apagados de ronda
+    const on = v.siren || v.mode === 'multa';
+    const ph = (now * 2.6 + v.id * 0.37) % 1;
+    for (let s = 0; s < 2; s++) {
+      const half = s === 0 ? ph < 0.5 : ph >= 0.5, q = (ph % 0.5) / 0.5;
+      const flash = on && half && (q < 0.22 || (q > 0.36 && q < 0.58));
+      u.lens[s].color.setHex(flash ? 0x9cc0ff : on ? 0x123a9a : 0x0b1f55);
+      const sp = u.glows[s]; sp.material.opacity = flash ? 0.95 : 0;
+      sp.scale.setScalar(flash ? 1.4 + 3.2 * night : 1);
+    }
+  }
+
+  // ================================================================ estado del lío
+  let heat = 0, lastLevel = 0, seenT = 1e9, lostSaid = true, grace = 0, mainReason = 'general';
+  const lastKnown = { x: 0, z: 0, vx: 0, vz: 0, t: -1e9 };
+  const reasons = [];
+  const nivel = () => (heat >= 1 ? Math.min(5, Math.floor(heat)) : 0);
+  function sensitive() {
+    const a = ctx.missions?.active; const id = a?.def?.id || '';
+    return id === 'encargo:procesion' || id === 'encargo:gato';
+  }
+  // ¿hay testigos? peatón o patrulla a < 40 m con línea de vista
+  function witness(x, z, extraPed) {
+    for (const v of patrols) if (v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && los(v.x, v.z, x, z)) return { tipo: 'patrulla', v };
+    if (extraPed && extraPed.active) return { tipo: 'vecino' };
+    for (const p of npc.pedestrians) {
+      if (!p.active || p.state === 'down') continue;
+      const d = Math.hypot(p.x - x, p.z - z); if (d < WITNESS_R && los(p.x, p.z, x, z, 2)) return { tipo: 'vecino', p };
+    }
+    return null;
+  }
+  const cd = {};
+  function infraction(tipo, x, z, byPatrol, extraPed) {
+    if (grace > 0 || sensitive()) return false;
+    if ((cd[tipo] || 0) > now) return false;
+    const w = byPatrol ? { tipo: 'patrulla', v: byPatrol } : witness(x, z, extraPed);
+    stats.intentos++;
+    if (!w) { stats.sinTestigos++; return false; }
+    cd[tipo] = now + ({ atropello: 2, choque: 3, velocidad: 5, plaza: 6, stop: 4, sentido: 10, claxon: 15, embestir: 3 }[tipo] || 4);
+    const before = nivel();
+    heat = Math.min(MAXLIO, heat + INF[tipo].amt);
+    if (INF[tipo].amt >= (INF[mainReason]?.amt || 0) || before === 0) mainReason = tipo;
+    reasons.push(tipo); if (reasons.length > 8) reasons.shift();
+    if (w.tipo === 'patrulla' || nivel() >= 1) { lastKnown.x = x; lastKnown.z = z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now; }
+    if (w.tipo === 'patrulla') { seenT = 0; lostSaid = false; }
+    const lv = nivel();
+    const head = lv > before ? (before === 0 ? `Te han visto · <em>Te buscan</em>` : `Te han visto · <em>Lío ${lv}</em>`) : 'Te han visto';
+    const sub = w.tipo === 'patrulla' ? 'La patrulla lo ha visto todo' : lv >= 1 ? 'Un vecino ha llamado a la Policía Local' : 'Un vecino toma nota… y te mira mal';
+    notify(`<b>${head}</b> · ${esc(INF[tipo].txt)}<small>${sub}${lv > before && lv >= 3 ? ' · Han pedido refuerzos' : ''}</small>`, lv >= 1 ? 'is-hunt' : 'is-seen');
+    if (lv !== lastLevel) { if (lastLevel === 0 && seenT > 1) seenT = 0.5; lostSaid = false; emit('nivel', { nivel: lv, antes: lastLevel }); lastLevel = lv; }
+    emit('infraccion', { tipo, texto: INF[tipo].txt, testigo: w.tipo, lio: heat, nivel: lv, x, z });
+    return true;
+  }
+
+  // ---- escucha de eventos del tráfico
+  npc.on('pedHit', ev => { readPlayer(); infraction('atropello', ev?.x ?? pp.x, ev?.z ?? pp.z, null, ev?.ped); });
+  npc.on('crash', ev => { if (ps.mode === 'coche' && Math.abs(ps.car.speed) > 2.5) { readPlayer(); infraction('choque', ev?.x ?? pp.x, ev?.z ?? pp.z); } });
+  // claxon de noche (H en coche, como ambience.js)
+  const hornTimes = []; let hornDown = -1;
+  addEventListener('keydown', e => {
+    if (e.code !== 'KeyH' || e.repeat || ps.mode !== 'coche') return;
+    hornDown = now; hornTimes.push(now);
+  });
+  addEventListener('keyup', e => { if (e.code === 'KeyH') hornDown = -1; });
+  function hornCheck() {
+    while (hornTimes.length && hornTimes[0] < now - 10) hornTimes.shift();
+    const night = (ctx.ambience?.night ?? 0) > 0.6;
+    if (!night || ps.mode !== 'coche') return;
+    if (hornTimes.length >= 3 || (hornDown >= 0 && now - hornDown > 3)) {
+      if (infraction('claxon', pp.x, pp.z)) { hornTimes.length = 0; hornDown = -1; }
+    }
+  }
+  // ---- vigilancia continua (en coche)
+  let overT = 0, zoneT = 0, wrongT = 0;
+  function watch(dt) {
+    if (!pp.car) { overT = zoneT = wrongT = 0; for (const s of stops) s.track = false; return; }
+    const c = ps.car, sp = c.speed;
+    // velocidad sostenida en el casco
+    if (sp > KMH60 && casco(pp.x, pp.z)) { overT += dt; if (overT > 3) { if (infraction('velocidad', pp.x, pp.z)) overT = 0; } }
+    else overT = Math.max(0, overT - dt * 2);
+    // plazas y parques (si no es calzada)
+    if (Math.abs(sp) > 1.5 && R.at(pp.x, pp.z) !== 2 && inZone(pp.x, pp.z)) { zoneT += dt; if (zoneT > 1.2) { if (infraction('plaza', pp.x, pp.z)) zoneT = 0; } }
+    else zoneT = Math.max(0, zoneT - dt);
+    // dirección prohibida
+    if (sp > 3 && onewayAt(pp.x, pp.z, pp.fx, pp.fz) < 0) { wrongT += dt; if (wrongT > 2.5) { if (infraction('sentido', pp.x, pp.z)) wrongT = 0; } }
+    else wrongT = Math.max(0, wrongT - dt);
+    // stops
+    for (const s of stops) {
+      const dx = pp.x - s.x, dz = pp.z - s.z; if (dx * dx + dz * dz > 900) { s.track = false; continue; }
+      const a = dx * s.dx + dz * s.dz, lat = Math.abs(dx * -s.dz + dz * s.dx), al = pp.fx * s.dx + pp.fz * s.dz;
+      if (a > -14 && a < 1.5 && lat < 6 && al > 0.5 && sp > 0) { if (!s.track) { s.track = true; s.minV = 99; } s.minV = Math.min(s.minV, Math.abs(sp)); }
+      else if (s.track) {
+        s.track = false;
+        if (a >= 1.5 && a < 8 && lat < 7 && s.minV > 2.2) infraction('stop', pp.x, pp.z);
+      }
+    }
+  }
+
+  // ================================================================ interfaz (DOM propio)
+  const root = document.createElement('div'); root.className = 'po-root'; document.body.appendChild(root);
+  const meter = document.createElement('div'); meter.className = 'po-meter is-off'; root.appendChild(meter);
+  meter.innerHTML = `<div class="po-m-head"><span class="po-m-lbl">Lío</span><span class="po-m-state"></span></div><div class="po-m-pips">${'<i><b></b></i>'.repeat(5)}</div>`;
+  const pipEls = [...meter.querySelectorAll('.po-m-pips b')], stateEl = meter.querySelector('.po-m-state');
+  const alertEl = document.createElement('div'); alertEl.className = 'po-alert is-off'; root.appendChild(alertEl);
+  const ticket = document.createElement('div'); ticket.className = 'po-ticket is-off'; root.appendChild(ticket);
+  const payEl = document.createElement('div'); payEl.className = 'po-pay is-off'; root.appendChild(payEl);
+  let alertT = 0, ticketT = 0, meterShownT = 0;
+  function notify(html, cls) {
+    alertEl.className = 'po-alert ' + cls; alertEl.innerHTML = html;
+    void alertEl.offsetWidth; alertEl.classList.add('is-pop'); alertT = 3.2;
+  }
+  let uiSig = '';
+  function renderMeter(dt) {
+    const lv = nivel(), hunting = lv >= 1 && !sensitive();
+    meterShownT = heat > 0.01 ? 4 : Math.max(0, meterShownT - dt);
+    const st = !hunting ? (heat > 0.01 ? 'Te miran mal' : 'Tranquilo') : seenT < 1.5 ? 'Te persiguen' : seenT < loseTime() ? 'Te buscan' : 'Despistados';
+    const blink = hunting && seenT < 1.5 && Math.floor(now * 4) % 2 === 0;
+    const sig = `${heat.toFixed(2)}|${st}|${blink}|${meterShownT > 0}`;
+    if (sig === uiSig) return; uiSig = sig;
+    meter.classList.toggle('is-off', meterShownT <= 0);
+    meter.classList.toggle('is-hunt', hunting);
+    meter.classList.toggle('is-blink', blink);
+    stateEl.textContent = st;
+    for (let i = 0; i < 5; i++) pipEls[i].style.width = `${clamp(heat - i, 0, 1) * 100}%`;
+  }
+  function showTicket(who, motivo, importe, pagado, text, foot) {
+    ticket.innerHTML =
+      `<div class="po-tk-head"><span class="po-tk-badge"></span><div class="po-tk-hd"><div class="po-tk-kicker">Policía Local · Palomares del Río</div>` +
+      `<div class="po-tk-title">Boletín de denuncia</div></div><div class="po-tk-amount">−${pagado} €</div></div>` +
+      `<div class="po-tk-row"><span>Motivo</span><b>${esc(motivo)}</b></div>` +
+      (pagado < importe ? `<div class="po-tk-row"><span>Importe</span><b>${importe} € (pagas ${pagado} €)</b></div>` : '') +
+      `<div class="po-tk-who">${esc(who)}</div><div class="po-tk-txt">«${esc(text)}»</div><div class="po-tk-foot">${esc(foot)}</div>`;
+    ticket.className = 'po-ticket'; void ticket.offsetWidth; ticket.classList.add('is-pop');
+    ticketT = clamp(4 + text.length * 0.045, 6, 11);
+  }
+  addEventListener('keydown', e => { if (ticketT > 0 && (e.code === 'Enter' || e.code === 'Escape')) ticketT = 0.01; });
+
+  // marcadores del minimapa: se combinan con los de las misiones (setMarkers reemplaza la lista,
+  // así que envolvemos la función: los demás siguen llamándola igual y conservamos su lista)
+  const hud = ctx.hud;
+  let baseMarkers = [], myMarkers = [], mkSig = '';
+  const hudSet = hud?.setMarkers;
+  if (hudSet) hud.setMarkers = list => { baseMarkers = Array.isArray(list) ? list : []; hudSet(baseMarkers.concat(myMarkers)); };
+  function publishMarkers() {
+    if (!hudSet) return;
+    const L = [];
+    for (const v of patrols) if (v.active && Math.hypot(v.x - pp.x, v.z - pp.z) < 400) L.push({ x: Math.round(v.x), z: Math.round(v.z), tipo: 'patrulla', color: v.siren ? '#3b7bff' : '#9db7f2', etiqueta: 'Policía Local', grupo: 'Policía Local' });
+    if (nivel() >= 1) L.push({ x: ayto.x, z: ayto.z, tipo: 'encargo', color: '#3b7bff', etiqueta: 'Pagar la multa (Ayuntamiento)', grupo: 'Policía Local' });
+    const sig = L.map(m => `${m.x},${m.z},${m.color}`).join('|');
+    if (sig === mkSig) return; mkSig = sig; myMarkers = L;
+    try { hudSet(baseMarkers.concat(myMarkers)); } catch (e) { console.warn('policia: setMarkers', e); }
+  }
+
+  // anillo de pago en el Ayuntamiento
+  const payRing = new THREE.Group(); payRing.visible = false; scene.add(payRing);
+  {
+    const ringM = new THREE.MeshBasicMaterial({ color: 0x3b7bff, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.9, 40).rotateX(-Math.PI / 2), ringM); ring.position.y = 0.06; payRing.add(ring);
+    const col = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 3.2, 32, 1, true), new THREE.MeshBasicMaterial({ color: 0x3b7bff, transparent: true, opacity: 0.12, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+    col.position.y = 1.6; payRing.add(col);
+    const c = document.createElement('canvas'); c.width = 256; c.height = 64; const g = c.getContext('2d');
+    g.fillStyle = 'rgba(16,30,70,0.85)'; g.beginPath(); g.roundRect(4, 6, 248, 52, 12); g.fill();
+    g.fillStyle = '#fff'; g.font = 'bold 26px system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('Pago de multas', 128, 33);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, depthWrite: false, transparent: true })); sp.scale.set(3.2, 0.8, 1); sp.position.y = 3.8; payRing.add(sp);
+    payRing.position.set(ayto.x, terrain.height(ayto.x, ayto.z), ayto.z);
+  }
+  let payT = 0;
+  function payCheck(dt) {
+    const lv = nivel(); payRing.visible = lv >= 1;
+    if (lv < 1) { payT = 0; payEl.classList.add('is-off'); return; }
+    const d = Math.hypot(pp.x - ayto.x, pp.z - ayto.z);
+    const inside = d < 3 && pp.speed < 1;
+    if (!inside) { payT = 0; payEl.classList.add('is-off'); return; }
+    if (seenT < 4) { payEl.textContent = 'Con la sirena detrás no atienden en ventanilla. Despístalos primero.'; payEl.classList.remove('is-off'); payT = 0; return; }
+    payT += dt;
+    const fine = fineOf(lv, true);
+    payEl.textContent = `Pronto pago en ventanilla: ${fine} € (mitad de precio)… ${Math.max(0, 1.5 - payT).toFixed(1)} s`;
+    payEl.classList.remove('is-off');
+    if (payT >= 1.5) { payT = 0; payEl.classList.add('is-off'); fineNow(lv, true); }
+  }
+
+  // ================================================================ sirena (WebAudio propio, sencillo)
+  let ac = null, sir = null;
+  const ensureAudio = () => {
+    try {
+      if (!ac) {
+        const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
+        ac = new AC();
+        const o = ac.createOscillator(); o.type = 'triangle'; o.frequency.value = 660;
+        const o2 = ac.createOscillator(); o2.type = 'square'; o2.frequency.value = 660; const g2 = ac.createGain(); g2.gain.value = 0.18;
+        const f = ac.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 2400;
+        const g = ac.createGain(); g.gain.value = 0;
+        const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
+        o.connect(f); o2.connect(g2).connect(f); f.connect(g); if (pan) g.connect(pan).connect(ac.destination); else g.connect(ac.destination);
+        o.start(); o2.start();
+        sir = { o, o2, g, pan, hi: false, t: 0 };
+      } else if (ac.state === 'suspended') ac.resume();
+    } catch (e) { console.warn('policia: audio', e); }
+  };
+  addEventListener('pointerdown', ensureAudio, true);
+  addEventListener('keydown', ensureAudio, true);
+  function sirenUpdate(dt) {
+    if (!sir) return;
+    let best = null, bd = 1e9;
+    for (const v of patrols) if (v.active && v.siren) { const d = Math.hypot(v.x - camera.position.x, v.z - camera.position.z); if (d < bd) { bd = d; best = v; } }
+    const muted = ctx.ambience?.audio?.muted || document.hidden;
+    const vol = best && !muted ? 0.11 * clamp(1 - bd / 260, 0, 1) ** 1.5 : 0;
+    const t = ac.currentTime;
+    sir.g.gain.setTargetAtTime(vol, t, 0.08);
+    if (!vol) return;
+    sir.t -= dt;
+    if (sir.t <= 0) {                                   // dos tonos alternos
+      sir.t = 0.48; sir.hi = !sir.hi; const f = sir.hi ? 870 : 655;
+      sir.o.frequency.setTargetAtTime(f, t, 0.012); sir.o2.frequency.setTargetAtTime(f, t, 0.012);
+    }
+    if (sir.pan) {
+      camera.getWorldDirection(_dir); const rx = -_dir.z, rz = _dir.x, l = Math.hypot(rx, rz) || 1;
+      const dx = best.x - camera.position.x, dz = best.z - camera.position.z;
+      sir.pan.pan.setTargetAtTime(clamp((dx * rx + dz * rz) / l / Math.max(bd, 1), -0.8, 0.8), t, 0.1);
+    }
+  }
+
+  // ================================================================ multas
+  let agentT = 0;
+  function fineNow(lv, voluntaria, v) {
+    const importe = fineOf(lv, voluntaria);
+    const ms = ctx.missions?.state;
+    const money = ms ? ms.money : 0;
+    const pagado = Math.min(importe, Math.max(0, money));
+    if (ms) { ms.money = money - pagado; ms.rep -= voluntaria ? 0 : lv; }
+    const motivo = INF[mainReason]?.txt || 'Alterar la paz del pueblo';
+    const who = voluntaria ? 'Ventanilla del Ayuntamiento' : pick(AGENTS);
+    let text;
+    if (voluntaria) text = pick(['Pagado y archivado. Y que sepas que la funcionaria te ha reconocido.', 'Muy bien, eso es civismo. Aquí tiene su recibo y un caramelo.', 'Pronto pago, mitad de precio. La próxima, mejor no haya próxima.']);
+    else text = `${pick(SERMON[mainReason] || SERMON.general)} ${pagado < importe ? BROKE : pick(CLOSING)}`;
+    showTicket(who, motivo, importe, pagado, text, voluntaria ? 'Lío a cero · Asunto zanjado' : `Lío a cero · Rep. −${lv}`);
+    if (ctx.ambience?.audio?.play) ctx.ambience.audio.play(voluntaria ? 'coin' : 'fail', { volume: 0.7 });
+    const antes = lv;
+    clearAll();
+    grace = voluntaria ? 3 : 10;
+    emit('multa', { importe, pagado, nivel: antes, motivo, voluntaria });
+    emit('nivel', { nivel: 0, antes });
+    if (v) {   // la patrulla se queda parada con el agente fuera mientras dura el sermón
+      v.mode = 'multa'; v.multaT = ticketT + 1; v.v = 0;
+      let dx = pp.x - v.x, dz = pp.z - v.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+      const q = { x: v.x + dx * Math.min(2.4, d - 1.6), z: v.z + dz * Math.min(2.4, d - 1.6) };
+      collider.resolve(q, 0.4);
+      agent.position.set(q.x, terrain.height(q.x, q.z), q.z); agent.rotation.y = -Math.atan2(pp.x - q.x, -(pp.z - q.z));
+      agent.visible = true; agentT = v.multaT;
+    }
+  }
+  function clearAll() {
+    heat = 0; lastLevel = 0; seenT = 1e9; lostSaid = true; mainReason = 'general'; reasons.length = 0;
+    nearT = 0;
+    for (const v of patrols) { v.siren = false; if (v.mode !== 'multa') { v.mode = 'patrulla'; v.route = null; } v.offT = 0; }
+  }
+  const loseTime = () => 6 + 2 * nivel();
+  const fineOf = (lv, vol) => Math.round(FINES[clamp(lv, 1, 5)] / (vol ? 2 : 1));
+
+  // ================================================================ cerebro: persecución
+  let sightT = 0, nearT = 0, pedT = 0, mkT = 0, mapT = 0, hidden = false;
+  const _tgt = { x: 0, z: 0, v: 0, stop: 6 };
+  function isHidden() {
+    if (pp.speed > 0.5) return false;
+    const c = R.at(pp.x, pp.z);
+    if (c === 2) return false;
+    // callejón: muros cerca a ambos lados; cochera/patio: fuera de la calle y pegado a una pared
+    const rx = -pp.fz, rz = pp.fx;
+    const narrow = collider.crosses(pp.x, pp.z, pp.x + rx * 4.5, pp.z + rz * 4.5) && collider.crosses(pp.x, pp.z, pp.x - rx * 4.5, pp.z - rz * 4.5);
+    return narrow || (c === 0 && collider.clearance(pp.x, pp.z, 5) < 3.5);
+  }
+  function brain(dt) {
+    const lv = nivel(), hunting = lv >= 1 && !sensitive();
+    // vista: cada 0,2 s
+    sightT -= dt;
+    if (sightT <= 0) {
+      sightT = 0.2;
+      const night = ctx.ambience?.night ?? 0, R0 = lerp(65, 45, night);
+      let any = false;
+      for (const v of patrols) {
+        v.sees = false; if (!v.active || v.mode === 'multa') continue;
+        const d = Math.hypot(v.x - pp.x, v.z - pp.z);
+        if (d < R0 && los(v.x, v.z, pp.x, pp.z)) { v.sees = true; any = true; }
+      }
+      if (any && hunting) {
+        if (seenT > loseTime()) notify('<b>¡Te tienen a la vista!</b><small>La patrulla te ha vuelto a encontrar</small>', 'is-hunt');
+        seenT = 0; lostSaid = false; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now;
+        emit('visto', { x: pp.x, z: pp.z });
+      }
+      hidden = isHidden();
+    }
+    seenT += dt;
+    // vecinos chivatos: un peatón cercano que te ve da el aviso (cada 1,5 s)
+    pedT -= dt;
+    if (hunting && pedT <= 0) {
+      pedT = 1.5;
+      for (const p of npc.pedestrians) if (p.active && p.state !== 'down' && Math.hypot(p.x - pp.x, p.z - pp.z) < 22 && los(p.x, p.z, pp.x, pp.z, 2)) { lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now; break; }
+    }
+    // persecución: ¿cuántas patrullas hacen falta?
+    const need = hunting ? Math.min(MAXPAT, lv >= 3 ? 3 : lv) : 0;
+    const base = 2;
+    // activar refuerzos
+    let act = patrols.filter(v => v.active).length;
+    for (const v of patrols) if (!v.active && act < Math.max(base, need)) { if (spawnPatrol(v, hunting ? 80 : 60, hunting ? 170 : 220, false)) act++; }
+    // reciclar las lejanas
+    for (const v of patrols) {
+      if (!v.active || v.mode === 'multa') continue;
+      const d = Math.hypot(v.x - pp.x, v.z - pp.z);
+      if ((!v.siren && d > 320) || (v.siren && d > 260 && !onCamera(v.x, v.z, 0.2))) {
+        if (!spawnPatrol(v, hunting ? 80 : 90, hunting ? 160 : 220, false) && d > 500) { v.active = false; v.mesh.visible = false; }
+      } else if (!hunting && v.id >= base && d > 120 && !onCamera(v.x, v.z, 0.2)) { v.active = false; v.mesh.visible = false; }
+    }
+    // reparto de papeles: las más cercanas persiguen
+    const cand = patrols.filter(v => v.active && v.mode !== 'multa').sort((a, b) => Math.hypot(a.x - lastKnown.x, a.z - lastKnown.z) - Math.hypot(b.x - lastKnown.x, b.z - lastKnown.z));
+    cand.forEach((v, i) => {
+      const chase = i < need;
+      if (chase && !v.siren) { v.siren = true; v.route = null; v.planT = 0; }
+      if (!chase && v.siren) { v.siren = false; v.mode = 'patrulla'; v.route = null; v.offT = 0; }
+      v.role = i;
+    });
+    // ¿alcanzado? cerca de una patrulla y parado (o bloqueado 3 s)
+    let close = null;
+    if (hunting && grace <= 0) for (const v of patrols) if (v.active && v.siren && Math.hypot(v.x - pp.x, v.z - pp.z) < 8.5 && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; }
+    if (close && pp.speed < 3.5) nearT += dt; else nearT = Math.max(0, nearT - dt * 2);
+    if (close && ((pp.speed < 1 && nearT > 1.2) || nearT > 3)) { fineNow(lv, false, close); return; }
+    // lío: sube un poco si huyes a la vista; baja si los despistas
+    if (hunting) {
+      if (seenT < 1 && pp.speed > 12) heat = Math.min(MAXLIO, heat + 0.03 * dt);
+      if (seenT > loseTime()) {
+        if (!lostSaid) { lostSaid = true; notify('<b>Despistados</b><small>Ya no te ven. Quédate quietecito y el lío irá bajando</small>', 'is-lost'); emit('despistados', { nivel: lv }); }
+        heat = Math.max(0, heat - (hidden ? 0.35 : 0.12) * dt);
+      }
+    } else heat = Math.max(0, heat - (sensitive() ? 0.12 : 0.04) * dt);
+    const lv2 = nivel();
+    if (lv2 !== lastLevel) {
+      if (lv2 > lastLevel) {
+        if (lastLevel === 0) { notify(`<b>Te buscan</b><small>La Policía Local va a por ti · Lío ${lv2}</small>`, 'is-hunt'); if (seenT > 1) seenT = 0.5; lostSaid = false; }
+        else notify(`<b>Más lío: ${lv2}</b><small>${lv2 >= 3 ? 'Han pedido refuerzos al turno de tarde' : 'Ahora van más en serio'}</small>`, 'is-hunt');
+      } else if (lv2 === 0) { notify('<b>Asunto olvidado</b><small>La Policía Local vuelve a la ronda</small>', 'is-lost'); mainReason = 'general'; }
+      emit('nivel', { nivel: lv2, antes: lastLevel });
+      lastLevel = lv2;
+    }
+  }
+  function steerPatrol(v, dt) {
+    if (v.mode === 'multa') {
+      v.v = 0; v.multaT -= dt;
+      if (v.multaT <= 0) { v.mode = 'patrulla'; const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); }
+      return;
+    }
+    if (!v.siren) {
+      if (v.route || v.last?.rev) { const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.route = null; }
+      v.mode = 'patrulla'; drive(v, dt, false, null); return;
+    }
+    // con sirena: objetivo según el papel
+    const fresh = now - lastKnown.t < 2.5;
+    let tx = lastKnown.x, tz = lastKnown.z;
+    if (fresh && v.role === 1) { const k = clamp(Math.hypot(v.x - pp.x, v.z - pp.z) / 12, 1, 4); tx = pp.x + pp.vx * k; tz = pp.z + pp.vz * k; }   // cortar el paso
+    else if (fresh) { tx = pp.x; tz = pp.z; }
+    const d = Math.hypot(v.x - pp.x, v.z - pp.z);
+    // a la vista y sin muros por medio: directo a por él
+    const clear = v.sees && d < 32 && !collider.crosses(v.x, v.z, pp.x, pp.z) && los(v.x, v.z, pp.x, pp.z, 1);
+    if (clear) v.lostLos = 0; else v.lostLos += dt;
+    if (clear || (v.mode === 'directo' && v.lostLos < 0.6)) {
+      v.mode = 'directo';
+      _tgt.x = pp.x + pp.vx * 0.5; _tgt.z = pp.z + pp.vz * 0.5; _tgt.v = pp.speed; _tgt.stop = pp.speed < 3 ? 5.2 : 2;
+      drive(v, dt, true, _tgt);
+      return;
+    }
+    if (v.mode === 'directo') { v.mode = 'persigue'; v.planT = 0; }
+    // ruta por calles hacia la última posición conocida
+    if (v.mode !== 'busca' && Math.hypot(v.x - tx, v.z - tz) < 14 && !fresh) v.mode = 'busca';
+    if (v.mode === 'busca') {
+      if (fresh) { v.mode = 'persigue'; v.planT = 0; }
+      else { if (v.route) { v.route = null; } drive(v, dt, true, null); return; }
+    }
+    v.mode = 'persigue';
+    v.planT -= dt;
+    if (v.planT <= 0 && (Math.hypot(tx - v.planX, tz - v.planZ) > 8 || !v.route || v.P[v.P.length - 1].s - v.s < 10)) plan(v, tx, tz);
+    else if (v.planT <= 0) v.planT = 0.5;
+    drive(v, dt, true, null);
+  }
+
+  // ================================================================ bucle
+  const stats = { ms: 0, msMax: 0, intentos: 0, sinTestigos: 0, init: 0 };
+  let msAcc = 0, msN = 0;
+  for (const v of patrols.slice(0, 2)) { readPlayer(); spawnPatrol(v, 50, 200, true); }
+  let initDone = false;
+  function update(dt) {
+    const tA = performance.now();
+    dt = Math.min(dt, 0.05); now += dt;
+    readPlayer();
+    if (!initDone) { initDone = true; for (const v of patrols.slice(0, 2)) if (!v.active) spawnPatrol(v, 50, 200, true); }
+    grace = Math.max(0, grace - dt);
+    for (const k in cd) if (cd[k] < now - 60) delete cd[k];
+    watch(dt); hornCheck();
+    brain(dt);
+    const night = ctx.ambience?.night ?? 0;
+    for (const v of patrols) if (v.active) { steerPatrol(v, dt); separate(v, dt); }
+    for (const v of patrols) render(v, dt, night);
+    // agente del sermón
+    if (agentT > 0) { agentT -= dt; animatePerson(agent, dt, 0); if (agentT <= 0) agent.visible = false; }
+    payCheck(dt);
+    sirenUpdate(dt);
+    // interfaz
+    if (alertT > 0 && (alertT -= dt) <= 0) alertEl.classList.add('is-off');
+    if (ticketT > 0 && (ticketT -= dt) <= 0) ticket.classList.add('is-off');
+    renderMeter(dt);
+    mkT -= dt; if (mkT <= 0) { mkT = 0.25; publishMarkers(); }
+    mapT -= dt; if (mapT <= 0) { mapT = 0.3; root.classList.toggle('is-hidden', !!document.querySelector('.hud.is-map-open')); }
+    if (payRing.visible) { payRing.children[0].material.opacity = 0.4 + 0.25 * Math.sin(now * 3); payRing.children[2].position.y = 3.8 + Math.sin(now * 1.6) * 0.12; }
+    const ms = performance.now() - tA; msAcc += ms; msN++;
+    if (msN >= 60) { stats.ms = msAcc / msN; msAcc = 0; msN = 0; }
+    stats.msMax = Math.max(stats.msMax * 0.995, ms);
+  }
+
+  stats.init = performance.now() - t0;
+  console.info(`policia: ${lanes.length} carriles (${lanes.length - RG.lanes.length} a contramano para emergencias), ${stops.length} stops, ${zones.length} plazas/parques, Ayuntamiento en (${ayto.x.toFixed(1)}, ${ayto.z.toFixed(1)}), init ${stats.init.toFixed(0)} ms`);
+  return {
+    update,
+    get nivel() { return nivel(); },
+    get lio() { return heat; },
+    patrullas: patrols,
+    limpiar() { const antes = nivel(); clearAll(); payRing.visible = false; if (antes) emit('nivel', { nivel: 0, antes }); },
+    on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
+    stats,
+    _debug: { infraction, witness, setLio: v => { heat = clamp(v, 0, MAXLIO); }, fine: (voluntaria = false) => fineNow(Math.max(1, nivel()), voluntaria, patrols.find(v => v.active)), ayto, stops, zones, lastKnown, get seenT() { return seenT; }, get hidden() { return hidden; }, onewayAt, casco, inZone, plan, nearestLane, route, spawnPatrol },
+  };
+}

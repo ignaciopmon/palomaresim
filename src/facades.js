@@ -91,28 +91,87 @@ const STYLES = [
   // 11 — edificio público: blanco con recercados albero, zócalo de piedra
   { kind: 'pub', wall: '#f7f5ef', zoc: 'stone', zocColor: '#a9a59a', trim: '#d8a640', blind: null, frame: '#4a3220', door: '#4a2f1c',
     ground: ['win', 'win', 'bigdoor', 'win'], upper: ['balcony', 'win', 'balcony', 'win'] },
+
+  // ---- estilos para lo que hay fuera del casco (adosados, chalets, bloques, naves) ----
+  // 12 — volumen LiDAR / vivienda reciente sencilla: blanca, pocos huecos y bien proporcionados
+  { kind: 'res', modern: true, wide: true, clean: true, wall: '#f6f5f0', zoc: 'paint', zocColor: '#77797a', trim: '#f6f5f0', blind: '#dcdad3', frame: '#4a4d50', door: '#3a3d40', garage: '#e4e3de',
+    ground: ['win', 'blank', 'door', 'blank'], upper: ['win', 'blank', 'win', 'blank'] },
+  // 13 — adosado de los 90/2000: crema con recercados blancos, cochera, balcón
+  { kind: 'res', modern: true, wide: true, wall: '#efe3c8', zoc: 'stone', zocColor: '#8f8a80', trim: '#f8f6ef', blind: '#efece4', frame: '#f2f0ea', door: '#6b4a30', garage: '#f0eee8',
+    ground: ['garage', 'door', 'win', 'blank'], upper: ['win', 'balcony', 'win', 'blank'] },
+  // 14 — chalet con porche: blanco, zócalo de piedra, carpintería de madera
+  { kind: 'res', chalet: true, wide: true, wall: '#f7f5ef', zoc: 'stone', zocColor: '#a49c8a', trim: '#f7f5ef', blind: '#7a5536', frame: '#7a5536', door: '#5b3a22', garage: '#7a5536',
+    ground: ['win', 'porch', 'win', 'blank'], upper: ['blank', 'win', 'blank', 'win'] },
+  // 15 — bloque de 3 plantas con bajos comerciales y portal
+  { kind: 'res', block: true, modern: true, wall: '#f2eee4', zoc: 'stone', zocColor: '#8c8b86', trim: '#f2eee4', blind: '#e8e5dc', frame: '#d9d7d0', door: '#55585b', sign: '#2b5d8a', awning: '#2b5d8a',
+    ground: ['shop', 'portal', 'shutter', 'shop'], upper: ['balcony', 'win', 'win', 'balcony'] },
+  // 16 — bloque de ladrillo visto con recercados blancos y bajos comerciales
+  { kind: 'res', block: true, modern: true, brick: true, wall: '#a95e40', zoc: 'stone', zocColor: '#7c7a74', trim: '#efe9dc', blind: '#eceae2', frame: '#e9e7df', door: '#4a3a2c', sign: '#8a2a24', awning: '#9a3a2a',
+    ground: ['shutter', 'portal', 'shop', 'win'], upper: ['win', 'balcony', 'win', 'win'] },
+  // 17 — nave moderna de panel sándwich gris claro con portón seccional
+  { kind: 'ind', wall: '#e3e5e6', zoc: 'paint', zocColor: '#6d7378', gate: '#7f8790', sheet: '#dfe3e6' },
 ];
+// portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
+STYLES.forEach((S, i) => { const R = rng(0x51f15e + i * 977); S.fan = [0, 1, 2, 3].map(() => !S.modern && !S.chalet && R() < 0.6); S.index = i; });
 
 const RES_OLD = [0, 1, 2, 3, 4, 6, 1, 2, 3, 0];
-const RES_NEW = [5, 5, 0, 4, 5, 1, 6, 0];
+const RES_NEW = [5, 13, 5, 14, 0, 4, 12, 1];
+
+function maxFloors(b) { let m = 0; for (const p of b.parts || []) m = Math.max(m, p.f | 0); return m; }
 
 function styleIndex(building) {
   const b = building || {};
   const h = hashStr(b.id);
-  const year = b.year | 0;
+  const year = b.year | 0, fl = maxFloors(b), recent = year >= 1990 || b.lidar;
   switch (b.use) {
     case 'retail':
-      return 7 + (h % 2);
+      return fl >= 3 ? [15, 7, 8][h % 3] : 7 + (h % 2);
     case 'industrial':
     case 'agriculture':
-      return 9 + (h % 2);
+      return recent ? [17, 9, 17, 10][h % 4] : 9 + (h % 2);
     case 'publicServices':
     case 'office':
       return 11;
     default: {
-      const list = year >= 1995 ? RES_NEW : RES_OLD;
+      if (b.lidar) return fl >= 3 ? [15, 16][h % 2] : [12, 13, 14, 12, 13][h % 5];
+      if (fl >= 3) return year >= 1990 ? [15, 16, 5][h % 3] : [15, 4, 0][h % 3];
+      const list = year >= 1990 ? RES_NEW : RES_OLD;
       return list[h % list.length];
     }
+  }
+}
+
+/** Medidas del hueco de cada tipo de módulo, en metros dentro del módulo (x centrado en 1.8, y desde el suelo de la planta). */
+export function holeDims(S, kind, ground) {
+  const pub = S.kind === 'pub';
+  switch (kind) {
+    case 'win':
+      if (ground) return pub ? { w: 1.15, h: 1.65, y: 1.12 } : S.wide ? { w: 1.5, h: 1.25, y: 1.0 } : { w: 1.1, h: 1.45, y: 1.08 };
+      return pub ? { w: 1.15, h: 1.65, y: 0.85 } : S.wide ? { w: 1.45, h: 1.3, y: 0.95 } : { w: 1.05, h: 1.3, y: 0.95 };
+    case 'balcony': return { w: 1.12, h: 2.2, y: 0.44 };
+    case 'door': case 'porch': return { w: 1.1, h: 2.3, y: 0.07 };
+    case 'bigdoor': return { w: 1.7, h: 2.6, y: 0.07 };
+    case 'garage': return { w: 2.55, h: 2.25, y: 0 };
+    case 'shop': return { w: 3.0, h: 1.95, y: 0.4 };
+    case 'shutter': return { w: 2.7, h: 2.35, y: 0 };
+    case 'portal': return { w: 1.6, h: 2.5, y: 0.05 };
+    default: return null;
+  }
+}
+/** Rectángulo que ocupa todo lo pintado del hueco (recercado, alféizar, rótulo…): {x0,x1,y0,y1} en el módulo. */
+export function holeExtent(S, kind, ground) {
+  const c = MODULE_W / 2;
+  if (S.kind === 'ind') {
+    if (!ground) return null;
+    return kind === 1 ? { x0: 0.12, x1: 3.48, y0: 0, y1: 2.95 } : kind === 3 ? { x0: 0.85, x1: 2.75, y0: 1.2, y1: 2.65 } : null;
+  }
+  const d = holeDims(S, kind, ground); if (!d) return null;
+  switch (kind) {
+    case 'win': { const hw = Math.max(d.w / 2 + 0.2, d.w / 2 + 0.13) + 0.04; return { x0: c - hw, x1: c + hw, y0: d.y - 0.2, y1: d.y + d.h + 0.17 }; }
+    case 'balcony': return { x0: c - 1.0, x1: c + 1.0, y0: 0.3, y1: d.y + d.h + 0.17 };
+    case 'shop': case 'shutter': return { x0: 0.2, x1: 3.4, y0: 0, y1: 2.98 };
+    case 'portal': return { x0: c - 0.95, x1: c + 0.95, y0: 0, y1: 2.8 };
+    default: return { x0: c - d.w / 2 - 0.22, x1: c + d.w / 2 + 0.22, y0: 0, y1: d.y + d.h + 0.18 };
   }
 }
 
