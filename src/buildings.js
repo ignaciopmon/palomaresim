@@ -7,7 +7,8 @@ function area(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const 
 
 // Edificios del Catastro: cada "parte" se levanta según su nº de plantas.
 // Tejados texturizados con la ortofoto real; fachadas vía wallMaterial().
-export function buildBuildings(town, terrain, wallMaterial, skipIds) {
+const PRETIL = 0.8;   // peto de las azoteas
+export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) {
   const group = new THREE.Group();
   const walls = new Map();          // material -> {pos,uv,nor,idx}
   const roofs = new Map();          // tile -> {pos,uv,idx}
@@ -37,9 +38,11 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds) {
     let WF = walls.get(mat); if (!WF) walls.set(mat, WF = { pos: [], uv: [], nor: [], idx: [] });
     let WB = walls.get(blank); if (!WB) walls.set(blank, WB = { pos: [], uv: [], nor: [], idx: [] });
     const base = b.g1, bottom = b.g0 - 1.5;
-    for (const part of b.parts) {
+    for (let pi = 0; pi < b.parts.length; pi++) {
+      const part = b.parts[pi];
       if (part.f <= 0 || part.p.length < 3) continue;
       const top = base + part.f * FLOOR_H + 0.25;
+      const flat = roofKinds?.[b.id]?.[pi] === 0;
       const rings = [part.p, ...(part.h || [])];
       rings.forEach((ring, ri) => {
         let ccw = area(ring) > 0; if (ri > 0) ccw = !ccw;
@@ -59,9 +62,17 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds) {
           }
           if (hid === 3) continue;                       // tapado por completo por el vecino
           const W = adj >= 2 ? WB : WF;
+          const wt = flat ? top + PRETIL : top;          // las azoteas llevan pretil
+          if (flat) {                                    // cara interior del pretil
+            const o2 = WB.pos.length / 3;
+            WB.pos.push(a[0], top, a[1], c[0], top, c[1], c[0], wt, c[1], a[0], wt, a[1]);
+            WB.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+            for (let k = 0; k < 4; k++) WB.nor.push(-nx, 0, -nz);
+            if (ccw) WB.idx.push(o2, o2 + 1, o2 + 2, o2, o2 + 2, o2 + 3); else WB.idx.push(o2, o2 + 2, o2 + 1, o2, o2 + 3, o2 + 2);
+          }
           const o = W.pos.length / 3;
-          W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], top, c[1], a[0], top, a[1]);
-          W.uv.push(u, bottom - base, u + len, bottom - base, u + len, top - base, u, top - base);
+          W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
+          W.uv.push(u, bottom - base, u + len, bottom - base, u + len, wt - base, u, wt - base);
           for (let k = 0; k < 4; k++) W.nor.push(nx, 0, nz);
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           u += len;
