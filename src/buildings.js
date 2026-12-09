@@ -274,7 +274,22 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // ---- porches de entrada (ficha `porch` o perfil con probabilidad alta): tejadillo de teja a un agua sobre
   // dos pilares, en la fachada del cuerpo principal que mira a la calle, dentro de la parcela (sin pisar acera
   // ni tapia) y sin tocar otros cuerpos
-  const PARCEL = new Map(); for (const pc of town.parcels || []) if (pc?.id && pc.p?.length >= 3) PARCEL.set(pc.id, pc.p);
+  const PARCEL = new Map(), PG = 50; let parcelGrid = null;
+  for (const pc of town.parcels || []) if (pc?.id && pc.p?.length >= 3) PARCEL.set(pc.id, pc.p);
+  const parcelOf = b => {                  // la de su referencia catastral o, si no (OV…, LIDAR…), la que contiene su planta
+    const own = PARCEL.get(b.id); if (own) return own;
+    if (!parcelGrid) {
+      parcelGrid = new Map();
+      for (const P of PARCEL.values()) {
+        let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of P) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+        if (x1 - x0 > 400 || z1 - z0 > 400) continue;
+        for (let i = Math.floor(x0 / PG); i <= Math.floor(x1 / PG); i++) for (let j = Math.floor(z0 / PG); j <= Math.floor(z1 / PG); j++) { const k = i * 100003 + j; let L = parcelGrid.get(k); if (!L) parcelGrid.set(k, L = []); L.push(P); }
+      }
+    }
+    const R = b.parts.find(p => p.f > 0 && p.p.length >= 3)?.p; if (!R) return null;
+    let cx = 0, cz = 0; for (const q of R) { cx += q[0]; cz += q[1]; } cx /= R.length; cz /= R.length;
+    return (parcelGrid.get(Math.floor(cx / PG) * 100003 + Math.floor(cz / PG)) || []).find(P => pointInPoly(cx, cz, P)) || null;
+  };
   const RG = 30; let roadGrid = null;
   const nearRoad = (x, z) => {
     if (!roadGrid) {
@@ -308,7 +323,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     let res = null;
     const r = rec(b);
     const want = r && b.use === 'residential' && (r.ficha ? r.porch === 1 : r.porch >= 0.5 && h01(r.key, 55) < r.porch);
-    const parcel = want && PARCEL.get(b.id);
+    const parcel = want && parcelOf(b);
     if (parcel) {
       // cuerpo principal: el de más superficie (chalets y pareados: ≤ 2 plantas, < 320 m²)
       let pi = -1, am = 0; b.parts.forEach((p, i) => { if (p.f > 0 && p.p.length >= 3) { const a = Math.abs(area(p.p)); if (a > am) { am = a; pi = i; } } });
