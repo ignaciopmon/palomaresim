@@ -52,6 +52,29 @@ function drawMask(town, x0, zN, S, px) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
+// pasos de cebra reales (nodos highway=crossing de OSM): R = presencia, G = orientación de la calle (ángulo/π)
+function drawPaint(town, x0, zN, S, px) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, px, px); const k = px / S;
+  const drive = (town.roads || []).filter(r => ['secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service'].includes(r.k));
+  for (const poi of town.pois || []) {
+    if (poi.k !== 'crossing') continue;
+    const [x, z] = poi.p; if (x < x0 - 10 || x > x0 + S + 10 || z < zN - 10 || z > zN + S + 10) continue;
+    let best = 1e9, ang = 0;
+    for (const r of drive) for (let i = 0; i + 1 < r.p.length; i++) {
+      const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = Math.max(0, Math.min(1, t));
+      const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
+      if (d < best) { best = d; ang = Math.atan2(dz, dx); }
+    }
+    if (best > 6) continue;
+    const a01 = ((ang % Math.PI) + Math.PI) % Math.PI / Math.PI;
+    g.save(); g.translate((x - x0) * k, (z - zN) * k); g.rotate(ang);
+    g.fillStyle = `rgb(255,${Math.round(a01 * 255)},0)`; g.fillRect(-1.6 * k, -9 * k, 3.2 * k, 18 * k); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
+}
+
 export async function loadTerrain(meta, renderer, town) {
   const buf = await (await fetch('data/heights.bin')).arrayBuffer();
   const h = new Float32Array(buf);
@@ -86,11 +109,11 @@ export async function loadTerrain(meta, renderer, town) {
     const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
     if (town?.roadway) {
       // calzada y aceras nítidas (polígonos derivados de las parcelas de Catastro) sobre la ortofoto
-      const mask = drawMask(town, x0, zN, S, 2048);
+      const mask = drawMask(town, x0, zN, S, 2048), paint = drawPaint(town, x0, zN, S, 1024);
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs },
+        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uPaint: { value: paint }, uSlabs: { value: slabs },
           uTile: { value: new THREE.Vector3(x0, zN, S) } });
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs,uPaint; uniform vec3 uTile;')
           .replace('#include <map_fragment>', `#include <map_fragment>
           {
             vec3 mk = texture2D(uMask, vMapUv).rgb;
@@ -106,6 +129,11 @@ export async function loadTerrain(meta, renderer, town) {
             diffuseColor.rgb = ortho * (0.55 + 0.9 * texture2D(uGrain, w / 1.7).r) ;                    // patios, solares y campo
             diffuseColor.rgb = mix(diffuseColor.rgb, ortho * 2.0 * texture2D(uSlabs, w / 2.4).rgb, fPlaza); // plazas: dibujo real + despiece de losas
             diffuseColor.rgb = mix(diffuseColor.rgb, side, fSide);
+            vec3 pt = texture2D(uPaint, vMapUv).rgb;
+            if (pt.r > 0.5) {                                             // paso de cebra: bandas de 50 cm paralelas a la calle
+              float a = pt.g * 3.14159265; vec2 across = vec2(-sin(a), cos(a));
+              road = mix(road, vec3(.82) * tone, step(.5, fract(dot(w, across))) * 0.92);
+            }
             diffuseColor.rgb = mix(diffuseColor.rgb, road, fRoad);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
           }`);
