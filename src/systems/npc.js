@@ -548,6 +548,43 @@ function buildRoadGraph(town, R, collider, SX) {
     return lane;
   }
   for (const e of edges) { makeLane(e, true); if (!e.ow) makeLane(e, false); }
+  // calzadas separadas (dos vías de sentido único dibujadas casi encima, p. ej. donde una avenida desdoblada
+  // llega a una glorieta): cada carril se aparta a su derecha hasta dejar ~3,2 m entre ejes
+  {
+    const G = new Grid(6), sep = 3.2; let moved = 0;
+    for (const l of lanes) if (l) l.pts.forEach((p, i) => G.add({ x: p.x, z: p.z, l, i }));
+    const near = [];
+    for (const l of lanes) {
+      if (!l || !l.e.ow) continue;
+      const sh = new Float32Array(l.pts.length);
+      for (let i = 0; i < l.pts.length; i++) {
+        const p = l.pts[i], a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)], d = norm(b.x - a.x, b.z - a.z);
+        let best = sep;
+        for (const q of G.near(p.x, p.z, sep, near)) {
+          if (q.l === l || q.l.e === l.e) continue;
+          const qa = q.l.pts[Math.max(0, q.i - 1)], qb = q.l.pts[Math.min(q.l.pts.length - 1, q.i + 1)], e = norm(qb.x - qa.x, qb.z - qa.z);
+          if (d.x * e.x + d.z * e.z > -0.8) continue;                       // solo los de sentido contrario
+          const dd = Math.hypot(q.x - p.x, q.z - p.z); if (dd < best) best = dd;
+        }
+        if (best < sep) {
+          const o = (sep - best) / 2 + 0.1, x = p.x - d.z * o, z = p.z + d.x * o;
+          if (R.at(x, z) === 2 && !footHard(SX, x, z, Math.atan2(d.x, -d.z), 1.0, 1.0)) sh[i] = o;
+        }
+      }
+      if (!sh.some(v => v > 0)) continue;
+      for (let i = 0; i < l.pts.length; i++) {
+        let m = 0; for (let j = Math.max(0, i - 2); j <= Math.min(l.pts.length - 1, i + 2); j++) m = Math.max(m, sh[j] * (1 - Math.abs(j - i) * 0.25));
+        if (m <= 0) continue;
+        const p = l.pts[i], a = l.pts[Math.max(0, i - 1)], b = l.pts[Math.min(l.pts.length - 1, i + 1)], d = norm(b.x - a.x, b.z - a.z);
+        const x = p.x - d.z * m, z = p.z + d.x * m;
+        if (R.at(x, z) === 2 && !footHard(SX, x, z, Math.atan2(d.x, -d.z), 1.0, 1.0)) { p.x = x; p.z = z; moved++; }
+      }
+      let s2 = 0; l.pts[0].s = 0; for (let i = 1; i < l.pts.length; i++) { s2 += Math.hypot(l.pts[i].x - l.pts[i - 1].x, l.pts[i].z - l.pts[i - 1].z); l.pts[i].s = s2; }
+      l.len = s2;
+      const L = l.pts.length; l.d0 = norm(l.pts[1].x - l.pts[0].x, l.pts[1].z - l.pts[0].z); l.d1 = norm(l.pts[L - 1].x - l.pts[L - 2].x, l.pts[L - 1].z - l.pts[L - 2].z);
+    }
+    fstat.sepMoved = moved;
+  }
   // ¿cabe una caja (hl × hw) recorriendo la curva de enlace inL → outL sin tocar nada duro?
   const _cc = { x: 0, z: 0, dx: 0, dz: 0 };
   function connClear(inL, outL, hl, hw, kf = 0.42) {
@@ -1236,6 +1273,18 @@ export async function init(ctx) {
     if (best) { best.sign = poi.k === 'stop' ? 'stop' : best.sign || 'give_way'; nSign++; }
   }
   for (const l of RG.lanes) { const n = l.to; n.maxIn = Math.max(n.maxIn || 0, l.e.ring ? 0 : l.rank); if (l.e.ring) n.ring = true; }
+  // glorietas: grupos de carriles del anillo y su capacidad (para no entrar si está llena o atascada)
+  const rings = [];
+  for (const l of RG.lanes) {
+    if (!l.e.ring || l.ringG !== undefined) continue;
+    const g = { id: rings.length, len: 0, cap: 1 }; rings.push(g);
+    const st = [l]; l.ringG = g.id;
+    while (st.length) {
+      const u = st.pop(); g.len += u.len + 4; u.from.ringG = u.to.ringG = g.id;
+      for (const o of [...u.next, ...u.to.out, ...u.from.inn]) if (o.e.ring && o.ringG === undefined) { o.ringG = g.id; st.push(o); }
+    }
+  }
+  for (const g of rings) g.cap = Math.max(1, Math.floor(g.len / 13));
   // calles de doble sentido donde no caben dos coches: se espera en la esquina si viene alguien de frente
   { const byE = new Map(); for (const l of RG.lanes) { let L = byE.get(l.e); if (!L) byE.set(l.e, L = []); L.push(l); }
     for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 4.2) for (const l of L) l.narrow = true;
@@ -1773,6 +1822,19 @@ export async function init(ctx) {
     }
     return false;
   }
+  // ¿glorieta llena o con alguien parado dentro? (entonces no se entra: así no se forma el bloqueo circular)
+  function ringBusy(gid, v) {
+    const g = rings[gid]; let n = 0;
+    for (const o of vehicles) {
+      if (o === v || !o.active) continue;
+      const l = laneAt(o); let inside = l?.ringG === gid;
+      if (!inside) for (const k of o.J) if (k.node.ringG === gid && o.s > k.s0 - 1 && o.s < k.s1 + o.halfL) { inside = true; break; }
+      if (!inside) continue;
+      n += o.tp.bus ? 3 : 1;
+      if (Math.abs(o.v) < 0.3 && o.stall > 3) return true;
+    }
+    return n >= g.cap;
+  }
   function busOnEdge(lane, v) {
     for (const o of vehicles) {
       if (o === v || !o.active || !o.line) continue;
@@ -2245,6 +2307,7 @@ export async function init(ctx) {
       // (tras mucho rato esperando, las reservas lógicas dejan de mandar: el veto de solapes sigue impidiendo
       // cualquier choque, y así se deshacen los bloqueos circulares en glorietas y cruces)
       const longWait = j.waitT > 25 + (v.id % 4) * 3;
+      if (ok && j.node.ringG !== undefined && !j.inL.e.ring && j.waitT < 45 && ringBusy(j.node.ringG, v)) { ok = false; v.jwhy = 'glorieta'; }
       if (ok && !longWait && !lockFree(v, j)) { ok = false; v.jwhy = 'lock'; }
       // turno: si alguien lleva bastante más rato esperando para un movimiento que se cruza con el mío, primero él
       if (ok && !longWait && !turnOk(v, j)) { ok = false; v.jwhy = 'turno'; }
@@ -3261,7 +3324,8 @@ export async function init(ctx) {
     // --- vehículos
     let nv = 0, spawnBudget = 2;
     // en el casco (calles estrechas) hay menos coches circulando que en las avenidas y urbanizaciones
-    const vTarget = walkDens > 0.35 ? 12 : walkDens > 0.2 ? 16 : 19;
+    // (yendo en autobús, algo menos de tráfico alrededor: el autobús ya ocupa lo suyo)
+    const vTarget = Math.min(walkDens > 0.35 ? 12 : walkDens > 0.2 ? 16 : 19, riding() ? 13 : 99);
     let nAct = 0; for (const v of vehicles) if (v.active && !v.tp.bus) nAct++;
     busManager(dt, px, pz);
     if (frame % 10 === 0) busPrepare(px, pz);

@@ -327,7 +327,7 @@ function emitFaces(F, E, s, top, out, opt, others) {
       let mxn = -(Q[1] - P[1]) / ln, mzn = (Q[0] - P[0]) / ln; if ((cx - mx) * mxn + (cz - mz) * mzn < 0) { mxn = -mxn; mzn = -mzn; }
       const w = 0.15, P2 = [P[0] + mxn * w, P[1] + mzn * w], Q2 = [Q[0] + mxn * w, Q[1] + mzn * w];
       const yP = top + s * dP + 0.075, yQ = top + s * dQ + 0.075, yP2 = top + s * dPl(pl, P2[0], P2[1]) + 0.02, yQ2 = top + s * dPl(pl, Q2[0], Q2[1]) + 0.02;
-      const nn = [nrm[0] * 0.6, nrm[1] * 0.6 + 0.4, nrm[2] * 0.6], l2 = Math.hypot(...nn), cc = [col[0] * 1.18, col[1] * 1.14, col[2] * 1.1];
+      const nn = [nrm[0] * 0.6, nrm[1] * 0.6 + 0.4, nrm[2] * 0.6], l2 = Math.hypot(...nn), cc = [col[0] * 1.3, col[1] * 1.24, col[2] * 1.18];
       const v0 = (P[0] * (Q[0] - P[0]) + P[1] * (Q[1] - P[1])) / ln / 2, v1 = v0 + ln / 2;
       quad(TD, [[P[0], yP, P[1]], [Q[0], yQ, Q[1]], [Q2[0], yQ2, Q2[1]], [P2[0], yP2, P2[1]]], [nn[0] / l2, nn[1] / l2, nn[2] / l2], [0.0625, v0, 0.0625, v1, 0.082, v1, 0.082, v0], cc, false);
     }
