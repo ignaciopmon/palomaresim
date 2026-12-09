@@ -105,8 +105,8 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           const a = ring[i], c = ring[(i + 1) % n];
           const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
           if (len < 0.02) continue;
+          if (skip) continue;                           // hito modelado a mano: su colisión la aporta el propio hito
           if (ri === 0) segs.push([a[0], a[1], c[0], c[1]]);
-          if (skip) continue;
           const s = ccw ? 1 : -1, nx = s * dz / len, nz = -s * dx / len;
           // ¿muro medianero? se muestrea justo fuera del muro en tres puntos
           let hid = 0, adj = 0;

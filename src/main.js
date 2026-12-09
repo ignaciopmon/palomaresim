@@ -47,8 +47,9 @@ async function start() {
   const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar);
   scene.add(blds.group);
   if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height)); } catch (e) { console.warn(e); } }
-  if (lm?.buildLandmarks) { try { scene.add(lm.buildLandmarks(town, terrain.height)); } catch (e) { console.warn(e); } }
-  const segs = blds.segs.slice();
+  let lmSegs = [];
+  if (lm?.buildLandmarks) { try { const g = lm.buildLandmarks(town, terrain.height); scene.add(g); lmSegs = g.userData.segs || []; } catch (e) { console.warn(e); } }
+  const segs = blds.segs.concat(lmSegs);
   if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height); scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height); scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   const collider = makeCollider(segs);

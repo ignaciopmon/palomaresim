@@ -464,6 +464,60 @@ def build_overture(blds, ground):
                     'g0': round(min(gs), 2), 'g1': round(max(gs), 2)})
     return out
 
+def build_synthetic_parcels(parcels, roads, blds):
+    """Donde no hay parcelas de Catastro: parcelas aproximadas para poder levantar cerramientos.
+    Manzana = hueco entre calles; dentro, cada grupo de cuerpos adosados recibe su celda de Voronoi."""
+    from shapely.geometry import MultiPoint, Point
+    from shapely.ops import voronoi_diagram
+    from shapely.strtree import STRtree
+    crop = box(-HALF, -HALF, HALF, HALF)
+    have = unary_union([Polygon(q['p']).buffer(0) for q in parcels if len(q['p']) >= 3]).buffer(15) if parcels else Polygon()
+    strips = []
+    for r in roads:
+        w = ROADW.get(r['k'].replace('_link', ''))
+        if w and len(r['p']) >= 2:
+            strips.append(LineString(r['p']).buffer(w / 2 + 1.7, resolution=3, cap_style=2))
+    if not strips:
+        return []
+    mf = os.path.join(RAW, 'muni_local.json')
+    zone = Polygon(json.load(open(mf))['p']).buffer(200) if os.path.exists(mf) else crop
+    free = zone.intersection(crop).difference(unary_union(strips)).difference(have)
+    blocks = [g for g in (free.geoms if hasattr(free, 'geoms') else [free]) if 250 < g.area < 60000]
+    solids = []
+    for b in blds:
+        if b['id'].startswith('OV') or b['id'].startswith('LIDAR'):
+            gs = [Polygon(pt['p']).buffer(0) for pt in b['parts'] if pt['f'] > 0 and len(pt['p']) >= 3]
+            solids += [g for g in gs if not g.is_empty]
+    if not solids:
+        return []
+    tree = STRtree(solids)
+    out = []
+    for blk in blocks:
+        idx = [i for i in tree.query(blk) if solids[i].representative_point().within(blk)]
+        if not idx:
+            continue
+        built = sum(solids[i].area for i in idx)
+        if built / blk.area < 0.06:
+            continue                                   # finca casi vacía: sin cerramiento inventado
+        groups = unary_union([solids[i].buffer(0.4) for i in idx])
+        groups = list(groups.geoms) if hasattr(groups, 'geoms') else [groups]
+        cells = [blk]
+        if len(groups) > 1:
+            try:
+                vd = voronoi_diagram(MultiPoint([g.centroid for g in groups]), envelope=blk.envelope.buffer(20))
+                cells = [c.intersection(blk) for c in vd.geoms]
+            except Exception:
+                cells = [blk]
+        for c in cells:
+            for g in (c.geoms if hasattr(c, 'geoms') else [c]):
+                if g.geom_type != 'Polygon' or g.area < 60:
+                    continue
+                g = g.simplify(0.25)
+                pts = [[round(x, 2), round(z, 2)] for x, z in list(g.exterior.coords)[:-1]]
+                if len(pts) >= 3:
+                    out.append({'id': f'SYN{len(out):05d}', 'p': pts, 'syn': 1})
+    return out
+
 def main():
     h, n = build_heights()
     ground = make_sampler(h, n)
@@ -481,6 +535,8 @@ def main():
         print('sin volúmenes LiDAR:', e)
     build_ortho()
     parcels = build_parcels()
+    syn = build_synthetic_parcels(parcels, roads, blds)
+    print(f'parcelas aproximadas (manzanas + Voronoi) fuera de la zona con Catastro: {len(syn)}')
     pools = build_pools()
     addresses = build_addresses([r['n'] for r in roads if r['n']] + [a['n'] for a in areas if a['n']])
     roadway, sidewalks, a_pub, a_road = build_public(parcels, roads, blds)
@@ -490,7 +546,7 @@ def main():
                  'sources': ['Sede Electrónica del Catastro (INSPIRE)', 'PNOA / MDT05 © Instituto Geográfico Nacional (CC-BY 4.0 scne.es)',
                              '© OpenStreetMap contributors (ODbL)']},
         'buildings': blds, 'roads': roads, 'areas': areas, 'walls': walls, 'trees': trees, 'pois': pois,
-        'parcels': parcels, 'pools': pools, 'addresses': addresses, 'roadway': roadway, 'sidewalks': sidewalks,
+        'parcels': parcels + syn, 'pools': pools, 'addresses': addresses, 'roadway': roadway, 'sidewalks': sidewalks,
     }
     with open(os.path.join(OUT, 'town.json'), 'w', encoding='utf-8') as f:
         json.dump(town, f, ensure_ascii=False, separators=(',', ':'))

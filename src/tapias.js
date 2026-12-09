@@ -212,6 +212,13 @@ export function buildTapias(town, groundHeight) {
       }
     }
   }
+  // parcelas aproximadas (sin referencia catastral): se les asignan los volúmenes que caen dentro
+  for (const v of parts) {
+    if (!/^(OV|LIDAR)/.test(v.b.id)) continue;
+    let cx = 0, cz = 0; for (const q of v.p) { cx += q[0]; cz += q[1]; } cx /= v.p.length; cz /= v.p.length;
+    const i = parcelAt(cx, cz); if (i < 0 || !parcels[i].syn) continue;
+    let a = byId.get(parcels[i].id); if (!a) byId.set(parcels[i].id, a = []); a.push(v);
+  }
   const inBuilding = (x, z) => { for (const v of bGrid.at(x, z)) if (pip(x, z, v.p)) return v; return null; };
   const tmp = [];
   const nearBuilding = (x, z, r) => {
