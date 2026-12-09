@@ -36,7 +36,7 @@ scene.add(sun, sun.target);
 async function start() {
   const town = await (await fetch('data/town.json')).json();
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
-  const terrain = await loadTerrain(town.meta, renderer);
+  const terrain = await loadTerrain(town.meta, renderer, town);
   scene.add(terrain.group);
   const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS);
   scene.add(blds.group);

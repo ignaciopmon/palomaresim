@@ -1,7 +1,47 @@
 import * as THREE from 'three';
 
 // Terreno real: MDT05 del IGN remuestreado a malla de 4 m + ortofoto PNOA.
-export async function loadTerrain(meta, renderer) {
+function detailTex(draw, size, aniso) {
+  const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t;
+}
+const rnd = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+function speckle(g, n, size, a) { for (let i = 0; i < n; i++) { const v = rnd() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2); } }
+// adoquín de granito gris del casco (módulo de 2 m)
+function drawCobble(g, S) {
+  g.fillStyle = '#4b4b4d'; g.fillRect(0, 0, S, S);
+  const rows = 16, h = S / rows, w = S / 10;
+  for (let r = 0; r < rows; r++) for (let c = -1; c < 10; c++) {
+    const v = 92 + rnd() * 34 | 0; g.fillStyle = `rgb(${v},${v},${v + 3})`;
+    g.fillRect(c * w + (r % 2) * w / 2 + 1.5, r * h + 1.5, w - 3, h - 3);
+  }
+  speckle(g, 9000, S, 0.06);
+}
+function drawAsphalt(g, S) { g.fillStyle = '#56575a'; g.fillRect(0, 0, S, S); speckle(g, 30000, S, 0.10); }
+// baldosa hidráulica gris de las aceras (módulo de 1.6 m, losas de 40 cm)
+function drawPaving(g, S) {
+  g.fillStyle = '#8d8a84'; g.fillRect(0, 0, S, S);
+  const n = 4, w = S / n;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 176 + rnd() * 22 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(c * w + 1.5, r * w + 1.5, w - 3, w - 3); }
+  speckle(g, 9000, S, 0.05);
+}
+function drawMask(town, x0, zN, S, px) {
+  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
+  g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.globalCompositeOperation = 'lighter';
+  const k = px / S;
+  const fill = (polys, color) => {
+    g.fillStyle = color;
+    for (const pl of polys || []) {
+      g.beginPath();
+      for (const ring of [pl.p, ...(pl.h || [])]) { ring.forEach((p, i) => i ? g.lineTo((p[0] - x0) * k, (p[1] - zN) * k) : g.moveTo((p[0] - x0) * k, (p[1] - zN) * k)); g.closePath(); }
+      g.fill('evenodd');
+    }
+  };
+  fill(town.roadway, '#f00'); fill(town.sidewalks, '#0f0'); fill(town.pools, '#00f');
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
+}
+
+export async function loadTerrain(meta, renderer, town) {
   const buf = await (await fetch('data/heights.bin')).arrayBuffer();
   const h = new Float32Array(buf);
   const n = meta.grid, cell = meta.cell, half = meta.half;
@@ -18,6 +58,7 @@ export async function loadTerrain(meta, renderer) {
   const T = meta.tiles, S = meta.tile, seg = S / cell;
   const orthoTex = [];
   const aniso = renderer.capabilities.getMaxAnisotropy();
+  const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso);
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
     const tex = loader.load(`data/ortho_${i}_${j}.jpg`);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
@@ -31,7 +72,30 @@ export async function loadTerrain(meta, renderer) {
       pos.setXYZ(k, x, height(x, z), z);
     }
     g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 }));
+    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
+    if (town?.roadway) {
+      // calzada y aceras nítidas (polígonos derivados de las parcelas de Catastro) sobre la ortofoto
+      const mask = drawMask(town, x0, zN, S, 2048);
+      mat.onBeforeCompile = sh => {
+        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving },
+          uTile: { value: new THREE.Vector3(x0, zN, S) } });
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving; uniform vec3 uTile;')
+          .replace('#include <map_fragment>', `#include <map_fragment>
+          {
+            vec3 mk = texture2D(uMask, vMapUv).rgb;
+            vec2 w = vec2(uTile.x + vMapUv.x * uTile.z, uTile.y + (1.0 - vMapUv.y) * uTile.z);   // metros locales (x,z)
+            float lum = dot(diffuseColor.rgb, vec3(.3,.6,.1));
+            float tone = mix(1.0, clamp(lum / 0.22, 0.6, 1.5), 0.3);
+            float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
+            vec3 road = mix(texture2D(uAsphalt, w / 3.0).rgb, texture2D(uCobble, w / 2.0).rgb, core) * tone;
+            vec3 side = texture2D(uPaving, w / 1.6).rgb * tone;
+            diffuseColor.rgb = mix(diffuseColor.rgb, side, smoothstep(.35, .65, mk.g));
+            diffuseColor.rgb = mix(diffuseColor.rgb, road, smoothstep(.35, .65, mk.r));
+            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
+          }`);
+      };
+    }
+    const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     group.add(m);
   }
