@@ -749,6 +749,25 @@ function setupTexture(tex, srgb) {
   return tex;
 }
 
+// relieve fino del enlucido de cal (irregularidades de llana y grano), compartido por todas las fachadas
+let plasterBump = null;
+function plasterTexture() {
+  if (plasterBump) return plasterBump;
+  const N = 256, cv = makeCanvas(N, N), g = cv.getContext('2d'), R = rng(771);
+  g.fillStyle = '#808080'; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 260; i++) {                 // ondulación suave
+    const x = R() * N, y = R() * N, r = 10 + R() * 34, v = R() < 0.5 ? 0 : 255;
+    for (const [ox, oy] of [[0, 0], [N, 0], [-N, 0], [0, N], [0, -N]]) {
+      const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+      gr.addColorStop(0, `rgba(${v},${v},${v},0.10)`); gr.addColorStop(1, `rgba(${v},${v},${v},0)`);
+      g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
+    }
+  }
+  for (let i = 0; i < 9000; i++) { const v = R() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},0.16)`; g.fillRect(R() * N, R() * N, 1.5, 1.5); }   // grano
+  const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 1.6, 1 / 1.6); t.anisotropy = 4;
+  return (plasterBump = t);
+}
+
 function buildMaterial(idx) {
   const S = STYLES[idx];
   const cc = makeCanvas(TW, TH);
@@ -758,11 +777,11 @@ function buildMaterial(idx) {
 
   const map = setupTexture(new THREE.CanvasTexture(cc), true);
   const roughnessMap = setupTexture(new THREE.CanvasTexture(rc), false);
-  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0 });
+  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: 1.4 });
   mat.name = `facade-${idx}-${S.kind}`;
   mat.userData.facadeStyle = idx;
   mat.onBeforeCompile = patchShader;
-  mat.customProgramCacheKey = () => 'palomares-facade-v1';
+  mat.customProgramCacheKey = () => 'palomares-facade-v2';
   return mat;
 }
 
