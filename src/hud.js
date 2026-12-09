@@ -580,7 +580,7 @@ export function createHud(town) {
   /* ------------------------------------------- mapa pre-renderizado (offscreen) */
   let dpr = dprNow();
   // Resolución del mapa completo: suficiente para el minimapa al dpr actual, máx. 4 px/m.
-  const ppm = clamp(Math.ceil(MM_SCALE_FOOT * dpr * 1.5), 2, 4);
+  const ppm = Math.min(clamp(Math.ceil(MM_SCALE_FOOT * dpr * 1.5), 2, 4), 6000 / (2 * half));   // tope de memoria en mapas grandes
   const off = document.createElement('canvas');
   off.width = off.height = Math.round(2 * half * ppm);
   {

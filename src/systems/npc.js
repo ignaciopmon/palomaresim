@@ -76,6 +76,29 @@ class Grid {
   clear() { this.m.clear(); }
 }
 
+// muestreo aleatorio cerca de un punto (escala con el tamaño del mapa: solo mira celdas cercanas)
+class Buckets {
+  constructor(cell = 40) { this.c = cell; this.m = new Map(); }
+  add(x, z, item) { const k = Math.floor(x / this.c) * 100003 + Math.floor(z / this.c); let L = this.m.get(k); if (!L) this.m.set(k, L = []); L.push(item); }
+  // devuelve un elemento al azar cuya posición (pos(item)) esté entre minD y maxD de (x,z), o null
+  sample(x, z, minD, maxD, rand, pos, ok, tries = 40) {
+    const c = this.c, cells = [];
+    const i0 = Math.floor((x - maxD) / c), i1 = Math.floor((x + maxD) / c), j0 = Math.floor((z - maxD) / c), j1 = Math.floor((z + maxD) / c);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const L = this.m.get(i * 100003 + j); if (!L) continue;
+      const cx = (i + 0.5) * c - x, cz = (j + 0.5) * c - z, d = Math.hypot(cx, cz);
+      if (d < maxD + c * 0.71 && d > minD - c * 0.71) cells.push(L);
+    }
+    if (!cells.length) return null;
+    for (let t = 0; t < tries; t++) {
+      const L = cells[Math.floor(rand() * cells.length)], it = L[Math.floor(rand() * L.length)], p = pos(it);
+      const d = Math.hypot(p.x - x, p.z - z);
+      if (d >= minD && d <= maxD && (!ok || ok(it, d, t))) return it;
+    }
+    return null;
+  }
+}
+
 // remuestreo de una polilínea cada ≤ step metros (con tangentes)
 function resample(pts, step) {
   const out = [];
@@ -185,11 +208,12 @@ function buildPedGraph(town, R, collider) {
   for (const n of nodes) n.ok = sizes[comp[n.id]] >= 12 && n.adj.length > 0;
   const good = nodes.filter(n => n.ok);
   const goodGrid = new Grid(8); good.forEach(n => goodGrid.add(n));
-  return { nodes, good, grid: goodGrid };
+  const buckets = new Buckets(40); good.forEach(n => buckets.add(n.x, n.z, n));
+  return { nodes, good, grid: goodGrid, buckets };
 }
 
 // ======================================================================= grafo vial
-const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'primary', 'unclassified', 'living_street', 'tertiary_link', 'secondary_link']);
+const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'unclassified', 'living_street', 'tertiary_link', 'secondary_link']);
 function buildRoadGraph(town, R, collider) {
   const roads = town.roads.filter(r => DRIVE.has(r.k) && r.p.length > 1);
   const key = p => `${Math.round(p[0] * 10)},${Math.round(p[1] * 10)}`;
@@ -296,7 +320,9 @@ function buildRoadGraph(town, R, collider) {
   const live = lanes.filter(l => comp[l.id] === best);
   for (const l of live) l.next = l.next.filter(m => comp[m.id] === best);
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
-  return { lanes: live, nodes, edges };
+  const buckets = new Buckets(40);
+  for (const l of live) for (let i = 0; i + 1 < l.pts.length; i += 2) if (l.len - l.pts[i].s > 6) buckets.add(l.pts[i].x, l.pts[i].z, { lane: l, i });
+  return { lanes: live, nodes, edges, buckets };
 }
 function norm(x, z) { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; }
 function trimPolyline(pts, a, b) {
@@ -370,7 +396,7 @@ function vehicleTemplates(THREE) {
   const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 });
   const glass = new THREE.MeshStandardMaterial({ color: 0x1b252e, roughness: 0.08, metalness: 0.6 });
   const trim = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.75 });
-  const head = new THREE.MeshBasicMaterial({ color: 0xfff3da });
+  const head = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0xfff4d0, emissiveIntensity: 0.3, roughness: 0.2 });   // se enciende de noche
   const tail = new THREE.MeshBasicMaterial({ color: 0xffffff });         // color por instancia (freno)
   const misc = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, vertexColors: true });
   const box = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
@@ -459,7 +485,7 @@ function vehicleTemplates(THREE) {
   ]);
   const tireM = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.95 });
   const rimM = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.35, metalness: 0.7 });
-  return { T, tireG, rimG, tireM, rimM, tail, paint };
+  return { T, tireG, rimG, tireM, rimM, tail, paint, head };
 }
 
 // ======================================================================= sistema
@@ -474,6 +500,8 @@ export function init(ctx) {
   const listeners = {};
   const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
   const ps = player.state;
+  const _nb = [], _dir = new THREE.Vector3();
+  let simT = 0;                                  // reloj de simulación (s)
 
   // ------------------------------------------------------------ peatones: mallas instanciadas
   const MAXP = 64;
@@ -552,12 +580,11 @@ export function init(ctx) {
   function placeWalker(p, minD, maxD, initial) {
     const cx = ps.x, cz = ps.z;
     const fx = Math.sin(ps.camYaw ?? 0), fz = -Math.cos(ps.camYaw ?? 0);
-    for (let tries = 0; tries < 60; tries++) {
-      const n = PG.good[Math.floor(rand() * PG.good.length)];
-      const d = Math.hypot(n.x - cx, n.z - cz);
-      if (d < minD || d > maxD) continue;
-      if (!initial && d < 120 && ((n.x - cx) * fx + (n.z - cz) * fz) / d > -0.1 && tries < 50) continue;   // fuera de la vista
-      if (nearPed.near(n.x, n.z, 2).length) continue;
+    {
+      const n = PG.buckets.sample(cx, cz, minD, maxD, rand, q => q, (n, d, tries) =>
+        !(!initial && d < 120 && ((n.x - cx) * fx + (n.z - cz) * fz) / d > -0.1 && tries < 30 && visible(n.x, n.z)) &&   // fuera de la vista
+        !nearPed.near(n.x, n.z, 2, _nb).length);
+      if (!n) return false;
       p.from = null; p.prev = null; p.to = n; p.x = n.x + (rand() - 0.5); p.z = n.z + (rand() - 0.5);
       chooseNext(p, n); p.from = n; p.x = n.x; p.z = n.z;
       if (p.to) { p.h = Math.atan2(p.to.x - p.x, -(p.to.z - p.z)); if (initial) { const t = rand() * 0.8; p.x = lerp(n.x, p.to.x, t); p.z = lerp(n.z, p.to.z, t); } }
@@ -713,18 +740,17 @@ export function init(ctx) {
     const fl = Math.hypot(_dir.x, _dir.z) || 1;
     return (dx * _dir.x + dz * _dir.z) / (d * fl) > 0.35 - margin && d < 260;
   }
-  const _dir = new THREE.Vector3();
   function spawnVehicle(v, minD, maxD, initial) {
-    const L = RG.lanes; if (!L.length) return false;
-    for (let tries = 0; tries < 80; tries++) {
-      const lane = L[Math.floor(rand() * L.length)];
-      if (lane.len < 8) continue;
-      const i = Math.floor(rand() * (lane.pts.length - 1)), p = lane.pts[i];
-      const d = Math.hypot(p.x - ps.x, p.z - ps.z);
-      if (d < minD || d > maxD) continue;
-      if (!initial && tries < 60 && visible(p.x, p.z)) continue;
-      if (vehicles.some(o => o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 16)) continue;
-      if (Math.hypot(ps.car.x - p.x, ps.car.z - p.z) < 10) continue;
+    const cx = ps.mode === 'coche' ? ps.car.x : ps.x, cz = ps.mode === 'coche' ? ps.car.z : ps.z;
+    {
+      const it = RG.buckets.sample(cx, cz, minD, maxD, rand, q => q.lane.pts[q.i], (q, d, tries) => {
+        const p = q.lane.pts[q.i];
+        if (!initial && tries < 30 && visible(p.x, p.z)) return false;
+        if (vehicles.some(o => o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 16)) return false;
+        return Math.hypot(ps.car.x - p.x, ps.car.z - p.z) > 10 && Math.hypot(ps.x - p.x, ps.z - p.z) > 8;
+      }, 60);
+      if (!it) return false;
+      const lane = it.lane, i = it.i, p = lane.pts[i];
       v.P = []; v.J = []; v.last = null; v.k = 0;
       for (const [n, l] of locks) if (l.v === v) locks.delete(n);
       const sub = { ...lane, pts: lane.pts.slice(i) };
@@ -1030,7 +1056,6 @@ export function init(ctx) {
     }
     step(p, p.x + vx * dt, p.z + vz * dt);
   }
-  const _nb = [];
 
   // ------------------------------------------------------------ vehículos: conducción
   const _pt = { x: 0, z: 0, dx: 0, dz: 0 }, _pt2 = { x: 0, z: 0, dx: 0, dz: 0 };

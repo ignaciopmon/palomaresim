@@ -15,11 +15,13 @@ from shapely.geometry import Polygon, LineString, box
 from shapely.ops import unary_union
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-RAW = os.path.join(ROOT, 'data', 'raw')
-OUT = os.path.join(ROOT, 'public', 'data')
+# Recorte configurable por entorno (por defecto el centro, 800 m). Pueblo completo:
+#   PS_RAW=data/raw_full PS_OUT=public/data PS_X0=759500 PS_Y0=4133550 PS_N=6
+RAW = os.path.join(ROOT, os.environ.get('PS_RAW', 'data/raw'))
+OUT = os.path.join(ROOT, os.environ.get('PS_OUT', 'public/data'))
 os.makedirs(OUT, exist_ok=True)
 
-X0, Y0, N, S = 760300, 4134350, 2, 400          # mismo recorte que fetch_data.sh
+X0, Y0, N, S = int(os.environ.get('PS_X0', 760300)), int(os.environ.get('PS_Y0', 4134350)), int(os.environ.get('PS_N', 2)), 400
 OX, OY = X0 + N * S / 2, Y0 + N * S / 2          # origen local
 HALF = N * S / 2
 CELL = 4.0                                        # malla del terreno (m)
@@ -383,6 +385,12 @@ def build_ortho():
         for j in range(N):
             src = os.path.join(RAW, f'ortho_{i}_{j}.jpg')
             Image.open(src).convert('RGB').save(os.path.join(OUT, f'ortho_{i}_{j}.jpg'), quality=86, optimize=True)
+    if N > 2:      # vista general de baja resolución para las teselas lejanas (el detalle se carga por cercanía)
+        t = 2048 // N; ov = Image.new('RGB', (t * N, t * N))
+        for i in range(N):
+            for j in range(N):
+                ov.paste(Image.open(os.path.join(RAW, f'ortho_{i}_{j}.jpg')).convert('RGB').resize((t, t), Image.LANCZOS), (i * t, (N - 1 - j) * t))
+        ov.save(os.path.join(OUT, 'overview.jpg'), quality=85, optimize=True)
 
 def main():
     h, n = build_heights()
@@ -395,8 +403,8 @@ def main():
     addresses = build_addresses([r['n'] for r in roads if r['n']] + [a['n'] for a in areas if a['n']])
     roadway, sidewalks, a_pub, a_road = build_public(parcels, roads)
     town = {
-        'meta': {'name': 'Palomares del Río — centro', 'crs': 'EPSG:25829', 'origin': [OX, OY], 'half': HALF,
-                 'cell': CELL, 'grid': n, 'tiles': N, 'tile': S,
+        'meta': {'name': 'Palomares del Río', 'crs': 'EPSG:25829', 'origin': [OX, OY], 'half': HALF,
+                 'cell': CELL, 'grid': n, 'tiles': N, 'tile': S, 'overview': N > 2,
                  'sources': ['Sede Electrónica del Catastro (INSPIRE)', 'PNOA / MDT05 © Instituto Geográfico Nacional (CC-BY 4.0 scne.es)',
                              '© OpenStreetMap contributors (ODbL)']},
         'buildings': blds, 'roads': roads, 'areas': areas, 'walls': walls, 'trees': trees, 'pois': pois,

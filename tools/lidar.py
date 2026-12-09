@@ -12,7 +12,7 @@ from PIL import Image, ImageDraw
 from scipy import ndimage as ndi
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
-RAW = os.path.join(ROOT, 'data', 'raw'); D = os.path.join(ROOT, 'public', 'data')
+RAW = os.path.join(ROOT, os.environ.get('PS_RAW', 'data/raw')); D = os.path.join(ROOT, os.environ.get('PS_OUT', 'public/data'))
 town = json.load(open(os.path.join(D, 'town.json'), encoding='utf-8'))
 OX, OY = town['meta']['origin']; half = town['meta']['half']
 T = Transformer.from_crs(25829, 25830, always_xy=True)

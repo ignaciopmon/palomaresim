@@ -60,7 +60,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   const walls = new Map();          // material -> {pos,uv,nor,idx}
   const roofs = new Map();          // tile -> {pos,uv,idx}
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
-  const TJ = { pos: [], uv: [], col: [], idx: [] };   // tejados de teja
+  const tjs = new Map();            // tejados de teja, por tesela
   const faces = [];                 // fachadas a calle visibles: para añadirles relieve 3D (balcones, rejas, cornisas)
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
@@ -85,8 +85,11 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   for (const b of town.buildings) {
     const skip = skipIds?.has(b.id);          // hito modelado a mano: solo colisión
     const mat = (wallMaterial && wallMaterial(b)) || fallback;
-    let WF = walls.get(mat); if (!WF) walls.set(mat, WF = { pos: [], uv: [], nor: [], idx: [] });
-    let WB = walls.get(blank); if (!WB) walls.set(blank, WB = { pos: [], uv: [], nor: [], idx: [] });
+    // la geometría se agrupa por tesela para que el motor descarte lo que no se ve
+    const p0 = b.parts[0].p[0], bt = terrain.tileAt(p0[0], p0[1]), tk = bt.i + '_' + bt.j;
+    const getW = m => { const k = m.uuid + '|' + tk; let w = walls.get(k); if (!w) walls.set(k, w = { mat: m, pos: [], uv: [], nor: [], idx: [] }); return w; };
+    const WF = getW(mat), WB = getW(blank);
+    let TJ = tjs.get(tk); if (!TJ) tjs.set(tk, TJ = { pos: [], uv: [], col: [], idx: [] });
     const base = b.g1, bottom = b.g0 - 1.5;
     for (let pi = 0; pi < b.parts.length; pi++) {
       const part = b.parts[pi];
@@ -185,7 +188,8 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       }
     }
   }
-  for (const [mat, W] of walls) {
+  for (const W of walls.values()) {
+    const mat = W.mat;
     if (!W.idx.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(W.pos, 3));
@@ -194,13 +198,15 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     g.setIndex(W.idx);
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
   }
-  if (TJ.idx.length) {
+  const tejaMat = new THREE.MeshStandardMaterial({ map: tejaTexture(), vertexColors: true, roughness: .9, side: THREE.DoubleSide });
+  for (const TJ of tjs.values()) {
+    if (!TJ.idx.length) continue;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(TJ.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(TJ.uv, 2));
     g.setAttribute('color', new THREE.Float32BufferAttribute(TJ.col, 3));
     g.setIndex(TJ.idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tejaTexture(), vertexColors: true, roughness: .9, side: THREE.DoubleSide }));
+    const m = new THREE.Mesh(g, tejaMat);
     m.castShadow = m.receiveShadow = true; group.add(m);
   }
   for (const [tile, R] of roofs) {
