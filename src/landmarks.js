@@ -1671,12 +1671,13 @@ export function buildLandmarks(town, groundHeight) {
   // segmentos de colisión de las huellas sustituidas (por si se filtran de buildBuildings)
   const segs = [];
   for (const b of town.buildings) {
-    if (!LANDMARK_IDS.has(b.id)) continue;
+    if (!LANDMARK_IDS.has(b.id) || afu?.noSeg?.has(b.id)) continue;
     for (const pa of b.parts) {
       if (!(pa.f > 0) || pa.p.length < 3) continue;
       for (let i = 0; i < pa.p.length; i++) { const a = pa.p[i], c = pa.p[(i + 1) % pa.p.length]; segs.push([a[0], a[1], c[0], c[1]]); }
     }
   }
+  if (afu?.segs) segs.push(...afu.segs);   // muros y volúmenes propios de los hitos de las afueras
   group.userData.segs = segs;
   return group;
 }

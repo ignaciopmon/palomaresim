@@ -27,7 +27,8 @@ export function makeCollider(segs, cell = 12) {
     return out;
   }
   function index(id) {
-    const ks = segCells[id] = cellsOf(segs[id]);
+    const ks = cellsOf(segs[id]);
+    if (segs[id].body != null) segCells[id] = ks;        // solo los móviles se reindexan: los estáticos no guardan sus celdas
     for (const k of ks) { let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(id); }
   }
   function unindex(id) {
@@ -183,4 +184,39 @@ export function pointInPoly(x, z, p) {
     if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
   }
   return c;
+}
+
+// Punto en polígono acelerado para polígonos grandes (calzada, parcelas, áreas): las aristas de todos los
+// anillos (exterior + huecos, regla par-impar) se reparten en franjas horizontales; un rayo hacia +x solo
+// puede cruzar aristas de la franja del punto. Mismo resultado que pointInPoly(exterior) && !huecos.
+export function polyTester(rings) {
+  let n = 0, x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const r of rings) { n += r.length; for (const q of r) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } }
+  if (n < 40) return (x, z) => {
+    if (x < x0 || x > x1 || z < z0 || z > z1) return false;
+    let c = false; for (const r of rings) if (pointInPoly(x, z, r)) c = !c; return c;
+  };
+  const S = Math.max(1, Math.min(4096, Math.ceil(n / 6))), h = (z1 - z0) / S || 1;
+  const cnt = new Uint32Array(S + 1);
+  const each = fn => { for (const r of rings) for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const a = r[j], b = r[i], s0 = Math.min(S - 1, Math.floor((Math.min(a[1], b[1]) - z0) / h)), s1 = Math.min(S - 1, Math.floor((Math.max(a[1], b[1]) - z0) / h)); for (let s = s0; s <= s1; s++) fn(s, a, b); } };
+  each(s => cnt[s + 1]++);
+  for (let s = 0; s < S; s++) cnt[s + 1] += cnt[s];
+  const E = new Float64Array(cnt[S] * 4), fillAt = cnt.slice(0, S);
+  each((s, a, b) => { const o = fillAt[s]++ * 4; E[o] = a[0]; E[o + 1] = a[1]; E[o + 2] = b[0]; E[o + 3] = b[1]; });
+  return (x, z) => {
+    if (x < x0 || x > x1 || z < z0 || z > z1) return false;
+    const s = Math.min(S - 1, Math.floor((z - z0) / h));
+    let c = false;
+    for (let o = cnt[s] * 4, e = cnt[s + 1] * 4; o < e; o += 4) {
+      const ax = E[o], az = E[o + 1], bx = E[o + 2], bz = E[o + 3];
+      if ((bz > z) !== (az > z) && x < (ax - bx) * (z - bz) / (az - bz) + bx) c = !c;
+    }
+    return c;
+  };
+}
+// tester cacheado por objeto polígono {p, h} sin tocar el objeto (town.* lo comparten otros sistemas)
+const _testers = new WeakMap();
+export function inPolygon(pl, x, z) {
+  let t = _testers.get(pl); if (!t) _testers.set(pl, t = polyTester([pl.p, ...(pl.h || [])]));
+  return t(x, z);
 }

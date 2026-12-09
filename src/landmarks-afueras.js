@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildAfueras2 } from './landmarks-afueras2.js';
 
 // Lugares reconocibles FUERA del centro de Palomares del Río (complemento de landmarks.js).
 //
@@ -26,9 +27,9 @@ export const AFUERAS_IDS = ['1046402QB5393N', 'OV007469', 'OV008641', 'OV008642'
 const REPLACE_AT = [[200, 85, 212, 101], [-1190, 300, -1158, 319], [-345, -762, -306, -735]];
 
 // ───────────────────────── utilidades ─────────────────────────
-function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
-const C = hex => new THREE.Color(hex).toArray();
-function tex(w, h, draw, rx = 1, ry = 1, color = true) {
+export function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+export const C = hex => new THREE.Color(hex).toArray();
+export function tex(w, h, draw, rx = 1, ry = 1, color = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
@@ -36,7 +37,7 @@ function tex(w, h, draw, rx = 1, ry = 1, color = true) {
   t.repeat.set(rx, ry); t.anisotropy = 8;
   return t;
 }
-function pip(x, z, p) {
+export function pip(x, z, p) {
   let c = false;
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
     const a = p[i], b = p[j];
@@ -45,12 +46,12 @@ function pip(x, z, p) {
   return c;
 }
 // marco ortonormal con origen (x, z), eje u a `ang` rad (x = Este, z = Sur)
-function frameAt(x, z, ang) {
+export function frameAt(x, z, ang) {
   const e1 = [Math.cos(ang), Math.sin(ang)], e2 = [-Math.sin(ang), Math.cos(ang)];
   return { e1, e2, w: (u, v) => [x + u * e1[0] + v * e2[0], z + u * e1[1] + v * e2[1]], ang };
 }
 // matriz: ejes locales x = e1, y = arriba, z = e2, en el punto (u, y, v) del marco
-function fm(F, u, y, v) {
+export function fm(F, u, y, v) {
   const [x, z] = F.w(u, v);
   return new THREE.Matrix4().makeBasis(new THREE.Vector3(F.e1[0], 0, F.e1[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(F.e2[0], 0, F.e2[1])).setPosition(x, y, z);
 }
@@ -65,7 +66,7 @@ function bakeGeo(H, fill, key = 'k') {
 }
 
 // ───────────────────────── texturas propias ─────────────────────────
-function grassTex() {
+export function grassTex() {
   const R = mulberry(5);
   return tex(256, 256, (g, w, h) => {
     g.fillStyle = '#5f8a3a'; g.fillRect(0, 0, w, h);
@@ -171,7 +172,7 @@ function muralTex() {
   });
 }
 // malla de simple torsión (vallas de pistas) con transparencia
-function mallaTex() {
+export function mallaTex() {
   return tex(64, 64, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(70,80,70,1)'; g.lineWidth = 3;
     g.beginPath(); g.moveTo(0, 0); g.lineTo(w, h); g.moveTo(w, 0); g.lineTo(0, h); g.stroke();
@@ -222,7 +223,7 @@ function espigaTex() {
   }, 1 / 2, 1 / 2);
 }
 // césped (artificial) que sigue el terreno sobre un polígono, en celdas de 1.5 m
-function lawn(ms, gh, poly, k = 'cesped', dy = 0.05, c = 1.5) {
+export function lawn(ms, gh, poly, k = 'cesped', dy = 0.05, c = 1.5) {
   let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
   for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
   for (let x = x0; x < x1; x += c) for (let z = z0; z < z1; z += c) {
@@ -233,11 +234,19 @@ function lawn(ms, gh, poly, k = 'cesped', dy = 0.05, c = 1.5) {
 }
 
 // ───────────────────────── piezas ─────────────────────────
-const P = { blanco: C(0xf2f2ee), rojo: C(0xc0262e), amarillo: C(0xf0c020), verde: C(0x2f9a3e), azul: C(0x2364b8), azulOsc: C(0x1f3a6a), naranja: C(0xe6782a), gris: C(0x6f747a), negro: C(0x222222), verdeBP: C(0x1f8a3a), verdeClaro: C(0x8ac23a), granate: C(0x8a2030) };
+export const P = { blanco: C(0xf2f2ee), rojo: C(0xc0262e), amarillo: C(0xf0c020), verde: C(0x2f9a3e), azul: C(0x2364b8), azulOsc: C(0x1f3a6a), naranja: C(0xe6782a), gris: C(0x6f747a), negro: C(0x222222), verdeBP: C(0x1f8a3a), verdeClaro: C(0x8ac23a), granate: C(0x8a2030) };
 
+// segmentos de colisión [x1,z1,x2,z2] de los muros y volúmenes de este módulo (se rellenan al construir)
+export const SEGS = [];
+// rectángulo de colisión (centro, ejes del marco F, medias dimensiones)
+export function segRect(F, u, v, hu, hv) {
+  const c = [F.w(u - hu, v - hv), F.w(u + hu, v - hv), F.w(u + hu, v + hv), F.w(u - hu, v + hv)];
+  for (let i = 0; i < 4; i++) SEGS.push([...c[i], ...c[(i + 1) % 4]]);
+}
 // muro que sigue el terreno entre a y c (tramos ≤ 3 m); out: lado exterior (normal)
-function wallRun(H, ms, gh, a, c, h, t, k, opts = {}) {
+export function wallRun(H, ms, gh, a, c, h, t, k, opts = {}) {
   const L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.2) return;
+  if (opts.seg !== false && h > 0.9) SEGS.push([a[0], a[1], c[0], c[1]]);
   const n = Math.max(1, Math.ceil(L / 3)), dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L, ang = Math.atan2(dz, dx);
   for (let i = 0; i < n; i++) {
     const s0 = L * i / n, s1 = L * (i + 1) / n, sm = (s0 + s1) / 2, x = a[0] + dx * sm, z = a[1] + dz * sm, y = gh(x, z);
@@ -303,9 +312,9 @@ function buildRotonda(H, far, near, gh, mats, town, hide) {
   H.box(far, 'cal', az, 0, 1.2, -0.1, 1.25, 1.25, 0.3);
   return [X, Z];
 }
-const tr0 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+export const tr0 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 // olivo: tronco grueso y retorcido, ramas abiertas y copa de masas gris verdosas
-function olive(H, ms, M, R, h) {
+export function olive(H, ms, M, R, h) {
   const g = H.lathe([[0, 0], [0.32, 0], [0.26, 0.3], [0.2, 0.9], [0.23, 1.4], [0.12, 1.7], [0, 1.75]], 8), p = g.attributes.position;
   const tw = R() * 6;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x) + y * 0.8, r = Math.hypot(x, z) * (1 + 0.25 * Math.sin(a * 3 + tw)); p.setXYZ(i, Math.cos(a) * r + Math.sin(y * 1.7 + tw) * 0.12, y, Math.sin(a) * r); }
@@ -393,7 +402,7 @@ function hoopAt(ms, H, M) {
   H.box(ms, 'pintura', M, 0, 3.25, 1.03, 0.59, 0.45, 0.01, P.rojo);
   ms.geo('pintura', H.ringGeo(0.21, 0.235, 0.02, 16), H.mul(M, H.tr(0, 3.05, 1.25), H.rotX(Math.PI / 2)), P.naranja);
 }
-function fenceRing(ms, H, gh, ring, h, opts = {}) {
+export function fenceRing(ms, H, gh, ring, h, opts = {}) {
   for (let i = 0; i < ring.length - (opts.open ? 1 : 0); i++) {
     const a = ring[i], c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.3) continue;
     const n = Math.max(1, Math.round(L / 2.5)), dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
@@ -462,6 +471,7 @@ function buildBanos(H, far, near, gh, mats) {
   mats.banos = new THREE.MeshStandardMaterial({ map: banosTex(), roughness: 0.95 });
   // muros (con la puerta al S, +v)
   const M0 = fm(F, 0, y, 0);
+  segRect(F, 0, 0, Lu / 2, Lv / 2);
   H.box(far, 'banos', M0, 0, hW / 2 - 0.3, -Lv / 2 + 0.35, Lu, hW + 0.6, 0.7);
   for (const s of [-1, 1]) H.box(far, 'banos', M0, s * (Lu / 2 - 0.35), hW / 2 - 0.3, 0, 0.7, hW + 0.6, Lv - 1.4);
   // fachada con la puerta: dos machones y dintel sobre arco apuntado
@@ -617,10 +627,12 @@ function buildBP(H, far, near, gh, mats) {
     H.box(far, 'pintura', Mi, 0, (top - fas) / 2, 0, 0.4, top - fas, 0.4, C(0xd8dcde));
     H.box(far, 'pintura', Mi, 0, 1.0, 0, 0.42, 0.6, 0.42, P.verdeBP);
     pump(Mi, -1.9); pump(Mi, 1.9);
+    segRect(F, u, 0, 0.7, 3.65);   // isla con surtidores y columna: lo único sólido bajo la marquesina
   }
   // tienda: caja blanca con frente acristalado hacia la marquesina y banda verde
   const Mt = fm(F, -15.2, gh(-1183.8, 309.5), -0.5);
   H.box(far, 'cal', Mt, 0, 1.85, 0, 7.4, 4.7, 16.2);
+  segRect(F, -15.2, -0.5, 3.75, 8.15);
   H.box(far, 'pintura', Mt, 0, 4.0, 0, 7.6, 0.55, 16.4, P.verdeBP);
   H.box(far, 'pintura', Mt, 0, 4.33, 0, 7.6, 0.1, 16.4, P.amarillo);
   H.box(far, 'vidrio', Mt, 3.72, 1.45, 1.5, 0.05, 2.5, 9.5);
@@ -636,11 +648,11 @@ function buildBP(H, far, near, gh, mats) {
     const nb = Math.max(2, Math.round(lu / 4));
     for (let i = 0; i <= nb; i++) {
       const u = -lu / 2 + i * lu / nb;
-      for (const s of [-1, 1]) H.box(far, 'pintura', M2, u, (h - 0.6) / 2, s * lv / 2, 0.16, h - 0.6, 0.16, P.gris);
+      for (const s of [-1, 1]) { H.box(far, 'pintura', M2, u, (h - 0.6) / 2, s * lv / 2, 0.16, h - 0.6, 0.16, P.gris); if (!closed) segRect(F2, u, s * lv / 2, 0.1, 0.1); }
       if (i > 0 && i < nb || closed) H.box(far, 'pintura', M2, u, 1.1, 0, 0.06, 2.2, lv - 0.4, closed ? P.verdeBP : C(0xdfe3e6));
     }
     if (closed) {
-      for (const s of [-1, 1]) H.box(far, 'pintura', M2, 0, 1.4, s * lv / 2, lu, 2.8, 0.08, P.blanco);
+      for (const s of [-1, 1]) { H.box(far, 'pintura', M2, 0, 1.4, s * lv / 2, lu, 2.8, 0.08, P.blanco); SEGS.push([...F2.w(-lu / 2, s * lv / 2), ...F2.w(lu / 2, s * lv / 2)]); }
       H.box(far, 'pintura', M2, 0, 2.5, 0, 0.3, 0.3, lv - 0.6, P.azul);   // pórtico de rodillos
       for (const s of [-1, 1]) far.geo('pintura', new THREE.CylinderGeometry(0.35, 0.35, 2.1, 10).translate(0, 1.2, 0), H.mul(M2, H.tr(0.4, 0, s * (lv / 2 - 0.9))), P.azul);
     }
@@ -959,6 +971,7 @@ function consolidate(ms) {
 // ───────────────────────── API ─────────────────────────
 export function buildAfueras(town, gh, H) {
   const far = new H.Mesher(), nears = [], lines = [], hide = [], mats = {};
+  SEGS.length = 0;
   const near = (x, z, r = 220) => { const ms = new H.Mesher(); nears.push({ ms, x, z, r }); return ms; };
   const safe = (name, fn) => { try { fn(); } catch (e) { console.warn('landmarks-afueras:', name, e); } };
   safe('rotonda del molino', () => buildRotonda(H, far, near, gh, mats, town, hide));
@@ -974,6 +987,9 @@ export function buildAfueras(town, gh, H) {
   // los «árboles» que el LiDAR de vegetación detecta dentro de las subestaciones son aparamenta
   for (const t of town.realTrees || []) if (pip(t[0], t[1], SUB_PAL_FENCE) || pip(t[0], t[1], SUB_LAM_WALL)) hide.push([t[0], t[1], 1.5]);
   safe('subestación Laminillas', () => buildSubLaminillas(H, far, gh));
+  // segunda tanda (landmarks-afueras2.js): colegios, polideportivo, supermercados, haciendas, rotondas…
+  const ids2 = [];
+  safe('afueras2', () => ids2.push(...buildAfueras2(H, far, near, town, gh, mats, hide)));
 
   consolidate(far); for (const n of nears) consolidate(n.ms);
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...o });
@@ -1005,5 +1021,14 @@ export function buildAfueras(town, gh, H) {
       if (REPLACE_AT.some(r => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3])) { ids.push(b.id); break; }
     }
   }
-  return { far, nears, ids, lines: new Float32Array(lines), hide, mats };
+  for (const id of ids2) if (!ids.includes(id)) ids.push(id);
+  // huellas sustituidas cuya colisión aporta el propio hito (marquesinas transitables: gasolinera, Baños Árabes)
+  const noSeg = new Set(), segBox = [[-1195, 280, -1120, 325], [190, 75, 225, 110]];
+  for (const b of town.buildings) {
+    if (!ids.includes(b.id)) continue;
+    const pa = b.parts.find(q => q.f > 0 && q.p.length); if (!pa) continue;
+    const cx = pa.p.reduce((a, q) => a + q[0], 0) / pa.p.length, cz = pa.p.reduce((a, q) => a + q[1], 0) / pa.p.length;
+    if (segBox.some(r => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3]) || ids2.includes(b.id)) noSeg.add(b.id);
+  }
+  return { far, nears, ids, lines: new Float32Array(lines), hide, mats, segs: SEGS.slice(), noSeg };
 }

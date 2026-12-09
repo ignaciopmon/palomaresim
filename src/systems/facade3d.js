@@ -14,9 +14,12 @@
 // va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
 import { facadeStyle, holeDims, holeExtent, MODULE_W, FLOOR_H } from '../facades.js';
-import { pointInPoly } from '../collide.js';
+import { pointInPoly, inPolygon } from '../collide.js';
+import { freeAfterUpload, disposeTree, slice } from '../stream.js';
 
 const CELL = 100, FAR_CELL = 200, NEAR = 150, FINE = 30, TILES = 90, FAR_VIS = 650;
+// construcción perezosa: las celdas se hornean un poco antes de verse y se liberan bastante después
+const NEAR_BUILD = NEAR + 150, NEAR_DROP = NEAR + 300, FAR_BUILD = FAR_VIS + 260, FAR_DROP = FAR_VIS + 480;
 const COLS = 4;
 
 function ironTexture() {            // barrotes de forja con pletinas, sobre fondo transparente
@@ -97,7 +100,8 @@ export function init(ctx) {
     }
   }
   const inBuilding = (x, z) => { const a = bgrid.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); return !!a && a.some(p => pointInPoly(x, z, p)); };
-  const inRoad = (x, z) => (town.roadway || []).some(r => pointInPoly(x, z, r.p) && !(r.h || []).some(h => pointInPoly(x, z, h)));
+  const roadway = town.roadway || [];
+  const inRoad = (x, z) => roadway.some(r => inPolygon(r, x, z));
   const inOwn = (b, x, z) => b.parts.some(p => p.f > 0 && pointInPoly(x, z, p.p));
   const tgrid = new Map();                                 // troncos de árbol (alcorques): las terrazas los esquivan
   for (const tr of [...(town.trees || []), ...(town.realTrees || [])]) { const k = Math.floor(tr[0] / 4) * 100003 + Math.floor(tr[1] / 4); let a = tgrid.get(k); if (!a) tgrid.set(k, a = []); a.push(tr); }
@@ -106,29 +110,37 @@ export function init(ctx) {
   const nearPlaza = (x, z) => plazas.some(a => { if (pointInPoly(x, z, a.p)) return true; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length]; if (segDist(x, z, p[0], p[1], q[0], q[1]) < 10) return true; } return false; });
 
   // ---------------- celdas
+  // celdas: solo la lista de fachadas; la geometría se hornea al acercarse (ver más abajo)
   const cells = new Map(), far = new Map();
   const cellOf = (x, z) => {
     const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 4099 + j; let c = cells.get(k);
-    if (!c) cells.set(k, c = { cx: (i + .5) * CELL, cz: (j + .5) * CELL, coarse: [], fine: [], iron: [], tiles: { pos: [], col: [], idx: [] }, signs: { pos: [], uv: [], idx: [] } });
+    if (!c) cells.set(k, c = { k, cx: (i + .5) * CELL, cz: (j + .5) * CELL, faces: [], group: null });
     return c;
   };
-  const farOf = (x, z) => { const i = Math.floor(x / FAR_CELL), j = Math.floor(z / FAR_CELL), k = i * 4099 + j; let c = far.get(k); if (!c) far.set(k, c = { cx: (i + .5) * FAR_CELL, cz: (j + .5) * FAR_CELL, pos: [], col: [], idx: [] }); return c; };
+  const farOf = (x, z) => { const i = Math.floor(x / FAR_CELL), j = Math.floor(z / FAR_CELL), k = i * 4099 + j; let c = far.get(k); if (!c) far.set(k, c = { k, cx: (i + .5) * FAR_CELL, cz: (j + .5) * FAR_CELL, faces: [], mesh: null }); return c; };
+  const nearAcc = () => ({ coarse: [], fine: [], iron: [], tiles: { pos: [], col: [], idx: [] }, signs: { pos: [], uv: [], idx: [] }, reqs: [] });
+  const farAcc = () => ({ pos: [], col: [], idx: [] });
   const col = new THREE.Color();
   const C = hex => { col.set(hex); return [col.r, col.g, col.b]; };
   const Cm = (hex, k) => { col.set(hex).multiplyScalar(k); return [col.r, col.g, col.b]; };
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; return (h & 0xffff) / 0xffff; };
-  function quad(T, p0, p1, p2, p3, c) { const o = T.pos.length / 3; for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c[0], c[1], c[2]); } T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  function quad(T, p0, p1, p2, p3, c) { if (!T) return; const o = T.pos.length / 3; for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c[0], c[1], c[2]); } T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
 
   // rótulos: se reúnen primero y luego se pinta el atlas
-  const signReqs = [], signPos = [];
-  let nBoxes = 0;
+  const signPos = [];
+  let nBoxes = 0, nSigns = 0;
 
   // ---------------- POIs comerciales → fachada más cercana (< 12 m)
-  const poiFace = new Map();
+  const poiFace = new Map(), FG = 60, fgrid = new Map();
+  faces.forEach((f, i) => { const k = Math.floor(f.a[0] / FG) * 100003 + Math.floor(f.a[1] / FG); let a = fgrid.get(k); if (!a) fgrid.set(k, a = []); a.push(i); });
   for (const poi of town.pois || []) {
     const st = SIGN_POI[poi.k]; if (!st || !poi.n) continue;
     let best = null, bd = Infinity;
-    for (const f of faces) {
+    const near = [];                                       // fachadas a menos de 60 m en x y z, en el orden original
+    for (let i = Math.floor((poi.p[0] - 60) / FG); i <= Math.floor((poi.p[0] + 60) / FG); i++) for (let j = Math.floor((poi.p[1] - 60) / FG); j <= Math.floor((poi.p[1] + 60) / FG); j++) for (const id of fgrid.get(i * 100003 + j) || []) near.push(id);
+    near.sort((a, b) => a - b);
+    for (const id of near) {
+      const f = faces[id];
       if (f.len < 2.4 || Math.abs(f.a[0] - poi.p[0]) > 60 || Math.abs(f.a[1] - poi.p[1]) > 60) continue;
       const d = segDist(poi.p[0], poi.p[1], f.a[0], f.a[1], f.c[0], f.c[1]);
       // el POI debe quedar delante de la fachada (o justo dentro del edificio, si el punto está en el portal);
@@ -145,19 +157,22 @@ export function init(ctx) {
   const roofFace = new Map();
   for (const f of faces) { const o = roofFace.get(f.b.id); if (!o || f.len > o.len) roofFace.set(f.b.id, f); }
 
-  for (const f of faces) {
+  for (const f of faces) { const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2; cellOf(mx, mz).faces.push(f); farOf(mx, mz).faces.push(f); }
+  // relieve de una fachada: cell recibe lo cercano (cajas, forja, tejas, rótulos), T la coronación lejana;
+  // cualquiera de los dos puede ser null (se hornean por separado)
+  function emitFace(f, cell, T) {
     const S = facadeStyle(f.b), Pl = palette(f.b, S);
     const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len, nx = f.nx, nz = f.nz;
-    const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2, cell = cellOf(mx, mz), T = farOf(mx, mz);
+    const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2;
     const yaw = Math.atan2(nx, nz), ys = 1 / f.vS, y1 = f.top, wallTop = f.top + (f.flat ? 0.8 : 0);
     const W = (t, out) => [f.a[0] + dx * t + nx * out, f.a[1] + dz * t + nz * out];
     const P = (t, out, y) => [f.a[0] + dx * t + nx * out, y, f.a[1] + dz * t + nz * out];
     // caja: t a lo largo del muro, out hacia fuera (centro), y centro; w a lo largo, h alto, d fondo
     const box = (t, out, y, w, h, d, c, fine = false, tilt = 0, yw = yaw) => {
-      const [x, z] = W(t, out); (fine ? cell.fine : cell.coarse).push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++;
+      if (!cell) return; const [x, z] = W(t, out); (fine ? cell.fine : cell.coarse).push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++;
     };
-    const raw = (x, y, z, yw, tilt, w, h, d, c, fine = false) => { cell.coarse.push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++; void fine; };
-    const ironP = (t, out, yb, w, h, side = false) => { const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h); };
+    const raw = (x, y, z, yw, tilt, w, h, d, c, fine = false) => { if (!cell) return; cell.coarse.push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++; void fine; };
+    const ironP = (t, out, yb, w, h, side = false) => { if (!cell) return; const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h); };
     const rowY = (fl, ly) => f.base + (fl * FLOOR_H + ly) * ys;           // cota de un punto del módulo
     const wallC = C(S.wall), trimC = C(Pl.trim), carpC = C(Pl.carp);
     const rs = dx * nz - dz * nx < 0 ? -1 : 1;              // sentido de "derecha" visto desde la calle
@@ -179,6 +194,7 @@ export function init(ctx) {
         quad(T, P(e0, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.04), P(e0, 0.38, y1 - 0.04), tjC.map(v => v * 0.7));
         quad(T, P(e0, 0.09, y1 - 0.02), P(e1, 0.09, y1 - 0.02), P(e1, 0.38, y1 - 0.09), P(e0, 0.38, y1 - 0.09), tjC.map(v => v * 0.5));
         // tejas árabes en volumen (solo cerca): cobijas y canales ondulando a lo largo del alero
+        if (cell) {
         const TT = cell.tiles, PER = 0.24, STEP = PER / 3, rnd2 = rnd(strHash(f.b.id) + Math.round(f.len * 100));
         const n = Math.max(2, Math.round((e1 - e0) / STEP)), st = (e1 - e0) / n;
         const o = TT.pos.length / 3;
@@ -190,6 +206,7 @@ export function init(ctx) {
             TT.pos.push(f.a[0] + dx * t + nx * out, y + dy, f.a[1] + dz * t + nz * out); TT.col.push(c1[0], c1[1], c1[2]);
           }
           if (i < n) { const a = o + i * 3, b = a + 3; TT.idx.push(a, b, b + 1, a, b + 1, a + 1, a + 2, b + 2, b, a + 2, b, a); }
+        }
         }
         if (Pl.gutter && f.len > 2) {                        // canalón y bajante
           const pc = C(Pl.pvc);
@@ -212,7 +229,7 @@ export function init(ctx) {
     }
 
     // ===== cubierta: chimeneas, antenas, depósitos y placas (un juego por edificio)
-    if (roofFace.get(f.b.id) === f && f.len > 3) {
+    if (cell && roofFace.get(f.b.id) === f && f.len > 3) {
       const R = rnd(strHash(f.b.id) ^ 0x9e37);
       const inside = (t, inw, r) => [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(([a, c]) => { const [x, z] = W(t + a, -inw + c); return inOwn(f.b, x, z); });
       const old = !S.modern && !f.b.lidar && f.b.src !== 'ign';
@@ -382,6 +399,7 @@ export function init(ctx) {
     }
     function ironReja(t, yb, w, h, dd) { ironP(t, dd, yb, w, h); ironP(t - w / 2, dd / 2, yb, dd, h, true); ironP(t + w / 2, dd / 2, yb, dd, h, true); }
     function porch(t, y0) {                                 // porche del chalet: losa y dos pilares si hay sitio
+      if (!cell) return;
       const deep = 1.8, ok = [[-1.4, deep + 0.2], [1.4, deep + 0.2], [0, deep + 0.3]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
       const yt = y0 + 2.75, D = ok ? deep : 0.8;
       box(t, D / 2, yt, 2.9, 0.16, D, C(ok ? '#a8603f' : '#e8e6df'));
@@ -401,6 +419,7 @@ export function init(ctx) {
       if (!closed && fl === 0 && !terraceDone && nearPlaza(mx, mz) && hash(k * 17, f.len * 3) < 0.7) { terraceDone = true; terrace(t); }
     }
     function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
+      if (!cell) return;
       const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 4) * 0.25 + 0.002, o = SG.pos.length / 3;
       const p = [P(t - w / 2, 0.02, y), P(t + w / 2, 0.02, y), P(t + w / 2, D, y - drop), P(t - w / 2, D, y - drop), P(t - w / 2, D, y - drop - 0.22), P(t + w / 2, D, y - drop - 0.22)];
       for (const q of p) SG.pos.push(q[0], q[1], q[2]);
@@ -412,17 +431,19 @@ export function init(ctx) {
       const y = yAt ?? f.base + 2.62 * ys;
       box(tt, 0.04, y + h / 2, w + 0.06, h + 0.06, 0.08, C(s.st.bg));
       const L = tt - rs * w / 2, Rr = tt + rs * w / 2;      // el texto se lee de izquierda a derecha desde la calle
-      signPos.push([s.poi.n, ...W(tt, 0).map(v => +v.toFixed(1))]);
-      signReqs.push({ cell, quad: [P(L, 0.085, y), P(Rr, 0.085, y), P(Rr, 0.085, y + h), P(L, 0.085, y + h)], w, h, s });
+      if (!cell) return;
+      if (cell.signPos) cell.signPos.push([s.poi.n, ...W(tt, 0).map(v => +v.toFixed(1))]);
+      cell.reqs.push({ quad: [P(L, 0.085, y), P(Rr, 0.085, y), P(Rr, 0.085, y + h), P(L, 0.085, y + h)], w, h, s });
       if (s.st.cross) {                                     // cruz verde en banderola
         const tx = Math.min(f.len - 0.2, tt + w / 2 + 0.1), yc = y + 0.9, cw = 0.8;
         box(tx, 0.2, yc, 0.06, 0.06, 0.4, C('#555'), true);
-        for (const e of [-0.016, 0.016]) signReqs.push({ cell, cross: true, quad: [P(tx + e, 0.4, yc - cw / 2), P(tx + e, 0.4 + cw, yc - cw / 2), P(tx + e, 0.4 + cw, yc + cw / 2), P(tx + e, 0.4, yc + cw / 2)] });
+        for (const e of [-0.016, 0.016]) cell.reqs.push({ cross: true, quad: [P(tx + e, 0.4, yc - cw / 2), P(tx + e, 0.4 + cw, yc - cw / 2), P(tx + e, 0.4 + cw, yc + cw / 2), P(tx + e, 0.4, yc + cw / 2)] });
         box(tx, 0.4 + cw / 2, yc, 0.025, cw, cw, C('#1e2a22'));
       }
       if (s.st.terrace) terrace(tt);
     }
     function terrace(t) {                                   // mesas y sillas en la acera o la plaza, si hay sitio
+      if (!cell) return;
       let n = 0;
       for (const off of [0, -2.6, 2.6, -5.2, 5.2]) {
         const tt = t + off; if (tt < 0.8 || tt > f.len - 0.8) continue;
@@ -503,11 +524,16 @@ export function init(ctx) {
     }
   }
   const SH = 64, SW = 512; let slot = 1; const rows = new Map();
-  for (const r of signReqs) {
-    if (r.cross) { r.uv = [2 / AT, 1 - 62 / AT, 62 / AT, 1 - 62 / AT, 62 / AT, 1 - 2 / AT, 2 / AT, 1 - 2 / AT]; continue; }
-    const key = r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1);
-    let uv = rows.get(key);
-    if (!uv && slot < 28 * 4) {
+  const crossUv = [2 / AT, 1 - 62 / AT, 62 / AT, 1 - 62 / AT, 62 / AT, 1 - 2 / AT, 2 / AT, 1 - 2 / AT];
+  // los huecos del atlas se reparten en el orden de las fachadas (como antes de hornear por celdas):
+  // se recorren ya solo las fachadas con rótulo para saber qué textos y anchos hacen falta
+  {
+    const pre = nearAcc(); pre.signPos = signPos;
+    for (const f of faces) if (poiFace.has(f)) emitFace(f, pre, null);
+    for (const r of pre.reqs) {
+      if (r.cross) continue;
+      const key = r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1);
+      if (rows.has(key) || slot >= 28 * 4) continue;
       const x0 = (slot % 4) * SW, y0 = Math.floor(slot / 4) * SH, pw = Math.min(SW, Math.round(SH * r.w / r.h)); slot++;
       const main = r.s.st.text(r.s.poi.n), sub = r.s.st.sub?.(r.s.poi.n);
       g.save(); g.beginPath(); g.rect(x0, y0, pw, SH); g.clip();
@@ -520,24 +546,18 @@ export function init(ctx) {
       g.restore();
       ge.drawImage(atlas, x0, y0, pw, SH, x0, y0, pw, SH); ge.fillStyle = 'rgba(0,0,0,0.55)'; ge.fillRect(x0, y0, pw, SH);
       const v0 = 1 - (y0 + SH - 1) / AT, v1 = 1 - (y0 + 1) / AT, u0 = (x0 + 1) / AT, u1 = (x0 + pw - 1) / AT;
-      uv = [u0, v0, u1, v0, u1, v1, u0, v1]; rows.set(key, uv);
+      rows.set(key, [u0, v0, u1, v0, u1, v1, u0, v1]);
     }
-    r.uv = uv;
-  }
-  for (const r of signReqs) {
-    if (!r.uv) continue;
-    const SG = r.cell.signs, o = SG.pos.length / 3;
-    for (const q of r.quad) SG.pos.push(q[0], q[1], q[2]);
-    SG.uv.push(...r.uv); SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    nSigns = pre.reqs.length;
   }
   const mkTex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
   const signMat = new THREE.MeshStandardMaterial({ map: mkTex(atlas, true), emissiveMap: mkTex(emis, true), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
 
-  // ---------------- mallas
+  // ---------------- mallas (horneadas por celdas al acercarse la cámara, liberadas al alejarse)
   const root = new THREE.Group(); root.name = 'facade3d'; ctx.scene.add(root);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
-  const gUnit = new THREE.BoxGeometry(1, 1, 1);
-  const gPanel = new THREE.PlaneGeometry(1, 1); gPanel.translate(0, 0.5, 0);
+  const gUnit = new THREE.BoxGeometry(1, 1, 1); gUnit.userData.shared = true;
+  const gPanel = new THREE.PlaneGeometry(1, 1); gPanel.translate(0, 0.5, 0); gPanel.userData.shared = true;
   const merged = (T, mat, uv) => {
     const bg = new THREE.BufferGeometry();
     bg.setAttribute('position', new THREE.Float32BufferAttribute(T.pos, 3));
@@ -547,38 +567,77 @@ export function init(ctx) {
     const m = new THREE.Mesh(bg, mat); m.castShadow = m.receiveShadow = true; return m;
   };
   let tris = 0, farTris = 0;
-  for (const T of far.values()) { if (!T.idx.length) continue; T.mesh = merged(T, trimMat); root.add(T.mesh); farTris += T.idx.length / 3; T.pos = T.col = T.idx = null; }
+  function* bakeFar(T) {
+    const A = farAcc(); let n = 0;
+    for (const f of T.faces) { emitFace(f, null, A); if (slice()) yield; }
+    yield;
+    if (A.idx.length) { T.mesh = merged(A, trimMat); T.tris = A.idx.length / 3; farTris += T.tris; freeAfterUpload(T.mesh); root.add(T.mesh); }
+    else T.mesh = false;
+  }
   const near = new THREE.Group(); root.add(near);
-  for (const c of cells.values()) {
-    const g2 = new THREE.Group(); c.group = g2; g2.visible = false; near.add(g2);
-    const nb = (c.coarse.length + c.fine.length) / 11;
+  function* bakeNear(c) {
+    const A = nearAcc(); let n = 0;
+    for (const f of c.faces) { emitFace(f, A, null); if (slice()) yield; }
+    yield;
+    const g2 = new THREE.Group(); g2.visible = false; c.tris = 0;
+    const nb = (A.coarse.length + A.fine.length) / 11;
     if (nb) {
       const m = new THREE.InstancedMesh(gUnit, stone, nb); let i = 0;
-      for (const L of [c.coarse, c.fine]) for (let j = 0; j < L.length; j += 11, i++) {
+      for (const L of [A.coarse, A.fine]) for (let j = 0; j < L.length; j += 11, i++) {
         q.setFromAxisAngle(up, L[j + 3]); if (L[j + 4]) q.multiply(qt.setFromAxisAngle(ax, L[j + 4]));
         m4.compose(v3.set(L[j], L[j + 1], L[j + 2]), q, sc.set(L[j + 5], L[j + 6], L[j + 7])); m.setMatrixAt(i, m4);
         m.setColorAt(i, col.setRGB(L[j + 8], L[j + 9], L[j + 10]));
       }
-      m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = c.coarse.length / 11; c.nAll = nb; g2.add(m); tris += nb * 12;
+      m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = A.coarse.length / 11; c.nAll = nb; g2.add(m); c.tris += nb * 12;
       m.computeBoundingSphere();
     }
-    const ni = c.iron.length / 6;
+    const ni = A.iron.length / 6;
     if (ni) {
       const m = new THREE.InstancedMesh(gPanel, iron, ni);
-      for (let i = 0, j = 0; i < ni; i++, j += 6) { q.setFromAxisAngle(up, c.iron[j + 3]); m4.compose(v3.set(c.iron[j], c.iron[j + 1], c.iron[j + 2]), q, sc.set(c.iron[j + 4], c.iron[j + 5], 1)); m.setMatrixAt(i, m4); }
-      m.castShadow = true; m.receiveShadow = true; g2.add(m); tris += ni * 2; m.computeBoundingSphere();
+      for (let i = 0, j = 0; i < ni; i++, j += 6) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], 1)); m.setMatrixAt(i, m4); }
+      m.castShadow = true; m.receiveShadow = true; g2.add(m); c.tris += ni * 2; m.computeBoundingSphere();
     }
-    if (c.tiles.idx.length) { c.tileMesh = merged(c.tiles, tileMat); c.tileMesh.castShadow = false; g2.add(c.tileMesh); tris += c.tiles.idx.length / 3; }
-    if (c.signs.idx.length) { const m = merged(c.signs, signMat, true); m.castShadow = false; g2.add(m); tris += c.signs.idx.length / 3; }
-    c.coarse = c.fine = c.iron = c.tiles = c.signs = null;
+    if (A.tiles.idx.length) { c.tileMesh = merged(A.tiles, tileMat); c.tileMesh.castShadow = false; g2.add(c.tileMesh); c.tris += A.tiles.idx.length / 3; }
+    for (const r of A.reqs) {
+      const uv = r.cross ? crossUv : rows.get(r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1)); if (!uv) continue;
+      const SG = A.signs, o = SG.pos.length / 3;
+      for (const qq of r.quad) SG.pos.push(qq[0], qq[1], qq[2]);
+      SG.uv.push(...uv); SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    }
+    if (A.signs.idx.length) { const m = merged(A.signs, signMat, true); m.castShadow = false; g2.add(m); c.tris += A.signs.idx.length / 3; }
+    freeAfterUpload(g2);
+    c.group = g2; near.add(g2); tris += c.tris;
   }
-  const cam = ctx.camera;
+  function dropNear(c) { if (c.group) { disposeTree(c.group); tris -= c.tris; } c.group = null; c.boxes = c.tileMesh = null; }
+  function dropFar(T) { if (T.mesh) { disposeTree(T.mesh); farTris -= T.tris; } T.mesh = null; }
+  const cam = ctx.camera, stream = ctx.stream;
+  // sin gestor de carga (o con ?relieve=todo): todo de golpe, como antes
+  const all = !stream || ctx.query.get('relieve') === 'todo';
+  if (all) { for (const T of far.values()) { const it = bakeFar(T); while (!it.next().done); } for (const c of cells.values()) { const it = bakeNear(c); while (!it.next().done); } }
+  let lx = 1e9, lz = 1e9;
+  function plan(x, z) {          // pide/descarta celdas según la distancia
+    for (const T of far.values()) {
+      const d = Math.hypot(x - T.cx, z - T.cz), key = 'ff' + T.k;
+      if (d < FAR_BUILD) { if (T.mesh == null) stream.request(key, d + 150, () => bakeFar(T)); }
+      else if (d > FAR_DROP) { stream.cancel(key); dropFar(T); }
+    }
+    for (const c of cells.values()) {
+      const d = Math.hypot(x - c.cx, z - c.cz), key = 'fn' + c.k;
+      if (d < NEAR_BUILD) { if (!c.group) stream.request(key, d, () => bakeNear(c)); }
+      else if (d > NEAR_DROP) { stream.cancel(key); dropNear(c); }
+    }
+  }
   return {
-    stats: { cells: cells.size, farCells: far.size, tris, farTris, boxes: nBoxes, signs: signReqs.length, pois: poiFace.size, signPos },
+    stats: { cells: cells.size, farCells: far.size, get tris() { return tris; }, get farTris() { return farTris; }, get boxes() { return nBoxes; }, signs: nSigns, pois: poiFace.size, signPos,
+      get built() { let n = 0, f = 0; for (const c of cells.values()) if (c.group) n++; for (const T of far.values()) if (T.mesh) f++; return { near: n, far: f }; } },
+    plan,
     update() {      // relieve cerca; piezas finas a media distancia; coronación hasta FAR_VIS
-      for (const T of far.values()) if (T.mesh) T.mesh.visible = Math.hypot(cam.position.x - T.cx, cam.position.z - T.cz) < FAR_VIS + FAR_CELL * 0.71;
+      const px = cam.position.x, pz = cam.position.z;
+      if (!all && (px - lx) ** 2 + (pz - lz) ** 2 > 100) { lx = px; lz = pz; plan(px, pz); }
+      for (const T of far.values()) if (T.mesh) T.mesh.visible = Math.hypot(px - T.cx, pz - T.cz) < FAR_VIS + FAR_CELL * 0.71;
       for (const c of cells.values()) {
-        const d = Math.hypot(cam.position.x - c.cx, cam.position.z - c.cz), nearC = d < NEAR + CELL * 0.71;
+        if (!c.group) continue;
+        const d = Math.hypot(px - c.cx, pz - c.cz), nearC = d < NEAR + CELL * 0.71;
         c.group.visible = nearC;
         if (nearC && c.boxes) c.boxes.count = d < FINE + CELL * 0.71 ? c.nAll : c.nCoarse;
         if (c.tileMesh) c.tileMesh.visible = d < TILES + CELL * 0.71;

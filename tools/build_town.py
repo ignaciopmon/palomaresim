@@ -59,6 +59,11 @@ def build_heights():
     h = h.astype(np.float32)
     with open(os.path.join(OUT, 'heights.bin'), 'wb') as f:
         f.write(h.tobytes())
+    # versión compacta que carga el juego: cabecera <offset, escala> (2 × float32) + uint16 (error < 1 mm)
+    lo, hi = float(h.min()), float(h.max()); sc = (hi - lo) / 65535 if hi > lo else 1.0
+    with open(os.path.join(OUT, 'heights.u16'), 'wb') as f:
+        f.write(np.array([lo, sc], dtype='<f4').tobytes())
+        f.write(np.round((h - lo) / sc).clip(0, 65535).astype('<u2').tobytes())
     return h, n
 
 def make_sampler(h, n):

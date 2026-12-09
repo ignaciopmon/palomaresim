@@ -374,9 +374,9 @@ export function init(ctx) {
   function spawnPatrol(v, minD, maxD, any) {
     const it = RG.buckets.sample(pp.x, pp.z, minD, maxD, Math.random, q => q.lane.pts[q.i], (q, d, tries) => {
       const p = q.lane.pts[q.i];
-      if (!any && tries < 40 && onCamera(p.x, p.z, 0.1)) return false;
+      if (!any && onCamera(p.x, p.z, 0.15)) return false;             // nunca aparece a la vista
       for (const o of patrols) if (o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 25) return false;
-      for (const o of npc.vehicles) if (o.active && Math.hypot(o.x - p.x, o.z - p.z) < 12) return false;
+      for (const o of npc.vehicles) if (o.active && Math.hypot(o.x - p.x, o.z - p.z) < 12 + o.halfL) return false;
       return true;
     }, 60);
     if (!it) return false;
@@ -419,39 +419,49 @@ export function init(ctx) {
       pointAt(v, v.s + Ld, _a);
       tx = _a.x + _a.dz * v.off; tz = _a.z - _a.dx * v.off;
     }
-    // obstáculos por delante: tráfico, peatones y el jugador (la patrulla no atropella a nadie).
-    // Si algo la tiene parada un rato, lo rodea por el otro lado; con la sirena, los coches acaban apartándose.
+    // obstáculos por delante: tráfico, peatones y el jugador (la patrulla no atropella a nadie ni se mete en
+    // otro coche). Con la sirena, los coches se arriman a la derecha y la patrulla pasa por el hueco que dejan.
     let blocker = 0;
-    const look = 6 + Math.abs(v.v) * 1.3, yieldCars = chase && v.blockT > 2.5;
+    const look = 6 + Math.abs(v.v) * 1.3;
     const check = (ox, oz, r, isCar, ov, down) => {
-      if (isCar && yieldCars) return;
       const dx = ox - v.x, dz = oz - v.z, lo = dx * fx + dz * fz; if (lo < 1 || lo > look + 3) return;
-      const la = dx * -fz + dz * fx; if (Math.abs(la) > 1.1 + r) return;
+      // lateral respecto a la trayectoria prevista (con el desplazamiento que lleve)
+      pointAt(v, v.s + lo, _b);
+      const lc = (ox - _b.x) * _b.dz - (oz - _b.z) * _b.dx;
+      if (Math.abs(lc - v.off) > 1.0 + r) return;
       const gap = lo - 2.1 - r - (isCar ? 1.2 : 1.8);
       const va = Math.sqrt(2 * 4 * Math.max(0, gap)) + (isCar ? Math.max(0, ov) * 0.4 : 0);
-      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = la; }
+      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = lc; v.blockR = r; v.blockLo = lo; }
     };
-    for (const o of npc.vehicles) if (o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 900) check(o.x, o.z, o.halfW, true, o.v);
+    for (const o of npc.vehicles) {
+      if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > 1600) continue;
+      const ofx = Math.sin(o.h), ofz = -Math.cos(o.h), k = Math.max(0, o.halfL - o.halfW), ov = o.v * (ofx * fx + ofz * fz);
+      check(o.x, o.z, o.halfW, true, ov);
+      if (k > 0.3) { check(o.x + ofx * k, o.z + ofz * k, o.halfW, true, ov); check(o.x - ofx * k, o.z - ofz * k, o.halfW, true, ov); }
+    }
     for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0, p.state === 'down');
     if (!direct) check(pp.x, pp.z, pp.car ? 1 : 0.4, pp.car, pp.speed);
     for (const o of patrols) if (o !== v && o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 400) check(o.x, o.z, 0.9, true, o.v);
     v.blockT = blocker && Math.abs(v.v) < 2 ? v.blockT + dt : blocker ? v.blockT : 0;
-    // rodear (sobre la acera o el otro carril, nunca contra un muro)
-    if (blocker && v.offT === 0 && !direct && (blocker === 2 || v.blockT > (chase ? 0.8 : 3))) {
-      const side = v.blockLa > 0 ? [-2.7, 2.7] : [2.7, -2.7];
+    // rodear: por el hueco que queda junto al obstáculo (el otro carril o, con la sirena, la acera),
+    // nunca contra un muro; el veto de solapes de npc.js impide meterse en otro coche
+    if (blocker && v.offT === 0 && !direct && (blocker === 2 || v.blockT > (chase ? 0.5 : 3))) {
+      const need = (v.blockR || 0.9) + 0.95 + 0.45, lc = v.blockLa || 0;
+      const side = lc <= 0 ? [lc + need, lc - need] : [lc - need, lc + need];
       for (const cand of side) {
+        if (Math.abs(cand) > 3.6) continue;
         let ok = true;
-        for (const t of [4, 8, 12]) {
+        for (const t of [Math.max(3, (v.blockLo || 8) - 4), (v.blockLo || 8), (v.blockLo || 8) + 5]) {
           pointAt(v, v.s + t, _b); const x = _b.x + _b.dz * cand, z = _b.z - _b.dx * cand, c = R.at(x, z);
           probe.x = x; probe.z = z;
-          if ((c !== 1 && c !== 2) || collider.resolve(probe, 1.0)) { ok = false; break; }
+          if ((c !== 2 && !(chase && c === 1)) || collider.resolve(probe, 1.0)) { ok = false; break; }
         }
-        if (ok) { v.offT = cand; v.offS = v.s + 18; break; }
+        if (ok) { v.offT = cand; v.offS = v.s + (v.blockLo || 8) + 10; break; }
       }
     }
     if (v.offT !== 0 && v.s > v.offS) v.offT = 0;
     v.off += clamp(v.offT - v.off, -dt * 2, dt * 2);
-    if (blocker && v.offT !== 0 && Math.abs(v.off) > 1.6) vt = Math.max(vt, 3);
+    if (blocker && v.offT !== 0 && Math.abs(v.off - v.offT) < 0.3) vt = Math.max(vt, chase ? 3.5 : 2.5);
     // atascado: marcha atrás un momento
     if (v.rev > 0) { v.rev -= dt; vt = -3; v.lim = 'atras'; }
     else {
@@ -468,10 +478,17 @@ export function init(ctx) {
     const dist = Math.hypot(tx - v.x, tz - v.z) || 1;
     const kappa = clamp(2 * Math.sin(err) / Math.max(dist, 2.5), -1 / 4.4, 1 / 4.4);
     v.yawRate += (v.v * kappa - v.yawRate) * Math.min(1, dt * 8);
-    v.h = wrap(v.h + v.yawRate * dt);
     v.steer = Math.atan(kappa * CAR_DIMS.wheelBase) * Math.sign(v.v || 1);
     const ox = v.x, oz = v.z;
-    v.x += Math.sin(v.h) * v.v * dt; v.z += -Math.cos(v.h) * v.v * dt;
+    // espacio compartido con el tráfico (npc.js): no meterse en otro coche, en un peatón ni en el jugador
+    const nh = wrap(v.h + v.yawRate * dt), nx = v.x + Math.sin(nh) * v.v * dt, nz = v.z - Math.cos(nh) * v.v * dt;
+    const TS = npc.traffic;
+    if (TS && Math.abs(v.v) > 0.01) {
+      const pa = TS.pen(nx, nz, nh, 2.05, 0.9, v);
+      if (pa > 0 && pa > TS.pen(v.x, v.z, v.h, 2.05, 0.9, v) + 1e-3) { v.v = 0; v.yawRate = 0; v.vetoT = (v.vetoT || 0) + dt; return; }
+    }
+    v.vetoT = 0;
+    v.h = nh; v.x = nx; v.z = nz;
     // muros: tres círculos a lo largo de la carrocería
     let hit = false;
     for (let it = 0; it < 2; it++) for (const o of CIRC) {
@@ -516,24 +533,24 @@ export function init(ctx) {
         else { const k = Math.sign(la || 1) * hw - la; ps.x += -fz * k; ps.z += fx * k; }
       }
     }
-    // tráfico: el coche normal se aparta más (sirena)
+    // tráfico: nunca se empuja a un coche del pueblo (el tráfico cede el paso a la sirena por sí mismo, ver
+    // npc.js). Si por lo que sea quedan en contacto, es la patrulla la que se separa (si no la mete en un muro).
     for (const o of npc.vehicles) {
-      if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > 36) continue;
+      if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > (o.halfL + 2.6) ** 2) continue;
       const ofx = Math.sin(o.h), ofz = -Math.cos(o.h);
-      let px = 0, pz = 0, n = 0;
-      for (const [o1, r1] of PC) for (const [o2, r2] of o.tp.circles) {
-        const ax = v.x + fx * o1, az = v.z + fz * o1, bx = o.x + ofx * o2, bz = o.z + ofz * o2;
-        const dx = bx - ax, dz = bz - az, d = Math.hypot(dx, dz), m = r1 + r2;
-        if (d < m && d > 1e-4) { px += dx / d * (m - d); pz += dz / d * (m - d); n++; }
+      let m = 1e9, nx = 0, nz = 0;
+      const dx = o.x - v.x, dz = o.z - v.z;
+      for (let k = 0; k < 4; k++) {
+        const ux = k === 0 ? fx : k === 1 ? -fz : k === 2 ? ofx : -ofz, uz = k === 0 ? fz : k === 1 ? fx : k === 2 ? ofz : ofx;
+        const ra = 2.05 * Math.abs(fx * ux + fz * uz) + 0.9 * Math.abs(-fz * ux + fx * uz);
+        const rb = o.halfL * Math.abs(ofx * ux + ofz * uz) + o.halfW * Math.abs(-ofz * ux + ofx * uz);
+        const pr = dx * ux + dz * uz, ov = ra + rb - Math.abs(pr);
+        if (ov < m) { m = ov; const sg = pr >= 0 ? 1 : -1; nx = ux * sg; nz = uz * sg; }
       }
-      if (n) {
-        const l = Math.hypot(px, pz) || 1, nx = px / l, nz = pz / l, depth = Math.min(l / n, 1.2);
-        if (false) {          // (antes se apartaba al coche a empujones; ahora el propio tráfico cede el paso a la sirena: ver npc.js)
-          const sd = Math.sign((o.x - v.x) * -fz + (o.z - v.z) * fx) || 1;
-          o.x += -fz * sd * depth * 0.8 + nx * depth * 0.3; o.z += fx * sd * depth * 0.8 + nz * depth * 0.3;
-          probe.x = o.x; probe.z = o.z; if (collider.resolve(probe, o.halfW * 0.9)) { o.x = probe.x; o.z = probe.z; }
-        } else { o.x += nx * depth * 0.25; o.z += nz * depth * 0.25; v.x -= nx * depth * 0.75; v.z -= nz * depth * 0.75; }   // contacto residual: cede la patrulla
-        o.v = Math.min(o.v, 1); v.v *= Math.exp(-dt * 4);
+      if (m > 0) {
+        const depth = Math.min(m, 1.2), tx = v.x - nx * depth, tz = v.z - nz * depth;
+        if (R.at(tx, tz) !== 3 && !collider.crosses(v.x, v.z, tx, tz)) { v.x = tx; v.z = tz; }
+        v.v *= Math.exp(-dt * 4);
       }
     }
     // entre patrullas
@@ -871,7 +888,8 @@ export function init(ctx) {
     for (const v of patrols) {
       if (!v.active || v.mode === 'multa') continue;
       const d = Math.hypot(v.x - pp.x, v.z - pp.z);
-      if ((!v.siren && d > 320) || (v.siren && d > 260 && !onCamera(v.x, v.z, 0.2))) {
+      // solo se recolocan lejos y fuera de la vista
+      if ((!v.siren && d > 320 && (!onCamera(v.x, v.z, 0.15) || d > 420)) || (v.siren && d > 260 && !onCamera(v.x, v.z, 0.2))) {
         if (!spawnPatrol(v, hunting ? 80 : 90, hunting ? 160 : 220, false) && d > 500) { v.active = false; v.mesh.visible = false; }
       } else if (!hunting && v.id >= base && d > 120 && !onCamera(v.x, v.z, 0.2)) { v.active = false; v.mesh.visible = false; }
     }

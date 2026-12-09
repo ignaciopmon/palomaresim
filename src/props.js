@@ -383,7 +383,7 @@ export function setLampGlow(k) {
  * @param groundHeight (x,z) -> altura del terreno
  * @returns THREE.Group (userData.counts lleva el recuento por tipo)
  */
-export function buildProps(town, groundHeight) {
+export function buildProps(town, groundHeight, opt = {}) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
   const group = new THREE.Group();
   group.name = 'props';
@@ -527,47 +527,41 @@ export function buildProps(town, groundHeight) {
     }
   }
 
-  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
-  // brisa: las copas se mecen suavemente (más cuanto más alto), con fase distinta por árbol
-  treeMat.onBeforeCompile = sh => {
-    sh.uniforms.uTime = treeTime;
-    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
-      #ifdef USE_INSTANCING
-        float ph = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
-      #else
-        float ph = 0.0;
-      #endif
-      float sw = smoothstep(1.2, 5.0, position.y);
-      transformed.x += sin(uTime * 1.3 + ph + position.y * 0.6) * 0.06 * sw;
-      transformed.z += cos(uTime * 1.1 + ph * 1.3 + position.x * 0.5) * 0.05 * sw;`);
-  };
+  const treeMat = makeTreeMat();
   const treeGeo = { naranjo: geoNaranjo, morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera };
   const counts = {};
+  treeLOD.length = treeSuper.length = 0; treeStream = opt.stream || null;
   for (const type of TYPES) {
     counts[type] = trees[type].length;
     if (!trees[type].length) continue;
     // dos niveles de detalle por celdas de 100 m: completo cerca, masa simple lejos
     LEAF_CARDS = true; const gNear = treeGeo[type]();
     LEAF_CARDS = false; const gFar = treeGeo[type](); LEAF_CARDS = true;
+    gNear.userData.shared = gFar.userData.shared = true;
+    // registro de TODOS los árboles de la especie (nunca se dibuja ni se sube a la GPU): es la fuente de las
+    // matrices de las mallas por celdas, y lo leen fisica.js (troncos) y landmarks.js (árboles que ocultar)
+    const reg = instanced('trees-' + type, gFar, treeMat, trees[type], { cast: false }); reg.visible = false; group.add(reg);
     const byCell = new Map(), bySuper = new Map();
-    for (const t of trees[type]) {
-      const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(t);
-      const k2 = Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400); let b = bySuper.get(k2); if (!b) bySuper.set(k2, b = []); b.push(t);
-    }
+    trees[type].forEach((t, i) => {
+      const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = { t, ids: [] }); a.ids.push(i);
+      const k2 = Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400); let b = bySuper.get(k2); if (!b) bySuper.set(k2, b = { t, ids: [] }); b.ids.push(i);
+    });
     // tercer nivel: lo muy lejano se dibuja en bloques de 400 m (una llamada por especie y bloque)
     const supers = new Map();
-    for (const [k2, list] of bySuper) {
-      const mesh = instanced('trees-' + type + '-bloque', gFar, treeMat, list, { cast: false }); mesh.visible = false; group.add(mesh);
-      const su = { x0: Math.floor(list[0].x / 400) * 400, z0: Math.floor(list[0].z / 400) * 400, mesh, on: false }; supers.set(k2, su); treeSuper.push(su);
+    for (const [k2, { t, ids }] of bySuper) {
+      const su = { key: 'ts' + type + k2, reg, ids: Uint32Array.from(ids), geo: gFar, name: 'trees-' + type + '-bloque', cast: false, x0: Math.floor(t.x / 400) * 400, z0: Math.floor(t.z / 400) * 400, mesh: null, on: false, group };
+      supers.set(k2, su); treeSuper.push(su);
     }
-    for (const list of byCell.values()) {
-      const cx = (Math.floor(list[0].x / 100) + 0.5) * 100, cz = (Math.floor(list[0].z / 100) + 0.5) * 100;
-      const near = instanced('trees-' + type, gNear, treeMat, list), far = instanced('trees-' + type + '-lejos', gFar, treeMat, list);
-      far.visible = false;
-      group.add(near, far); treeLOD.push({ cx, cz, near, far, su: supers.get(Math.floor(list[0].x / 400) * 4099 + Math.floor(list[0].z / 400)) });
+    for (const [k, { t, ids }] of byCell) {
+      const cx = (Math.floor(t.x / 100) + 0.5) * 100, cz = (Math.floor(t.z / 100) + 0.5) * 100, I = Uint32Array.from(ids);
+      treeLOD.push({ cx, cz, group, su: supers.get(Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400)),
+        near: { key: 'tn' + type + k, reg, ids: I, geo: gNear, name: 'trees-' + type + '-cerca', cast: true, mesh: null, group },
+        far: { key: 'tf' + type + k, reg, ids: I, geo: gFar, name: 'trees-' + type + '-lejos', cast: true, mesh: null, group } });
     }
   }
+  if (!treeStream) { for (const c of treeLOD) { buildTreeMesh(c.near); buildTreeMesh(c.far); } for (const su of treeSuper) buildTreeMesh(su); }
 
+  window.__phase?.('props:mallas-arboles');
   // --- mobiliario urbano, señales, farolas y cableado (props-street.js)
   const street = buildStreet({
     town, gh, half, inBuilding, tGrid, roadHalfWidth,
@@ -583,17 +577,70 @@ export function buildProps(town, groundHeight) {
   return group;
 }
 
-/** Actualización por fotograma: niveles de detalle de los árboles. */
+// material de las copas (fuera de buildProps: su cierre no debe retener los índices de construcción)
+function makeTreeMat() {
+  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+  // brisa: las copas se mecen suavemente (más cuanto más alto), con fase distinta por árbol
+  treeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = treeTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
+      #else
+        float ph = 0.0;
+      #endif
+      float sw = smoothstep(1.2, 5.0, position.y);
+      transformed.x += sin(uTime * 1.3 + ph + position.y * 0.6) * 0.06 * sw;
+      transformed.z += cos(uTime * 1.1 + ph * 1.3 + position.x * 0.5) * 0.05 * sw;`);
+  };
+  return treeMat;
+}
+
+// ---- mallas de árboles perezosas: copian sus instancias del registro de la especie
+let treeStream = null;
+function buildTreeMesh(L) {
+  if (L.mesh) return;
+  const n = L.ids.length, reg = L.reg, M = reg.instanceMatrix.array, C = reg.instanceColor?.array;
+  const mesh = new THREE.InstancedMesh(L.geo, reg.material, n);
+  mesh.name = L.name;
+  const dm = mesh.instanceMatrix.array, dc = C ? new Float32Array(n * 3) : null;
+  for (let i = 0; i < n; i++) { const id = L.ids[i]; dm.set(M.subarray(id * 16, id * 16 + 16), i * 16); if (dc) { dc[i * 3] = C[id * 3]; dc[i * 3 + 1] = C[id * 3 + 1]; dc[i * 3 + 2] = C[id * 3 + 2]; } }
+  if (dc) mesh.instanceColor = new THREE.InstancedBufferAttribute(dc, 3);
+  mesh.castShadow = L.cast; mesh.receiveShadow = false; mesh.visible = false;
+  mesh.computeBoundingSphere();
+  L.mesh = mesh; L.group.add(mesh);
+}
+function dropTreeMesh(L) { treeStream?.cancel(L.key); if (!L.mesh) return; L.mesh.removeFromParent(); L.mesh.dispose(); L.mesh = null; }
+function want(L, pri) { if (!L.mesh) treeStream.request(L.key, pri, function* () { buildTreeMesh(L); }); }
+const rectDist = (x0, z0, S, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S));
+/** Pide/libera las mallas de árboles según la posición de la cámara (lo llama main.js con el gestor de carga). */
+export function planProps(x, z) {
+  if (!treeStream) return;
+  for (const su of treeSuper) {
+    const d = rectDist(su.x0, su.z0, 400, x, z);
+    if (d > 360 && d < 1320) want(su, 300 + d); else if (d < 250 || d > 1500) dropTreeMesh(su);
+  }
+  for (const c of treeLOD) {
+    const d = Math.hypot(x - c.cx, z - c.cz);
+    if (d < 260) want(c.near, d); else if (d > 340) dropTreeMesh(c.near);
+    if (d > 120 && d < 620) want(c.far, d + 60); else if (d < 60 || d > 760) dropTreeMesh(c.far);
+  }
+}
+
+/** Actualización por fotograma: niveles de detalle de los árboles (con lo que ya esté construido). */
 export function updateProps(dt, camera) {
   treeTime.value += dt;
   const x = camera.position.x, z = camera.position.z;
   for (const su of treeSuper) {
-    const d = Math.hypot(Math.max(su.x0 - x, 0, x - su.x0 - 400), Math.max(su.z0 - z, 0, z - su.z0 - 400));
-    su.on = d > 430; su.mesh.visible = su.on && d < 1250;      // más allá de 1,25 km los árboles no se dibujan
+    const d = rectDist(su.x0, su.z0, 400, x, z);
+    su.on = d > 430 && !!su.mesh; if (su.mesh) su.mesh.visible = su.on && d < 1250;      // más allá de 1,25 km los árboles no se dibujan
   }
   for (const c of treeLOD) {
-    if (c.su.on) { c.near.visible = c.far.visible = false; continue; }
-    const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n;
+    const N = c.near.mesh, F = c.far.mesh;
+    if (c.su.on) { if (N) N.visible = false; if (F) F.visible = false; continue; }
+    const n = Math.hypot(x - c.cx, z - c.cz) < 190;
+    if (N) N.visible = n || !F;
+    if (F) F.visible = !(n && N);
   }
   // el mobiliario se actualiza con la cámara de dibujo (onBeforeRender en props-street.js)
 }

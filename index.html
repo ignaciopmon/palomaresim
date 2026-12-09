@@ -4,15 +4,21 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>PalomareSim — Palomares del Río</title>
+<link rel="preload" href="data/town.json" as="fetch" crossorigin>
+<link rel="preload" href="data/heights.u16" as="fetch" crossorigin>
 <style>
   html,body{margin:0;height:100%;overflow:hidden;background:#9fc4e8;font-family:system-ui,sans-serif}
   canvas#c{display:block;width:100%;height:100%}
   #load{position:fixed;inset:0;display:grid;place-items:center;background:#f4efe4;color:#1d3f8f;font-size:20px;letter-spacing:.04em;z-index:50}
+  #load .box{width:min(420px,80vw);text-align:center}
+  #load .bar{height:8px;margin:18px 0 10px;border-radius:4px;background:#e2d9c6;overflow:hidden}
+  #load-bar{height:100%;width:0;background:#1d3f8f;transition:width .25s}
+  #load-msg{font-size:14px;color:#5a6a8f;letter-spacing:0;min-height:1.2em}
 </style>
 </head>
 <body>
 <canvas id="c"></canvas>
-<div id="load">Cargando Palomares del Río…</div>
+<div id="load"><div class="box">Cargando Palomares del Río…<div class="bar"><div id="load-bar"></div></div><div id="load-msg"></div></div></div>
 <script type="module" src="/src/main.js"></script>
 </body>
 </html>

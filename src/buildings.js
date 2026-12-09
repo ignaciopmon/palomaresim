@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { pointInPoly } from './collide.js';
+import { freeAfterUpload, disposeTree, slice } from './stream.js';
 
 export const FLOOR_H = 3.1;
 
@@ -49,64 +50,66 @@ function clipHalf(p, c, v, sign) {         // Sutherland–Hodgman contra la lí
   return out;
 }
 const PRETIL = 0.8;   // peto de las azoteas
-export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, lidar) {
+// Construcción por teselas (las mismas de 400 m del terreno):
+//  · al inicio, para TODO el mapa: segmentos de colisión y fachadas (`faces`, para el relieve de facade3d)
+//    — solo números —, más un volumen lejano barato por tesela (muros con color de cal, cubierta con la
+//    ortofoto de baja resolución) que se va completando en segundo plano;
+//  · la geometría detallada (muros con textura de fachada, medianeras, pretiles, tejas, hastiales y
+//    tejados con la ortofoto fina) solo en las teselas a menos de NEAR m de la cámara, construida a trozos
+//    con el presupuesto por fotograma de `stream` y liberada al alejarse.
+// Sin `opt.stream` se construye todo el detalle de golpe (comportamiento anterior).
+export const BLD_NEAR = 520, BLD_FAR_KEEP = 220;
+export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, lidar, opt = {}) {
+  skipIds = new Set(skipIds || []);   // copia: landmarks.js rehace su conjunto después, y el detalle se construye más tarde
   // altura de coronación del muro de cada cuerpo: LiDAR del PNOA si existe, si no plantas × 3.1 m
   const partTop = (b, pi) => {
     const part = b.parts[pi], h = lidar?.[b.id]?.[pi], kind = roofKinds?.[b.id]?.[pi];
     if (!h) return b.g1 + part.f * FLOOR_H + 0.25;
     return b.g1 + Math.max(2.4, h - (kind === 0 ? PRETIL : kind === 1 ? 0.7 : 0));   // el LiDAR mide el pretil o media vertiente
   };
-  const group = new THREE.Group();
-  const walls = new Map();          // material -> {pos,uv,nor,idx}
-  const roofs = new Map();          // tile -> {pos,uv,idx}
+  const group = new THREE.Group(); group.name = 'edificios';
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
-  const tjs = new Map();            // tejados de teja, por tesela
   const faces = [];                 // fachadas a calle visibles: para añadirles relieve 3D (balcones, rejas, cornisas)
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
   // rejilla de volúmenes para detectar muros medianeros (pegados a otro cuerpo edificado)
-  const G = 20, grid = new Map(), vols = [];
+  const G = 20, grid = new Map();
   for (const b of town.buildings) for (let pi = 0; pi < b.parts.length; pi++) {
     const part = b.parts[pi];
     if (part.f <= 0 || part.p.length < 3) continue;
-    const v = { p: part.p, top: partTop(b, pi) }; vols.push(v);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const q of part.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    const v = { p: part.p, top: partTop(b, pi), x0, x1, z0, z1 };
     for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
       const k = i * 100003 + j; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(v);
     }
   }
   const topAt = (x, z, self) => {            // altura del volumen vecino en ese punto (o -inf si es espacio libre)
     const a = grid.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); let t = -Infinity;
-    if (a) for (const v of a) if (v.p !== self && v.top > t && pointInPoly(x, z, v.p)) t = v.top;
+    if (a) for (const v of a) if (v.p !== self && v.top > t && x >= v.x0 && x <= v.x1 && z >= v.z0 && z <= v.z1 && pointInPoly(x, z, v.p)) t = v.top;
     return t;
   };
 
-  for (const b of town.buildings) {
-    const skip = skipIds?.has(b.id);          // hito modelado a mano: solo colisión
-    const mat = (wallMaterial && wallMaterial(b)) || fallback;
-    // la geometría se agrupa por tesela para que el motor descarte lo que no se ve
-    const p0 = b.parts[0].p[0], bt = terrain.tileAt(p0[0], p0[1]), tk = bt.i + '_' + bt.j;
-    const getW = m => { const k = m.uuid + '|' + tk; let w = walls.get(k); if (!w) walls.set(k, w = { mat: m, pos: [], uv: [], nor: [], idx: [] }); return w; };
-    const WF = getW(mat), WB = getW(blank);
-    let TJ = tjs.get(tk); if (!TJ) tjs.set(tk, TJ = { pos: [], uv: [], col: [], idx: [] });
+  // Recorre los muros de un edificio. out.segs/out.faces reciben colisión y fachadas; geo (opcional)
+  // recibe la geometría detallada: { getW(mat), WB, TJ, getR(tile) }.
+  function walk(b, out, geo) {
+    const skip = skipIds?.has(b.id);          // hito modelado a mano: solo lo dibuja (y lo choca) el propio hito
+    if (skip) return;
+    const WF = geo && geo.getW((wallMaterial && wallMaterial(b)) || fallback), WB = geo?.WB, TJ = geo?.TJ;
     const base = b.g1, bottom = b.g0 - 1.5;
     for (let pi = 0; pi < b.parts.length; pi++) {
       const part = b.parts[pi];
       if (part.f <= 0 || part.p.length < 3) continue;
       const top = partTop(b, pi);
-      const vS = Math.min(1.3, Math.max(0.75, (part.f * FLOOR_H + 0.25) / (top - base)));   // las plantas se estiran a la altura real
       const flat = roofKinds?.[b.id]?.[pi] === 0;
       const rings = [part.p, ...(part.h || [])];
       rings.forEach((ring, ri) => {
         let ccw = area(ring) > 0; if (ri > 0) ccw = !ccw;
-        let u = 0;
         for (let i = 0, n = ring.length; i < n; i++) {
           const a = ring[i], c = ring[(i + 1) % n];
           const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
           if (len < 0.02) continue;
-          if (skip) continue;                           // hito modelado a mano: su colisión la aporta el propio hito
-          if (ri === 0) segs.push([a[0], a[1], c[0], c[1]]);
+          if (out && ri === 0) out.segs.push([a[0], a[1], c[0], c[1]]);
           const s = ccw ? 1 : -1, nx = s * dz / len, nz = -s * dx / len;
           // ¿muro medianero? se muestrea justo fuera del muro en tres puntos
           let hid = 0, adj = 0;
@@ -115,14 +118,15 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
             if (nt > -Infinity) adj++; if (nt >= top - 0.6) hid++;
           }
           if (hid === 3) continue;                       // tapado por completo por el vecino
-          const W = adj >= 2 || len < 2.5 ? WB : WF;   // medianeras y paños muy estrechos: muro ciego
           // los módulos de fachada (3,6 m) se centran en cada paño: ninguna ventana queda cortada en la esquina
           const nMod = Math.floor(len / 3.6), c0 = (i * 7 + pi * 3 + b.id.charCodeAt(b.id.length - 1)) % 4;
           const uF = nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2;
           // cada fachada arranca en la cota real de SU calle (en cuesta, la puerta queda a pie de acera)
           const fb = Math.min(base, (terrain.height(a[0], a[1]) + terrain.height(c[0], c[1])) / 2 + 0.04);
           const fS = Math.min(1.3, Math.max(0.62, (part.f * FLOOR_H + 0.25) / (top - fb)));
-          if (adj < 2 && ri === 0 && len >= 2.5) faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: part.f, flat, b });
+          if (out && adj < 2 && ri === 0 && len >= 2.5) out.faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: part.f, flat, b });
+          if (!geo) continue;
+          const W = adj >= 2 || len < 2.5 ? WB : WF;   // medianeras y paños muy estrechos: muro ciego
           const wt = flat ? top + PRETIL : top;          // las azoteas llevan pretil
           if (flat) {                                    // cara interior del pretil
             const o2 = WB.pos.length / 3;
@@ -136,10 +140,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           W.uv.push(uF, (bottom - fb) * fS, uF + len, (bottom - fb) * fS, uF + len, (wt - fb) * fS, uF, (wt - fb) * fS);
           for (let k = 0; k < 4; k++) W.nor.push(nx, 0, nz);
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
-          u += len;
         }
       });
-      if (skip) continue;
+      if (!geo) continue;
       // tejado de teja a dos aguas cuando la forma del cuerpo lo permite
       if (roofKinds?.[b.id]?.[pi] === 1 && !part.h) {
         const ob = obb(part.p), ar = Math.abs(area(part.p));
@@ -176,8 +179,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       }
       // tejado plano con la ortofoto real
       const cx = part.p.reduce((s, p) => s + p[0], 0) / part.p.length, cz = part.p.reduce((s, p) => s + p[1], 0) / part.p.length;
-      const tile = terrain.tileAt(cx, cz);
-      let R = roofs.get(tile); if (!R) roofs.set(tile, R = { pos: [], uv: [], idx: [] });
+      const tile = terrain.tileAt(cx, cz), R = geo.getR(tile);
       const contour = part.p.map(p => new THREE.Vector2(p[0], p[1]));
       const holes = (part.h || []).map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
       const tris = THREE.ShapeUtils.triangulateShape(contour, holes);
@@ -191,34 +193,116 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       }
     }
   }
-  for (const W of walls.values()) {
-    const mat = W.mat;
-    if (!W.idx.length) continue;
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(W.pos, 3));
-    g.setAttribute('normal', new THREE.Float32BufferAttribute(W.nor, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(W.uv, 2));
-    g.setIndex(W.idx);
-    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
+
+  // ---- teselas: edificios agrupados por la tesela de su primer vértice
+  const tiles = new Map();
+  for (const b of town.buildings) {
+    const p0 = b.parts[0].p[0], bt = terrain.tileAt(p0[0], p0[1]), k = bt.i * 1000 + bt.j;
+    let T = tiles.get(k); if (!T) tiles.set(k, T = { k, t: bt, list: [], near: null, far: null, nearV: false });
+    T.list.push(b);
   }
+  const out = { segs, faces };
+  for (const b of town.buildings) walk(b, out, null);
+
   const tejaMat = new THREE.MeshStandardMaterial({ map: tejaTexture(), vertexColors: true, roughness: .9, side: THREE.DoubleSide });
-  for (const TJ of tjs.values()) {
-    if (!TJ.idx.length) continue;
+  const mk = (pos, nor, uv, col, idx, mat, normals) => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(TJ.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(TJ.uv, 2));
-    g.setAttribute('color', new THREE.Float32BufferAttribute(TJ.col, 3));
-    g.setIndex(TJ.idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, tejaMat);
-    m.castShadow = m.receiveShadow = true; group.add(m);
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    g.setIndex(idx); if (normals) g.computeVertexNormals();
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, mat);
+  };
+  // geometría detallada de una tesela, a trozos
+  function* nearGen(T) {
+    const walls = new Map(), roofs = new Map();
+    const getW = m => { let w = walls.get(m); if (!w) walls.set(m, w = { mat: m, pos: [], uv: [], nor: [], idx: [] }); return w; };
+    const geo = { getW, WB: getW(blank), TJ: { pos: [], uv: [], col: [], idx: [] }, getR: tile => { let R = roofs.get(tile); if (!R) roofs.set(tile, R = { pos: [], uv: [], idx: [] }); return R; } };
+    let n = 0;
+    for (const b of T.list) { walk(b, null, geo); if (slice()) yield; }
+    const g = new THREE.Group(); g.name = 'edificios-' + T.k;
+    for (const W of walls.values()) {
+      if (!W.idx.length) continue;
+      yield;
+      const m = mk(W.pos, W.nor, W.uv, null, W.idx, W.mat); m.castShadow = m.receiveShadow = true; g.add(m);
+    }
+    yield;
+    const TJ = geo.TJ;
+    if (TJ.idx.length) { const m = mk(TJ.pos, null, TJ.uv, TJ.col, TJ.idx, tejaMat, true); m.castShadow = m.receiveShadow = true; g.add(m); }
+    for (const [tile, R] of roofs) { yield; const m = mk(R.pos, null, R.uv, null, R.idx, tile.roofMat, true); m.castShadow = m.receiveShadow = true; g.add(m); }
+    freeAfterUpload(g);
+    T.near = g; group.add(g); setVis(T);
   }
-  for (const [tile, R] of roofs) {
-    const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(R.pos, 3));
-    g.setAttribute('uv', new THREE.Float32BufferAttribute(R.uv, 2));
-    g.setIndex(R.idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, tile.roofMat);
-    m.castShadow = true; m.receiveShadow = true; group.add(m);
+
+  // ---- volumen lejano: muros encalados (color por vértice, sin textura) y cubierta con la ortofoto
+  const farWallMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .95 });
+  function* farGen(T) {
+    const W = { pos: [], nor: [], col: [], idx: [] }, roofs = new Map();
+    let n = 0;
+    for (const b of T.list) {
+      if (skipIds?.has(b.id)) continue;
+      let hs = 0; for (let k = 0; k < b.id.length; k++) hs = (hs * 31 + b.id.charCodeAt(k)) >>> 0;
+      const tint = 0.9 + (hs % 100) / 1000, cr = 0.93 * tint, cg = 0.91 * tint, cb = 0.87 * tint;
+      const bottom = b.g0 - 1.5;
+      for (let pi = 0; pi < b.parts.length; pi++) {
+        const part = b.parts[pi];
+        if (part.f <= 0 || part.p.length < 3) continue;
+        const kind = roofKinds?.[b.id]?.[pi], top = partTop(b, pi), wt = kind === 0 ? top + PRETIL : top;
+        const ring = part.p, ccw = area(ring) > 0;
+        for (let i = 0, nn = ring.length; i < nn; i++) {
+          const a = ring[i], c = ring[(i + 1) % nn], dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
+          if (len < 0.3) continue;
+          const s = ccw ? 1 : -1, nx = s * dz / len, nz = -s * dx / len, o = W.pos.length / 3;
+          W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
+          for (let k = 0; k < 4; k++) { W.nor.push(nx, 0, nz); W.col.push(cr, cg, cb); }
+          if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+        }
+        const cx = ring.reduce((s, p) => s + p[0], 0) / ring.length, cz = ring.reduce((s, p) => s + p[1], 0) / ring.length;
+        const tile = terrain.tileAt(cx, cz); let R = roofs.get(tile); if (!R) roofs.set(tile, R = { pos: [], nor: [], uv: [], idx: [] });
+        const contour = ring.map(p => new THREE.Vector2(p[0], p[1])), holes = (part.h || []).map(h => h.map(p => new THREE.Vector2(p[0], p[1])));
+        const tris = THREE.ShapeUtils.triangulateShape(contour, holes), all = contour.concat(...holes), o = R.pos.length / 3, y = kind === 1 ? top + 0.8 : wt;
+        for (const v of all) { R.pos.push(v.x, y, v.y); R.nor.push(0, 1, 0); R.uv.push((v.x - tile.x0) / terrain.S, 1 - (v.y - tile.zN) / terrain.S); }
+        for (const t of tris) {
+          const A = all[t[0]], B = all[t[1]], C = all[t[2]], k2 = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+          if (k2 > 0) R.idx.push(o + t[0], o + t[2], o + t[1]); else R.idx.push(o + t[0], o + t[1], o + t[2]);
+        }
+      }
+      if (slice()) yield;
+    }
+    yield;
+    const g = new THREE.Group(); g.name = 'edificios-lejos-' + T.k;
+    if (W.idx.length) g.add(mk(W.pos, W.nor, null, W.col, W.idx, farWallMat));
+    for (const [tile, R] of roofs) g.add(mk(R.pos, R.nor, R.uv, null, R.idx, tile.roofMat));
+    freeAfterUpload(g);
+    T.far = g; group.add(g); setVis(T);
   }
-  return { group, segs, faces };
+  function setVis(T) { if (T.far) T.far.visible = !(T.near && T.nearV); if (T.near) T.near.visible = T.nearV; }
+
+  const stream = opt.stream;
+  if (!stream) {                                  // sin streaming: todo el detalle de una vez
+    for (const T of tiles.values()) { T.nearV = true; const it = nearGen(T); while (!it.next().done); }
+    return { group, segs, faces, update() {}, tiles };
+  }
+  // las texturas de fachada (facades.js) se pintan la primera vez que se piden: se precalientan todas en la
+  // carga para que entrar en una zona con un estilo nuevo no dé un tirón
+  if (wallMaterial) stream.request('bmat', -1, function* () { for (const b of town.buildings) { if (!skipIds.has(b.id)) wallMaterial(b); if (slice()) yield; } });
+  const dist = (T, x, z) => { const t = T.t, S = terrain.S; return Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - S), Math.max(t.zN - z, 0, z - t.zN - S)); };
+  const NEAR = opt.near ?? BLD_NEAR;
+  function update(x, z) {
+    for (const T of tiles.values()) {
+      const d = dist(T, x, z), kN = 'bn' + T.k, kF = 'bf' + T.k;
+      if (!T.far && !stream.has(kF)) stream.request(kF, 400 + d, () => farGen(T));
+      if (d < NEAR) {
+        if (!T.near) stream.request(kN, d, () => nearGen(T));
+        T.nearV = true;
+      } else {
+        T.nearV = false;
+        if (d > NEAR + BLD_FAR_KEEP) { stream.cancel(kN); if (T.near) { disposeTree(T.near); T.near = null; } }
+      }
+      setVis(T);
+    }
+  }
+  return { group, segs, faces, update, tiles, stats: () => ({ near: [...tiles.values()].filter(T => T.near).length, far: [...tiles.values()].filter(T => T.far).length, tiles: tiles.size }) };
 }

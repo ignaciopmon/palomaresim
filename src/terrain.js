@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { freeAfterUpload } from './stream.js';
 const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
 
 // Terreno real: MDT05 del IGN remuestreado a malla de 4 m + ortofoto PNOA.
@@ -53,16 +54,75 @@ function drawMask(town, x0, zN, S, px) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
-export async function loadTerrain(meta, renderer, town) {
-  const buf = await (await fetch(DATA + '/heights.bin')).arrayBuffer();
-  const h = new Float32Array(buf);
+// Alturas: heights.u16 (cabecera <offset, escala> en float32 + uint16, la mitad que el float32 de
+// heights.bin, error < 1 mm) y, si no existe, heights.bin. Se guardan tal cual en memoria.
+async function loadHeights(n) {
+  try {
+    const r = await fetch(DATA + '/heights.u16');
+    if (r.ok) { const buf = await r.arrayBuffer(); const hd = new Float32Array(buf, 0, 2); if ((buf.byteLength - 8) / 2 === n * n) return { h: new Uint16Array(buf, 8), off: hd[0], sc: hd[1] }; }
+  } catch { /* formato antiguo */ }
+  return { h: new Float32Array(await (await fetch(DATA + '/heights.bin')).arrayBuffer()), off: 0, sc: 1 };
+}
+
+// Malla de una tesela: rejilla (seg+1)² con normales analíticas (diferencias centrales del MDT, sin
+// costuras entre teselas) y faldón de 3 m en el borde para tapar las grietas entre niveles de detalle.
+// Las UV son las de PlaneGeometry (u hacia el este, v = 1 en el borde norte).
+function* tileGeometry(x0, zN, S, seg, height, e, out) {
+  const n = seg + 1, d = S / seg, nb = 4 * seg, nv = n * n + nb;
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  for (let j = 0; j < n; j++) {
+    for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = x0 + i * d, z = zN + j * d;
+      pos[k * 3] = x; pos[k * 3 + 1] = height(x, z); pos[k * 3 + 2] = z;
+      const gx = (height(x + e, z) - height(x - e, z)) / (2 * e), gz = (height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz);
+      nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -gz / l;
+      uv[k * 2] = i / seg; uv[k * 2 + 1] = 1 - j / seg;
+    }
+    if (j % 25 === 24) yield;
+  }
+  // contorno: norte (i ↑), este (j ↑), sur (i ↓), oeste (j ↓)
+  const ring = [];
+  for (let i = 0; i < seg; i++) ring.push(i);
+  for (let j = 0; j < seg; j++) ring.push(j * n + seg);
+  for (let i = seg; i > 0; i--) ring.push(seg * n + i);
+  for (let j = seg; j > 0; j--) ring.push(j * n);
+  ring.forEach((k, r) => {
+    const o = n * n + r;
+    pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - 3; pos[o * 3 + 2] = pos[k * 3 + 2];
+    nor.copyWithin(o * 3, k * 3, k * 3 + 3); uv[o * 2] = uv[k * 2]; uv[o * 2 + 1] = uv[k * 2 + 1];
+  });
+  const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(seg * seg * 6 + nb * 12);
+  let q = 0;
+  for (let j = 0; j < seg; j++) for (let i = 0; i < seg; i++) {
+    const a = j * n + i, b = a + 1, c = a + n, dd = c + 1;
+    idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = dd;
+  }
+  for (let r = 0; r < nb; r++) {           // faldón por las dos caras
+    const p = ring[r], pn = ring[(r + 1) % nb], s0 = n * n + r, s1 = n * n + (r + 1) % nb;
+    idx[q++] = p; idx[q++] = pn; idx[q++] = s1; idx[q++] = p; idx[q++] = s1; idx[q++] = s0;
+    idx[q++] = p; idx[q++] = s1; idx[q++] = pn; idx[q++] = p; idx[q++] = s0; idx[q++] = s1;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  g.setIndex(new THREE.BufferAttribute(idx, 1));
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  out.g = g;
+}
+const runGen = it => { while (!it.next().done); };
+
+// detalle de malla: 4 m (rejilla del MDT) hasta HI_R del borde de la tesela; más lejos, 16 m
+const HI_R = 650, HI_DROP = 900;
+export async function loadTerrain(meta, renderer, town, opt = {}) {
   const n = meta.grid, cell = meta.cell, half = meta.half;
+  const { h, off: hOff, sc: hSc } = await loadHeights(n);
 
   function height(x, z) {
     let fx = (x + half) / cell, fz = (z + half) / cell;
     fx = Math.min(Math.max(fx, 0), n - 1.001); fz = Math.min(Math.max(fz, 0), n - 1.001);
     const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * n + i;
-    return h[o] * (1 - a) * (1 - b) + h[o + 1] * a * (1 - b) + h[o + n] * (1 - a) * b + h[o + n + 1] * a * b;
+    return (h[o] * (1 - a) * (1 - b) + h[o + 1] * a * (1 - b) + h[o + n] * (1 - a) * b + h[o + n + 1] * a * b) * hSc + hOff;
   }
 
   const group = new THREE.Group();
@@ -84,15 +144,11 @@ export async function loadTerrain(meta, renderer, town) {
     let low = blank;
     if (overview) { low = overview.clone(); low.repeat.set(1 / T, 1 / T); low.offset.set(i / T, j / T); low.needsUpdate = true; }
     const has = !avail || avail.has(i + '_' + j);          // teselas sin detalle (fuera del término): malla gruesa y solo vista general
-    const sg = has ? seg : Math.max(8, seg >> 2);
-    const g = new THREE.PlaneGeometry(S, S, sg, sg);
-    const pos = g.attributes.position;
-    for (let k = 0; k < pos.count; k++) {
-      const x = x0 + S / 2 + pos.getX(k), z = zN + S / 2 - pos.getY(k);
-      pos.setXYZ(k, x, height(x, z), z);
-    }
-    g.computeVertexNormals();
-    const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null,
+    const sg = Math.max(8, seg >> 2), lo = {};             // malla gruesa (16 m) para todas; la fina se construye al acercarse
+    runGen(tileGeometry(x0, zN, S, sg, height, cell, lo));
+    freeAfterUpload(lo.g);
+    const g = lo.g;
+    const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null, gLo: g, gHi: null, hiJob: false,
       uni: { uMask: { value: blank }, uHi: { value: 0 }, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
     const mat = tile.mat = new THREE.MeshStandardMaterial({ map: low, roughness: 1, metalness: 0 });
     tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
@@ -130,7 +186,7 @@ export async function loadTerrain(meta, renderer, town) {
           }
         }`);
     };
-    const m = new THREE.Mesh(g, mat);
+    const m = tile.mesh = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
     group.add(m); tiles.push(tile);
   }
@@ -151,13 +207,29 @@ export async function loadTerrain(meta, renderer, town) {
     t.mat.map = t.low; t.roofMat.map = t.low; t.uni.uMask.value = blank; t.uni.uHi.value = 0;
     t.gtex?.dispose(); t.mask?.dispose(); t.gtex = t.tex = t.mask = null; t.state = 0;
   }
+  // malla fina de la tesela (4 m): por trozos con el gestor de carga, o de golpe sin él
+  const job = opt.stream;
+  function wantHi(t, d) {
+    if (t.gHi || !t.has) return;
+    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, height, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; };
+    if (job) job.request('ter' + t.i + '_' + t.j, d * 0.5, gen); else runGen(gen());
+  }
+  function dropHi(t) {
+    job?.cancel('ter' + t.i + '_' + t.j);
+    if (!t.gHi) return;
+    t.mesh.geometry = t.gLo; t.gHi.dispose(); t.gHi = null;
+  }
   let acc = 1;
   function update(x, z, dt = 1) {
     timeU.value += Math.min(dt, 0.1);
     if ((acc += dt) < 0.4) return; acc = 0;
+    plan(x, z);
+  }
+  function plan(x, z) {
     for (const t of tiles) {
       const d = Math.hypot(Math.max(Math.abs(x - t.cx) - S / 2, 0), Math.max(Math.abs(z - t.cz) - S / 2, 0));   // distancia al borde de la tesela
       if (!stream || d < 260) ensure(t); else if (d > 520) release(t);
+      if (!job || d < HI_R) wantHi(t, d); else if (d > HI_DROP) dropHi(t);
     }
   }
   if (!stream) update(0, 0);
@@ -181,6 +253,7 @@ export async function loadTerrain(meta, renderer, town) {
   // faldón exterior para que el borde del recorte no se vea cortado en seco
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x8f9a6c, roughness: 1 }));
   let hMin = Infinity; for (let k = 0; k < h.length; k += 7) if (h[k] < hMin) hMin = h[k];
+  hMin = hMin * hSc + hOff;
   skirt.rotation.x = -Math.PI / 2; skirt.position.y = hMin - 30;     // siempre por debajo del terreno real
   group.add(skirt);
 
@@ -190,5 +263,5 @@ export async function loadTerrain(meta, renderer, town) {
     const j = Math.min(T - 1, Math.max(0, Math.floor((half - z) / S)));
     return tiles[i * T + j];
   }
-  return { group, height, tileAt, S, update, tiles };
+  return { group, height, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length }) };
 }

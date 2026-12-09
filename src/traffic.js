@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS } from './models.js';
-import { pointInPoly } from './collide.js';
+import { inPolygon } from './collide.js';
 
 // Coches aparcados en línea junto al bordillo de las calles residenciales.
 // Determinista (hash de la posición). Devuelve { group, segs, cars }:
@@ -51,7 +51,7 @@ function polyIndex(polys, cell) {
   });
   return (x, z) => {
     const L = grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell));
-    return !!L && L.some(pl => pointInPoly(x, z, pl.p) && !(pl.h || []).some(h => pointInPoly(x, z, h)));
+    return !!L && L.some(pl => inPolygon(pl, x, z));
   };
 }
 
@@ -240,10 +240,54 @@ export function buildParked(town, groundHeight, collider) {
       }
       im.castShadow = true; im.receiveShadow = part.mat === tpl.mats.paint;
       im.computeBoundingSphere();
+      // maestra: guarda la pose de TODOS los coches (fisica.js la actualiza por índice de coche); no se
+      // dibuja: lo que se ve es su copia compactada con solo los coches cercanos (abajo)
+      im.visible = false;
       group.add(im);
     }
   }
   group.userData.count = N;
   group.userData.cars = placed;            // {x,z,heading,color,y}: la física los reconoce por s.body = 'parked'+índice
-  return { group, segs, cars: placed };
+  return { group, segs, cars: placed, update: N ? makeParkedView(group, placed) : () => {} };
+}
+
+// Vista compactada: solo los coches a menos de R m de la cámara, copiados de las mallas maestras cuando la
+// cámara se mueve o la física mueve algún coche (versión del búfer). Antes se dibujaban los ~N coches del
+// término en cada fotograma.
+const PARK_R = 480, PARK_CELL = 100;
+function makeParkedView(group, cars) {
+  const masters = group.children.filter(o => o.isInstancedMesh);
+  const view = new THREE.Group(); view.name = 'parked-cars-cerca'; group.add(view);
+  const cells = new Map();
+  cars.forEach((c, i) => { const k = Math.floor(c.x / PARK_CELL) * 100003 + Math.floor(c.z / PARK_CELL); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); });
+  let cap = 0, meshes = [];
+  const alloc = n => {
+    for (const m of meshes) { m.removeFromParent(); m.dispose(); }
+    cap = Math.max(64, Math.ceil(n * 1.3));
+    meshes = masters.map(M => {
+      const m = new THREE.InstancedMesh(M.geometry, M.material, cap); m.name = 'parked-cars-vista';
+      if (M.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = M.castShadow; m.receiveShadow = M.receiveShadow; m.count = 0;
+      view.add(m); return m;
+    });
+  };
+  let lx = 1e9, lz = 1e9, ver = -1;
+  const sel = [];
+  return function update(x, z) {
+    const v = masters[0].instanceMatrix.version;
+    if ((x - lx) ** 2 + (z - lz) ** 2 < 100 && v === ver) return;
+    lx = x; lz = z; ver = v; sel.length = 0;
+    const R2 = PARK_R * PARK_R;
+    for (let i = Math.floor((x - PARK_R) / PARK_CELL); i <= Math.floor((x + PARK_R) / PARK_CELL); i++) for (let j = Math.floor((z - PARK_R) / PARK_CELL); j <= Math.floor((z + PARK_R) / PARK_CELL); j++) {
+      const a = cells.get(i * 100003 + j); if (a) for (const id of a) { const c = cars[id]; if ((c.x - x) ** 2 + (c.z - z) ** 2 < R2) sel.push(id); }
+    }
+    if (sel.length > cap || sel.length < cap * 0.25) alloc(sel.length);
+    meshes.forEach((m, k) => {
+      const src = masters[k].instanceMatrix.array, dst = m.instanceMatrix.array, sc = masters[k].instanceColor?.array, dc = m.instanceColor?.array;
+      for (let n = 0; n < sel.length; n++) { const id = sel[n]; dst.set(src.subarray(id * 16, id * 16 + 16), n * 16); if (dc) { dc[n * 3] = sc[id * 3]; dc[n * 3 + 1] = sc[id * 3 + 1]; dc[n * 3 + 2] = sc[id * 3 + 2]; } }
+      m.count = sel.length; m.visible = sel.length > 0;
+      m.instanceMatrix.needsUpdate = true; if (dc) m.instanceColor.needsUpdate = true;
+      if (sel.length) m.computeBoundingSphere();
+    });
+  };
 }

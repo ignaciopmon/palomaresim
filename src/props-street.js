@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './props-models.js';
+import { inPolygon } from './collide.js';
 
 // ───────────────────────── utilidades ─────────────────────────
 function h2(x, z, k = 0) {
@@ -41,7 +42,7 @@ function polyIndex(polys, cell) {
   return (x, z) => {
     const L = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
     if (!L) return null;
-    for (const pl of L) if (pip(x, z, pl.p) && !(pl.h || []).some(h => pip(x, z, h))) return pl;
+    for (const pl of L) if (inPolygon(pl, x, z)) return pl;   // franjas de aristas: los polígonos de calzada tienen miles de vértices
     return null;
   };
 }
@@ -177,37 +178,54 @@ class CellSet {
 }
 
 // geometría fusionada de elementos heterogéneos (señales, marquesinas, maceteros, tapas…): se guarda por
-// celdas de 100 m y en cada actualización se concatena en un único buffer solo lo que está a menos de r1.
+// celdas de 100 m solo la lista de piezas (prototipo + posición); la geometría de una celda se hornea al
+// entrar en el radio r1 y se libera al salir de él (en el término completo, hornear todo eran >150 MB).
+// En cada actualización se concatena en un único buffer solo lo que está a menos de r1.
 class DynMerged {
-  constructor(name, mat, { r1 = 250, cast = true } = {}) { Object.assign(this, { name, mat, r1, cast }); this.cells = new Map(); this.cap = 0; this.items = 0; }
+  constructor(name, mat, { r1 = 250, cast = true } = {}) { Object.assign(this, { name, mat, r1, cast }); this.cells = new Map(); this.cap = 0; this.items = 0; this.protos = []; this.baked = 0; }
   put(src, x, y, z, yaw = 0, s = 1) {
     lastPut = [x, z, yaw];
-    const g = src.clone();
-    _m.compose(_p.set(x, y, z), _q.setFromEuler(_e.set(0, yaw, 0, 'YXZ')), _s.set(s, s, s));
-    g.applyMatrix4(_m);
+    let pi = this.protos.indexOf(src); if (pi < 0) { pi = this.protos.length; this.protos.push(src); }
     const k = key(Math.floor(x / 100), Math.floor(z / 100));
-    let c = this.cells.get(k); if (!c) this.cells.set(k, c = { geos: [], cx: (Math.floor(x / 100) + 0.5) * 100, cz: (Math.floor(z / 100) + 0.5) * 100 });
-    c.geos.push(g); this.items++;
+    let c = this.cells.get(k); if (!c) this.cells.set(k, c = { it: [], cx: (Math.floor(x / 100) + 0.5) * 100, cz: (Math.floor(z / 100) + 0.5) * 100, a: null, n: 0 });
+    c.it.push(pi, x, y, z, yaw, s); this.items++;
   }
   build(group) {
     if (!this.items) return;
     this.tris = 0;
-    for (const c of this.cells.values()) {
-      const m = mergeGeometries(c.geos); c.geos = null;
-      c.n = m.attributes.position.count; this.tris += c.n / 3;
-      c.a = Object.fromEntries(ATTRS.map(([k]) => [k, m.attributes[k].array]));
-    }
+    for (const c of this.cells.values()) { c.it = new Float64Array(c.it); for (let i = 0; i < c.it.length; i += 6) this.tris += this.protos[c.it[i]].attributes.position.count / 3; }
     this.mesh = new THREE.Mesh(new THREE.BufferGeometry(), this.mat);
     this.mesh.name = this.name; this.mesh.castShadow = this.cast; this.mesh.receiveShadow = true; this.mesh.visible = false;
     group.add(this.mesh);
   }
+  bake(c) {                       // copia transformada de cada pieza (sin índice) en arrays de la celda
+    const P = this.protos, it = c.it; let n = 0;
+    for (let i = 0; i < it.length; i += 6) n += P[it[i]].attributes.position.count;
+    const a = {}; for (const [k, sz] of ATTRS) a[k] = new Float32Array(n * sz);
+    let o = 0;
+    for (let i = 0; i < it.length; i += 6) {
+      const g = P[it[i]], x = it[i + 1], y = it[i + 2], z = it[i + 3], cy = Math.cos(it[i + 4]), sy = Math.sin(it[i + 4]), sc = it[i + 5], m = g.attributes.position.count;
+      const ps = g.attributes.position.array, pd = a.position, nd = a.normal, ns = g.attributes.normal?.array;
+      for (let v = 0; v < m; v++) {
+        const px = ps[v * 3] * sc, py = ps[v * 3 + 1] * sc, pz = ps[v * 3 + 2] * sc, q = (o + v) * 3;
+        pd[q] = cy * px + sy * pz + x; pd[q + 1] = py + y; pd[q + 2] = -sy * px + cy * pz + z;
+        if (ns) { const nx = ns[v * 3], nz = ns[v * 3 + 2]; nd[q] = cy * nx + sy * nz; nd[q + 1] = ns[v * 3 + 1]; nd[q + 2] = -sy * nx + cy * nz; }
+      }
+      for (const [k, sz] of ATTRS) if (k !== 'position' && k !== 'normal' && g.attributes[k]) a[k].set(g.attributes[k].array.subarray(0, m * sz), o * sz);
+      o += m;
+    }
+    c.a = a; c.n = n; this.baked++;
+  }
   update(x, z) {
     if (!this.mesh) return;
-    const R = this.r1 + 71, sel = []; let n = 0;
-    for (const c of this.cells.values()) if ((c.cx - x) ** 2 + (c.cz - z) ** 2 < R * R) { sel.push(c); n += c.n; }
+    const R = this.r1 + 71, RF = R + 160, sel = []; let n = 0;
+    for (const c of this.cells.values()) {
+      const d2 = (c.cx - x) ** 2 + (c.cz - z) ** 2;
+      if (d2 < R * R) { if (!c.a) this.bake(c); sel.push(c); n += c.n; } else if (c.a && d2 > RF * RF) { c.a = null; this.baked--; }
+    }
     const g = this.mesh.geometry;
-    if (n > this.cap) {
-      this.cap = Math.ceil(n * 1.25);
+    if (n > this.cap || n < this.cap * 0.3) {          // el búfer crece y también encoge al salir de zonas densas
+      this.cap = Math.ceil(Math.max(n, 64) * 1.25);
       g.dispose();
       for (const [k, sz] of ATTRS) { const a = new THREE.BufferAttribute(new Float32Array(this.cap * sz), sz); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(k, a); }
     }
@@ -323,8 +341,8 @@ export function buildStreet(o) {
         for (const sd of [1, -1]) {
           const nx = -dz * sd, nz = dx * sd;
           const curb = onRw ? rwEdges.ray(x, z, nx, nz, 16) : null;
-          const fac = Math.min(pEdges.ray(x, z, nx, nz, 30), bEdges.ray(x, z, nx, nz, 30));
           const bfac = bEdges.ray(x, z, nx, nz, 30);
+          const fac = Math.min(pEdges.ray(x, z, nx, nz, 30), bfac);
           side.push({ sd, nx, nz, curb: curb != null && curb < 16 ? curb : null, fac, bfac });
         }
         list.push({ x, z, dx, dz, s: next - STEP, side, W: side[0].fac + side[1].fac });
@@ -332,6 +350,7 @@ export function buildStreet(o) {
       acc += L;
     }
   });
+  window.__phase?.('st:indices+muestreo');
   const hwOf = r => roadHalfWidth(r);
   // punto en la acera a `off` m del bordillo (o del borde supuesto si no hay calzada catastral)
   const sidewalkPt = (smp, sd, off, r) => {
@@ -490,6 +509,7 @@ export function buildStreet(o) {
     }
   }
 
+  window.__phase?.('st:senales');
   // ════════════════ 2. FAROLAS ════════════════
   const addPostLamp = (kind, x, z, yaw) => {
     const y = gh(x, z) - 0.03;
@@ -573,6 +593,7 @@ export function buildStreet(o) {
     }
   }
 
+  window.__phase?.('st:farolas');
   // ════════════════ 3. MOBILIARIO ════════════════
   // paradas de autobús con marquesina, papelera
   const marquesina = M.geoMarquesina();
@@ -821,6 +842,7 @@ export function buildStreet(o) {
     sets.alcorque.add(x, gh(x, z) + 0.004, z, yaw); inc('alcorques');
   }
 
+  window.__phase?.('st:mobiliario');
   // ════════════════ 4. CABLEADO AÉREO ════════════════
   const wires = [];   // pares de puntos (LineSegments)
   const catenary = (a, b, sag, n = 6) => {
@@ -899,6 +921,7 @@ export function buildStreet(o) {
     flushChain();
   });
 
+  window.__phase?.('st:cableado');
   // ── mallas ──
   for (const s of Object.values(sets)) { s.build(group); counts['n_' + s.name] = s.count; }
   solid.build(group); flat.build(group);
@@ -909,8 +932,16 @@ export function buildStreet(o) {
     lines.name = 'street-cables'; lines.frustumCulled = true; g.computeBoundingSphere();
     group.add(lines); counts.cableSegs = wires.length / 6;
   }
-  counts.ms = Math.round(performance.now() - t0);
+  window.__phase?.('st:mallas');
+  counts.ms = Math.round(performance.now() - t0); console.log('STREETDBG', JSON.stringify({solid: solid.tris, flat: flat.tris, wires: wires.length, counts}));
 
+  // el actualizador se crea fuera de esta función: así su cierre no retiene los índices y muestras de la
+  // construcción (cientos de MB en el término completo)
+  const update = makeUpdater(group, sets, solid, flat, matMetal);
+  group.userData.sets = sets; group.userData.debug = debug;
+  return { group, lampPositions, counts, update };
+}
+function makeUpdater(group, sets, solid, flat, matMetal) {
   let lx = 1e9, lz = 1e9, lfx = 1e9, lfz = 1e9;
   const update = (x, z, force = false) => {
     if (force || (x - lx) ** 2 + (z - lz) ** 2 > 36) { lx = x; lz = z; for (const s of Object.values(sets)) s.update(x, z); }
@@ -923,8 +954,7 @@ export function buildStreet(o) {
   hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
   hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
   group.add(hook);
-  group.userData.sets = sets; group.userData.debug = debug;
-  return { group, lampPositions, counts, update };
+  return update;
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)
 const armario = M.geoArmario();

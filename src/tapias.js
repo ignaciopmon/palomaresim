@@ -1,8 +1,13 @@
 import * as THREE from 'three';
+import { freeAfterUpload, disposeTree, slice } from './stream.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
 //
-//   buildTapias(town, groundHeight) -> { group: THREE.Group, segs: [[x1,z1,x2,z2], ...] }
+//   buildTapias(town, groundHeight[, { stream }]) -> { group: THREE.Group, segs: [[x1,z1,x2,z2], ...], update(x,z) }
+//
+// Con `stream`, al inicio solo se calcula el trazado (clasificación de linderos, segmentos de colisión de TODO
+// el término y colocación de números y placas); la geometría se construye por celdas de CELL m alrededor
+// de la cámara (muros hasta WALL_R, azulejos hasta TILE_R) y se libera al alejarse.
 //
 // · Tapias: muros de cerramiento (cal, zócalo, albardilla de teja/ladrillo) sobre los
 //   linderos de cada parcela con edificio que dan a la calle y no están ocupados por
@@ -26,6 +31,7 @@ const H_LOW = 0.95;        // murete con reja
 const MAX_PARCEL = 4000;   // m²: parcelas mayores (rústicas, industriales) se omiten salvo muy edificadas
 const PIECE = 1.0;         // resolución de clasificación del lindero (m)
 const SEG = 3.0;           // longitud máxima de tramo que se apoya en el terreno (m)
+const CELL = 200, WALL_R = 450, TILE_R = 260, DROP = 200;   // celdas perezosas (m)
 
 // ───────────────────────── utilidades ─────────────────────────
 function areaOf(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[(i + 1) % n]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
@@ -178,7 +184,7 @@ function drawPlate(g, name, w, h) {
 }
 
 // ───────────────────────── API ─────────────────────────
-export function buildTapias(town, groundHeight) {
+export function buildTapias(town, groundHeight, opt = {}) {
   const t0 = performance.now();
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
   const group = new THREE.Group(); group.name = 'tapias';
@@ -187,15 +193,15 @@ export function buildTapias(town, groundHeight) {
   // ── índices: parcelas y volúmenes edificados ──
   const parcels = town.parcels || [];
   const lim = (town.meta?.half ?? 1e6) - 2;
-  const pGrid = new Grid(16);
+  let pGrid = new Grid(16);
   parcels.forEach((q, i) => { const b = bbox(q.p); pGrid.add(b[0], b[1], b[2], b[3], i); });
   const parcelAt = (x, z, skip = -1) => { for (const i of pGrid.at(x, z)) if (i !== skip && pip(x, z, parcels[i].p)) return i; return -1; };
 
-  const parts = [];             // {p, b, top}
-  const bGrid = new Grid(12);   // volúmenes
-  const eGrid = new Grid(8);    // aristas de fachada
-  const edges = [];
-  const byId = new Map();
+  let parts = [];             // {p, b, top}
+  let bGrid = new Grid(12);   // volúmenes
+  let eGrid = new Grid(8);    // aristas de fachada
+  let edges = [];
+  let byId = new Map();
   for (const b of town.buildings) {
     for (const pa of b.parts) {
       if (!(pa.f > 0) || pa.p.length < 3) continue;
@@ -229,7 +235,7 @@ export function buildTapias(town, groundHeight) {
 
   // parcelas candidatas: con edificio, no enormes, no en parques ni plazas
   const openAreas = (town.areas || []).filter(a => /park|plaza|pitch|playground|grass/.test(a.k)).map(a => a.p);
-  const eligible = new Uint8Array(parcels.length);
+  let eligible = new Uint8Array(parcels.length);
   parcels.forEach((q, i) => {
     const vs = byId.get(q.id); if (!vs || q.p.length < 3) return;
     const A = Math.abs(areaOf(q.p));
@@ -240,19 +246,16 @@ export function buildTapias(town, groundHeight) {
     eligible[i] = 1;
   });
 
-  // ── materiales y buffers ──
-  const W = new Buf(), M = new Buf();
-  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: stuccoTex(), roughness: 0.93, metalness: 0 });
-  const metalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: metalTex(), roughness: 0.55, metalness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
+  // ── colores ──
   const C = hex => new THREE.Color(hex);
-  const facadeTargets = [];    // tramos de tapia a calle donde se pueden poner azulejos
+  let facadeTargets = [];    // tramos de tapia a calle donde se pueden poner azulejos
 
   const stats = { street: 0, low: 0, med: 0, gates: 0 };
 
   // ── muro a lo largo de una polilínea (puntos de lindero, normales hacia fuera por tramo) ──
   // B: puntos del lindero; N: normal exterior de cada tramo; spec: {t, d0, H, zoc, cope, low, cal}
   // ejes de calles transitables: una tapia nunca puede invadir el paso de los coches
-  const dGrid = new Map(), DK = new Set(['secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
+  let dGrid = new Map(); const DK = new Set(['secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
   for (const r of town.roads || []) {
     if (!DK.has(r.k) || !r.p) continue;
     for (let i = 0; i + 1 < r.p.length; i++) {
@@ -270,8 +273,11 @@ export function buildTapias(town, groundHeight) {
     return false;
   };
 
-  function wall(B, N, closed, spec) {
+  // plan (sink null): colisión y soportes de azulejos; con sink {W, M}: geometría
+  function wall(B, N, closed, spec, sink, mask) {
     const n = B.length; if (n < 2) return;
+    if (!sink) mask = [];
+    const W = sink?.W, M = sink?.M;
     const nsg = closed ? n : n - 1;
     // desplazamiento en inglete por vértice
     const off = [];
@@ -292,8 +298,12 @@ export function buildTapias(town, groundHeight) {
       const k0 = s, k1 = (s + 1) % n;
       const nx = N[s][0], nz = N[s][1];
       const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
-      if (onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7)) { u += L; continue; }   // dejaría la calle impracticable
-      { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; segs.push(sg); }   // la altura permite saltar los muretes bajos
+      if (sink ? mask[s] : (mask[s] = onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7) ? 1 : 0)) { u += L; continue; }   // dejaría la calle impracticable
+      if (!sink) {
+        { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; segs.push(sg); }   // la altura permite saltar los muretes bajos
+        if (spec.target) facadeTargets.push({ ax: P(k0, h2, 0)[0], az: P(k0, h2, 0)[2], bx: P(k1, h2, 0)[0], bz: P(k1, h2, 0)[2], nx, nz, L, kind: 't', H: spec.H });
+        u += L; continue;
+      }
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
       for (const side of [1, -1]) {
@@ -318,9 +328,9 @@ export function buildTapias(town, groundHeight) {
         const nb = Math.max(1, Math.round(L));
         M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0, 0.52, nb, 0.52, nb, 0.98, 0, 0.98]);
       }
-      if (spec.target) facadeTargets.push({ ax: P(k0, h2, 0)[0], az: P(k0, h2, 0)[2], bx: P(k1, h2, 0)[0], bz: P(k1, h2, 0)[2], nx, nz, L, kind: 't', H: spec.H });
       u += L;
     }
+    if (!sink) return mask;
     if (!closed) {   // testeros (jambas de cancela incluidas)
       for (const [k, sg] of [[0, 0], [n - 1, nsg - 1]]) {
         const dx = ctr[k === 0 ? 1 : n - 2][0] - ctr[k][0], dz = ctr[k === 0 ? 1 : n - 2][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
@@ -344,7 +354,7 @@ export function buildTapias(town, groundHeight) {
   }
 
   // cancela/portón entre dos puntos de la línea del muro
-  function gate(a, b, n, spec, hsh) {
+  function gate(a, b, n, spec, hsh, sink) {
     const ga = gh(a[0], a[1]), gb = gh(b[0], b[1]);
     const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(spec.H - 0.15, 2.15);
     const pa = [a[0] - n[0] * spec.d0, a[1] - n[1] * spec.d0], pb = [b[0] - n[0] * spec.d0, b[1] - n[1] * spec.d0];
@@ -352,10 +362,21 @@ export function buildTapias(town, groundHeight) {
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
     const reja = rnd01(hsh, 3) < 0.35;
     const rep = Math.max(1, Math.round(L)), v0 = reja ? 0.52 : 0.02, v1 = reja ? 0.98 : 0.48;
-    M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]);
+    if (sink) { sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]); return; }
     segs.push([pa[0], pa[1], pb[0], pb[1]]);
     stats.gates++;
   }
+
+  // ── celdas: cada tramo de muro/cancela se apunta en la celda de su primer punto y se rehace al construirla
+  const cells = new Map();
+  const cellAt = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 4099 + j; let c = cells.get(k); if (!c) cells.set(k, c = { k, cx: (i + .5) * CELL, cz: (j + .5) * CELL, jobs: [], tiles: [], walls: null, deco: null }); return c; };
+  // el tramo se guarda compacto (coordenadas en Float64Array) con la máscara de tramos omitidos
+  const putWall = (B, N, closed, spec) => {
+    const mask = wall(B, N, closed, spec, null); if (!mask) return;
+    cellAt(B[0][0], B[0][1]).jobs.push([0, Float64Array.from(B.flat()), Float32Array.from(N.flat()), closed, spec, Uint8Array.from(mask)]);
+  };
+  const unpack = (F, k) => { const o = []; for (let i = 0; i < F.length; i += k) o.push(k === 2 ? [F[i], F[i + 1]] : [F[i]]); return o; };
+  const putGate = (a, b, n, spec, hsh) => { gate(a, b, n, spec, hsh, null); cellAt(a[0], a[1]).jobs.push([1, a, b, n, spec, hsh]); };
 
   // ── tapias por parcela ──
   const CLS_NONE = 0, CLS_STREET = 1, CLS_LOW = 2, CLS_MED = 3;
@@ -455,7 +476,7 @@ export function buildTapias(town, groundHeight) {
         const Lst = len(st), span = st.t1 - st.t0, c = st.t0 + span * (gt * (1 - (gw + 1.4) / Lst) + (0.7 + gw / 2) / Lst);
         const ga = c - span * (gw / 2) / Lst, gb = c + span * (gw / 2) / Lst;
         pushRange(st, st.t0, ga); lines.push([Bp, Np]); Bp = []; Np = [];
-        gate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i);
+        putGate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i);
         Bp.push(pt(st, gb)); pushRange(st, gb, st.t1);
       });
       if (Bp.length > 1) lines.push([Bp, Np]);
@@ -463,16 +484,14 @@ export function buildTapias(town, groundHeight) {
         if (Bl.length < 2) continue;
         const isClosed = closed && lines.length === 1;
         if (isClosed) { Bl.pop(); }
-        wall(Bl, Nl, isClosed, spec);
+        putWall(Bl, Nl, isClosed, spec);
       }
     }
   });
 
-  const wallMesh = W.mesh(wallMat); wallMesh.castShadow = wallMesh.receiveShadow = true; wallMesh.name = 'tapias-muros'; group.add(wallMesh);
-  if (M.idx.length) { const mm = M.mesh(metalMat); mm.castShadow = mm.receiveShadow = true; mm.name = 'tapias-cancelas'; group.add(mm); }
 
   // ── soportes para azulejos: fachadas a calle (y tapias a calle) ──
-  const tGrid = new Grid(8);
+  let tGrid = new Grid(8);
   for (const e of edges) {
     const mx = (e.ax + e.bx) / 2 + e.nx * 0.5, mz = (e.az + e.bz) / 2 + e.nz * 0.5;
     if (inBuilding(mx, mz)) continue;
@@ -494,6 +513,7 @@ export function buildTapias(town, groundHeight) {
     return Math.min(Math.max(g, e.v.b.g1) + hWanted, e.v.top - hh - 0.15);
   };
   function tile(B, e, x, z, y, w, h, uv) {
+    if (B === null) { cellAt(x, z).tiles.push([null, { nx: e.nx, nz: e.nz }, x, z, y, w, h, uv, tile.kind]); return; }
     const off = 0.02, rx = e.nz, rz = -e.nx;     // derecha vista desde la calle
     const cx = x + e.nx * off, cz = z + e.nz * off;
     const p = (a, b) => [cx + rx * a, y + b, cz + rz * a];
@@ -503,7 +523,7 @@ export function buildTapias(town, groundHeight) {
   const WHITE = new THREE.Color(1, 1, 1);
 
   // ── números de portal ──
-  const addrs = [], seenA = [];
+  let addrs = [], seenA = [];
   for (const a of town.addresses || []) {
     if (!a.n || !a.p) continue;
     if (seenA.some(o => o.n === a.n && o.s === a.s && Math.hypot(o.p[0] - a.p[0], o.p[1] - a.p[1]) < 3)) continue;
@@ -518,25 +538,24 @@ export function buildTapias(town, groundHeight) {
     }
     if (best) addrs.push({ n: a.n, ...best });
   }
-  const NB = new Buf();
-  let numMesh = null;
+  let numMat = null;
   if (addrs.length) {
     const atlas = makeAtlas([...new Set(addrs.map(a => a.n))].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)), 96, 96, drawNumber);
+    tile.kind = 0;
     for (const a of addrs) {
       const { e, sp } = a;
-      tile(NB, e, sp.x, sp.z, yOn(e, sp.x, sp.z, 2.1, 0.09), 0.18, 0.18, atlas.uv.get(a.n));
+      tile(null, e, sp.x, sp.z, yOn(e, sp.x, sp.z, 2.1, 0.09), 0.18, 0.18, atlas.uv.get(a.n));
     }
-    numMesh = NB.mesh(new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 }), false);
-    numMesh.receiveShadow = true; numMesh.name = 'numeros-portal'; group.add(numMesh);
+    numMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 });
   }
 
   // ── placas de calle en esquinas ──
   const roads = (town.roads || []).filter(r => r.p && r.p.length >= 2);
   const nodeKey = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
-  const nodeRoads = new Map();
+  let nodeRoads = new Map();
   roads.forEach((r, i) => { for (const p of r.p) { const k = nodeKey(p); let a = nodeRoads.get(k); if (!a) nodeRoads.set(k, a = new Set()); a.add(i); } });
   const SKIPK = /footway|cycleway|path|track|steps/;
-  const plates = [];
+  let plates = [];
   roads.forEach((r, ri) => {
     if (!r.n || SKIPK.test(r.k)) return;
     r.p.forEach((P, vi) => {
@@ -579,17 +598,60 @@ export function buildTapias(town, groundHeight) {
       }
     });
   });
+  let plateMat = null;
   if (plates.length) {
-    const PB = new Buf();
     const atlas = makeAtlas([...new Set(plates.map(p => p.n))], 384, 224, drawPlate);
-    for (const p of plates) tile(PB, p.e, p.sp.x, p.sp.z, p.y, 0.6, 0.35, atlas.uv.get(p.n));
-    const pm = PB.mesh(new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 }), false);
-    pm.receiveShadow = true; pm.name = 'placas-calle'; group.add(pm);
+    tile.kind = 1;
+    for (const p of plates) tile(null, p.e, p.sp.x, p.sp.z, p.y, 0.6, 0.35, atlas.uv.get(p.n));
+    plateMat = new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 });
   }
+
+  // ── el trazado ya está hecho: se sueltan los índices de la planificación (el cierre de update los retendría)
+  pGrid = parts = bGrid = eGrid = edges = byId = eligible = dGrid = tGrid = seenA = facadeTargets = null;
+  const nAddr = addrs.length, nPlates = plates.length; addrs = plates = nodeRoads = null;
+
+  // ── geometría por celdas ──
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: stuccoTex(), roughness: 0.93, metalness: 0 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: metalTex(), roughness: 0.55, metalness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
+  let verts = 0;
+  function* buildWalls(c) {
+    const sink = { W: new Buf(), M: new Buf() }; let n = 0;
+    for (const j of c.jobs) { if (j[0]) gate(j[1], j[2], j[3], j[4], j[5], sink); else wall(unpack(j[1], 2), unpack(j[2], 2), j[3], j[4], sink, j[5]); if (slice()) yield; }
+    yield;
+    const g = new THREE.Group(); g.name = 'tapias-' + c.k;
+    if (sink.W.idx.length) { const m = sink.W.mesh(wallMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-muros'; g.add(m); }
+    if (sink.M.idx.length) { const m = sink.M.mesh(metalMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-cancelas'; g.add(m); }
+    c.nv = sink.W.pos.length / 3 + sink.M.pos.length / 3; verts += c.nv;
+    freeAfterUpload(g); c.walls = g; group.add(g);
+  }
+  function* buildDeco(c) {
+    const B = [new Buf(), new Buf()];
+    for (const t of c.tiles) tile(B[t[8]], t[1], t[2], t[3], t[4], t[5], t[6], t[7]);
+    const g = new THREE.Group(); g.name = 'tapias-azulejos-' + c.k;
+    if (B[0].idx.length) { const m = B[0].mesh(numMat, false); m.receiveShadow = true; m.name = 'numeros-portal'; g.add(m); }
+    if (B[1].idx.length) { const m = B[1].mesh(plateMat, false); m.receiveShadow = true; m.name = 'placas-calle'; g.add(m); }
+    freeAfterUpload(g); c.deco = g; group.add(g);
+    yield;
+  }
+  const stream = opt.stream;
+  const update = (x, z) => {
+    for (const c of cells.values()) {
+      const d = Math.hypot(Math.max(Math.abs(x - c.cx) - CELL / 2, 0), Math.max(Math.abs(z - c.cz) - CELL / 2, 0));
+      if (c.jobs.length) {
+        if (d < WALL_R) { if (!c.walls) stream.request('tw' + c.k, d + 20, () => buildWalls(c)); }
+        else if (d > WALL_R + DROP) { stream.cancel('tw' + c.k); if (c.walls) { disposeTree(c.walls); verts -= c.nv; c.walls = null; } }
+      }
+      if (c.tiles.length) {
+        if (d < TILE_R) { if (!c.deco) stream.request('td' + c.k, d + 30, () => buildDeco(c)); }
+        else if (d > TILE_R + DROP) { stream.cancel('td' + c.k); if (c.deco) { disposeTree(c.deco); c.deco = null; } }
+      }
+    }
+  };
+  if (!stream) for (const c of cells.values()) { for (const it of [buildWalls(c), buildDeco(c)]) while (!it.next().done); }
 
   group.userData.stats = {
     ms: Math.round(performance.now() - t0), streetM: Math.round(stats.street), lowM: Math.round(stats.low), medM: Math.round(stats.med),
-    gates: stats.gates, numbers: addrs.length, plates: plates.length, segs: segs.length, verts: W.pos.length / 3 + M.pos.length / 3,
+    gates: stats.gates, numbers: nAddr, plates: nPlates, segs: segs.length, cells: cells.size, get verts() { return verts; },
   };
-  return { group, segs };
+  return { group, segs, update: stream ? update : () => {} };
 }
