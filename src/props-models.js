@@ -142,7 +142,15 @@ export function streetMaterial(opts = {}) {
   m.onBeforeCompile = sh => {
     sh.uniforms.uGlowK = glowUniform;
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float glow; varying float vGlow;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = glow;');
+      // farola derribada o muy doblada (src/systems/fisica.js la gira con la matriz del objeto o de la
+      // instancia): si su eje vertical se tumba, el vidrio deja de lucir
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        vec3 upAx = (modelMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        #ifdef USE_INSTANCING
+          upAx = (modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
+        #endif
+        float upL = length(upAx);
+        vGlow = upL > 1e-5 ? glow * smoothstep(0.55, 0.8, upAx.y / upL) : 0.0;`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; uniform float uGlowK;')
       .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.74, 0.40) * vGlow * uGlowK;');
   };
@@ -322,6 +330,61 @@ export function geoBaculo(H = 9) {
   k.box(0.32, 0.09, 0.66, '#5d6368', { t: [0, H + 0.04, 1.78], r: [-0.08, 0, 0] });
   k.box(0.28, 0.02, 0.56, '#fff8e6', { t: [0, H - 0.015, 1.8], r: [-0.08, 0, 0], glow: 1.4 });
   return { geo: k.geo(), lights: [[0, H - 0.2, 1.78]] };
+}
+
+// farol «villa» de urbanización: fuste liso de tubo con basa y anillo, farol hexagonal de vidrio que se
+// abre hacia arriba y sombrerete abombado (Las Lomas, Loma Verdejana, Avda. de Coria…). Color del metal
+// por calle (negro casi siempre; gris o verde en algunas).
+export function geoFarolVilla(H = 3.7, color = IRON) {
+  const k = new Kit(), dark = color;
+  k.box(0.3, 0.04, 0.3, dark, { t: [0, 0.02, 0] });
+  k.lathe([[0.13, 0.04], [0.13, 0.1], [0.11, 0.14], [0.1, 0.42], [0.085, 0.5], [0.07, 0.56]], 10, dark);
+  k.cyl(0.045, 0.06, H - 0.56 - 0.15, 10, dark, { t: [0, 0.56 + (H - 0.71) / 2, 0] });
+  k.lathe([[0.06, H * 0.62 - 0.03], [0.075, H * 0.62], [0.06, H * 0.62 + 0.03]], 10, dark);
+  k.lathe([[0.045, H - 0.15], [0.08, H - 0.08], [0.1, H - 0.02], [0, H - 0.02]], 10, dark);
+  // farol: cuenco inferior, vidrios hexagonales abocinados, cornisa, sombrerete y pináculo
+  const y0 = H;
+  k.lathe([[0.03, y0 - 0.04], [0.1, y0], [0.13, y0 + 0.03], [0, y0 + 0.03]], 6, dark);
+  k.cyl(0.21, 0.13, 0.42, 6, GLASS, { t: [0, y0 + 0.24, 0], glow: 1, flat: true });
+  for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3; k.rod([Math.cos(a) * 0.13, y0 + 0.03, Math.sin(a) * 0.13], [Math.cos(a) * 0.21, y0 + 0.45, Math.sin(a) * 0.21], 0.02, dark); }
+  k.cyl(0.25, 0.23, 0.04, 6, dark, { t: [0, y0 + 0.47, 0], flat: true });
+  k.lathe([[0.27, y0 + 0.49], [0.25, y0 + 0.53], [0.18, y0 + 0.62], [0.09, y0 + 0.7], [0.05, y0 + 0.74], [0, y0 + 0.75]], 6, dark);
+  k.sphere(0.035, 6, 4, dark, { t: [0, y0 + 0.78, 0] });
+  k.cyl(0, 0.015, 0.1, 4, dark, { t: [0, y0 + 0.85, 0] });
+  return { geo: k.geo(), lights: [[0, y0 + 0.25, 0]], h: y0 + 0.9 };
+}
+
+// poste de hormigón (o madera) del tendido con brazo y luminaria de vial: las calles del extrarradio
+// del casco (Ignacio Gómez Millán, Primavera, Virgen del Rocío…) se alumbran desde los propios postes.
+// Brazo hacia +z.
+export function geoPosteBrazo(H = 8, madera = false) {
+  const k = new Kit(), C = madera ? '#6a5644' : '#a7a59c', C2 = madera ? '#3e3328' : '#8e8c84';
+  if (madera) k.cyl(0.085, 0.13, H, 7, C, { t: [0, H / 2, 0] });
+  else k.cyl(0.08, 0.15, H, 4, C, { t: [0, H / 2, 0], r: [0, Math.PI / 4, 0], flat: true });   // troncopiramidal de hormigón
+  k.cyl(0.14, 0.15, 0.5, madera ? 7 : 4, C2, { t: [0, 0.25, 0], r: [0, Math.PI / 4, 0] });
+  // pequeña cruceta con aisladores (lleva el tendido)
+  k.box(0.9, 0.08, 0.08, '#5b5b58', { t: [0, H - 0.3, 0] });
+  for (const x of [-0.38, 0.38]) k.cyl(0.03, 0.04, 0.1, 6, '#d8dcd0', { t: [x, H - 0.2, 0] });
+  // abrazadera, brazo inclinado y luminaria tipo «cobra»
+  const yA = H - 1.3;
+  k.cyl(0.11, 0.11, 0.14, 8, '#6f7579', { t: [0, yA, 0] });
+  k.path([[0, yA, 0.1], [0, yA + 0.25, 0.7], [0, yA + 0.38, 1.25]], 0.05, '#8f969b', 6);
+  k.box(0.26, 0.1, 0.56, '#7d8488', { t: [0, yA + 0.4, 1.5], r: [-0.12, 0, 0] });
+  k.box(0.22, 0.02, 0.44, '#fff8e6', { t: [0, yA + 0.34, 1.52], r: [-0.12, 0, 0], glow: 1.4 });
+  return { geo: k.geo(), lights: [[0, yA + 0.2, 1.5]], h: H, wireTips: [[-0.38, H - 0.14], [0.38, H - 0.14]] };
+}
+
+// isla de contenedores soterrados: plataforma de acero a ras de suelo y buzón de vertido con tapa de
+// color (se tiñe el buzón por instancia: el cuerpo es blanco). Largo en x, boca hacia +z.
+export function geoSoterrado() {
+  const k = new Kit();
+  k.box(1.7, 0.03, 1.7, '#8d9194', { t: [0, 0.015, 0] });
+  for (let i = -3; i <= 3; i++) k.box(1.6, 0.006, 0.02, '#6d7174', { t: [0, 0.033, i * 0.22] });
+  k.box(0.62, 1.05, 0.62, '#ffffff', { t: [0, 0.555, 0] });
+  k.box(0.66, 0.08, 0.66, '#ffffff', { t: [0, 1.12, 0] });
+  k.cyl(0.25, 0.25, 0.08, 12, '#2a2a2a', { t: [0, 0.82, 0.31], r: [Math.PI / 2, 0, 0] });   // boca circular
+  k.box(0.44, 0.22, 0.01, '#f2f2f2', { t: [0, 0.45, 0.315] });
+  return k.geo();
 }
 
 // farol lejano (todos los tipos de poste): fuste y farol en cajas; escala vertical = altura real

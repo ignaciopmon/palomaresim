@@ -1596,10 +1596,13 @@
    "note": "frisos de azulejo azul enmarcando huecos; peto con barandilla de forja"
   },
   "0648111QB6304N": {
-   "wall": "#d8b98a",
+   "wall": "#d4b07a",
    "wallMat": "ladrillo_amarillo",
    "floors": 2,
-   "conf": 1
+   "conf": 3,
+   "garage": true,
+   "garageColor": "#2f4a3a",
+   "note": "portón verde de local en venta; friso de azulejo arriba"
   },
   "OV007561": {
    "wall": "#f4f2ec",
@@ -3952,11 +3955,522 @@
    "grilles": "plana",
    "roofEdge": "peto",
    "conf": 2
+  },
+  "0448620QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": null,
+   "trim": "#8a4a30",
+   "floors": 1,
+   "door": "forja",
+   "doorColor": "#2a2c2e",
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "local cerrado sin rótulo; cancela de forja"
+  },
+  "0448650QB6304N": {
+   "wall": "#f4f2ec",
+   "door": "metal",
+   "doorColor": "#3f5f8a",
+   "floors": 1,
+   "conf": 2,
+   "note": "centro de transformación con puertas azules"
+  },
+  "0543375QB6304S": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.9,
+   "floors": 1,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "shopKind": "otro",
+   "conf": 2,
+   "note": "local con persiana metálica, sin rótulo"
+  },
+  "0648112QB6304N": {
+   "wall": "#d4ac72",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 1,
+   "garage": true,
+   "garageColor": "#7a5a3a",
+   "conf": 3,
+   "note": "portón de chapa oxidada en marco de ladrillo amarillo"
+  },
+  "0648121QB6304N": {
+   "wall": "#f4f2ec",
+   "floors": 2,
+   "fence": {
+    "type": "tapia",
+    "color": "#1e1f21",
+    "h": 2.2,
+    "gate": "chapa",
+    "gateColor": "#1e1f21"
+   },
+   "conf": 2,
+   "note": "cerramiento de chapa negra con pilares de ladrillo"
+  },
+  "0649337QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#c0704a",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.9,
+   "trim": "#c0704a",
+   "floors": 1,
+   "shop": "Óptica PALOMARES VISIÓN",
+   "shopKind": "tienda",
+   "conf": 3,
+   "note": "toldos blancos; recercados de ladrillo en los escaparates"
+  },
+  "0649343QB6304N": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#f4f2ec",
+    "h": 2.0,
+    "gate": "ninguna"
+   },
+   "conf": 2
+  },
+  "0748805QB6304N": {
+   "wall": "#cfa870",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 2,
+   "conf": 2,
+   "note": "torre/medianera de ladrillo amarillo en ruina"
+  },
+  "0748814QB6304N": {
+   "wall": "#d8d2c4",
+   "plinth": "#e0d0b0",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 1,
+   "grilles": "plana",
+   "shop": "Casa Foncu",
+   "shopKind": "bar",
+   "conf": 3,
+   "note": "cartel blanco con copa de vino"
+  },
+  "0748817QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#8c8f92",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 1,
+   "shop": "Cristalería y Aluminios ROVI",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "escaparates de aluminio; rótulo blanco"
+  },
+  "0748818QB6304N": {
+   "wall": "#b8584a",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.0,
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "conf": 2
+  },
+  "0749533QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": null,
+   "floors": 1,
+   "door": "aluminio",
+   "doorColor": "#9a9c9e",
+   "grilles": "forja",
+   "shop": "CENTRO DE MAYORES",
+   "shopKind": "otro",
+   "conf": 3,
+   "note": "rótulo con letras verdes y escudo; reja verde"
+  },
+  "0849701QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": null,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "0451411QB6305S": {
+   "wall": "#e2cca4",
+   "floors": 2,
+   "conf": 2
+  },
+  "0451412QB6305S": {
+   "wall": "#dc9a6e",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "EXHALA",
+   "shopKind": "otro",
+   "conf": 3
+  },
+  "0451416QB6305S": {
+   "wall": "#dc9a6e",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "Lorena",
+   "shopKind": "otro",
+   "conf": 2
+  },
+  "0451417QB6305S": {
+   "wall": "#dc9a6e",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "AUTOESCUELA DOBLE M",
+   "shopKind": "otro",
+   "conf": 3
+  },
+  "0451419QB6305S": {
+   "wall": "#e8b0a0",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "CAFETERÍA GRAN VÍA",
+   "shopKind": "bar",
+   "conf": 3
+  },
+  "0451420QB6305S": {
+   "wall": "#ecdcb8",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "PEPÍN E HIJOS",
+   "shopKind": "bar",
+   "conf": 3
+  },
+  "0451421QB6305S": {
+   "wall": "#ecdcb8",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.9,
+   "trim": "#ecdcb0",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "balcony": "forja",
+   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "shop": "PEPÍN E HIJOS",
+   "shopKind": "bar",
+   "conf": 2
+  },
+  "0451422QB6305S": {
+   "wall": "#f4f2ec",
+   "plinth": "#d0cbc0",
+   "plinthMat": "plaqueta",
+   "plinthH": 2.8,
+   "floors": 2,
+   "balcony": "forja",
+   "shop": "CaixaBank",
+   "shopKind": "banco",
+   "conf": 3,
+   "note": "esquina; bajo aplacado de piedra gris clara"
+  },
+  "0451424QB6305S": {
+   "wall": "#b5b0a6",
+   "floors": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#b5b0a6",
+    "h": 2.4,
+    "gate": "ninguna"
+   },
+   "conf": 2,
+   "note": "bloque de hormigón sin pintar"
+  },
+  "0451445QB6305S": {
+   "wall": "#c88a70",
+   "floors": 2,
+   "shopKind": "otro",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#efefea",
+    "baseColor": "#b5603e",
+    "h": 1.6,
+    "gate": "chapa",
+    "gateColor": "#8c8f92"
+   },
+   "conf": 2,
+   "note": "planta baja pintada a franjas de colores (ludoteca/guardería); rótulo amarillo"
+  },
+  "0649304QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#3a3c3f",
+   "plinthMat": "plaqueta",
+   "plinthH": 3.0,
+   "floors": 2,
+   "shopKind": "farmacia",
+   "conf": 2,
+   "note": "bajo de chapa antracita; cruz verde en báculo; rótulo no legible"
+  },
+  "0749550QB6304N": {
+   "wall": "#d2aa6a",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 2,
+   "conf": 2
+  },
+  "0752801QB6305S": {
+   "wall": "#e0c272",
+   "floors": 1,
+   "garage": true,
+   "garageColor": "#efefea",
+   "conf": 3,
+   "note": "nave albero con portón blanco pintado con triángulo rojo"
+  },
+  "0752802QB6305S": {
+   "wall": "#ecdcb0",
+   "trim": "#c99a3a",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.8,
+   "floors": 2,
+   "balcony": "forja",
+   "note": "bloque de 1994 crema con impostas ocres; bajos comerciales",
+   "shopKind": "bar",
+   "conf": 2
+  },
+  "0752803QB6305S": {
+   "wall": "#ecdcb0",
+   "trim": "#c99a3a",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.8,
+   "floors": 2,
+   "balcony": "forja",
+   "note": "bloque de 1994 crema con impostas ocres; bajos comerciales",
+   "shopKind": "otro",
+   "conf": 2
+  },
+  "0752804QB6305S": {
+   "wall": "#ecdcb0",
+   "trim": "#c99a3a",
+   "plinth": "#f0eee8",
+   "plinthMat": "pintado",
+   "plinthH": 2.8,
+   "floors": 2,
+   "balcony": "forja",
+   "note": "bloque de 1994 crema con impostas ocres; bajos comerciales",
+   "garage": true,
+   "garageColor": "#9a9c9e",
+   "conf": 2
+  },
+  "0752810QB6305S": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "shopKind": "bar",
+   "conf": 2,
+   "note": "bar con pérgola gris oscura y terraza en la plaza"
+  },
+  "0851801QB6305S": {
+   "wall": "#d08a70",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "grilles": "plana",
+   "conf": 3
+  },
+  "0851832QB6305S": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f6aa0",
+    "baseColor": "#f4f2ec",
+    "h": 1.8,
+    "gate": "forja",
+    "gateColor": "#3f6aa0"
+   },
+   "conf": 2,
+   "note": "colegio: porche con pilares naranjas y verja azul"
+  },
+  "0851834QB6305S": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#f4f2ec",
+    "h": 2.5,
+    "gate": "chapa",
+    "gateColor": "#3f6aa0"
+   },
+   "conf": 3,
+   "note": "colegio: portones azules"
+  },
+  "0845507QB6304N": {
+   "wall": "#d8c8a4",
+   "floors": 2,
+   "conf": 2
+  },
+  "0845801QB6304N": {
+   "wall": "#e8d8b0",
+   "floors": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#e0c890",
+    "h": 1.2,
+    "gate": "ninguna"
+   },
+   "conf": 2
+  },
+  "0849417QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.0,
+   "floors": 2,
+   "balcony": "forja",
+   "grilles": "forja",
+   "conf": 3
+  },
+  "0849703QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#d9a030",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "trim": "#d9a030",
+   "floors": 1,
+   "conf": 3,
+   "note": "capilla: zócalo y pilastras albero"
+  },
+  "0849704QB6304N": {
+   "wall": "#e8e2d4",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "tapia vieja encalada"
+  },
+  "0849708QB6304N": {
+   "missing": true,
+   "fence": {
+    "type": "malla",
+    "color": "#c0c4c4",
+    "baseColor": "#f4f2ec",
+    "h": 2.0,
+    "gate": "ninguna"
+   },
+   "conf": 2,
+   "note": "solar con murete blanco y malla"
+  },
+  "0947419QB6304N": {
+   "wall": "#c0704e",
+   "wallMat": "ladrillo",
+   "floors": 1,
+   "conf": 3,
+   "note": "nave de ladrillo en ruina, muro derrumbado"
+  },
+  "0948211QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": null,
+   "floors": 1,
+   "grilles": "forja",
+   "conf": 2
+  },
+  "1046101QB6314N": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "garage": true,
+   "garageColor": "#3f5f9a",
+   "conf": 3,
+   "note": "muro blanco con paneles de chapa azul"
+  },
+  "1046402QB5393N": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "door": "metal",
+   "doorColor": "#3a4a42",
+   "conf": 3,
+   "note": "caseta junto al cementerio"
+  },
+  "0849410QB6304N": {
+   "wall": "#efede6",
+   "plinth": "#d9a441",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "trim": "#d9a441",
+   "floors": 1,
+   "grilles": "forja",
+   "conf": 3,
+   "note": "reja y portón azules"
+  },
+  "OV007013": {
+   "wall": "#d8ccb0",
+   "floors": 1,
+   "shop": "CAFETERÍA CHURRERÍA \"IRLANDÉS\"",
+   "shopKind": "bar",
+   "conf": 3,
+   "note": "quiosco con toldo marrón y terraza en el parque"
+  },
+  "OV007033": {
+   "wall": "#b0604a",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e8e4dc",
+    "baseColor": "#f4f2ec",
+    "h": 1.6,
+    "gate": "forja",
+    "gateColor": "#e8e4dc"
+   },
+   "conf": 2,
+   "note": "colegio de ladrillo"
+  },
+  "OV007417": {
+   "wall": "#f4f2ec",
+   "trim": "#a8402f",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 3
+  },
+  "OV007014": {
+   "wall": "#c0705a",
+   "floors": 2,
+   "conf": 3,
+   "note": "Centro de Servicios Sociales: paneles terracota y blancos"
+  },
+  "0952101QB6305S": {
+   "wall": "#b8483a",
+   "floors": 2,
+   "grilles": "plana",
+   "conf": 2,
+   "note": "guardería (POI CEI La Escuela de Cuca); rótulo no visto"
   }
  },
  "profiles": {
   "Calle Cervantes": {
-   "n": 18,
+   "n": 19,
    "wall": [
     [
      "#f4f2ec",
@@ -4098,7 +4612,7 @@
    "floors": [
     [
      2,
-     23
+     25
     ],
     [
      1,
@@ -4222,7 +4736,7 @@
    "wallMat": [
     [
      "ladrillo_amarillo",
-     4
+     6
     ]
    ],
    "garageColor": [
@@ -4299,18 +4813,18 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 18 fichas"
+   "note": "calculado de 19 fichas"
   },
   "*": {
-   "n": 307,
+   "n": 337,
    "wall": [
     [
      "#f4f2ec",
-     420
+     452
     ],
     [
      "#efede6",
-     19
+     22
     ],
     [
      "#ecd8b0",
@@ -4329,30 +4843,30 @@
      7
     ],
     [
-     "#c8684a",
-     5
+     "#d4b07a",
+     6
     ],
     [
-     "#a8553a",
-     5
+     "#ecdcb0",
+     6
     ]
    ],
    "plinth": [
     [
      null,
-     35
+     41
+    ],
+    [
+     "#a8553a",
+     30
     ],
     [
      "#a5513a",
      27
     ],
     [
-     "#a8553a",
-     25
-    ],
-    [
      "#d9a441",
-     12
+     15
     ],
     [
      "#d9c8a8",
@@ -4373,16 +4887,16 @@
    ],
    "plinthMat": [
     [
+     "ladrillo",
+     94
+    ],
+    [
      "plaqueta",
      93
     ],
     [
-     "ladrillo",
-     89
-    ],
-    [
      "pintado",
-     69
+     77
     ],
     [
      "azulejo",
@@ -4400,11 +4914,11 @@
    "plinthH": [
     [
      0.9,
-     104
+     107
     ],
     [
      1.0,
-     89
+     97
     ],
     [
      0.8,
@@ -4438,7 +4952,7 @@
     ],
     [
      "#d9a441",
-     63
+     66
     ],
     [
      null,
@@ -4468,11 +4982,11 @@
    "floors": [
     [
      2,
-     455
+     486
     ],
     [
      1,
-     196
+     239
     ],
     [
      3,
@@ -4486,11 +5000,11 @@
     ],
     [
      "metal",
-     64
+     69
     ],
     [
      "forja",
-     6
+     8
     ],
     [
      "aluminio",
@@ -4507,16 +5021,16 @@
      13
     ],
     [
+     "#2a2c2e",
+     12
+    ],
+    [
      "#1e1f21",
      12
     ],
     [
      "#6b3a22",
      11
-    ],
-    [
-     "#2a2c2e",
-     10
     ],
     [
      "#f2f2ef",
@@ -4548,11 +5062,11 @@
    "grilles": [
     [
      "forja",
-     153
+     161
     ],
     [
      "plana",
-     80
+     85
     ],
     [
      "ninguna",
@@ -4562,7 +5076,7 @@
    "balcony": [
     [
      "forja",
-     174
+     181
     ],
     [
      "obra",
@@ -4576,7 +5090,7 @@
    "roofEdge": [
     [
      "alero_teja",
-     178
+     187
     ],
     [
      "peto",
@@ -4644,11 +5158,11 @@
    "wallMat": [
     [
      "ladrillo_amarillo",
-     23
+     32
     ],
     [
      "ladrillo",
-     22
+     30
     ],
     [
      "pintura",
@@ -4665,8 +5179,20 @@
      7
     ],
     [
+     "#2f4a3a",
+     7
+    ],
+    [
      "#f0efea",
      6
+    ],
+    [
+     "#efefea",
+     6
+    ],
+    [
+     "#7a5a3a",
+     5
     ],
     [
      "#2f5a3e",
@@ -4675,30 +5201,18 @@
     [
      "#6b4a30",
      4
-    ],
-    [
-     "#2f4a3a",
-     4
-    ],
-    [
-     "#dcdcd6",
-     3
-    ],
-    [
-     "#5a3e2e",
-     3
     ]
    ],
-   "garage": 0.53,
+   "garage": 0.57,
    "fence": {
     "type": [
      [
       "reja_sobre_murete",
-      61
+      63
      ],
      [
       "tapia",
-      40
+      45
      ],
      [
       "seto",
@@ -4708,11 +5222,11 @@
     "color": [
      [
       "#f4f2ec",
-      28
+      30
      ],
      [
       "#1e1f21",
-      10
+      11
      ],
      [
       "#6e7378",
@@ -4734,15 +5248,15 @@
     "h": [
      [
       1.8,
-      40
+      41
      ],
      [
       2.0,
-      19
+      20
      ],
      [
       1.6,
-      14
+      15
      ],
      [
       1.7,
@@ -4750,7 +5264,7 @@
      ],
      [
       2.2,
-      5
+      6
      ],
      [
       1.5,
@@ -4760,15 +5274,15 @@
     "gate": [
      [
       "chapa",
-      54
+      56
      ],
      [
       "forja",
-      28
+      30
      ],
      [
       "ninguna",
-      12
+      15
      ],
      [
       "madera",
@@ -4778,7 +5292,7 @@
     "gateColor": [
      [
       "#1e1f21",
-      17
+      18
      ],
      [
       "#4a4d50",
@@ -4804,7 +5318,7 @@
     "baseColor": [
      [
       "#f4f2ec",
-      17
+      19
      ],
      [
       "#b5603e",
@@ -4836,7 +5350,7 @@
       null,
       null
      ],
-     13
+     16
     ],
     [
      [
@@ -4880,17 +5394,17 @@
     ],
     [
      [
-      "#a5513a",
-      "ladrillo",
-      0.5
+      "#d9a441",
+      "pintado",
+      0.9
      ],
      3
     ],
     [
      [
-      "#a8553a",
+      "#a5513a",
       "ladrillo",
-      1.2
+      0.5
      ],
      3
     ]
@@ -4982,21 +5496,29 @@
    "bbox": [
     -457,
     -475,
-    177,
+    237,
     470
    ],
-   "note": "calculado de 307 fichas"
+   "note": "calculado de 337 fichas"
   },
   "Calle Iglesia": {
-   "n": 18,
+   "n": 23,
    "wall": [
     [
      "#f4f2ec",
-     37
+     45
     ],
     [
      "#c8684a",
      5
+    ],
+    [
+     "#b8584a",
+     2
+    ],
+    [
+     "#e8e2d4",
+     2
     ],
     [
      "#c27b55",
@@ -5017,6 +5539,10 @@
      5
     ],
     [
+     null,
+     5
+    ],
+    [
      "#9a4a30",
      3
     ],
@@ -5031,24 +5557,20 @@
     [
      "#8e2f2a",
      3
-    ],
-    [
-     null,
-     3
     ]
    ],
    "plinthMat": [
     [
      "pintado",
+     12
+    ],
+    [
+     "ladrillo",
      9
     ],
     [
      "plaqueta",
      8
-    ],
-    [
-     "ladrillo",
-     7
     ],
     [
      "azulejo",
@@ -5062,7 +5584,7 @@
    "plinthH": [
     [
      1.0,
-     14
+     19
     ],
     [
      0.9,
@@ -5115,24 +5637,28 @@
      3
     ],
     [
-     "#d9a441",
-     2
+     "#d9a030",
+     3
+    ],
+    [
+     "#a8402f",
+     3
     ]
    ],
    "floors": [
     [
      2,
-     34
+     38
     ],
     [
      1,
-     9
+     17
     ]
    ],
    "roofEdge": [
     [
      "alero_teja",
-     28
+     35
     ],
     [
      "cornisa",
@@ -5146,7 +5672,7 @@
    "balcony": [
     [
      "forja",
-     21
+     23
     ],
     [
      "ninguno",
@@ -5201,6 +5727,10 @@
     [
      "#2f5a3e",
      3
+    ],
+    [
+     "#9a9c9e",
+     2
     ]
    ],
    "grilles": [
@@ -5243,7 +5773,7 @@
      3
     ]
    ],
-   "garage": 0.67,
+   "garage": 0.71,
    "fence": {
     "type": [
      [
@@ -5282,6 +5812,14 @@
       "#d0b48c",
       "plaqueta",
       1.0
+     ],
+     2
+    ],
+    [
+     [
+      null,
+      null,
+      null
      ],
      2
     ],
@@ -5332,14 +5870,6 @@
       1.0
      ],
      1
-    ],
-    [
-     [
-      "#8c6e60",
-      "granito",
-      0.9
-     ],
-     1
     ]
    ],
    "fenceSet": [
@@ -5355,7 +5885,7 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 18 fichas"
+   "note": "calculado de 23 fichas"
   },
   "Callejón Clavel": {
    "n": 12,
@@ -6014,11 +6544,11 @@
    "note": "calculado de 9 fichas"
   },
   "Calle Velázquez": {
-   "n": 21,
+   "n": 22,
    "wall": [
     [
      "#f4f2ec",
-     20
+     23
     ],
     [
      "#f3ece0",
@@ -6114,7 +6644,7 @@
     ],
     [
      1,
-     8
+     11
     ]
    ],
    "balcony": [
@@ -6179,17 +6709,21 @@
    ],
    "door": [
     [
-     "madera",
-     3
+     "metal",
+     5
     ],
     [
-     "metal",
-     2
+     "madera",
+     3
     ]
    ],
    "doorColor": [
     [
      "#6b4426",
+     3
+    ],
+    [
+     "#3a4a42",
      3
     ],
     [
@@ -6431,10 +6965,10 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 21 fichas"
+   "note": "calculado de 22 fichas"
   },
   "Calle Murillo": {
-   "n": 18,
+   "n": 19,
    "wall": [
     [
      "#f4f2ec",
@@ -6451,12 +6985,16 @@
     [
      "#ece6da",
      3
+    ],
+    [
+     "#efede6",
+     3
     ]
    ],
    "floors": [
     [
      1,
-     18
+     21
     ],
     [
      2,
@@ -6493,11 +7031,11 @@
      3
     ],
     [
-     "#a5513a",
-     2
+     "#d9a441",
+     3
     ],
     [
-     "#2f5a8a",
+     "#a5513a",
      2
     ]
    ],
@@ -6516,6 +7054,10 @@
     ],
     [
      "#3f5d8a",
+     3
+    ],
+    [
+     "#d9a441",
      3
     ],
     [
@@ -6543,18 +7085,18 @@
      7
     ],
     [
-     "azulejo",
-     5
+     "pintado",
+     6
     ],
     [
-     "pintado",
-     3
+     "azulejo",
+     5
     ]
    ],
    "plinthH": [
     [
      0.9,
-     10
+     13
     ],
     [
      1.0,
@@ -6571,12 +7113,12 @@
    ],
    "grilles": [
     [
-     "plana",
+     "forja",
      6
     ],
     [
-     "forja",
-     3
+     "plana",
+     6
     ]
    ],
    "balcony": [
@@ -6755,14 +7297,14 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 18 fichas"
+   "note": "calculado de 19 fichas"
   },
   "Calle Cortinales": {
-   "n": 11,
+   "n": 12,
    "wall": [
     [
      "#f4f2ec",
-     21
+     24
     ],
     [
      "#efede6",
@@ -6779,6 +7321,10 @@
    ],
    "plinth": [
     [
+     "#a8553a",
+     6
+    ],
+    [
      null,
      6
     ],
@@ -6788,10 +7334,6 @@
     ],
     [
      "#a89890",
-     3
-    ],
-    [
-     "#a8553a",
      3
     ],
     [
@@ -6813,22 +7355,22 @@
      8
     ],
     [
+     "ladrillo",
+     6
+    ],
+    [
      "plaqueta",
      3
     ],
     [
      "granito",
      3
-    ],
-    [
-     "ladrillo",
-     3
     ]
    ],
    "plinthH": [
     [
      1.0,
-     8
+     11
     ],
     [
      1.2,
@@ -6864,7 +7406,7 @@
    "floors": [
     [
      2,
-     21
+     24
     ],
     [
      1,
@@ -6921,18 +7463,18 @@
    ],
    "grilles": [
     [
-     "plana",
-     8
+     "forja",
+     9
     ],
     [
-     "forja",
-     6
+     "plana",
+     8
     ]
    ],
    "balcony": [
     [
      "forja",
-     8
+     11
     ],
     [
      "obra",
@@ -7036,10 +7578,18 @@
       1.0
      ],
      1
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      1.0
+     ],
+     1
     ]
    ],
    "uniform": false,
-   "note": "calculado de 11 fichas"
+   "note": "calculado de 12 fichas"
   },
   "Plaza de Colón": {
    "n": 2,
@@ -7128,11 +7678,11 @@
    "note": "calculado de 2 fichas"
   },
   "Calle Sevilla": {
-   "n": 5,
+   "n": 7,
    "wall": [
     [
      "#f4f2ec",
-     7
+     12
     ],
     [
      "#d9b37a",
@@ -7148,7 +7698,7 @@
    "floors": [
     [
      1,
-     7
+     12
     ],
     [
      2,
@@ -7234,42 +7784,68 @@
     "type": [
      [
       "tapia",
-      2
+      3
+     ],
+     [
+      "reja_sobre_murete",
+      1
      ]
     ],
     "color": [
+     [
+      "#f4f2ec",
+      2
+     ],
      [
       "#f0eee8",
       1
      ],
      [
-      "#f4f2ec",
+      "#3f6aa0",
       1
      ]
     ],
     "h": [
      [
+      2.5,
+      2
+     ],
+     [
       2.6,
       1
      ],
      [
-      2.5,
+      1.8,
       1
      ]
     ],
     "gate": [
      [
       "chapa",
-      2
+      3
+     ],
+     [
+      "forja",
+      1
      ]
     ],
     "gateColor": [
+     [
+      "#3f6aa0",
+      2
+     ],
      [
       "#6b4a30",
       1
      ],
      [
       "#2f4a3a",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
       1
      ]
     ]
@@ -7320,10 +7896,31 @@
       "type": "tapia"
      },
      1
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#3f6aa0",
+      "gate": "forja",
+      "gateColor": "#3f6aa0",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#3f6aa0",
+      "h": 2.5,
+      "type": "tapia"
+     },
+     1
     ]
    ],
    "uniform": false,
-   "note": "calculado de 5 fichas"
+   "note": "calculado de 7 fichas"
   },
   "Calle Antonio Machado": {
    "n": 9,
@@ -8025,11 +8622,11 @@
    "note": "calculado de 9 fichas"
   },
   "Calle las Moreras": {
-   "n": 10,
+   "n": 11,
    "wall": [
     [
      "#f4f2ec",
-     15
+     17
     ],
     [
      "#efede6",
@@ -8051,7 +8648,7 @@
    "plinth": [
     [
      null,
-     6
+     8
     ],
     [
      "#d9c8a8",
@@ -8073,7 +8670,7 @@
     ],
     [
      1,
-     6
+     8
     ],
     [
      3,
@@ -8120,11 +8717,11 @@
    ],
    "grilles": [
     [
-     "plana",
-     3
+     "forja",
+     5
     ],
     [
-     "forja",
+     "plana",
      3
     ]
    ],
@@ -8222,7 +8819,7 @@
       null,
       null
      ],
-     2
+     3
     ],
     [
      [
@@ -8263,14 +8860,18 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 10 fichas"
+   "note": "calculado de 11 fichas"
   },
   "Calle Presidente Francisco Largo Caballero": {
-   "n": 3,
+   "n": 4,
    "wall": [
     [
      "#f4f2ec",
      4
+    ],
+    [
+     "#c0704e",
+     3
     ],
     [
      "#efede6",
@@ -8279,12 +8880,12 @@
    ],
    "floors": [
     [
-     2,
-     4
+     1,
+     5
     ],
     [
-     1,
-     2
+     2,
+     4
     ]
    ],
    "balcony": [
@@ -8303,6 +8904,12 @@
     [
      "#a03a2e",
      2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     3
     ]
    ],
    "fence": {
@@ -8368,14 +8975,116 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 3 fichas"
+   "note": "calculado de 4 fichas"
   },
-  "Calle Ignacio Gómez Millan": {
-   "n": 12,
+  "Calle Mairena": {
+   "n": 3,
    "wall": [
     [
      "#f4f2ec",
-     11
+     3
+    ],
+    [
+     "#d08a70",
+     3
+    ],
+    [
+     "#c0705a",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#8c8f92",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "granito",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.4,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     3
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     9
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#5f6b62",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     6
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     3
+    ]
+   ],
+   "garage": 0.0,
+   "plinthSet": [
+    [
+     [
+      "#8c8f92",
+      "granito",
+      0.4
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 3 fichas"
+  },
+  "Calle Ignacio Gómez Millan": {
+   "n": 14,
+   "wall": [
+    [
+     "#f4f2ec",
+     13
     ],
     [
      "#d9a548",
@@ -8383,6 +9092,10 @@
     ],
     [
      "#d9c7a8",
+     3
+    ],
+    [
+     "#d4b07a",
      3
     ],
     [
@@ -8400,20 +9113,16 @@
     [
      "#ecd6a0",
      3
-    ],
-    [
-     "#d8b98a",
-     1
     ]
    ],
    "floors": [
     [
-     2,
-     15
+     1,
+     20
     ],
     [
-     1,
-     15
+     2,
+     17
     ]
    ],
    "plinth": [
@@ -8440,6 +9149,10 @@
     [
      "#b06a48",
      3
+    ],
+    [
+     null,
+     2
     ],
     [
      "#9a9690",
@@ -8494,6 +9207,10 @@
     [
      "#b0603e",
      3
+    ],
+    [
+     "#8a4a30",
+     2
     ]
    ],
    "door": [
@@ -8504,6 +9221,10 @@
     [
      "metal",
      3
+    ],
+    [
+     "forja",
+     2
     ]
    ],
    "doorColor": [
@@ -8530,6 +9251,10 @@
     [
      "#7a4a2a",
      3
+    ],
+    [
+     "#2a2c2e",
+     2
     ]
    ],
    "grilles": [
@@ -8555,12 +9280,20 @@
     ],
     [
      "alero_teja",
-     3
+     5
     ]
    ],
    "garageColor": [
     [
+     "#2f4a3a",
+     3
+    ],
+    [
      "#efefea",
+     3
+    ],
+    [
+     "#7a5a3a",
      3
     ],
     [
@@ -8597,10 +9330,10 @@
    "wallMat": [
     [
      "ladrillo_amarillo",
-     4
+     9
     ]
    ],
-   "garage": 0.4,
+   "garage": 0.57,
    "fence": {
     "type": [
      [
@@ -8721,6 +9454,14 @@
       0.9
      ],
      1
+    ],
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
     ]
    ],
    "fenceSet": [
@@ -8755,10 +9496,10 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 12 fichas"
+   "note": "calculado de 14 fichas"
   },
   "Avenida de Coria": {
-   "n": 16,
+   "n": 17,
    "wall": [
     [
      "#f4f2ec",
@@ -8771,6 +9512,10 @@
     [
      "#d9c7a8",
      2
+    ],
+    [
+     "#cfa870",
+     2
     ]
    ],
    "floors": [
@@ -8780,7 +9525,7 @@
     ],
     [
      2,
-     13
+     15
     ],
     [
      3,
@@ -8948,7 +9693,7 @@
    "wallMat": [
     [
      "ladrillo_amarillo",
-     2
+     4
     ]
    ],
    "balcony": [
@@ -9095,7 +9840,7 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 16 fichas"
+   "note": "calculado de 17 fichas"
   },
   "Calle Virgen del Amparo": {
    "n": 10,
@@ -9843,11 +10588,11 @@
    "note": "calculado de 6 fichas"
   },
   "Calle Blas Infante": {
-   "n": 3,
+   "n": 4,
    "wall": [
     [
      "#f4f2ec",
-     9
+     11
     ]
    ],
    "plinth": [
@@ -9892,6 +10637,10 @@
     [
      1,
      9
+    ],
+    [
+     2,
+     2
     ]
    ],
    "grilles": [
@@ -9938,6 +10687,38 @@
      3
     ]
    ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#1e1f21",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.2,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      1
+     ]
+    ]
+   },
    "plinthSet": [
     [
      [
@@ -9964,8 +10745,20 @@
      1
     ]
    ],
+   "fenceSet": [
+    [
+     {
+      "color": "#1e1f21",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 2.2,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
    "uniform": false,
-   "note": "calculado de 3 fichas"
+   "note": "calculado de 4 fichas"
   },
   "Plaza Francisco Pichardo Casado": {
    "n": 3,
@@ -11665,15 +12458,15 @@
    "note": "calculado de 9 fichas"
   },
   "Calle Alcaldesa Carmen Pichardo": {
-   "n": 2,
+   "n": 3,
    "wall": [
+    [
+     "#f4f2ec",
+     4
+    ],
     [
      "#e6c88a",
      3
-    ],
-    [
-     "#f4f2ec",
-     2
     ]
    ],
    "floors": [
@@ -11683,6 +12476,10 @@
     ],
     [
      2,
+     2
+    ],
+    [
+     1,
      2
     ]
    ],
@@ -11702,6 +12499,18 @@
     [
      1.0,
      3
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     2
+    ]
+   ],
+   "doorColor": [
+    [
+     "#3f5f8a",
+     2
     ]
    ],
    "fence": {
@@ -11789,7 +12598,7 @@
     ]
    ],
    "uniform": false,
-   "note": "calculado de 2 fichas"
+   "note": "calculado de 3 fichas"
   },
   "Calle Virgen de la Aurora": {
    "n": 2,
@@ -12091,18 +12900,22 @@
    "note": "calculado de 6 fichas"
   },
   "Calle Jacinto Guerrero": {
-   "n": 4,
+   "n": 6,
    "wall": [
+    [
+     "#ecdcb0",
+     4
+    ],
     [
      "#ecd29a",
      4
     ],
     [
-     "#f4f2ec",
-     2
+     "#e0c272",
+     3
     ],
     [
-     "#ecdcb0",
+     "#f4f2ec",
      2
     ]
    ],
@@ -12114,15 +12927,27 @@
     [
      "#f4f2ec",
      4
+    ],
+    [
+     "#c99a3a",
+     2
     ]
    ],
    "floors": [
     [
      2,
-     8
+     10
+    ],
+    [
+     1,
+     3
     ]
    ],
    "garageColor": [
+    [
+     "#efefea",
+     3
+    ],
     [
      "#d8d8d4",
      2
@@ -12130,17 +12955,49 @@
     [
      "#3f5a8a",
      2
+    ],
+    [
+     "#9a9c9e",
+     2
     ]
    ],
    "balcony": [
     [
      "forja",
+     4
+    ]
+   ],
+   "plinth": [
+    [
+     "#f0eee8",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     2.8,
      2
     ]
    ],
    "garage": 1.0,
+   "plinthSet": [
+    [
+     [
+      "#f0eee8",
+      "pintado",
+      2.8
+     ],
+     1
+    ]
+   ],
    "uniform": false,
-   "note": "calculado de 4 fichas"
+   "note": "calculado de 6 fichas"
   },
   "Calle Dolores Ibárruri": {
    "n": 5,
@@ -12387,6 +13244,105 @@
    ],
    "uniform": false,
    "note": "calculado de 3 fichas"
+  },
+  "Calle Rosalía de Castro": {
+   "n": 2,
+   "wall": [
+    [
+     "#f4f2ec",
+     2
+    ],
+    [
+     "#b8483a",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     null,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     4
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     2
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f0efea",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     4
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     2
+    ]
+   ],
+   "plinthSet": [
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Loma Verdejana": {
+   "n": 2,
+   "wall": [
+    [
+     "#f4f2ec",
+     3
+    ],
+    [
+     "#d8c8a4",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     3
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "garageColor": [
+    [
+     "#3f5f9a",
+     3
+    ]
+   ],
+   "garage": 1.0,
+   "uniform": false,
+   "note": "calculado de 2 fichas"
   }
  }
 }
