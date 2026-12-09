@@ -367,7 +367,7 @@ function addTop(gb, D, st, mask) {
     return;
   }
   if (st === 5) {         // gorra
-    shell(gb, D, SIDE(capLine), -0.8, mask);
+    if (D.full) shell(gb, D, SIDE(capLine), -0.8, mask);
     shell(gb, D, (a, e) => { const l = capLine(a); return e > l ? 0.02 * smooth(l, l + 0.04, e) + 0.004 : -0.004; }, -0.2, mask, PART.HAT);
     const n = D.full ? 7 : 4;
     loft(gb, n, 4, (i, j) => {
@@ -379,14 +379,14 @@ function addTop(gb, D, st, mask) {
     return;
   }
   if (st === 6) {         // sombrero de paja
-    shell(gb, D, HAIRTK[4], -0.8, mask);
-    const P = [[0.0, 1.835], [0.055, 1.833], [0.088, 1.822], [0.1, 1.8], [0.104, 1.745], [0.108, 1.728], [0.15, 1.722], [0.2, 1.71], [0.226, 1.697],
+    if (D.full) shell(gb, D, HAIRTK[4], -0.8, mask);
+    const P = !D.full ? [[0.0, 1.835], [0.095, 1.82], [0.104, 1.735], [0.226, 1.695], [0.104, 1.722]] : [[0.0, 1.835], [0.055, 1.833], [0.088, 1.822], [0.1, 1.8], [0.104, 1.745], [0.108, 1.728], [0.15, 1.722], [0.2, 1.71], [0.226, 1.697],
       [0.226, 1.691], [0.2, 1.703], [0.15, 1.715], [0.108, 1.72], [0.098, 1.72]];
-    lathe(gb, P, D.full ? 18 : 9, 1.08, (p, i) => ({ w: [[4, 1]], part: PART.HAT, mask, ao: i >= 9 ? 0.72 : 1 }), 3);
+    lathe(gb, P, D.full ? 18 : 8, 1.08, (p, i) => ({ w: [[4, 1]], part: PART.HAT, mask, ao: i >= (D.full ? 9 : 4) ? 0.72 : 1 }), D.full ? 3 : 1);
     return;
   }
   if (st === 7) {         // boina
-    shell(gb, D, SIDE(() => 0.2), -0.8, mask);
+    if (D.full) shell(gb, D, SIDE(() => 0.2), -0.8, mask);
     loft(gb, D.full ? 6 : 3, D.full ? 16 : 8, (i, j) => {
       const n = D.full ? 6 : 3, e = -Math.PI / 2 + (i + 1) / (n + 1) * Math.PI, a = j / (D.full ? 16 : 8) * TAU;
       const x = 0.104 * Math.cos(e) * Math.sin(a), z = -0.112 * Math.cos(e) * Math.cos(a);
@@ -446,11 +446,11 @@ function strapPath(gb, D, path, r, mask, part = PART.ACC) {
 function addBag(gb, D) {
   const c = [-0.207, 0.965, 0.0];
   roundBox(gb, c, 0.06, 0.19, 0.25, D.full ? 10 : 6, D.full ? 5 : 3, p => ({ pf: [p[0] - 0.017, p[1], p[2]], ph: [p[0] - 0.02, p[1], p[2]], w: [[0, 0.75], [1, 0.25]], part: PART.ACC, mask: MB.bag, ao: 1 }), { taperZ: -0.1 });
-  strapPath(gb, D, [{ p: [-0.205, 1.06, -0.1], pf: [-0.222, 1.06, -0.1] }, [-1.05, 1.22], [-0.95, 1.37], [-Math.PI / 2, 1.49, 0.006], [-2.25, 1.37], [-2.15, 1.22], { p: [-0.205, 1.06, 0.1], pf: [-0.222, 1.06, 0.1] }], 0.007, MB.bag);
+  if (D.full) strapPath(gb, D, [{ p: [-0.205, 1.06, -0.1], pf: [-0.222, 1.06, -0.1] }, [-1.05, 1.22], [-0.95, 1.37], [-Math.PI / 2, 1.49, 0.006], [-2.25, 1.37], [-2.15, 1.22], { p: [-0.205, 1.06, 0.1], pf: [-0.222, 1.06, 0.1] }], 0.007, MB.bag);
 }
 function addBackpack(gb, D) {
   roundBox(gb, [0, 1.235, 0.165], 0.27, 0.36, 0.12, D.full ? 10 : 6, D.full ? 5 : 3, p => ({ ph: [p[0], p[1], p[2] + 0.02], w: p[1] > 1.2 ? [[2, 1]] : [[2, 0.7], [1, 0.3]], part: PART.ACC, mask: MB.backpack, ao: 1 }), { taperZ: 0.15 });
-  for (const s of [-1, 1]) strapPath(gb, D, [{ p: [s * 0.075, 1.4, 0.12] }, [s * (Math.PI - 0.5), 1.45], [s * 1.45, 1.488, 0.008], [s * 0.78, 1.4], [s * 0.86, 1.22], [s * 1.25, 1.1], { p: [s * 0.13, 1.08, 0.12] }], 0.011, MB.backpack);
+  if (D.full) for (const s of [-1, 1]) strapPath(gb, D, [{ p: [s * 0.075, 1.4, 0.12] }, [s * (Math.PI - 0.5), 1.45], [s * 1.45, 1.488, 0.008], [s * 0.78, 1.4], [s * 0.86, 1.22], [s * 1.25, 1.1], { p: [s * 0.13, 1.08, 0.12] }], 0.011, MB.backpack);
 }
 function addCollar(gb, D) {
   const R = [[1.462, 0.074, 0.008], [1.49, 0.07, 0.01], [1.515, 0.064, 0.012]], na = D.tA;
@@ -461,18 +461,19 @@ function addCollar(gb, D) {
   }, { inward: inner });
 }
 function addBread(gb, D) {
+  if (!D.full) return;
   const x = -0.181, hd = 9;
   roundBox(gb, [x, 0.69, -0.012], 0.055, 0.2, 0.13, D.full ? 8 : 5, 3, () => ({ w: [[hd, 1]], part: PART.BREAD, mask: MB.bread, ao: 1, uv: [0, 0] }));
   tube(gb, [[x, 0.7, -0.035], [x + 0.004, 0.86, -0.075], [x + 0.006, 0.92, -0.09]], [0.021, 0.02, 0.013], D.full ? 6 : 4, () => ({ w: [[hd, 1]], part: PART.BREAD, mask: MB.bread, uv: [1, 1], ao: 1 }));
 }
 // complementos en el espacio del hueso libre (17): asa en el origen
 function addCart(gb, D) {
-  const w = [[17, 1]], na = D.full ? 6 : 4;
+  const w = [[17, 1]], na = D.full ? 6 : 3;
   tube(gb, [[-0.16, 0, 0], [0.16, 0, 0]], [0.013], na, () => ({ w, part: PART.METAL, mask: MB.cart }));
   for (const s of [-1, 1]) tube(gb, [[s * 0.15, 0, 0], [s * 0.15, -0.3, 0.035], [s * 0.15, -0.86, 0.035]], [0.009], na, () => ({ w, part: PART.METAL, mask: MB.cart }));
   roundBox(gb, [0, -0.52, 0.1], 0.3, 0.5, 0.2, D.full ? 10 : 6, D.full ? 5 : 3, p => ({ w, part: PART.CART, mask: MB.cart, ao: 1 }));
   for (const s of [-1, 1]) {
-    const n = D.full ? 12 : 6;
+    const n = D.full ? 12 : 5;
     loft(gb, 2, n, (i, j) => {
       const a = j / n * TAU; return { p: [s * (0.165 + i * 0.03), -0.86 + 0.075 * Math.cos(a), 0.035 + 0.075 * Math.sin(a)], w, part: PART.METAL, mask: MB.cart, ao: 0.8 };
     }, { cap0: true, cap1: true });
@@ -1014,7 +1015,7 @@ export function poseLoco(a, P, dt, v, look) {
   if (!any) hip = thL * Math.cos(thF * A) + shL + an - 0.01 + 0.04 * r * A;
   a.hy += (hip - a.hy) * Math.min(1, dt * 30); if (Math.abs(hip - a.hy) > 0.08) a.hy = hip;
   P[RO + 1] = a.hy + 0.03;
-  const diff = th2[0] - th2[1], n = diff / Math.max(0.12, thF + thB), stw = (st[0] - st[1]) * A * (1 - r);
+  const diff = th2[0] - th2[1], n = lerp(diff / Math.max(0.12, thF + thB), Math.cos((a.ph - 0.12) * TAU) * 0.9, r), stw = (st[0] - st[1]) * A * (1 - r);
   P[1] = -0.2 * diff;                                  // pelvis: giro con la pierna adelantada
   P[2] = -0.045 * stw;                                 // cae la cadera del lado en vuelo
   P[RO] = -0.016 * stw;
@@ -1025,10 +1026,10 @@ export function poseLoco(a, P, dt, v, look) {
   P[BX(4)] = look.stoop * 0.38 + 0.08 * r * A + 0.025 * A * Math.cos(a.ph * 4 * Math.PI);
   P[BX(4) + 1] = -0.04 * diff;
   // brazos (contrabalanceo)
-  const sw = lerp(0.4, 1.0, r) * look.armK, el = 0.2 + 0.06 * A + 1.25 * r * A;
+  const sw = lerp(0.4, 1.15, r) * look.armK, el = 0.2 + 0.06 * A + 1.25 * r * A;
   for (let s = 0; s < 2; s++) {
     const side = s ? 1 : -1, ua = 5 + s, fa = 7 + s, hd = 9 + s, fwd = s ? n : -n;
-    P[BX(ua)] = A * sw * fwd + 0.07;
+    P[BX(ua)] = A * sw * fwd + 0.07 - 0.25 * r * A;
     P[BX(ua) + 2] = side * (0.07 + 0.1 * r * A + look.armOut * (s ? 0.3 : 1));
     P[BX(fa)] = el + A * Math.max(0, fwd) * 0.32 * (1 - r) + 0.1 * (1 - A);
     P[BX(hd)] = 0.1; P[BX(hd) + 2] = -side * 0.05;

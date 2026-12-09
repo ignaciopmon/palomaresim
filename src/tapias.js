@@ -286,7 +286,7 @@ export function buildTapias(town, groundHeight) {
       const nx = N[s][0], nz = N[s][1];
       const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
       if (onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7)) { u += L; continue; }   // dejaría la calle impracticable
-      segs.push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]);
+      { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; segs.push(sg); }   // la altura permite saltar los muretes bajos
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
       for (const side of [1, -1]) {
