@@ -409,7 +409,7 @@ export function buildStreet(o) {
     let P = 0; for (let i = 0; i < h.length; i++) { const q = h[(i + 1) % h.length]; P += Math.hypot(q[0] - h[i][0], q[1] - h[i][1]); }
     const comp = 4 * Math.PI * A / (P * P), meanW = 2 * A / P, c = centroid(h);
     const probes = [c, ...[0, 0.25, 0.5, 0.75].map(f => { const q = h[Math.floor(f * h.length)]; return [(q[0] + c[0]) / 2, (q[1] + c[1]) / 2]; })];
-    if (probes.some(([x, z]) => pip(x, z, h) && (inParcel(x, z) || partAt(x, z)))) continue;
+    if (probes.some(([x, z]) => pip(x, z, h) && (partAt(x, z) || (comp < 0.9 && inParcel(x, z))))) continue;   // glorieta casi redonda: la parcela que la pisa es un error catastral
     const isRb = comp > 0.75 && A > 30;
     if (!isRb && A > 900 && meanW > 6) continue;
     islands.push({ p: h, bb: bbox(h) });
@@ -1031,7 +1031,7 @@ export function buildStreet(o) {
         const c = S.curb ?? hwOf(r) + 0.3;
         if (S.fac < 25 && S.fac - c >= 1.6) {
           const x = smp.x + S.nx * (S.fac - 0.22), z = smp.z + S.nz * (S.fac - 0.22);
-          if (okSpot(x, z, 0.45, 0.8, 0.05) && !tGrid.near(x, z, 1.0)) {
+          if (okSpot(x, z, 0.45, 0.8, 0.05, 0) && !tGrid.near(x, z, 1.0)) {
             solid.put(armario, x, gh(x, z) - 0.03, z, Math.atan2(-S.nx, -S.nz)); occ.add(x, z, 0.45); inc('armarios');
             nextArm = smp.s + 140 + h2(smp.x, smp.z, 96) * 120;
           }
