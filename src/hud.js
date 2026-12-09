@@ -309,7 +309,7 @@ function drawBase(ctx, D, s) {
 
   ctx.fillStyle = COL.building;
   ctx.strokeStyle = COL.buildingEdge;
-  ctx.lineWidth = Math.max(0.3, px(0.8));
+  ctx.lineWidth = Math.min(Math.max(0.3, px(0.8)), px(1.6));
   ctx.beginPath();
   for (const p of D.buildings) { tracePoly(ctx, p); ctx.closePath(); }
   ctx.fill();
@@ -775,7 +775,7 @@ export function createHud(town) {
   let rafBase = 0;
 
   function fitScale() {
-    return Math.min(view.w - 32, view.h - 120) / (2 * half);
+    return Math.min(view.w - 32, view.h - 104) / (2 * half);
   }
 
   function sizeBig() {
@@ -789,7 +789,7 @@ export function createHud(town) {
       cv.style.height = view.h + 'px';
     }
     view.fit = Math.max(0.2, fitScale());
-    view.s = clamp(view.s, view.fit, 10);
+    view.s = clamp(view.s, view.fit, 6);
     clampView();
   }
 
@@ -1044,7 +1044,7 @@ export function createHud(town) {
     e.preventDefault();
     const before = s2w(e.clientX, e.clientY);
     const f = Math.exp(-clamp(e.deltaY, -240, 240) * 0.0022);
-    view.s = clamp(view.s * f, view.fit, 10);
+    view.s = clamp(view.s * f, view.fit, 6);
     const after = s2w(e.clientX, e.clientY);
     view.cx += before[0] - after[0];
     view.cz += before[1] - after[1];
