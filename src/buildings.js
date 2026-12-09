@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pointInPoly } from './collide.js';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
-import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor, GRID_ROOFS } from './roofs.js';
+import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor } from './roofs.js';
 
 export const FLOOR_H = 3.1;
 
@@ -172,9 +172,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // ---- censo: solares vacíos fuera (sin volumen ni colisión; f = 0 para que nadie más los trate como edificio)
   try { FAC?.prepareSurvey?.(town); } catch (e) { /* sin censo de fachadas */ }
   const rec = surveyIndex(town);
-  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, porchFachada: 0, hastialColor: 0 };
-  const SVL = { plantas: [], tipo: [], porches: [] };       // detalle para depurar (window.__bldSurvey)
-  if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL, GRID_ROOFS };
+  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, porchFachada: 0, muroColor: 0, tejaroz: 0 };
+  const SVL = { plantas: [], tipo: [], porches: [], tejaroz: [] };       // detalle para depurar (window.__bldSurvey)
+  if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL };
   for (const b of town.buildings) {
     const r = rec(b); if (!r?.missing || r.conf < 2) continue;
     for (const p of b.parts) if (p.f > 0) { p.f0 = p.f; p.f = 0; }
@@ -201,12 +201,15 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           if (k0 === undefined) edge = pickD(r.roofEdgeD, h01(r.key, 54));
           else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col)]), h01(r.key, 54));
         }
-        if (edge === 'alero_teja') o.kind = 1;
+        // alero de teja sobre una cubierta que la ortofoto ve clara (cal, solería, tela): azotea con tejaroz a la
+        // calle, lo típico del casco; si la ortofoto la ve parda, tejado de teja entero
+        if (edge === 'alero_teja' && k0 === 0 && orthoLik('alero_teja', 0, o.col) < 1) o.tejaroz = true;
+        else if (edge === 'alero_teja') o.kind = 1;
         else if (edge === 'peto') o.kind = 0;
         else if (edge === 'cornisa') { o.cornice = true; if (o.kind === undefined) o.kind = 0; }
         if (o.kind !== k0) { o.col = null; changed = true; }
         if (o.cornice) corn = true;
-        if (r.roof && o.kind === 1) o.tone = roofToneOf(r.roof);
+        if (r.roof && (o.kind === 1 || o.tejaroz)) o.tone = roofToneOf(r.roof);
       }
       A.push(o);
     }
@@ -222,7 +225,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       SV.tipo++; if (r.ficha) SV.tipoFicha++; if (A.some(o => o.kind !== o.k0 && o.kind === 1)) SV.aTeja++; else SV.aAzotea++;
       SVL.tipo.push(b.id + (r.ficha ? ' ficha ' : ' perfil ') + A.map(o => o.k0 + '>' + o.kind).join(','));
     }
-    if (corn) SV.cornisa++; if (A.some(o => o.tone)) SV.tejaColor++;
+    if (corn) SV.cornisa++; if (A.some(o => o.tone)) SV.tejaColor++; if (A.some(o => o.tejaroz)) { SV.tejaroz++; SVL.tejaroz.push(b.id); }
     if (A.some(o => o.hChanged)) { SV.plantas++; SVL.plantas.push(b.id + ' ' + A.map(o => (o.top0 ? (o.top0 - b.g1).toFixed(1) + "→" : "") + o.floors + "@" + (o.top - b.g1).toFixed(1)).join(',') + ' ficha ' + r.floors); }
     PINFO.set(b, A);
     return A;
@@ -249,7 +252,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   };
   const wallCol = b => {
     let c = WCOL.get(b); if (c) return c;
-    const h = wallHex(b, true); c = h ? hexLin(h) : BLANK_COL; if (h) SV.hastialColor++;
+    const h = wallHex(b, true); c = h ? hexLin(h) : BLANK_COL; if (h) SV.muroColor++;
     WCOL.set(b, c); return c;
   };
   const group = new THREE.Group(); group.name = 'edificios';
@@ -425,6 +428,21 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       }
     }
   }
+  // tejaroz: faldón corto de teja sobre el peto de una fachada que da a la calle (azotea detrás)
+  function tejaroz(b, pi, a, c, nx, nz, len, wt, geo) {
+    const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2, rd = nearRoad(mx, mz);
+    if (!rd || rd[2] > 16 || ((rd[0] - mx) * nx + (rd[1] - mz) * nz) / (rd[2] || 1) < 0.5) return;
+    const tone = roofTone(b, pi), TJ = geo.TJ, TD = geo.D.TJd, dIn = 0.6, dOut = 0.38, yIn = wt + 0.14, yOut = wt - 0.2;
+    const ux = (c[0] - a[0]) / len, uz = (c[1] - a[1]) / len, sl = (yIn - yOut) / (dIn + dOut), nl = Math.hypot(sl, 1), k = Math.sqrt(1 + sl * sl);
+    const N = [nx * sl / nl, 1 / nl, nz * sl / nl], u = q => (q[0] * ux + q[1] * uz) / 2;
+    const oa = [a[0] + nx * dOut, a[1] + nz * dOut], oc = [c[0] + nx * dOut, c[1] + nz * dOut], ia = [a[0] - nx * dIn, a[1] - nz * dIn], ic = [c[0] - nx * dIn, c[1] - nz * dIn];
+    let o = TJ.pos.length / 3;
+    for (const [q, y, v] of [[oa, yOut, 0], [oc, yOut, 0], [ic, yIn, (dIn + dOut) * k / 2], [ia, yIn, (dIn + dOut) * k / 2]]) { TJ.pos.push(q[0], y, q[1]); TJ.nor.push(N[0], N[1], N[2]); TJ.uv.push(u(q), v); TJ.col.push(tone[0], tone[1], tone[2]); }
+    TJ.idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+    o = TD.pos.length / 3;
+    for (const [q, y, v] of [[oa, yOut, 0.035], [oc, yOut, 0.035], [oc, yOut - 0.1, 0.002], [oa, yOut - 0.1, 0.002]]) { TD.pos.push(q[0], y, q[1]); TD.nor.push(nx, 0, nz); TD.uv.push(u(q), v); TD.col.push(tone[0] * 0.75, tone[1] * 0.75, tone[2] * 0.75); }
+    TD.idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o, o + 2, o + 1, o, o + 3, o + 2);
+  }
   // Recorre los muros de un edificio. out.segs/out.faces reciben colisión y fachadas; geo (opcional)
   // recibe la geometría detallada: { getW(mat), WB, TJ, FL(acabado), cellOf(b) → D = { TJd, CAP, put(trasto…) } }.
   function walk(b, out, geo) {
@@ -474,6 +492,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
             if (ccw) geo.HS.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else geo.HS.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           }
           const W = adj >= 2 ? WB : len < 2.5 ? null : WF;   // medianeras: muro ciego
+          if (flat && I[pi].tejaroz && adj < 2 && ri === 0 && len >= 2) tejaroz(b, pi, a, c, nx, nz, len, wt, geo);
           if (flat) {
             // peto con grueso: cara interior retranqueada y albardilla volada por encima
             const ma = mit[i], mc = mit[(i + 1) % n], T = PRETIL_T;
