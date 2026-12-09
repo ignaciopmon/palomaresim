@@ -565,7 +565,7 @@
 }
 .hud-start-help {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 4px 16px;
   font-size: 12px;
 }
@@ -573,6 +573,15 @@
   display: flex;
   align-items: center;
   gap: 7px;
+  min-width: 0;
+}
+.hud-start-help .hud-help-txt {
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.hud-start-help .hud-keys {
+  flex: none;
 }
 .hud-start-help .hud-keys {
   display: inline-flex;
