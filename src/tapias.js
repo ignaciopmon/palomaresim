@@ -244,6 +244,25 @@ export function buildTapias(town, groundHeight) {
 
   // ── muro a lo largo de una polilínea (puntos de lindero, normales hacia fuera por tramo) ──
   // B: puntos del lindero; N: normal exterior de cada tramo; spec: {t, d0, H, zoc, cope, low, cal}
+  // ejes de calles transitables: una tapia nunca puede invadir el paso de los coches
+  const dGrid = new Map(), DK = new Set(['secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service']);
+  for (const r of town.roads || []) {
+    if (!DK.has(r.k) || !r.p) continue;
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const a = r.p[i], b = r.p[i + 1], n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 10));
+      for (let k = 0; k <= n; k++) { const x = a[0] + (b[0] - a[0]) * k / n, z = a[1] + (b[1] - a[1]) * k / n, key = Math.floor(x / 20) * 4099 + Math.floor(z / 20); let l = dGrid.get(key); if (!l) dGrid.set(key, l = []); if (l[l.length - 1] !== a) l.push(a, b); }
+    }
+  }
+  const onLane = (x, z, r) => {
+    const l = dGrid.get(Math.floor(x / 20) * 4099 + Math.floor(z / 20)); if (!l) return false;
+    for (let i = 0; i < l.length; i += 2) {
+      const a = l[i], b = l[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      if (Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t) < r) return true;
+    }
+    return false;
+  };
+
   function wall(B, N, closed, spec) {
     const n = B.length; if (n < 2) return;
     const nsg = closed ? n : n - 1;
@@ -266,6 +285,7 @@ export function buildTapias(town, groundHeight) {
       const k0 = s, k1 = (s + 1) % n;
       const nx = N[s][0], nz = N[s][1];
       const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
+      if (onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7)) { u += L; continue; }   // dejaría la calle impracticable
       segs.push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]);
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;

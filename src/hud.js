@@ -508,6 +508,7 @@ function createTileCache(D) {
   const lru = new Map(); // key -> tile (orden = uso)
   const pinned = new Map(); // nivel 0: siempre en memoria
   let rendered = 0, renderMs = 0, detailMax = 0, detailN = 0, detailMs = 0;
+  const maxByLevel = LEVELS.map(() => 0);
 
   const worldOf = (li) => TILE_PX / LEVELS[li];
   const countOf = (li) => Math.ceil((2 * half) / worldOf(li));
@@ -527,6 +528,7 @@ function createTileCache(D) {
     const dt = performance.now() - t0;
     rendered++;
     renderMs += dt;
+    if (dt > maxByLevel[li]) maxByLevel[li] = dt;
     if (li > 0) { detailN++; detailMs += dt; if (dt > detailMax) detailMax = dt; }
     return { cv, li, tx, tz, x0, z0, W };
   }
@@ -623,7 +625,7 @@ function createTileCache(D) {
     idle(step);
   }
 
-  return { draw, levelFor, warm, stats: () => ({ cached: lru.size + pinned.size, rendered, renderMs: +renderMs.toFixed(1), tileAvgMs: +(detailMs / (detailN || 1)).toFixed(2), tileMaxMs: +detailMax.toFixed(2) }) };
+  return { draw, levelFor, warm, stats: () => ({ cached: lru.size + pinned.size, rendered, renderMs: +renderMs.toFixed(1), tileAvgMs: +(detailMs / (detailN || 1)).toFixed(2), tileMaxMs: +detailMax.toFixed(2), maxByLevel: maxByLevel.map((v) => +v.toFixed(1)) }) };
 }
 
 /* --------------------------------------------------- texto a lo largo de vías */
