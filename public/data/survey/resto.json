@@ -1,9 +1,26 @@
 {
  "version": 1,
  "zones": {
-  "aves": {
-   "name": "aves",
+  "aljarafe_oeste": {
+   "name": "Av. del Aljarafe oeste: Cash Fresh/San Tomás, Cash Barea e IES Palomares",
    "kind": "mixto",
+   "bbox": [
+    -1408,
+    235,
+    -1241,
+    567
+   ],
+   "roads": [
+    "Avenida del Aljarafe",
+    "Calle Villamanrique de la Condesa"
+   ],
+   "seen": 2,
+   "note": "Pequeño grupo de equipamientos y comercios grandes al final de la Av. del Aljarafe: edificio comercial de ladrillo rojo y crema (supermercado Cash Fresh, obrador San Tomás), la nave del Cash Barea y el IES Palomares. Fichas individuales en buildings.",
+   "buildings": 8
+  },
+  "aves": {
+   "name": "Calles de aves (Colibrí, Alondra, Ruiseñor, Mirlo) junto a la carretera de Coria",
+   "kind": "chalets",
    "bbox": [
     -299,
     1686,
@@ -16,13 +33,13 @@
     "Calle Mirlo",
     "Calle Ruiseñor"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 10,
+   "note": "Pequeña parcelación de chalets de 1 planta en el triángulo entre la carretera de Coria y Cruz del Sur. Tapias de ladrillo amarillo visto con reja o cañizo, tapias blancas, setos altos; casas blancas con tejado de teja; algunas cocheras con pérgola metálica.",
    "buildings": 117
   },
   "carramolos": {
-   "name": "carramolos",
-   "kind": "mixto",
+   "name": "Los Carramolos / diseminado junto a la SE-40 (sur)",
+   "kind": "rural",
    "bbox": [
     165,
     1869,
@@ -32,13 +49,13 @@
    "roads": [
     "Circunvalación del área metropolitana de Sevilla"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 2,
+   "note": "SIN Street View utilizable (seen = 2 vistas desde la autovía, sin casas): los caminos interiores no tienen panorama; desde la SE-40 solo se ven las pantallas acústicas blancas con grafitis (s279, s281). Por el catastro son casetas y casas rurales de 1 planta en parcelas pequeñas y alguna nave; perfil genérico rural NO verificado.",
    "buildings": 86
   },
   "ctra_mairena": {
-   "name": "ctra_mairena",
-   "kind": "mixto",
+   "name": "Carretera Mairena–Palomares (SE-3303), diseminado norte (Google: Mairena del Aljarafe)",
+   "kind": "rural",
    "bbox": [
     -398,
     -1114,
@@ -46,12 +63,12 @@
     -744
    ],
    "roads": [],
-   "seen": 0,
-   "note": "",
+   "seen": 7,
+   "note": "Casas rurales y naves sueltas a lo largo de la SE-3303: casas viejas encaladas de 1 planta (una con pilastras y recercados amarillo albero), cuadras con vallas de madera, naves de chapa y bloque, casetas con malla y caravanas; mucho arbolado.",
    "buildings": 36
   },
   "cuatrovientos": {
-   "name": "cuatrovientos",
+   "name": "Calles Cuatrovientos, Ignacio Gómez Millán, Triana, Obispo M. González (Urb. Las Escobanas – borde oeste del casco)",
    "kind": "mixto",
    "bbox": [
     -717,
@@ -66,13 +83,13 @@
     "Calle Triana",
     "Calle Villanueva del Ariscal"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 14,
+   "note": "Zona antigua y heterogénea entre el casco y las urbanizaciones: casas de pueblo de 1-2 plantas encaladas con zócalo de ladrillo o plaqueta y recercados almagra (Cuatrovientos), chalets de parcela tras tapias de ladrillo visto, rosa o mampostería de piedra oscura, setos altos; calles estrechas, algunas sin acera. Una tienda de barrio (Panadería y Alimentación).",
    "buildings": 142
   },
   "diamantino": {
-   "name": "diamantino",
-   "kind": "mixto",
+   "name": "Calles Diamantino García, Pablo Iglesias, José Díaz, Manuel Azaña (Urb. Las Escobanas este)",
+   "kind": "pareados",
    "bbox": [
     -1027,
     -87,
@@ -86,13 +103,13 @@
     "Calle Manuel Azaña",
     "Calle Pablo Iglesias"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 10,
+   "note": "Promociones de pareados y chalets de 2 plantas, sobre todo almagra-rojo, rosa y crema con tejado de teja; valla típica de murete de bloque crema con chapa grecada verde o malla electrosoldada verde con tela. Aceras grises con bordillo amarillo en esquinas; pistas deportivas valladas junto a la carretera de Almensilla.",
    "buildings": 90
   },
   "diseminado": {
-   "name": "diseminado",
-   "kind": "mixto",
+   "name": "Diseminado (resto del término y del mapa)",
+   "kind": "rural",
    "bbox": [
     -3157,
     -1337,
@@ -100,23 +117,21 @@
     2748
    ],
    "roads": [
-    "Avenida del Aljarafe",
     "Calle Antonio Castaño Torres",
     "Calle Antonio Jaramillo Bernáldez",
     "Calle Antonio Lora Pérez",
     "Calle Casta González García",
     "Calle Escobanas",
     "Calle Italia",
-    "Calle Tomares",
-    "Calle Villamanrique de la Condesa"
+    "Calle Tomares"
    ],
-   "seen": 0,
-   "note": "",
-   "buildings": 214
+   "seen": 30,
+   "note": "Edificios sueltos fuera de las urbanizaciones: casas rurales encaladas, naves agrícolas o industriales junto a las carreteras, gasolineras, ventas y algunos bloques del borde de Gelves y Coria. Mucho de ello son fichas individuales; el resto no tiene un patrón común (cortijos encalados con zócalo almagra, naves de chapa).",
+   "buildings": 211
   },
   "estrellas": {
-   "name": "estrellas",
-   "kind": "mixto",
+   "name": "Calles de las estrellas (Osa Mayor, Cruz del Sur, Vía Láctea, Estrella Polar, Aurora Boreal…)",
+   "kind": "chalets",
    "bbox": [
     -830,
     1281,
@@ -136,13 +151,13 @@
     "Calle Vía Lactea",
     "Calle de la Aurora Boreal"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 18,
+   "note": "Parcelación de chalets de 1 planta (algunos de 2) en parcelas grandes con mucho arbolado, al sur de la zona de flores junto a la carretera de Coria. Casas blancas o en tonos ocre con tejado de teja; tapias variadas de ladrillo visto (amarillo o rojo) con celosía o reja, tapias blancas lisas y setos de ciprés. No vi rótulo de urbanización en Google.",
    "buildings": 318
   },
   "flores": {
-   "name": "flores",
-   "kind": "mixto",
+   "name": "Urbanización de las calles de flores (Isla, Amapolas, Pensamientos, Rosas, Lirios…)",
+   "kind": "chalets",
    "bbox": [
     -1082,
     615,
@@ -173,13 +188,13 @@
     "Calle de los Alhelíes",
     "Carretera de Coria"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 27,
+   "note": "Parcelación antigua de chalets y casas de 1 planta (algunas de 2) muy heterogénea, con mucha vegetación: setos de ciprés altos, pinos y palmeras. Las casas son casi siempre blancas encaladas con tejado de teja árabe; lo que domina la calle son las tapias, cada una distinta: ladrillo amarillo o rojo visto con celosía, tapia blanca lisa, cañizo o chapa verde. Calles asfaltadas estrechas con acera gris corta y faroles clásicos negros; algún solar vacío en los bordes.",
    "buildings": 576
   },
   "gelves_norte": {
-   "name": "gelves_norte",
-   "kind": "mixto",
+   "name": "Borde de Gelves (Av. América, Av. México, C/ Ibiza, Menorca, Miguel Hernández, Brasil; Google: Gelves)",
+   "kind": "adosados",
    "bbox": [
     1907,
     -795,
@@ -199,12 +214,12 @@
     "Calle Menorca",
     "Calle de Miguel Hernandez"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 15,
+   "note": "Barrio de adosados de 2 plantas en promociones: blancos con cornisa/recercados grises o terracota, y amarillo-ocre o crema alternados, alero de teja y frontones; tapia baja con reja negra o lamas blancas. Chalets blancos con teja y buganvillas en Av. América/México. En el borde de la SE-660 hay bloques nuevos de 4-5 plantas y esqueletos de bloques abandonados.",
    "buildings": 101
   },
   "haciendas": {
-   "name": "haciendas",
+   "name": "Calles Hacienda Santa María / de Regla / San Rafael, Laurel, Pimienta, Azafrán, Canela",
    "kind": "mixto",
    "bbox": [
     -1899,
@@ -228,13 +243,13 @@
     "Calle Ugena",
     "Calle los Capuelles"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 20,
+   "note": "Zona mixta al oeste: los ensanches nuevos (Hacienda de Regla, Hacienda Santa María, Laurel, Canela, Las Canelas) son viviendas modernas blancas de 1-2 plantas con cubierta plana, carpintería antracita y tapia blanca baja con lamas horizontales o verticales gris antracita; quedan pareados más antiguos almagra/rosa con teja y, en Pimienta y Azafrán, casas viejas de parcela con tapias de bloque blanco o ladrillo amarillo. Algunas parcelas en obra y solares.",
    "buildings": 301
   },
   "hasekura": {
-   "name": "hasekura",
-   "kind": "mixto",
+   "name": "Coria del Río norte (C/ Hasekura Tsunenaga, Averroes, Íberos, Hermenegildo, Reyes Católicos, Publio C. Escipión; Google: Coria del Río)",
+   "kind": "adosados",
    "bbox": [
     812,
     2103,
@@ -258,13 +273,13 @@
     "Calle Tartesos",
     "Carretera de Sevilla a La Puebla del Río"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 20,
+   "note": "Barrio de adosados de 2 plantas de promoción (fuera del término de Palomares). Fachadas blancas con recercados y cornisas terracota o almagra, o crema con cornisas marrón chocolate, y adosados enteros terracota/salmón; alero de teja, rejas y balcones de forja; delante, tapia baja con cerramiento de lamas o chapa negra/verde/marrón y pérgolas. Al este chalets blancos con torreón tras tapias blancas; al sur la fábrica de aceitunas Kora.",
    "buildings": 337
   },
   "jardinillo": {
-   "name": "jardinillo",
-   "kind": "mixto",
+   "name": "Urb. Java / Camino del Jardinillo (C/ Jardín, Las Tuyas, Av. del Almendral; Google: Mairena del Aljarafe)",
+   "kind": "chalets",
    "bbox": [
     412,
     -1598,
@@ -278,13 +293,13 @@
     "Calle Las Tuyas",
     "Carretera San Juan - Palomares,"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 10,
+   "note": "Chalets de 1-2 plantas en parcela grande al norte, muy arbolados, sobre un talud junto a la SE-655. Casas blancas o ocre con tejado de teja; tapias de ladrillo rojo visto (a veces en espiga con paños blancos de remate curvo), tapias blancas con cañizo, ocre con chapa negra, aplacados de piedra; setos altos.",
    "buildings": 83
   },
   "musicos": {
-   "name": "musicos",
-   "kind": "mixto",
+   "name": "Urb. La Virreina (calles de músicos: Joaquín Turina, Enrique Granados, Isaac Albéniz, Manuel de Falla, Joaquín Rodrigo…)",
+   "kind": "pareados",
    "bbox": [
     -919,
     -525,
@@ -304,13 +319,13 @@
     "Calle Virreina",
     "Calle Álamo"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 19,
+   "note": "Urbanización de pareados y chalets de 2 plantas. Muy característico: pareados almagra-rojo con impostas y recercados blancos y alero de teja, tras tapia de bloque split crema con reja o chapa gris; mezclados con chalets blancos y casas modernas blancas de cubierta plana. Tapias también de piedra o ladrillo en espiga con setos altos de ciprés.",
    "buildings": 326
   },
   "olivas": {
-   "name": "olivas",
-   "kind": "mixto",
+   "name": "Calles Gordal, Verdial y Manzanilla (oeste, junto al CEIP Ágora)",
+   "kind": "pareados",
    "bbox": [
     -1877,
     235,
@@ -323,13 +338,13 @@
     "Calle Verdial",
     "Carretera de Almensilla"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 12,
+   "note": "Promoción de viviendas pareadas de 2 plantas muy repetitivas, en dos modelos: uno de cubierta plana con terrazas, pintado almagra con bandas horizontales crema/blancas y barandillas negras; y otro crema-amarillo pálido con tejado de teja, contraventanas verdes y esquinas de piedra. Tapia baja de bloque crema o blanco con celosía/lamas encima, seto. Calles rectas con acera gris; olivar y solares en los bordes. Varias calles interiores sin Street View.",
    "buildings": 250
   },
   "poetas": {
-   "name": "poetas",
-   "kind": "mixto",
+   "name": "Calles de poetas (Hermanos Machado, Juan Ramón Jiménez, Vicente Aleixandre, Lorca, Bécquer…)",
+   "kind": "chalets",
    "bbox": [
     -1081,
     532,
@@ -349,13 +364,13 @@
     "Calle Rafael Alberti",
     "Calle Vicente Aleixandre"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 18,
+   "note": "Parcelación antigua de casas de 1 planta encaladas, con tejado de teja árabe y porches, tras tapias encaladas o de ladrillo visto; mucha vegetación y setos. Muy parecida a la zona de flores pero con más casas bajas tradicionales y tapias blancas encaladas con cancelas de chapa verde o marrón.",
    "buildings": 263
   },
   "poligono": {
-   "name": "poligono",
-   "kind": "mixto",
+   "name": "Polígono El Limón (Sector SUZ-12: Av. de la Industria, C/ Tecnología, Formación, Artesanía, Progreso, Alemania, Francia, Suiza, Portugal, Bélgica…)",
+   "kind": "industrial",
    "bbox": [
     2249,
     53,
@@ -377,13 +392,13 @@
     "Calle Suiza",
     "Calle de la Tecnologia"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 70,
+   "note": "Polígono industrial de naves de 1-2 plantas: la mitad sur (Tecnología, Progreso, Artesanía; Google lo sitúa en Gelves) con naves de bloque split crema o beige y chapa azul o verde arriba, y la parte norte (Alemania, Suiza, Portugal, Bélgica) con naves de revoco gris claro o panel gris liso con pilastras azules. Edificios de oficinas de 3-4 plantas en Formación/Prosperidad. Frentes con murete de bloque crema y verja (azul, gris o roja), acera de baldosa roja/gris, muchas furgonetas aparcadas; algunos solares sin edificar y una estructura de hormigón abandonada.",
    "buildings": 93
   },
   "puebla_rio_ctra": {
-   "name": "puebla_rio_ctra",
-   "kind": "mixto",
+   "name": "Entorno de la carretera Sevilla–La Puebla (SE-660) junto a la SE-40, \"Finca Gandía\"",
+   "kind": "industrial",
    "bbox": [
     1960,
     993,
@@ -391,13 +406,13 @@
     1292
    ],
    "roads": [],
-   "seen": 0,
-   "note": "",
+   "seen": 5,
+   "note": "Llanura con solares de hierba alta, palmeras washingtonia alineadas y naves sueltas de panel gris/blanco y bloque; un recinto con valla de barrotes azul. La mitad de las vistas no tienen panorama; los edificios grandes del catastro no se pudieron ver de cerca.",
    "buildings": 65
   },
   "riopudio": {
-   "name": "riopudio",
-   "kind": "mixto",
+   "name": "Parcelaciones de Riopudio (calles numeradas 1–11, Cañada Real de las Islas; Google: Almensilla)",
+   "kind": "rural",
    "bbox": [
     -3084,
     1287,
@@ -418,13 +433,13 @@
     "Cañada Real de las Islas",
     "Corredor verde del Riopudio"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 16,
+   "note": "Parcelación rural de casas de 1 planta en parcelas grandes, muy heterogénea: casas encaladas o crema con teja, casas prefabricadas, casetas con cubierta de chapa. Tapias de bloque de hormigón sin enfoscar (gris o crema), tapias pintadas mostaza, muretes de ladrillo con malla y tela verde, mallas de simple torsión; calles de tierra u hormigón. Buena parte solo tiene Street View de 2008–2014.",
    "buildings": 385
   },
   "rios": {
-   "name": "rios",
-   "kind": "mixto",
+   "name": "Calles de ríos (Guadaira, Guadalquivir, Guadalete, Guadalmedina, Genil, Zafairón…) – Urb. Las Escobanas",
+   "kind": "chalets",
    "bbox": [
     -1465,
     -320,
@@ -453,27 +468,27 @@
     "Calle Riotinto",
     "Calle Zafairón"
    ],
-   "seen": 0,
-   "note": "",
-   "buildings": 345
+   "seen": 22,
+   "note": "Urbanización de chalets y pareados de 1-2 plantas en parcela media (Google la rotula Urb. Las Escobanas al sur y La Virreina al este). Casas blancas o crema con tejado de teja; muchas tapias con balaustrada blanca sobre murete almagra/rosa, tapias de bloque crema sobre zócalo almagra, tapias blancas lisas y setos altos. Aceras grises con franja roja, faroles clásicos, naranjos en alcorque; solares vacíos con malla en el borde de Zafairón.",
+   "buildings": 341
   },
   "rural_oeste": {
-   "name": "rural_oeste",
-   "kind": "mixto",
+   "name": "Urb. La Señora y carretera Mairena–Almensilla (Google: Mairena del Aljarafe)",
+   "kind": "rural",
    "bbox": [
     -2775,
     -395,
-    -1366,
+    -1387,
     356
    ],
    "roads": [],
-   "seen": 0,
-   "note": "",
-   "buildings": 142
+   "seen": 11,
+   "note": "Parcelación de chalets de 1 planta muy arbolada (1979 según una placa), con caminos asfaltados estrechos entre tapias: muretes de ladrillo amarillo visto con celosía de bloque blanco calado o reja, tapias de bloque crema altas con concertina, portadas de pilares de ladrillo; olivares y fincas de eventos junto a la carretera.",
+   "buildings": 141
   },
   "sorozabal": {
-   "name": "sorozabal",
-   "kind": "mixto",
+   "name": "Calles Pablo Sorozábal, Joaquín Rodrigo, Emilio Arrieta, Ruperto Chapí (norte)",
+   "kind": "chalets",
    "bbox": [
     -482,
     -723,
@@ -485,13 +500,13 @@
     "Calle Pablo Sorozabal",
     "Calle Ruperto Chapi"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 13,
+   "note": "Chalets de 1-2 plantas blancos o crema con tejado de teja en el borde norte del pueblo. Valla muy característica: murete de ladrillo beis en espiga (≈1 m) con reja de forja verde/gris y seto de ciprés alto encima; también tapias blancas encaladas con seto, tapias crema de remate ondulado y murete de piedra con reja. Aceras de baldosa roja.",
    "buildings": 122
   },
   "sur_corredor": {
-   "name": "sur_corredor",
-   "kind": "mixto",
+   "name": "Camino La Manta / Villa Albur (parcelación al sur, junto al corredor verde)",
+   "kind": "rural",
    "bbox": [
     -1485,
     2399,
@@ -502,13 +517,13 @@
     "Camino La Manta",
     "Corredor Verde de Sevilla"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 8,
+   "note": "Parcelas rurales con casas de 1-2 plantas entre olivares y caminos de tierra; tapias amarillo-ocre o almagra con zócalo de ladrillo en espiga, tapias encaladas, bloque crema, mallas.",
    "buildings": 97
   },
   "valle_verde": {
-   "name": "valle_verde",
-   "kind": "mixto",
+   "name": "C/ Valle Verde, Los Bejaranos, Cañada de la Viña (junto al Hotel Simón Verde; Google: Mairena del Aljarafe)",
+   "kind": "chalets",
    "bbox": [
     1505,
     -1600,
@@ -524,13 +539,13 @@
     "Calle Valle Verde",
     "Calle los Bejaranos"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 6,
+   "note": "Pequeña urbanización de chalets de 1-2 plantas: blancos con teja (alguno con entramado de madera), uno amarillo-albero con pilares almagra, uno terracota con almenas; tapias blancas, de ladrillo rojo visto y setos de ciprés.",
    "buildings": 27
   },
   "verdejana": {
-   "name": "verdejana",
-   "kind": "mixto",
+   "name": "Calles Loma Verdejana, Andalucía y Pdte. Rodríguez de la Borbolla (sureste del casco)",
+   "kind": "adosados",
    "bbox": [
     -183,
     450,
@@ -542,13 +557,13 @@
     "Calle Castilleja de la Cuesta",
     "Calle Loma Verdejana"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 6,
+   "note": "Promoción de adosados de 2 plantas blancos con recercados, impostas y cornisa almagra y alero de teja, zócalo de plaqueta; cancelas y vallas de lamas verticales gris oscuro. En la esquina de Av. de Coria un recinto con muro almagra de remate ondulado y celosía blanca.",
    "buildings": 30
   },
   "zorrero": {
-   "name": "zorrero",
-   "kind": "mixto",
+   "name": "Urb. Vista del Aljarafe (C/ Arroyo Zorrero, Arroyo Río Pudio) y carretera de Almensilla",
+   "kind": "chalets",
    "bbox": [
     -2909,
     407,
@@ -561,8 +576,8 @@
     "Carretera de Mairena del Aljarafe a Almensilla",
     "Carretera de Palomares del Río a Almensilla"
    ],
-   "seen": 0,
-   "note": "",
+   "seen": 12,
+   "note": "Parcelación de chalets de 1 planta muy arbolada (pinos, palmeras) al oeste. Casas blancas con tejado de teja; tapias blancas encaladas con zócalo de ladrillo rojo, murete de mampostería con empalizada de madera, celosía de bloque calado pintada de rojo, malla con tela de ocultación. Algunas calles con acera de adoquín rojo.",
    "buildings": 250
   }
  },
@@ -588,7 +603,7 @@
   "LIDAR00020": "poligono",
   "LIDAR00021": "rios",
   "LIDAR00022": "cuatrovientos",
-  "LIDAR00023": "rios",
+  "LIDAR00023": "aljarafe_oeste",
   "LIDAR00024": "poligono",
   "LIDAR00026": "olivas",
   "LIDAR00028": "olivas",
@@ -597,7 +612,7 @@
   "LIDAR00032": "poligono",
   "LIDAR00033": "poligono",
   "LIDAR00035": "poligono",
-  "LIDAR00038": "diseminado",
+  "LIDAR00038": "aljarafe_oeste",
   "LIDAR00039": "poligono",
   "LIDAR00040": "olivas",
   "LIDAR00041": "haciendas",
@@ -3334,14 +3349,14 @@
   "OV010071": "olivas",
   "OV010072": "olivas",
   "OV010073": "olivas",
-  "OV010074": "rural_oeste",
-  "OV010075": "rios",
-  "OV010076": "diseminado",
+  "OV010074": "aljarafe_oeste",
+  "OV010075": "aljarafe_oeste",
+  "OV010076": "aljarafe_oeste",
   "OV010077": "rios",
   "OV010078": "rios",
-  "OV010079": "rios",
-  "OV010080": "rios",
-  "OV010115": "diseminado",
+  "OV010079": "aljarafe_oeste",
+  "OV010080": "aljarafe_oeste",
+  "OV010115": "aljarafe_oeste",
   "OV010116": "olivas",
   "OV010117": "olivas",
   "OV010118": "olivas",
@@ -5364,7 +5379,3399 @@
   "OV014697": "valle_verde",
   "OV014698": "valle_verde"
  },
- "profiles": {},
- "streets": {},
- "buildings": {}
+ "profiles": {
+  "flores": {
+   "n": 20,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 12],
+    ["#ecd9b0", 2],
+    ["#d48a6c", 1],
+    ["#b8473d", 1],
+    ["#e0b860", 1],
+    ["#d8b07a", 1]
+   ],
+   "wall2": [
+    ["#e0b860", 2],
+    ["#a8573a", 1],
+    [null, 6]
+   ],
+   "wallMat": [
+    ["encalado", 10],
+    ["pintura", 5],
+    ["ladrillo_amarillo", 1],
+    ["ladrillo", 1]
+   ],
+   "plinth": [
+    [null, 6],
+    ["#d9a240", 1],
+    ["#9e8f7a", 1]
+   ],
+   "plinthMat": [
+    ["pintado", 3],
+    ["piedra", 1]
+   ],
+   "plinthH": 0.5,
+   "trim": [
+    [null, 6],
+    ["#e0b860", 2],
+    ["#a8573a", 1]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 2]
+   ],
+   "door": [
+    ["madera", 4],
+    ["metal", 3],
+    ["aluminio", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#2f4a3a", 2],
+    ["#f1efe8", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#2f4a3a", 2],
+    ["#8a8e90", 2],
+    ["#f1efe8", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 5],
+    ["madera", 3],
+    ["aluminio_oscuro", 1]
+   ],
+   "shutters": [
+    ["persiana", 4],
+    ["ninguna", 4],
+    ["contraventana", 1]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 3],
+    ["#2f4a3a", 1]
+   ],
+   "grilles": [
+    ["forja", 6],
+    ["plana", 2],
+    ["ninguna", 2]
+   ],
+   "balcony": [
+    ["ninguno", 8],
+    ["obra", 1],
+    ["forja", 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 9],
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 4]
+   ],
+   "porch": 0.35,
+   "fence": {
+    "type": [
+     ["tapia", 8],
+     ["reja_sobre_murete", 6],
+     ["seto", 4],
+     ["malla", 1]
+    ],
+    "color": [
+     ["#f1efe8", 6],
+     ["#d8b07a", 3],
+     ["#b5654a", 2],
+     ["#d8b070", 1],
+     ["#2f4a3a", 2],
+     ["#7a5a3a", 1],
+     ["#b9ab95", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 3],
+     ["#b5654a", 2],
+     ["#f1efe8", 2],
+     ["#9e8f7a", 1]
+    ],
+    "h": 1.9,
+    "hedge": 0.55,
+    "gate": [
+     ["chapa", 7],
+     ["forja", 3],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 5],
+     ["#5a3f2c", 2],
+     ["#2a3a5a", 1],
+     ["#f1efe8", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 6],
+    ["cesped", 2],
+    ["tierra", 2]
+   ],
+   "note": "s0-s23: muestra de 20 parcelas. Tapias de ladrillo amarillo visto con celosía de hormigón o de ladrillo calado y pilares rematados, tapias blancas lisas de 2 m (a veces sobre zócalo de mampostería), muretes de ladrillo rojo en espiga con seto de ciprés encima, cañizo/estacas; cancelas casi siempre de chapa verde oscuro. Alguna casa almagra o salmón y algún chalet de 2 plantas con porche de arcos."
+  },
+  "flores/Calle Isla": {
+   "n": 4,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 3],
+    ["#ecd9b0", 1]
+   ],
+   "floors": [
+    [1, 3],
+    [2, 1]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 2],
+     ["seto", 2],
+     ["malla", 1]
+    ],
+    "color": [
+     ["#d8b07a", 2],
+     ["#f1efe8", 2],
+     ["#2f4a3a", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.7,
+    "gate": [
+     ["chapa", 2],
+     ["forja", 1]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 2],
+     ["#5a3f2c", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 3]
+   ],
+   "note": "Calle Isla (eje largo): setos densos, tapia de ladrillo amarillo de 2 m con pilastras; en el extremo oeste solares vacíos (s19)."
+  },
+  "poetas": {
+   "n": 14,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 12],
+    ["#ecd9b0", 2],
+    ["#b7b7b2", 1]
+   ],
+   "wall2": [
+    ["#e0b860", 1],
+    [null, 6]
+   ],
+   "wallMat": [
+    ["encalado", 12],
+    ["pintura", 2],
+    ["ladrillo", 1]
+   ],
+   "plinth": [
+    [null, 4],
+    ["#9a6a4a", 1],
+    ["#e0b860", 1]
+   ],
+   "plinthMat": [
+    ["azulejo", 1],
+    ["pintado", 2]
+   ],
+   "plinthH": 0.6,
+   "trim": [
+    [null, 5],
+    ["#e0b860", 2],
+    ["#a8573a", 1]
+   ],
+   "floors": [
+    [1, 12],
+    [2, 2]
+   ],
+   "door": [
+    ["madera", 4],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#2f4a3a", 2]
+   ],
+   "garage": 0.25,
+   "garageColor": [
+    ["#7a5a3a", 2],
+    ["#2f4a3a", 1],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["madera", 3]
+   ],
+   "shutters": [
+    ["persiana", 3],
+    ["ninguna", 3]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 2]
+   ],
+   "grilles": [
+    ["forja", 7],
+    ["ninguna", 1]
+   ],
+   "balcony": [
+    ["ninguno", 9]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 4]
+   ],
+   "porch": 0.5,
+   "fence": {
+    "type": [
+     ["tapia", 8],
+     ["reja_sobre_murete", 4],
+     ["seto", 3]
+    ],
+    "color": [
+     ["#f1efe8", 8],
+     ["#b5654a", 2],
+     ["#d8b07a", 2],
+     ["#dcb45a", 1],
+     ["#8faa8a", 1],
+     ["#7a5a3a", 1]
+    ],
+    "baseColor": [
+     ["#f1efe8", 2],
+     ["#b5654a", 2],
+     ["#d8b07a", 2]
+    ],
+    "h": 1.8,
+    "hedge": 0.5,
+    "gate": [
+     ["chapa", 7],
+     ["forja", 2],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 4],
+     ["#5a3f2c", 4],
+     ["#3e4246", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 5],
+    ["tierra", 2]
+   ],
+   "note": "s134-s149: tapias encaladas blancas de 1,5-2 m (a veces con seto de ciprés recortado encima), muretes de ladrillo rojo/amarillo visto con celosía calada de ladrillo o bloque blanco; casas de 1 planta encaladas con porche de arcos de ladrillo, zócalo de azulejo marrón en las más viejas, tejado de teja árabe."
+  },
+  "estrellas": {
+   "n": 16,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 10],
+    ["#d8a640", 2],
+    ["#ecd9b0", 2],
+    ["#d9c3a0", 1]
+   ],
+   "wall2": [
+    [null, 5],
+    ["#e0b860", 1]
+   ],
+   "wallMat": [
+    ["encalado", 7],
+    ["pintura", 5],
+    ["ladrillo_amarillo", 1]
+   ],
+   "plinth": [
+    [null, 5],
+    ["#b5654a", 1]
+   ],
+   "plinthMat": [
+    ["ladrillo", 1]
+   ],
+   "plinthH": 0.5,
+   "trim": [
+    [null, 5],
+    ["#e0b860", 2]
+   ],
+   "floors": [
+    [1, 11],
+    [2, 4]
+   ],
+   "door": [
+    ["madera", 3],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#2f6a3a", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#3e4246", 2],
+    ["#2f8a8a", 1],
+    ["#9a3a32", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["madera", 2],
+    ["pvc", 1]
+   ],
+   "shutters": [
+    ["persiana", 3],
+    ["contraventana", 1],
+    ["ninguna", 2]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 2],
+    ["#2f6a3a", 1]
+   ],
+   "grilles": [
+    ["forja", 6],
+    ["ninguna", 2]
+   ],
+   "balcony": [
+    ["ninguno", 8],
+    ["forja", 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 4]
+   ],
+   "porch": 0.4,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 6],
+     ["tapia", 7],
+     ["seto", 3]
+    ],
+    "color": [
+     ["#f1efe8", 5],
+     ["#d8b07a", 4],
+     ["#9a3a32", 2],
+     ["#2a2a2a", 2],
+     ["#2f5a3a", 2],
+     ["#7a5a3a", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 4],
+     ["#b5654a", 2],
+     ["#e3d3aa", 2],
+     ["#f1efe8", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.45,
+    "gate": [
+     ["chapa", 6],
+     ["forja", 3],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#3e4246", 3],
+     ["#9a3a32", 2],
+     ["#2f5a3a", 2],
+     ["#5a3f2c", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 6],
+    ["cesped", 1],
+    ["tierra", 1]
+   ],
+   "note": "s96-s113: murete de ladrillo amarillo (a veces en espiga) con reja negra o celosía de ladrillo terracota; tapias almagra/burdeos con puertas del mismo color; tapias blancas de 2 m; tapias de bloque crema o arena con remate de teja; empalizadas de madera."
+  },
+  "aves": {
+   "n": 9,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 7],
+    ["#ecd9b0", 2]
+   ],
+   "wallMat": [
+    ["encalado", 5],
+    ["pintura", 4]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8]
+   ],
+   "roof": [
+    ["#a8573a", 5],
+    ["#8e5a44", 3]
+   ],
+   "porch": 0.3,
+   "windows": [
+    ["aluminio_blanco", 3],
+    ["madera", 1]
+   ],
+   "grilles": [
+    ["forja", 4],
+    ["ninguna", 1]
+   ],
+   "shutters": [
+    ["persiana", 3],
+    ["ninguna", 1]
+   ],
+   "door": [
+    ["madera", 2],
+    ["metal", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.35,
+   "garageColor": [
+    ["#8a6a60", 1],
+    ["#8a8e90", 1]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 4],
+     ["tapia", 4],
+     ["seto", 2]
+    ],
+    "color": [
+     ["#d8b07a", 3],
+     ["#f1efe8", 3],
+     ["#2a2a2a", 1],
+     ["#7a5a3a", 1],
+     ["#e0d2b0", 1],
+     ["#d6b48a", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 3],
+     ["#f1efe8", 1],
+     ["#5a4a40", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.5,
+    "gate": [
+     ["chapa", 4],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#8a6a60", 1],
+     ["#8a8e90", 1],
+     ["#2a2a2a", 2]
+    ]
+   },
+   "garden": [
+    ["arbolado", 4],
+    ["tierra", 1]
+   ],
+   "note": "s222-s231; algún aplacado de pizarra/piedra marrón en tapias nuevas; empalizada de PVC blanca sobre tapia; cuneta con pirules en la carretera."
+  },
+  "haciendas": {
+   "n": 18,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 12],
+    ["#b8473d", 2],
+    ["#d0605a", 1],
+    ["#e0b860", 1],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["pintura", 12],
+    ["encalado", 3],
+    ["monocapa", 2]
+   ],
+   "plinth": [
+    [null, 8],
+    ["#c9c6bc", 1]
+   ],
+   "plinthMat": [
+    ["pintado", 1]
+   ],
+   "plinthH": 0.3,
+   "trim": [
+    [null, 8],
+    ["#b8473d", 1]
+   ],
+   "floors": [
+    [2, 10],
+    [1, 7]
+   ],
+   "door": [
+    ["aluminio", 6],
+    ["metal", 3],
+    ["madera", 1]
+   ],
+   "doorColor": [
+    ["#3e4246", 7],
+    ["#5a3f2c", 1],
+    ["#f1efe8", 1]
+   ],
+   "garage": 0.45,
+   "garageColor": [
+    ["#3e4246", 6],
+    ["#f1efe8", 1]
+   ],
+   "windows": [
+    ["aluminio_oscuro", 7],
+    ["aluminio_blanco", 4]
+   ],
+   "shutters": [
+    ["ninguna", 6],
+    ["persiana", 4]
+   ],
+   "shutterColor": [
+    ["#3e4246", 3],
+    ["#f1efe8", 2]
+   ],
+   "grilles": [
+    ["ninguna", 7],
+    ["plana", 2],
+    ["forja", 2]
+   ],
+   "balcony": [
+    ["ninguno", 6],
+    ["vidrio", 3],
+    ["obra", 1]
+   ],
+   "roofEdge": [
+    ["peto", 9],
+    ["alero_teja", 6]
+   ],
+   "roof": [
+    ["#a8573a", 4],
+    ["#bdbdb5", 4]
+   ],
+   "porch": 0.15,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 9],
+     ["tapia", 6],
+     ["seto", 2]
+    ],
+    "color": [
+     ["#3e4246", 8],
+     ["#f1efe8", 6],
+     ["#8a8e90", 2],
+     ["#c9805c", 1],
+     ["#d8b07a", 1]
+    ],
+    "baseColor": [
+     ["#f1efe8", 9],
+     ["#c9c6bc", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.25,
+    "gate": [
+     ["chapa", 9],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#3e4246", 8],
+     ["#a83a2e", 1],
+     ["#f1efe8", 1]
+    ]
+   },
+   "garden": [
+    ["pavimento", 4],
+    ["cesped", 2],
+    ["tierra", 2],
+    ["arbolado", 2]
+   ],
+   "note": "s114-s133: el patrón más repetido (Hacienda de Regla, Hacienda Sta. María, Laurel, Canela, Las Canelas) es tapia blanca de ~1,2 m con lamas antracita encima hasta 1,8 m y puerta antracita; casas blancas modernas de volúmenes con barandilla de vidrio. Naranjos jóvenes en aceras grises anchas."
+  },
+  "haciendas/Calle Pimienta": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 3]
+   ],
+   "floors": [
+    [1, 3]
+   ],
+   "roofEdge": [
+    ["alero_teja", 3]
+   ],
+   "roof": [
+    ["#a8573a", 2]
+   ],
+   "trim": [
+    ["#b8473d", 1],
+    [null, 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 1],
+     ["reja_sobre_murete", 1],
+     ["seto", 1]
+    ],
+    "color": [
+     ["#a83a2e", 1],
+     ["#d8b07a", 1],
+     ["#bfbfbf", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 2],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#a83a2e", 1],
+     ["#7a6a5a", 1]
+    ]
+   },
+   "note": "casas viejas de 1 planta encaladas con cornisa almagra; murete de ladrillo amarillo con chapa roja; sin acera en tramos"
+  },
+  "haciendas/Calle Azafrán": {
+   "n": 4,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 2]
+   ],
+   "floors": [
+    [1, 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 4]
+    ],
+    "color": [
+     ["#f1efe8", 3],
+     ["#cfcfcb", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.3,
+    "gate": [
+     ["madera", 1],
+     ["chapa", 1]
+    ],
+    "gateColor": [
+     ["#5a3f2c", 1],
+     ["#3e4246", 1]
+    ]
+   },
+   "note": "tapias de bloque blanco pintado de 2 m con pilastras; muro gris liso de la trasera del Cash Barea"
+  },
+  "haciendas/Calle Hacienda de San Rafael": {
+   "n": 2,
+   "uniform": false,
+   "wall": [
+    ["#b8473d", 1],
+    ["#d9a29a", 1]
+   ],
+   "floors": [
+    [2, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 2]
+    ],
+    "color": [
+     ["#d0605a", 2]
+    ],
+    "h": 1.2,
+    "hedge": 0.8,
+    "gate": [
+     ["chapa", 2]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 2]
+    ]
+   },
+   "note": "pareados almagra y rosa con tapia rosa-almagra baja y seto"
+  },
+  "olivas": {
+   "n": 7,
+   "uniform": false,
+   "wall": [
+    ["#b8473d", 4],
+    ["#ecd6a4", 4],
+    ["#f1efe8", 1]
+   ],
+   "wall2": [
+    ["#efe4cc", 4],
+    [null, 4]
+   ],
+   "wallMat": [
+    ["pintura", 8]
+   ],
+   "plinth": [
+    [null, 3],
+    ["#9e8f7a", 1]
+   ],
+   "plinthMat": [
+    ["piedra", 1]
+   ],
+   "plinthH": 0.4,
+   "trim": [
+    ["#efe4cc", 4],
+    [null, 3]
+   ],
+   "floors": [
+    [2, 8]
+   ],
+   "door": [
+    ["aluminio", 3],
+    ["madera", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#2f4a3a", 2]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#5a3f2c", 1],
+    ["#2f4a3a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 5],
+    ["madera", 2]
+   ],
+   "shutters": [
+    ["persiana", 4],
+    ["contraventana", 3]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 2],
+    ["#3f5a44", 3]
+   ],
+   "grilles": [
+    ["ninguna", 4],
+    ["plana", 2]
+   ],
+   "balcony": [
+    ["obra", 4],
+    ["forja", 3]
+   ],
+   "roofEdge": [
+    ["peto", 4],
+    ["alero_teja", 4]
+   ],
+   "roof": [
+    ["#a8573a", 4]
+   ],
+   "porch": 0.2,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 7],
+     ["seto", 1]
+    ],
+    "color": [
+     ["#7a5a3a", 3],
+     ["#2a2a2a", 2],
+     ["#3f5a44", 2]
+    ],
+    "baseColor": [
+     ["#d9cfb8", 4],
+     ["#f1efe8", 3]
+    ],
+    "h": 1.8,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 6]
+    ],
+    "gateColor": [
+     ["#7a5a3a", 2],
+     ["#2a2a2a", 2],
+     ["#3f5a44", 2]
+    ]
+   },
+   "garden": [
+    ["cesped", 3],
+    ["pavimento", 2],
+    ["arbolado", 2]
+   ],
+   "note": "s162-s170. Modelo A (Manzanilla, Verdial 63, Gordal 52): almagra #c05442 con antepechos corridos crema, azotea con pérgola, toldos rayados rojo-blanco. Modelo B (Verdial 37, Gordal 54): crema #ecd8b0, teja, contraventanas verde oscuro, pérgola de cochera; tapia blanca/crema con rejilla verde o negra."
+  },
+  "aljarafe_oeste": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#b5654a", 1],
+    ["#dcdcd8", 1],
+    ["#f1efe8", 1]
+   ],
+   "floors": [
+    [2, 2],
+    [1, 1]
+   ],
+   "roofEdge": [
+    ["peto", 3]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 2]
+    ],
+    "color": [
+     ["#2a2a2a", 1],
+     ["#8a8e90", 1]
+    ],
+    "baseColor": [
+     ["#a0a09a", 2]
+    ],
+    "h": 2.0,
+    "hedge": 0.0,
+    "gate": [
+     ["chapa", 1]
+    ],
+    "gateColor": [
+     ["#8a8e90", 1]
+    ]
+   },
+   "note": "ver fichas individuales"
+  },
+  "rios": {
+   "n": 17,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 10],
+    ["#ecd9b0", 3],
+    ["#b8473d", 2],
+    ["#e8c070", 1]
+   ],
+   "wall2": [
+    ["#b8473d", 2],
+    [null, 6]
+   ],
+   "wallMat": [
+    ["pintura", 9],
+    ["encalado", 5]
+   ],
+   "plinth": [
+    [null, 5],
+    ["#b8473d", 1]
+   ],
+   "plinthMat": [
+    ["pintado", 1]
+   ],
+   "plinthH": 0.5,
+   "trim": [
+    [null, 5],
+    ["#b8473d", 2],
+    ["#e0b860", 1]
+   ],
+   "floors": [
+    [2, 9],
+    [1, 6]
+   ],
+   "door": [
+    ["madera", 3],
+    ["metal", 3],
+    ["aluminio", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#f1efe8", 1],
+    ["#2f4a3a", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#f1efe8", 2],
+    ["#5a3f2c", 2],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 6],
+    ["madera", 2]
+   ],
+   "shutters": [
+    ["persiana", 6],
+    ["ninguna", 2]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 4]
+   ],
+   "grilles": [
+    ["forja", 6],
+    ["ninguna", 2]
+   ],
+   "balcony": [
+    ["obra", 3],
+    ["forja", 2],
+    ["ninguno", 4]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10],
+    ["cornisa", 1]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 3]
+   ],
+   "porch": 0.3,
+   "fence": {
+    "type": [
+     ["tapia", 8],
+     ["reja_sobre_murete", 6],
+     ["seto", 4],
+     ["malla", 1]
+    ],
+    "color": [
+     ["#f1efe8", 7],
+     ["#e3cfa0", 2],
+     ["#d4a45a", 1],
+     ["#d98a68", 1],
+     ["#2f4a3a", 1],
+     ["#5a3f2c", 1]
+    ],
+    "baseColor": [
+     ["#9e3a30", 3],
+     ["#a84a3a", 2],
+     ["#d9a29a", 1],
+     ["#f1efe8", 2],
+     ["#8a8a84", 1]
+    ],
+    "h": 1.7,
+    "hedge": 0.5,
+    "gate": [
+     ["chapa", 7],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#5a3f2c", 3],
+     ["#2f4a3a", 2],
+     ["#8a8e90", 2],
+     ["#b08a60", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 5],
+    ["cesped", 2]
+   ],
+   "note": "s40-s59: rasgo típico = murete almagra o rosa con balaustrada blanca de hormigón (Guadalete, Guadalbullón, Genil), pilares de ladrillo amarillo con remate de teja; tapias de bloque crema sobre zócalo almagra; tapias blancas de bloque split sobre mampostería; setos de ciprés muy altos; cocheras con cubierta curva de chapa."
+  },
+  "diamantino": {
+   "n": 9,
+   "uniform": false,
+   "wall": [
+    ["#b8473d", 4],
+    ["#ecd9b0", 2],
+    ["#e6c88a", 2],
+    ["#f1efe8", 2],
+    ["#d9a29a", 1]
+   ],
+   "wall2": [
+    ["#f1efe8", 2],
+    [null, 4]
+   ],
+   "wallMat": [
+    ["pintura", 10]
+   ],
+   "trim": [
+    ["#f1efe8", 3],
+    [null, 3]
+   ],
+   "floors": [
+    [2, 9],
+    [1, 1]
+   ],
+   "door": [
+    ["madera", 2],
+    ["aluminio", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#f1efe8", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#2a2a2a", 1],
+    ["#8a8e90", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 6]
+   ],
+   "shutters": [
+    ["persiana", 4],
+    ["contraventana", 1]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 4]
+   ],
+   "grilles": [
+    ["forja", 3],
+    ["plana", 2]
+   ],
+   "balcony": [
+    ["forja", 2],
+    ["obra", 2],
+    ["ninguno", 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 9]
+   ],
+   "roof": [
+    ["#a8573a", 6]
+   ],
+   "porch": 0.3,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 8],
+     ["seto", 2],
+     ["tapia", 1]
+    ],
+    "color": [
+     ["#2f4a3a", 4],
+     ["#4a6a4a", 2],
+     ["#7a6a5a", 2],
+     ["#f1efe8", 1]
+    ],
+    "baseColor": [
+     ["#e2d6bc", 5],
+     ["#f1efe8", 2],
+     ["#a8302a", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 6]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 2],
+     ["#2a2a2a", 2],
+     ["#7a6a5a", 2]
+    ]
+   },
+   "garden": [
+    ["arbolado", 2],
+    ["cesped", 2],
+    ["pavimento", 1]
+   ],
+   "note": "s268-s277 (y s85)."
+  },
+  "musicos": {
+   "n": 16,
+   "uniform": false,
+   "wall": [
+    ["#b8473d", 6],
+    ["#f1efe8", 6],
+    ["#ecd9b0", 3],
+    ["#e6d3ae", 1]
+   ],
+   "wall2": [
+    ["#f1efe8", 5],
+    [null, 5]
+   ],
+   "wallMat": [
+    ["pintura", 12],
+    ["encalado", 2]
+   ],
+   "trim": [
+    ["#f1efe8", 6],
+    [null, 5]
+   ],
+   "floors": [
+    [2, 12],
+    [1, 2]
+   ],
+   "door": [
+    ["madera", 4],
+    ["aluminio", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#f1efe8", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.45,
+   "garageColor": [
+    ["#8a8e90", 3],
+    ["#5a3f2c", 2],
+    ["#3e4246", 2],
+    ["#b07a50", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 8],
+    ["aluminio_oscuro", 2]
+   ],
+   "shutters": [
+    ["persiana", 8],
+    ["ninguna", 2]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 6]
+   ],
+   "grilles": [
+    ["forja", 6],
+    ["plana", 2],
+    ["ninguna", 2]
+   ],
+   "balcony": [
+    ["obra", 3],
+    ["forja", 2],
+    ["ninguno", 4]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10],
+    ["peto", 3]
+   ],
+   "roof": [
+    ["#a8573a", 7],
+    ["#8e5a44", 2]
+   ],
+   "porch": 0.3,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 8],
+     ["tapia", 6],
+     ["seto", 4]
+    ],
+    "color": [
+     ["#8a8e90", 4],
+     ["#f1efe8", 3],
+     ["#dccaa0", 2],
+     ["#7a6a5a", 2],
+     ["#2a2a2a", 1],
+     ["#3e4246", 1]
+    ],
+    "baseColor": [
+     ["#e2d6bc", 7],
+     ["#7a6a60", 2],
+     ["#d8b07a", 2],
+     ["#f1efe8", 1]
+    ],
+    "h": 1.7,
+    "hedge": 0.45,
+    "gate": [
+     ["chapa", 8],
+     ["madera", 1],
+     ["forja", 1]
+    ],
+    "gateColor": [
+     ["#8a8e90", 4],
+     ["#5a3f2c", 2],
+     ["#3e4246", 2],
+     ["#a8402e", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 3],
+    ["cesped", 2],
+    ["pavimento", 2]
+   ],
+   "note": "s78-s95 (+s176, s201). Pareados almagra #b8473d con imposta y recercados blancos, rejas blancas; tapias de bloque split crema con paños de chapa lamas gris o reja; tapias de mampostería de piedra (E. Granados), ladrillo rústico con portada en arco y teja (J. Turina 6), casas modernas blancas de cubierta plana (I. Albéniz 6, J. Rodrigo 54)."
+  },
+  "musicos/Calle Nuestro Padre Jesús de las Penas": {
+   "n": 4,
+   "uniform": true,
+   "wall": [
+    ["#c0473d", 1]
+   ],
+   "wall2": [
+    ["#f1efe8", 1]
+   ],
+   "trim": [
+    ["#f1efe8", 1]
+   ],
+   "floors": [
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 1]
+   ],
+   "roof": [
+    ["#a8573a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["persiana", 1]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 1]
+   ],
+   "grilles": [
+    ["forja", 1]
+   ],
+   "balcony": [
+    ["obra", 1]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 1]
+    ],
+    "color": [
+     ["#8a8e90", 1]
+    ],
+    "baseColor": [
+     ["#e2d6bc", 1]
+    ],
+    "h": 1.7,
+    "hedge": 0.2,
+    "gate": [
+     ["chapa", 1]
+    ],
+    "gateColor": [
+     ["#8a8e90", 1]
+    ]
+   },
+   "note": "promoción de pareados almagra idénticos (La Virreina): impostas blancas, alero teja; tapia de bloque split blanco-crema con paños de chapa lamas gris"
+  },
+  "sorozabal": {
+   "n": 11,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#e8c0a0", 2],
+    ["#ecd9b0", 2],
+    ["#e0b65a", 1]
+   ],
+   "wallMat": [
+    ["pintura", 7],
+    ["encalado", 5]
+   ],
+   "floors": [
+    [2, 6],
+    [1, 5]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 2]
+   ],
+   "porch": 0.3,
+   "trim": [
+    [null, 6],
+    ["#e0b860", 1]
+   ],
+   "door": [
+    ["madera", 3],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#2f4a3a", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.35,
+   "garageColor": [
+    ["#2f62b0", 1],
+    ["#8a8e90", 2],
+    ["#2f4a3a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 6]
+   ],
+   "shutters": [
+    ["persiana", 5]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 4]
+   ],
+   "grilles": [
+    ["forja", 6]
+   ],
+   "balcony": [
+    ["ninguno", 5],
+    ["obra", 2],
+    ["forja", 1]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 7],
+     ["tapia", 5],
+     ["seto", 4]
+    ],
+    "color": [
+     ["#2f4a3a", 3],
+     ["#9a9c98", 2],
+     ["#f1efe8", 4],
+     ["#e3d0b4", 1],
+     ["#2f5a40", 1]
+    ],
+    "baseColor": [
+     ["#d9b896", 5],
+     ["#f1efe8", 3],
+     ["#8a7a6a", 1]
+    ],
+    "h": 1.7,
+    "hedge": 0.7,
+    "gate": [
+     ["chapa", 6],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#8a8e90", 3],
+     ["#2f4a3a", 2],
+     ["#7fc8c0", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 4],
+    ["cesped", 2]
+   ],
+   "note": "s210-s221."
+  },
+  "cuatrovientos": {
+   "n": 13,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 10],
+    ["#d8b07a", 1],
+    ["#d8a08a", 1],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 9],
+    ["pintura", 2],
+    ["ladrillo_amarillo", 1]
+   ],
+   "plinth": [
+    ["#b5654a", 3],
+    ["#b8473d", 2],
+    [null, 4]
+   ],
+   "plinthMat": [
+    ["ladrillo", 3],
+    ["pintado", 2],
+    ["plaqueta", 1]
+   ],
+   "plinthH": 0.8,
+   "trim": [
+    ["#b8473d", 2],
+    [null, 6]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 5]
+   ],
+   "door": [
+    ["madera", 4],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#2a2a2a", 2],
+    ["#c09a40", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#2a2a2a", 2],
+    ["#7a3a2a", 1],
+    ["#2f4a3a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["madera", 3]
+   ],
+   "shutters": [
+    ["persiana", 3],
+    ["ninguna", 3]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 2]
+   ],
+   "grilles": [
+    ["forja", 8]
+   ],
+   "balcony": [
+    ["ninguno", 6],
+    ["forja", 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 7],
+    ["peto", 2]
+   ],
+   "roof": [
+    ["#a8573a", 4],
+    ["#8e5a44", 4]
+   ],
+   "porch": 0.15,
+   "fence": {
+    "type": [
+     ["tapia", 7],
+     ["reja_sobre_murete", 4],
+     ["seto", 3]
+    ],
+    "color": [
+     ["#f1efe8", 5],
+     ["#d8b07a", 3],
+     ["#d8a08a", 2],
+     ["#2f4a3a", 1],
+     ["#4a4a44", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 3],
+     ["#b5654a", 2],
+     ["#f1efe8", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 6],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#2a2a2a", 2],
+     ["#7a3a2a", 2],
+     ["#2f4a3a", 2],
+     ["#8a8e90", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 4],
+    ["tierra", 2],
+    ["pavimento", 1]
+   ],
+   "note": "s196-s209."
+  },
+  "verdejana": {
+   "n": 6,
+   "uniform": true,
+   "wall": [
+    ["#f1efe8", 1]
+   ],
+   "wall2": [
+    ["#b8473d", 1]
+   ],
+   "wallMat": [
+    ["pintura", 1]
+   ],
+   "plinth": [
+    ["#a05a40", 1]
+   ],
+   "plinthMat": [
+    ["plaqueta", 1]
+   ],
+   "plinthH": 0.7,
+   "trim": [
+    ["#b8473d", 1]
+   ],
+   "floors": [
+    [2, 1]
+   ],
+   "door": [
+    ["madera", 1]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 1]
+   ],
+   "garage": 0.2,
+   "garageColor": [
+    ["#4a4a48", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["persiana", 1]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 1]
+   ],
+   "grilles": [
+    ["forja", 1]
+   ],
+   "balcony": [
+    ["forja", 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 1]
+   ],
+   "roof": [
+    ["#a8573a", 1]
+   ],
+   "porch": 0.3,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 1]
+    ],
+    "color": [
+     ["#4a4a48", 1]
+    ],
+    "baseColor": [
+     ["#f1efe8", 1]
+    ],
+    "h": 1.6,
+    "hedge": 0.2,
+    "gate": [
+     ["chapa", 1]
+    ],
+    "gateColor": [
+     ["#4a4a48", 1]
+    ]
+   },
+   "garden": [
+    ["pavimento", 1]
+   ],
+   "note": "s310-s315; pérgolas de madera en las entradas; C/ Andalucía 8 es casa de pueblo encalada con portada de azulejo"
+  },
+  "zorrero": {
+   "n": 9,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 8]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8]
+   ],
+   "roof": [
+    ["#a8573a", 5],
+    ["#6a6a6a", 1]
+   ],
+   "porch": 0.4,
+   "door": [
+    ["madera", 3],
+    ["metal", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3]
+   ],
+   "garage": 0.2,
+   "garageColor": [
+    ["#8a2a2a", 1],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 3],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4]
+   ],
+   "shutters": [
+    ["persiana", 2],
+    ["ninguna", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 5],
+     ["reja_sobre_murete", 3],
+     ["malla", 2],
+     ["seto", 1]
+    ],
+    "color": [
+     ["#f1efe8", 5],
+     ["#b8423a", 1],
+     ["#7a5a3a", 2],
+     ["#2a2a2a", 1],
+     ["#8a6a4a", 1]
+    ],
+    "baseColor": [
+     ["#b5654a", 2],
+     ["#8a8478", 2],
+     ["#f1efe8", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 4],
+     ["forja", 1],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#8a2a2a", 2],
+     ["#5a3f2c", 2],
+     ["#3e4246", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 6],
+    ["tierra", 2]
+   ],
+   "note": "s150-s161."
+  },
+  "riopudio": {
+   "n": 14,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 7],
+    ["#ecd9b0", 3],
+    ["#e0b860", 2],
+    ["#c9c9c4", 1]
+   ],
+   "wallMat": [
+    ["encalado", 6],
+    ["pintura", 5],
+    ["monocapa", 1]
+   ],
+   "floors": [
+    [1, 12],
+    [2, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8],
+    ["peto", 2]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8a8e90", 3]
+   ],
+   "porch": 0.3,
+   "trim": [
+    [null, 6],
+    ["#e0b860", 1],
+    ["#6a4a30", 1]
+   ],
+   "door": [
+    ["metal", 4],
+    ["madera", 3]
+   ],
+   "doorColor": [
+    ["#2a2a2a", 2],
+    ["#5a3f2c", 2],
+    ["#2f6a3a", 1]
+   ],
+   "garage": 0.15,
+   "garageColor": [
+    ["#2a2a2a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4],
+    ["ninguna", 2]
+   ],
+   "shutters": [
+    ["ninguna", 3],
+    ["persiana", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 8],
+     ["malla", 4],
+     ["reja_sobre_murete", 3]
+    ],
+    "color": [
+     ["#a8a8a0", 3],
+     ["#d9cdb0", 2],
+     ["#c9a43a", 2],
+     ["#f1efe8", 2],
+     ["#4a6a4a", 3],
+     ["#2a2a2a", 1]
+    ],
+    "baseColor": [
+     ["#b5654a", 2],
+     ["#d8b07a", 2],
+     ["#e0d0b0", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.3,
+    "gate": [
+     ["chapa", 7],
+     ["forja", 1]
+    ],
+    "gateColor": [
+     ["#2a2a2a", 3],
+     ["#8a8e90", 2],
+     ["#6a2a2a", 1],
+     ["#5a3f2c", 1]
+    ]
+   },
+   "garden": [
+    ["tierra", 6],
+    ["arbolado", 4],
+    ["cesped", 1]
+   ],
+   "note": "s24-s39. Tapias de bloque visto gris o crema de 2 m son lo más frecuente; churrería con letrero pintado en C/ 11."
+  },
+  "sur_corredor": {
+   "n": 5,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 3],
+    ["#e0b050", 2],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 3],
+    ["pintura", 3]
+   ],
+   "floors": [
+    [1, 3],
+    [2, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 3],
+    ["peto", 2]
+   ],
+   "roof": [
+    ["#a8573a", 3]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 4],
+     ["reja_sobre_murete", 2],
+     ["malla", 1]
+    ],
+    "color": [
+     ["#e0b050", 2],
+     ["#f1efe8", 2],
+     ["#d9bf80", 1],
+     ["#4a6a4a", 1]
+    ],
+    "baseColor": [
+     ["#9a3a30", 2],
+     ["#b5654a", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.3,
+    "gate": [
+     ["chapa", 3],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#2a2a2a", 2],
+     ["#a0a0a0", 1]
+    ]
+   },
+   "garden": [
+    ["tierra", 4],
+    ["arbolado", 2]
+   ],
+   "note": "s244-s251; caminos de tierra, olivar."
+  },
+  "rural_oeste": {
+   "n": 7,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 4],
+    ["#d8b07a", 2],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 4],
+    ["ladrillo_amarillo", 2]
+   ],
+   "floors": [
+    [1, 6],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 6]
+   ],
+   "roof": [
+    ["#a8573a", 5]
+   ],
+   "porch": 0.3,
+   "door": [
+    ["madera", 2],
+    ["metal", 2]
+   ],
+   "windows": [
+    ["aluminio_blanco", 2],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 5],
+     ["tapia", 4],
+     ["seto", 2]
+    ],
+    "color": [
+     ["#f1efe8", 3],
+     ["#2a2a2a", 2],
+     ["#e2c98a", 2],
+     ["#8a8e90", 1]
+    ],
+    "baseColor": [
+     ["#d8b07a", 5],
+     ["#f1efe8", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 4],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#8a8e90", 3],
+     ["#2a2a2a", 2],
+     ["#7a5a3a", 1]
+    ]
+   },
+   "garden": [
+    ["arbolado", 5],
+    ["tierra", 2]
+   ],
+   "note": "s186-s195."
+  },
+  "jardinillo": {
+   "n": 8,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 5],
+    ["#e0a850", 1],
+    ["#d8b07a", 1]
+   ],
+   "wallMat": [
+    ["pintura", 4],
+    ["encalado", 2],
+    ["ladrillo_amarillo", 1]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 4]
+   ],
+   "roofEdge": [
+    ["alero_teja", 7]
+   ],
+   "roof": [
+    ["#a8573a", 5]
+   ],
+   "porch": 0.3,
+   "windows": [
+    ["aluminio_blanco", 3],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4]
+   ],
+   "shutters": [
+    ["persiana", 2],
+    ["ninguna", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 5],
+     ["seto", 3],
+     ["reja_sobre_murete", 1]
+    ],
+    "color": [
+     ["#b5654a", 3],
+     ["#f1efe8", 3],
+     ["#dcb86a", 1],
+     ["#7a5a3a", 1],
+     ["#cfc8bc", 1]
+    ],
+    "baseColor": [
+     ["#b5654a", 2],
+     ["#f1efe8", 2]
+    ],
+    "h": 2.0,
+    "hedge": 0.5,
+    "gate": [
+     ["chapa", 5]
+    ],
+    "gateColor": [
+     ["#2a2a2a", 3],
+     ["#8a8e90", 2]
+    ]
+   },
+   "garden": [
+    ["arbolado", 5]
+   ],
+   "note": "s286-s295."
+  },
+  "valle_verde": {
+   "n": 6,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 4],
+    ["#e8c050", 1],
+    ["#c0704a", 1]
+   ],
+   "wallMat": [
+    ["pintura", 5]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 5],
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#a8573a", 5]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#f1efe8", 1],
+    ["#2f62b0", 1]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 4],
+     ["reja_sobre_murete", 2]
+    ],
+    "color": [
+     ["#f1efe8", 3],
+     ["#b5654a", 2],
+     ["#e8c050", 1]
+    ],
+    "baseColor": [
+     ["#b5654a", 1],
+     ["#b05030", 1]
+    ],
+    "h": 1.9,
+    "hedge": 0.4,
+    "gate": [
+     ["chapa", 4]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 1],
+     ["#8a8e90", 2]
+    ]
+   },
+   "garden": [
+    ["arbolado", 3],
+    ["cesped", 1]
+   ],
+   "note": "s316-s321."
+  },
+  "ctra_mairena": {
+   "n": 5,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 4],
+    ["#b5654a", 1]
+   ],
+   "wallMat": [
+    ["encalado", 4],
+    ["ladrillo", 1]
+   ],
+   "trim": [
+    ["#e0b040", 1],
+    [null, 3]
+   ],
+   "floors": [
+    [1, 5]
+   ],
+   "roofEdge": [
+    ["alero_teja", 2],
+    ["peto", 2]
+   ],
+   "roof": [
+    ["#9a9a92", 2],
+    ["#a8573a", 2]
+   ],
+   "fence": {
+    "type": [
+     ["malla", 3],
+     ["tapia", 1]
+    ],
+    "color": [
+     ["#4a7a5a", 2],
+     ["#f1efe8", 1]
+    ],
+    "h": 1.8,
+    "hedge": 0.2,
+    "gate": [
+     ["chapa", 2],
+     ["madera", 1]
+    ],
+    "gateColor": [
+     ["#8a8e90", 1]
+    ]
+   },
+   "garden": [
+    ["tierra", 4],
+    ["arbolado", 2]
+   ],
+   "note": "s304-s309."
+  },
+  "carramolos": {
+   "n": 0,
+   "uniform": false,
+   "note": "sin cobertura; no inventar: usar el perfil rural genérico del juego"
+  },
+  "puebla_rio_ctra": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#cfcfcb", 2],
+    ["#5a5e62", 1]
+   ],
+   "floors": [
+    [1, 2],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["peto", 3]
+   ],
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 1],
+     ["malla", 1]
+    ],
+    "color": [
+     ["#2a2a7a", 1],
+     ["#4a7a5a", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.0,
+    "gate": [
+     ["chapa", 1]
+    ],
+    "gateColor": [
+     ["#2a2a7a", 1]
+    ]
+   },
+   "garden": [
+    ["tierra", 3]
+   ],
+   "note": "s296-s303; cobertura parcial"
+  },
+  "poligono": {
+   "n": 60,
+   "uniform": false,
+   "wall": [
+    ["#d8c49a", 6],
+    ["#c8c8c4", 6],
+    ["#cfcac2", 3],
+    ["#f1efe8", 3],
+    ["#bdb3a0", 2],
+    ["#e0bf5a", 1]
+   ],
+   "wall2": [
+    ["#3a6db0", 4],
+    ["#8a9a9c", 3],
+    ["#3f7a4a", 1],
+    ["#9a3c2c", 1],
+    [null, 4]
+   ],
+   "wallMat": [
+    ["monocapa", 6],
+    ["pintura", 4]
+   ],
+   "floors": [
+    [1, 5],
+    [2, 5],
+    [3, 1]
+   ],
+   "door": [
+    ["metal", 6],
+    ["aluminio", 3]
+   ],
+   "doorColor": [
+    ["#2f62b0", 4],
+    ["#8a8e90", 4],
+    ["#c03030", 1],
+    ["#f1efe8", 1]
+   ],
+   "garage": 0.9,
+   "garageColor": [
+    ["#8a8e90", 5],
+    ["#2f62b0", 3],
+    ["#f1efe8", 2],
+    ["#c8302a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["aluminio_oscuro", 3]
+   ],
+   "shutters": [
+    ["ninguna", 1]
+   ],
+   "grilles": [
+    ["plana", 3],
+    ["ninguna", 3]
+   ],
+   "balcony": [
+    ["ninguno", 1]
+   ],
+   "roofEdge": [
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#a0a4a6", 1]
+   ],
+   "porch": 0.0,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 8],
+     ["ninguna", 4]
+    ],
+    "color": [
+     ["#2f4fa8", 4],
+     ["#8a8e90", 4],
+     ["#c03030", 1],
+     ["#2a2a2a", 1],
+     ["#2f4a3a", 1]
+    ],
+    "baseColor": [
+     ["#dcc8a0", 7],
+     ["#f1efe8", 1]
+    ],
+    "h": 2.0,
+    "hedge": 0.0,
+    "gate": [
+     ["chapa", 5],
+     ["forja", 3]
+    ],
+    "gateColor": [
+     ["#2f4fa8", 3],
+     ["#8a8e90", 4],
+     ["#c03030", 1]
+    ]
+   },
+   "garden": [
+    ["pavimento", 6],
+    ["tierra", 2]
+   ],
+   "note": "p0-p53 + s252-s267. Solo los rótulos vistos van en fichas; la mayoría de naves no tienen rótulo."
+  },
+  "gelves_norte": {
+   "n": 12,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#e8b860", 3],
+    ["#ecd9b0", 2],
+    ["#ecc98a", 1]
+   ],
+   "wall2": [
+    ["#8a8a88", 1],
+    [null, 4]
+   ],
+   "wallMat": [
+    ["pintura", 10]
+   ],
+   "trim": [
+    ["#8a8a88", 2],
+    ["#a8573a", 2],
+    ["#e0b860", 1],
+    [null, 3]
+   ],
+   "plinth": [
+    ["#b5654a", 1],
+    [null, 3]
+   ],
+   "plinthMat": [
+    ["ladrillo", 1]
+   ],
+   "plinthH": 0.6,
+   "floors": [
+    [2, 10]
+   ],
+   "door": [
+    ["madera", 3],
+    ["aluminio", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#2f4a3a", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#5a3f2c", 2],
+    ["#8a8e90", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 8]
+   ],
+   "shutters": [
+    ["persiana", 6]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 5]
+   ],
+   "grilles": [
+    ["forja", 7]
+   ],
+   "balcony": [
+    ["forja", 4],
+    ["obra", 2],
+    ["ninguno", 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8]
+   ],
+   "roof": [
+    ["#a8573a", 7]
+   ],
+   "porch": 0.2,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 6],
+     ["tapia", 5],
+     ["seto", 2]
+    ],
+    "color": [
+     ["#2a2a2a", 3],
+     ["#f1efe8", 4],
+     ["#ecc98a", 1]
+    ],
+    "baseColor": [
+     ["#f1efe8", 4],
+     ["#b5654a", 1]
+    ],
+    "h": 1.6,
+    "hedge": 0.3,
+    "gate": [
+     ["chapa", 5],
+     ["forja", 2]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 2],
+     ["#5a3f2c", 2],
+     ["#2a2a2a", 2]
+    ]
+   },
+   "garden": [
+    ["pavimento", 3],
+    ["arbolado", 2]
+   ],
+   "note": "s232-s243 + t17-t19, s179."
+  },
+  "hasekura": {
+   "n": 16,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 9],
+    ["#e8d8b8", 2],
+    ["#c9705a", 2],
+    ["#d9a29a", 1],
+    ["#f0dcae", 1]
+   ],
+   "wall2": [
+    ["#a8573a", 4],
+    ["#5a3a2a", 1],
+    [null, 4]
+   ],
+   "wallMat": [
+    ["pintura", 12]
+   ],
+   "trim": [
+    ["#b5533a", 5],
+    ["#5a3a2a", 1],
+    ["#3d6fae", 1],
+    [null, 3]
+   ],
+   "plinth": [
+    ["#a07050", 2],
+    [null, 5]
+   ],
+   "plinthMat": [
+    ["plaqueta", 2]
+   ],
+   "plinthH": 0.6,
+   "floors": [
+    [2, 14],
+    [1, 1]
+   ],
+   "door": [
+    ["madera", 5],
+    ["aluminio", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 4],
+    ["#f1efe8", 1]
+   ],
+   "garage": 0.3,
+   "garageColor": [
+    ["#f1efe8", 2],
+    ["#5a3f2c", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 9],
+    ["aluminio_oscuro", 1]
+   ],
+   "shutters": [
+    ["persiana", 8]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 7]
+   ],
+   "grilles": [
+    ["forja", 8],
+    ["plana", 2]
+   ],
+   "balcony": [
+    ["forja", 6],
+    ["obra", 2],
+    ["ninguno", 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 9],
+    ["peto", 3]
+   ],
+   "roof": [
+    ["#a8573a", 8]
+   ],
+   "porch": 0.2,
+   "fence": {
+    "type": [
+     ["reja_sobre_murete", 9],
+     ["tapia", 5]
+    ],
+    "color": [
+     ["#2a2a2a", 4],
+     ["#4a3a30", 4],
+     ["#2f4a3a", 2],
+     ["#f1efe8", 3],
+     ["#c9705a", 1]
+    ],
+    "baseColor": [
+     ["#f1efe8", 5],
+     ["#c9705a", 2],
+     ["#8a7060", 1]
+    ],
+    "h": 1.7,
+    "hedge": 0.2,
+    "gate": [
+     ["chapa", 8],
+     ["madera", 2]
+    ],
+    "gateColor": [
+     ["#2a2a2a", 4],
+     ["#4a3a30", 3],
+     ["#f1efe8", 2],
+     ["#2f4a3a", 1]
+    ]
+   },
+   "garden": [
+    ["pavimento", 6],
+    ["arbolado", 1]
+   ],
+   "note": "s60-s77 + t21. Muy repetitivo: tapia de ~1,6 m con paños de lamas verticales oscuras y pérgola sobre la entrada."
+  },
+  "diseminado": {
+   "n": 10,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 6],
+    ["#cfcfcb", 2],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 5],
+    ["monocapa", 2]
+   ],
+   "plinth": [
+    ["#9a3b2a", 1],
+    [null, 3]
+   ],
+   "plinthMat": [
+    ["pintado", 1]
+   ],
+   "plinthH": 0.8,
+   "floors": [
+    [1, 8],
+    [2, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 3],
+    ["peto", 3]
+   ],
+   "roof": [
+    ["#a8573a", 3],
+    ["#9a9a92", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 3],
+     ["malla", 3],
+     ["ninguna", 2]
+    ],
+    "color": [
+     ["#f1efe8", 3],
+     ["#4a7a5a", 2]
+    ],
+    "h": 2.0,
+    "hedge": 0.2,
+    "gate": [
+     ["chapa", 3]
+    ],
+    "gateColor": [
+     ["#8a8e90", 2],
+     ["#2f4a3a", 1]
+    ]
+   },
+   "garden": [
+    ["tierra", 5],
+    ["arbolado", 2]
+   ],
+   "note": "heterogéneo; ver fichas"
+  }
+ },
+ "streets": {
+  "Calle Isla": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.2,
+   "trees": "árboles de parcela que vuelcan a la calle",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "calle estrecha; aceras cortas; tramo oeste con solares"
+  },
+  "Avenida de los Pensamientos": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": ""
+  },
+  "Avenida de las Rosas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "tapias blancas con albardilla de teja y muretes de ladrillo en espiga con seto"
+  },
+  "Carretera de Coria": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "algún árbol suelto; cuneta de tierra con pirules al sur",
+   "lamps": "farola_alta",
+   "parking": "ninguno",
+   "note": "frente a la zona de flores, farmacia y descampados; al sur (zona aves) es carretera sin acera con cuneta"
+  },
+  "Calle Cruz del Sur": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.2,
+   "trees": "árboles grandes de parcela",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "tendido eléctrico en postes de madera"
+  },
+  "Calle Osa Mayor": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.2,
+   "trees": "pinos y árboles de parcela",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "postes de madera con cables"
+  },
+  "Calle Hacienda de Regla": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.5,
+   "trees": "naranjos jóvenes en alcorque",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "urbanización reciente; solares y obras"
+  },
+  "Calle Laurel": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "alguno suelto",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": ""
+  },
+  "Calle Pimienta": {
+   "pavement": "asfalto",
+   "sidewalk": "ninguna",
+   "sidewalkW": 0,
+   "trees": "vegetación de parcela",
+   "lamps": "farol_clasico",
+   "parking": "ninguno",
+   "note": "calle vieja sin acera en tramos"
+  },
+  "Calle Guadalete": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 1.8,
+   "trees": "naranjos",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "acera gris con franja de baldosa roja"
+  },
+  "Calle Zafairón": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "borde norte con solares vallados con malla"
+  },
+  "Calle Joaquín Turina": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.8,
+   "trees": "árboles sueltos",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": ""
+  },
+  "Calle Nuestro Padre Jesús de las Penas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "palmeras sueltas",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "frente continuo de pareados almagra"
+  },
+  "Calle Pablo Sorozabal": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": ""
+  },
+  "Calle Emilio Arreta": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "postes de madera con cables"
+  },
+  "Calle Ignacio Gómez Millan": {
+   "pavement": "asfalto",
+   "sidewalk": "ninguna",
+   "sidewalkW": 0.5,
+   "trees": "pinos grandes de parcela",
+   "lamps": "farol_clasico",
+   "parking": "ninguno",
+   "note": "calle estrecha con tapias a ambos lados; grafitis"
+  },
+  "Calle Cuatrovientos": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "casas de pueblo en hilera, cableado aéreo"
+  },
+  "Camino La Manta": {
+   "pavement": "tierra",
+   "sidewalk": "ninguna",
+   "sidewalkW": 0,
+   "trees": "olivos y cipreses",
+   "lamps": "ninguna",
+   "parking": "ninguno",
+   "note": ""
+  },
+  "Avenida de la Industria": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "batería",
+   "note": "aparcamiento frente a las naves"
+  },
+  "Calle de la Tecnologia": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "alguna palmera",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": ""
+  },
+  "Calle Formacion": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.5,
+   "trees": "palmeras sueltas",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "edificios de oficinas de 3-4 plantas"
+  },
+  "Calle Bélgica": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "jacarandas",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": ""
+  },
+  "Calle Hasekura Tsunenaga": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "adelfas en mediana; árboles jóvenes",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": ""
+  },
+  "Carretera de Sevilla a La Puebla del Río": {
+   "pavement": "asfalto",
+   "sidewalk": "ninguna",
+   "sidewalkW": 0,
+   "trees": "seto continuo de adelfas en el borde",
+   "lamps": "farola_alta",
+   "parking": "ninguno",
+   "note": "SE-661/A-8058 junto a Coria; bionda metálica"
+  }
+ },
+ "buildings": {
+  "OV002785": {
+   "shop": "repost",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#c8282d",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "t0 (ene 2025). OSM: «Estación de Servicio Beffa Ponta». Marquesina blanca con franja gris oscuro y letras blancas «repost»; tótem rojo y gris; tienda/caseta blanca de 1 planta; valla metálica gris. En 2008 era BP."
+  },
+  "OV002786": {
+   "shop": "Venta San Diego",
+   "shopKind": "bar",
+   "conf": 0,
+   "note": "t1, u2, u3: no se llega a ver el edificio (arbolado/ángulo). Google lo rotula «Cafetería Restaurante San Diego» junto a la gasolinera. Sin datos de fachada."
+  },
+  "OV010075": {
+   "shop": "Cash Fresh · Horno San Tomás",
+   "shopKind": "tienda",
+   "signColor": "#ffffff",
+   "signBg": "#3a3d40",
+   "wall": "#b5654a",
+   "wallMat": "ladrillo",
+   "wall2": "#e8dcc0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_oscuro",
+   "conf": 2,
+   "note": "t2, s184. Av. del Aljarafe 2. Edificio comercial de 2 plantas: planta baja de ladrillo rojo visto con escaparates, franja alta crema con ventanas oscuras; en el extremo este fachada blanca con banda gris oscuro y letras blancas «SAN TOMÁS» (obrador/cafetería; OSM «San tomás»); supermercado rotulado «CASH FRESH» en Google (OSM «Mas»); también un local «MAS FORMA». Mapa: 3 plantas → en realidad 2. Aparcamiento en batería delante."
+  },
+  "OV010076": {
+   "shop": "",
+   "conf": 1,
+   "note": "caseta de transformador blanca con puertas marrones junto al edificio comercial (s184)"
+  },
+  "OV010115": {
+   "shop": "Cash Barea",
+   "shopKind": "tienda",
+   "signColor": "#c8332b",
+   "signBg": "#ffffff",
+   "wall": "#dcdcd8",
+   "wall2": "#8a8e90",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 3,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2a2a2a",
+    "baseColor": "#a0a09a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a8e90"
+   },
+   "note": "t8, s118. Nave de panel liso blanco-gris con franja superior gris; gran rótulo «BAREA» en rojo sobre óvalo blanco (con «Cash»); valla negra sobre muro gris. Trasera hacia C/ Azafrán: muro de hormigón gris liso."
+  },
+  "OV010074": {
+   "shop": "IES Palomares",
+   "shopKind": "otro",
+   "wall": "#e6e6e2",
+   "wall2": "#b8b8b4",
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_oscuro",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a8e90",
+    "baseColor": "#a0a09a",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a8e90"
+   },
+   "note": "s189. Instituto de 2-3 plantas de paneles prefabricados de hormigón blanco/gris claro, caja de escalera blanca; valla de malla metálica gris sobre muro de bloque gris."
+  },
+  "OV010053": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010055": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010056": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010057": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010058": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010059": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV010073": {
+   "shop": "CEIP Ágora",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+  },
+  "OV008923": {
+   "shop": "Dia",
+   "shopKind": "tienda",
+   "signColor": "#e2231a",
+   "signBg": "#ffffff",
+   "wall": "#4a4d52",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "t3 (ago 2022). OSM «Maxi Dia». Nave de chapa gris oscuro con cartel blanco «Dia» en rojo; murete gris."
+  },
+  "OV011718": {
+   "shop": "Farmacia",
+   "shopKind": "farmacia",
+   "signColor": "#ffffff",
+   "signBg": "#2e8b3a",
+   "wall": "#f1efe8",
+   "wallMat": "encalado",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s9, t4 (Ctra. Coria 12). Edificio blanco encalado alargado de 1 planta con rejas; letrero verde «FARMACIA» y cruz verde; buzón de Correos amarillo delante. Mapa: 2 plantas en OV011718 → 1."
+  },
+  "OV011716": {
+   "shop": "Farmacia",
+   "shopKind": "farmacia",
+   "signColor": "#ffffff",
+   "signBg": "#2e8b3a",
+   "wall": "#f1efe8",
+   "wallMat": "encalado",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s9, t4 (Ctra. Coria 12). Edificio blanco encalado alargado de 1 planta con rejas; letrero verde «FARMACIA» y cruz verde; buzón de Correos amarillo delante. Mapa: 2 plantas en OV011718 → 1."
+  },
+  "OV013283": {
+   "shop": "ERG",
+   "shopKind": "otro",
+   "signColor": "#1f4fa0",
+   "signBg": "#ffffff",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "t5, v7. OSM «ERG Canges Palomares». Marquesina blanca con franja azul y logotipo rojo-azul, surtidores y tienda; cañaveral alrededor."
+  },
+  "OV013286": {
+   "conf": 1,
+   "note": "v7: parte del área de la gasolinera ERG (tienda/lavado)"
+  },
+  "OV011015": {
+   "shop": "Polideportivo Municipal",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "wall2": "#2f62b0",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 1,
+   "fence": {
+    "type": "malla",
+    "color": "#2f6a3a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a8e90"
+   },
+   "note": "t6, s16. Portada de bloque gris con placa y muro blanco; el pabellón es una nave blanca con franja azul tras malla verde de simple torsión; mucho arbolado."
+  },
+  "OV011020": {
+   "conf": 0,
+   "note": "t14: gran edificio del mapa (1952 m²) en C/ Cruz del Cura; desde la calle solo se ve arbolado, malla verde y una caseta blanca"
+  },
+  "OV009644": {
+   "shop": "Los Olmos",
+   "shopKind": "otro",
+   "conf": 0,
+   "note": "t7 (Ctra. Mairena–Almensilla 53; Google: Mairena del Aljarafe). OSM: residencia «Los Olmos». Solo se ve la portada blanca encalada con verja y muro blanco; arboleda densa; el edificio no se ve."
+  },
+  "OV009524": {
+   "shop": "CEI Petete",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "roof": "#a8573a",
+   "conf": 2,
+   "fence": {
+    "type": "tapia",
+    "color": "#e6c04a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f62b0"
+   },
+   "note": "t10 (C/ Guadiamar 51). Guardería en casa blanca de 1 planta con teja; tapia amarilla con paños de chapa grecada roja, verde, azul y amarilla; puerta de chapa azul; cartel ilustrado."
+  },
+  "OV009489": {
+   "shop": "CEI Hippo",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 1,
+   "note": "t11 (C/ Zafairón 128). Módulo blanco cúbico de 1 planta tras malla; no se ve rótulo."
+  },
+  "OV014044": {
+   "shop": "Club Deportivo Estévez Sports",
+   "shopKind": "otro",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "tapia",
+    "color": "#d6c39a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "note": "t12-t13 (SE-657, Gelves). Tapia de bloque crema con pilares y verja; caseta prefabricada blanca/azul; pistas con malla y toldo verde; cipreses."
+  },
+  "OV014045": {
+   "shop": "",
+   "shopKind": "otro",
+   "conf": 1,
+   "note": "caseta prefabricada del club Estévez Sports (t13)"
+  },
+  "OV009017": {
+   "shop": "Panadería y Alimentación",
+   "shopKind": "tienda",
+   "signColor": "#b03030",
+   "signBg": "#f4f2ec",
+   "wall": "#d8b07a",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 1,
+   "roofEdge": "peto",
+   "door": "aluminio",
+   "doorColor": "#5a4030",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s204 (C/ Ignacio Gómez Millán 59, esquina). Local de 1 planta de ladrillo amarillo visto con cenefa de azulejo azul; puertas de aluminio marrón con rejas de forja; rótulo en marquesina blanca con letras rojas «PANADERIA Y ALIMENTACION» en las dos caras. No está en OSM."
+  },
+  "OV008956": {
+   "shop": "Asador El Huerto del Portugués",
+   "shopKind": "bar",
+   "wall": "#d8b07a",
+   "floors": 2,
+   "conf": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#d4a08a",
+    "baseColor": "#d8b07a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a4a3a"
+   },
+   "note": "s207 (C/ I. Gómez Millán 34). Google sitúa aquí el asador; no se ve rótulo. Tapia de ladrillo amarillo visto con paños rosa-salmón, gran portón de chapa marrón-rojizo; edificio de ladrillo/ocre con arcos y balaustrada en la azotea; pinos grandes."
+  },
+  "OV011347": {
+   "shop": "Confitería Calvo",
+   "shopKind": "tienda",
+   "conf": 0,
+   "note": "u0-u1: Google sitúa «Confitería Calvo» en C/ Juan Ramón Jiménez 140, pero desde la calle solo se ve una casa de 1 planta tras tapia de ladrillo rojo con paños almagra y portón marrón; ningún rótulo (obrador doméstico)."
+  },
+  "OV002586": {
+   "shop": "Kora Olives",
+   "shopKind": "taller",
+   "signColor": "#c8282d",
+   "signBg": "#ffffff",
+   "wall": "#b5654a",
+   "wallMat": "ladrillo",
+   "wall2": "#f1efe8",
+   "floors": 1,
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f7a4a",
+    "baseColor": "#d8c49a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "t20 (A-8058, Coria). Fábrica de aceitunas: cuerpo de oficinas de 2 plantas de ladrillo rojo visto con ventanas recercadas en blanco y portada blanca con rótulo «kora» rojo + «Olives» verde; naves de panel blanco detrás; valla de malla verde sobre murete con pilares de bloque crema; olivos y palmeras."
+  },
+  "OV013291": {
+   "shop": "Panificadora Lepanto",
+   "shopKind": "taller",
+   "signColor": "#ffffff",
+   "signBg": "#c8282d",
+   "wall": "#f1efe8",
+   "wall2": "#c8282d",
+   "floors": 2,
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "p0, s259, p39. Nave con banda roja superior y letras blancas «PANIFICADORA LEPANTO»; fachada blanca con franjas rojas y ventanas."
+  },
+  "OV013292": {
+   "shop": "Panificadora Lepanto",
+   "shopKind": "taller",
+   "signColor": "#ffffff",
+   "signBg": "#c8282d",
+   "wall": "#f1efe8",
+   "wall2": "#c8282d",
+   "floors": 2,
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "p0, s259, p39. Nave con banda roja superior y letras blancas «PANIFICADORA LEPANTO»; fachada blanca con franjas rojas y ventanas."
+  },
+  "OV013326": {
+   "shop": "La Jungla",
+   "shopKind": "otro",
+   "signColor": "#2a2a2a",
+   "signBg": "#f1efe8",
+   "wall": "#d8bf7a",
+   "floors": 3,
+   "windows": "aluminio_oscuro",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "p3, p43 (C/ Formación 8). Edificio de 3 plantas de revoco ocre-amarillo con ventanales de aluminio azul oscuro; en el bajo salón de celebraciones infantil «LA JUNGLA» (vinilos de selva verdes y gorila) y «…PARQUE DE BOLAS». Mapa: 4 plantas → 3."
+  },
+  "OV013311": {
+   "shop": "Roca",
+   "shopKind": "otro",
+   "signColor": "#6a6a6a",
+   "signBg": "#e0bf5a",
+   "wall": "#e0bf5a",
+   "floors": 3,
+   "roofEdge": "peto",
+   "windows": "aluminio_oscuro",
+   "conf": 2,
+   "note": "p12, s267. Edificio de oficinas de 3 plantas ocre-amarillo con torre cilíndrica y ventanas azul oscuro; letras grises «Roca»."
+  },
+  "OV013306": {
+   "shop": "J.C.T.",
+   "shopKind": "taller",
+   "signColor": "#8a5a2a",
+   "signBg": "#f0e6c8",
+   "wall": "#f1efe8",
+   "floors": 2,
+   "garageColor": "#c8302a",
+   "conf": 3,
+   "note": "p13, s255 (C/ Tecnología 20-23). Nave de panel blanco con logotipo ovalado «J.C.T.» marrón-ocre sobre crema; portones rojos; palmeras delante."
+  },
+  "OV013307": {
+   "shop": "Funestre…",
+   "shopKind": "taller",
+   "signColor": "#3a5aa0",
+   "signBg": "#f1efe8",
+   "wall": "#f1efe8",
+   "floors": 2,
+   "conf": 1,
+   "note": "p13, s255: nave blanca contigua con rótulo parcial «…NESTRE» (azul/gris); no legible entero."
+  },
+  "OV014366": {
+   "shop": "CC servicios",
+   "shopKind": "taller",
+   "signColor": "#8a8e90",
+   "signBg": "#c8c8c4",
+   "wall": "#c8c8c4",
+   "wall2": "#3a6db0",
+   "floors": 2,
+   "conf": 2,
+   "note": "p14 (C/ Tecnología 9). Nave de panel gris-plata con banda de ventanas azules y rótulo gris «CC servicios». OSM pone aquí «Klix» (muebles), que no vi."
+  },
+  "OV014368": {
+   "shop": "Tien 21 · euronics · MILAR",
+   "shopKind": "tienda",
+   "signColor": "#ffffff",
+   "signBg": "#1f4fa0",
+   "wall": "#f1efe8",
+   "floors": 1,
+   "conf": 3,
+   "note": "p32 (C/ Tecnología 1). Nave de panel blanco con banda superior de rótulos: «Tien 21» (azul), «euronics» (blanco sobre azul), «MILAR» (blanco sobre negro); murete blanco con valla gris."
+  },
+  "OV014348": {
+   "shop": "Vulco Neumáticos y Mecánica",
+   "shopKind": "taller",
+   "signColor": "#ffffff",
+   "signBg": "#1f2a5a",
+   "wall": "#d8c49a",
+   "wall2": "#1f2a5a",
+   "floors": 2,
+   "conf": 3,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f4fa8",
+    "baseColor": "#dcc8a0",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f4fa8"
+   },
+   "note": "p21 (C/ Prosperidad 5). Nave con banda superior azul marino y rótulo blanco «vulco» + «NEUMÁTICOS Y MECÁNICA»."
+  },
+  "OV014372": {
+   "shop": "Pasión Caravanas & Autocaravanas",
+   "shopKind": "taller",
+   "signColor": "#3a8a8a",
+   "signBg": "#f1efe8",
+   "wall": "#d8c49a",
+   "wall2": "#8a9a9c",
+   "floors": 2,
+   "conf": 3,
+   "note": "p24 (Av. de la Industria 5). Nave de bloque crema con chapa gris arriba; gran lona-rótulo «Pasión – CARAVANAS & AUTOCARAVANAS – Alquiler, Venta, Reparación» en verde agua sobre blanco; autocaravanas aparcadas."
+  },
+  "OV014371": {
+   "shop": "distribuciones mylar",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#1f2a4a",
+   "wall": "#1f2a4a",
+   "wall2": "#d02a2a",
+   "floors": 3,
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "p25, s257. Edificio de oficinas de 3 plantas revestido de panel azul marino con antepechos de panel rojo; rótulo blanco «distribuciones mylar» y logo rojo circular; bajo de bloque crema. Mapa: 2 plantas → 3."
+  },
+  "OV014367": {
+   "shop": "BodyFit Center",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#3a3e44",
+   "wall": "#3a3e44",
+   "floors": 2,
+   "conf": 1,
+   "note": "s257: edificio gris oscuro con letras blancas «…FIT» y muro cortina; Google lo rotula «BodyFit Center»."
+  },
+  "OV013309": {
+   "shop": "Auto Cabas",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#5a4a8a",
+   "wall": "#e6e6e2",
+   "floors": 4,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "p27, s266 (C/ Formación 6 / Prosperidad). Edificio de oficinas de 4 plantas de revoco blanco-gris con bandas de ventanas; bajos acristalados con vinilos «Cabas» blancos sobre morado y rótulo gris «AUTO Cabas» (concesionario)."
+  },
+  "OV013316": {
+   "shop": "Tarragó · Kora Aluminios",
+   "shopKind": "taller",
+   "signColor": "#ffffff",
+   "signBg": "#1f2a5a",
+   "wall": "#d8c49a",
+   "wall2": "#c03030",
+   "floors": 2,
+   "garageColor": "#c03030",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c03030",
+    "baseColor": "#dcc8a0",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#c03030"
+   },
+   "note": "p11 (Av. de la Industria 14). Nave de bloque crema con banda roja, puerta seccional y verja rojas; carteles de marcas y «TARRAGÓ»; cartel azul marino «KORA ALUMINIOS» sobre el murete."
+  },
+  "OV013345": {
+   "shop": "AND & OR",
+   "shopKind": "otro",
+   "signColor": "#2a4a8a",
+   "signBg": "#c4c4c0",
+   "wall": "#c4c4c0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a8e90",
+    "baseColor": "#c9c6bc",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#8a8e90"
+   },
+   "note": "p16, p20, s261, s264 (Av. de Europa 10 / C/ Suiza). Sede de panel gris claro con ventanas verticales estrechas, esquina curva, bandas de plaqueta negra; rótulo azul en lo alto y letras «AND & OR» en la entrada de vidrio con marco espejo."
+  },
+  "OV013319": {
+   "shop": "Oficina de Expedición",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#6a6ab0",
+   "wall": "#c8c8c4",
+   "floors": 1,
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f4fa8",
+    "baseColor": "#e0c88a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2f4fa8"
+   },
+   "note": "p8, p45, s260 (C/ Artesanía 2-5). Nave larga de panel gris claro con zócalo de bloque crema y verjas azul marino; cartel «OFICINA DE EXPEDICIÓN» y logotipo rojo arriba (parcial, ilegible): almacén de distribución."
+  },
+  "OV013320": {
+   "wall": "#c8c8c4",
+   "floors": 2,
+   "conf": 1,
+   "note": "misma nave/almacén que OV013319 (verjas azules, zócalo crema)"
+  },
+  "OV014358": {
+   "shop": "Layher Infraestructuras",
+   "shopKind": "otro",
+   "signColor": "#ffffff",
+   "signBg": "#7a8a9a",
+   "wall": "#d8c49a",
+   "wall2": "#7a8a9a",
+   "floors": 2,
+   "conf": 2,
+   "note": "p5 (C/ Tecnología 2). Nave de bloque beige con chapa gris-azulada arriba y letras blancas «Layher» + «INFRAESTR…»."
+  },
+  "OV014359": {
+   "wall": "#d8c49a",
+   "wall2": "#3a6db0",
+   "floors": 2,
+   "garageColor": "#3a6db0",
+   "conf": 2,
+   "note": "p5: nave de bloque beige con chapa azul arriba y portones azules; sin rótulo"
+  },
+  "OV014350": {
+   "shop": "Francisco Fernández · Red NuevoTaller",
+   "shopKind": "taller",
+   "signColor": "#2a2a2a",
+   "signBg": "#f1efe8",
+   "wall": "#efe6d2",
+   "wall2": "#3a6db0",
+   "floors": 2,
+   "conf": 2,
+   "note": "p5, p6 (C/ Progreso 57). Nave de bloque blanco-crema con chapa azul arriba; rótulo grande en letras negras «FRANCISCO FERNÁNDEZ» y debajo «RED NUEVOTALLER» en rojo; taller mecánico."
+  },
+  "OV013350": {
+   "shop": "Alquiler y venta de autocaravanas",
+   "shopKind": "taller",
+   "signColor": "#2a4a9a",
+   "signBg": "#3a5f8f",
+   "wall": "#3a5f8f",
+   "floors": 2,
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f4fa8",
+    "baseColor": "#d4806a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2f4fa8"
+   },
+   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón."
+  },
+  "OV013349": {
+   "shop": "Alquiler y venta de autocaravanas",
+   "shopKind": "taller",
+   "signColor": "#2a4a9a",
+   "signBg": "#3a5f8f",
+   "wall": "#3a5f8f",
+   "floors": 2,
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f4fa8",
+    "baseColor": "#d4806a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2f4fa8"
+   },
+   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón."
+  },
+  "LIDAR00020": {
+   "floors": 3,
+   "wall": "#a8a8a0",
+   "conf": 2,
+   "note": "s263 (C/ Tecnología 7): ESTRUCTURA DE HORMIGÓN SIN TERMINAR de 2-3 plantas (pilares y forjados desnudos, esperas de hierro); mapa: 5 plantas residencial → no hay edificio acabado."
+  },
+  "OV014336": {
+   "floors": 5,
+   "wall": "#9a9a92",
+   "conf": 2,
+   "note": "t17, t19 (borde de la SE-660, Gelves): esqueletos de bloques de viviendas abandonados sin terminar (uno de ladrillo rojo visto, otro de hormigón gris) de 4-5 plantas con grafitis; solar con cañas delante."
+  },
+  "OV014328": {
+   "floors": 5,
+   "wall": "#9a9a92",
+   "conf": 2,
+   "note": "t17, t19 (borde de la SE-660, Gelves): esqueletos de bloques de viviendas abandonados sin terminar (uno de ladrillo rojo visto, otro de hormigón gris) de 4-5 plantas con grafitis; solar con cañas delante."
+  },
+  "OV014335": {
+   "floors": 4,
+   "wall": "#f1efe8",
+   "plinth": "#e6e6e2",
+   "plinthMat": "plaqueta",
+   "windows": "aluminio_blanco",
+   "conf": 1,
+   "note": "t18: bloque residencial blanco de 3-4 plantas (mapa 5), ventanas de aluminio blanco, aparatos de aire; acera gris con franja roja."
+  },
+  "OV014376": {
+   "wall": "#f1efe8",
+   "wall2": "#7a7a78",
+   "floors": 5,
+   "conf": 2,
+   "note": "v9, s179: bloques de viviendas modernos blancos con cuerpos de plaqueta marrón-gris y terrazas; valla de barrotes/malla gris"
+  },
+  "OV000701": {
+   "wall": "#f0eee6",
+   "wallMat": "encalado",
+   "plinth": "#9a3b2a",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "conf": 1,
+   "note": "t15, s182 (2012, término de Coria): cortijo/hacienda con fachada-tapia encalada muy larga y zócalo almagra, remates blancos en azoteas; el mapa le da 4 plantas, a la vista parece de 1-2."
+  },
+  "OV007534": {
+   "wall": "#b8402e",
+   "floors": 1,
+   "conf": 1,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2a2a2a",
+    "baseColor": "#b8402e",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "note": "s311, s312 (Av. de Coria 64 / Loma Verdejana): recinto con muro almagra de remate ondulado y celosía blanca, escalinata y cancela de forja; edificio almagra con cubierta inclinada; sin rótulo visible (posible equipamiento)."
+  },
+  "OV002068": {
+   "wall": "#f1efe8",
+   "trim": "#3d6fae",
+   "floors": 2,
+   "conf": 2,
+   "note": "t21 (Coria): adosados blancos con recercados azules y rejas negras; el mapa da 3 plantas a la manzana (petos de azotea)"
+  },
+  "LIDAR00061": {
+   "missing": true,
+   "conf": 1,
+   "note": "s296 y w1 (2025-2026): campo de hierba alta con una valla publicitaria; no se ve ningún edificio en esa posición (probable falso positivo LIDAR)."
+  }
+ }
 }
