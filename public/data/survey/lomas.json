@@ -3561,6 +3561,48 @@
    "floors": 1,
    "conf": 1,
    "note": "solo asoma un alero amarillo"
+  },
+  "OV008165": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet blanco de 1 planta con teja"
+  },
+  "OV008166": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet blanco de 1 planta con teja"
+  },
+  "OV008170": {
+   "conf": 1,
+   "note": "s249; no visible tras el seto"
+  },
+  "OV008169": {
+   "conf": 1,
+   "note": "s248; caseta de 12 m² tras tapia de bloque gris; no visible"
+  },
+  "OV008196": {
+   "wall": "#2f6a3a",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "s250; módulo/contenedor prefabricado verde oscuro con rótulo «Aire sano»"
+  },
+  "OV008214": {
+   "wall": "#e3907a",
+   "wallMat": "ladrillo",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "door": "metal",
+   "doorColor": "#2f5a3a",
+   "conf": 3,
+   "note": "s251; caseta de ladrillo rosado con tejadillo de teja y puerta verde (cuarto de contadores/ICT) en la tapia de ladrillo de la urbanización"
   }
  },
  "parcels": {
@@ -5707,7 +5749,7 @@
     "gate": "forja",
     "gateColor": "#2f4a3a"
    },
-   "note": "s165; pilares de ladrillo visto, cubierta de teja sobre las cocheras, portón gris y cancela verde oscuro con volutas"
+   "note": "s249; hacia Villanueva del Ariscal: seto alto"
   },
   "0446806QB6304N": {
    "fence": {
@@ -6028,10 +6070,14 @@
   },
   "0543201QB6304S": {
    "fence": {
-    "type": "ninguna",
-    "hedge": false
+    "type": "tapia",
+    "color": "#e3907a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f5a3a"
    },
-   "note": "s191; adosados alineados a la acera"
+   "note": "s251; hacia C/ Gines: tapia de ladrillo rosado con puertas verdes"
   },
   "0543337QB6304S": {
    "fence": {
@@ -6441,6 +6487,43 @@
     "gate": "ninguna"
    },
    "note": "s244; C/ Judío 1: murete bajo de ladrillo visto con albardilla, seto de ciprés de ~3 m"
+  },
+  "0247134QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f6a55",
+    "baseColor": "#ece6da",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3f6a55"
+   },
+   "garden": "arbolado",
+   "note": "s245; C/ Camas 8: murete de bloque blanco abujardado, malla electrosoldada verde, pilares con bola de piedra, cancela de forja verde en arco y portón de forja verde; naranjos. Hacia C/ Triana (s246): murete de ladrillo rojo con paños enfoscados blancos, cañizo y enredadera"
+  },
+  "0247150QB6304N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#f1efe8",
+    "h": 2.8,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#8a8d8f"
+   },
+   "note": "s247/s168; C/ Triana 34 hacia Villanueva del Ariscal: bordillo blanco con seto de ciprés recortado de ~2,8 m; palmera; portón de chapa gris de 3 m"
+  },
+  "0244506QB6304S": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a3a",
+    "baseColor": "#d9cfb0",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "cesped",
+   "note": "s250; recinto de césped con contenedor verde «Aire sano» y pérgola, malla verde con lona; seto alto detrás"
   }
  },
  "streets": {
