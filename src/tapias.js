@@ -103,13 +103,22 @@ class Buf {
 
 // ───────────────────────── texturas en canvas ─────────────────────────
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-function stuccoTex() {
-  const c = canvas(256, 256), g = c.getContext('2d');
-  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+function stuccoTex() {   // atlas de muro 3 m × 12 m: v ∈ [0,.5) estuco, v ∈ [.5,1) bloque de hormigón visto
+  const c = canvas(256, 1024), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 1024);
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 9000; i++) { const v = 236 + r() * 19 | 0; g.fillStyle = `rgba(${v},${v},${v - 3},.6)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
-  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.035)'; g.beginPath(); g.ellipse(r() * 256, 200 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+  for (let i = 0; i < 18000; i++) { const v = 236 + r() * 19 | 0; g.fillStyle = `rgba(${v},${v},${v - 3},.6)`; g.fillRect(r() * 256, 512 + r() * 512, 1 + r() * 3, 1 + r() * 3); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.035)'; g.beginPath(); g.ellipse(r() * 256, 960 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
+  // bloque 40 × 20 cm a soga (85 px/m): tono por pieza, poro y junta rehundida
+  const bw = 256 / 7.5, bh = 512 / 30;
+  for (let j = 0; j < 30; j++) for (let i = -1; i < 8; i++) {
+    const x = (i + (j % 2) * 0.5) * bw, y = j * bh, v = 228 + r() * 18 | 0;
+    g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(x, y, bw, bh);
+    for (let k = 0; k < 14; k++) { const d = 205 + r() * 35 | 0; g.fillStyle = `rgba(${d},${d},${d - 6},.5)`; g.fillRect(x + r() * bw, y + r() * bh, 1.5, 1.5); }
+    g.fillStyle = 'rgba(120,112,100,.85)'; g.fillRect(x, y, bw, 1.4); g.fillRect(x, y, 1.4, bh);
+    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 1.4, y + 1.4, bw - 1.4, 0.9);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // v ∈ [0,.5): chapa con nervios; v ∈ [.5,1]: reja de barrotes (alfa). Repite en U cada metro.
 function metalTex() {
@@ -308,13 +317,14 @@ export function buildTapias(town, groundHeight, opt = {}) {
       }
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
+      const bk = spec.block ? 2 : 0;   // muro de bloque visto: mitad superior del atlas de muro
       for (const side of [1, -1]) {
         const w = side * h2, nn = [nx * side, 0, nz * side];
         if (spec.zoc != null && side === 1) {
           W.quad(P(k0, w, y0a), P(k1, w, y0b), P(k1, w, zb), P(k0, w, za), nn, zc, [u / 3, 0, (u + L) / 3, 0, (u + L) / 3, .3, u / 3, .3]);
-          W.quad(P(k0, w, za), P(k1, w, zb), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, .3, (u + L) / 3, .3, (u + L) / 3, spec.H / 3, u / 3, spec.H / 3]);
+          W.quad(P(k0, w, za), P(k1, w, zb), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, bk + .5 / 3, (u + L) / 3, bk + .5 / 3, (u + L) / 3, bk + spec.H / 3, u / 3, bk + spec.H / 3]);
         } else {
-          W.quad(P(k0, w, y0a), P(k1, w, y0b), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, 0, (u + L) / 3, 0, (u + L) / 3, spec.H / 3, u / 3, spec.H / 3]);
+          W.quad(P(k0, w, y0a), P(k1, w, y0b), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, bk, (u + L) / 3, bk, (u + L) / 3, bk + spec.H / 3, u / 3, bk + spec.H / 3]);
         }
       }
       if (cp) {   // albardilla
@@ -391,7 +401,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const HEXV = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? C(v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
   const fenceOf = q => {
     const PF = surveyParcel(q.id)?.fence;                 // la ficha de la parcela manda (Las Lomas)
-    if (PF && typeof PF === 'object' && PF.type) { const b0 = surveyOf({ id: q.id }); return { ...PF, plinth: b0?.plinth }; }
+    if (PF && typeof PF === 'object' && PF.type) { const b0 = surveyOf({ id: q.id }); return { ...PF, plinth: b0?.plinth, block: /bloque/i.test(surveyParcel(q.id)?.note || '') }; }
     let F = surveyOf({ id: q.id });
     if (!F?.fence) for (const v of byId.get(q.id) || []) { const f2 = surveyOf(v.b); if (f2?.fence) { F = f2; break; } }
     const f = F?.fence; if (!f || typeof f !== 'object' || !f.type) return null;
@@ -400,7 +410,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const fenceSpec = (f, H, zoc, cope, calC, hsh) => {
     const h = +f.h > 0 ? Math.min(4, +f.h) : null, col = HEXV(f.color);
     const gateCol = HEXV(f.gateColor) || (f.gate === 'madera' ? C(0x6b4426) : null), gateReja = f.gate ? f.gate === 'forja' : undefined;
-    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true, hedge: f.hedge === true };
+    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true, hedge: f.hedge === true, block: !!f.block };
     const baseC = HEXV(f.baseColor);
     const pz = typeof f.plinth === 'string' && /^#?[0-9a-f]{6}$/i.test(f.plinth.trim()) ? f.plinth.trim().replace(/^#?/, '#') : null;
     switch (f.type) {
@@ -661,7 +671,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
     for (const j of c.jobs) { if (j[0]) gate(j[1], j[2], j[3], j[4], j[5], sink); else wall(unpack(j[1], 2), unpack(j[2], 2), j[3], j[4], sink, j[5]); if (slice()) yield; }
     yield;
     const g = new THREE.Group(); g.name = 'tapias-' + c.k;
-    if (sink.W.idx.length) { const m = sink.W.mesh(wallMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-muros'; g.add(m); }
+    if (sink.W.idx.length) { const uv = sink.W.uv; for (let i = 1; i < uv.length; i += 2) uv[i] *= 0.25; const m = sink.W.mesh(wallMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-muros'; g.add(m); }
     yield;
     if (sink.M.idx.length) { const m = sink.M.mesh(metalMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-cancelas'; g.add(m); }
     c.nv = sink.W.pos.length / 3 + sink.M.pos.length / 3; verts += c.nv;

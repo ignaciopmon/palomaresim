@@ -200,7 +200,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     for (let pi = 0; pi < b.parts.length; pi++) {
       const o = A[pi], part = b.parts[pi];
       o.top = topRaw(b, pi, o);
-      if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax)) continue;
+      if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
       if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
     }
