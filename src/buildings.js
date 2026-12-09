@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { pointInPoly } from './collide.js';
 
 export const FLOOR_H = 3.1;
 
@@ -13,11 +13,29 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds) {
   const roofs = new Map();          // tile -> {pos,uv,idx}
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
+  const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
+  // rejilla de volúmenes para detectar muros medianeros (pegados a otro cuerpo edificado)
+  const G = 20, grid = new Map(), vols = [];
+  for (const b of town.buildings) for (const part of b.parts) {
+    if (part.f <= 0 || part.p.length < 3) continue;
+    const v = { p: part.p, top: b.g1 + part.f * FLOOR_H + 0.25 }; vols.push(v);
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const q of part.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
+      const k = i * 100003 + j; let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(v);
+    }
+  }
+  const topAt = (x, z, self) => {            // altura del volumen vecino en ese punto (o -inf si es espacio libre)
+    const a = grid.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); let t = -Infinity;
+    if (a) for (const v of a) if (v.p !== self && v.top > t && pointInPoly(x, z, v.p)) t = v.top;
+    return t;
+  };
 
   for (const b of town.buildings) {
     const skip = skipIds?.has(b.id);          // hito modelado a mano: solo colisión
     const mat = (wallMaterial && wallMaterial(b)) || fallback;
-    let W = walls.get(mat); if (!W) walls.set(mat, W = { pos: [], uv: [], nor: [], idx: [] });
+    let WF = walls.get(mat); if (!WF) walls.set(mat, WF = { pos: [], uv: [], nor: [], idx: [] });
+    let WB = walls.get(blank); if (!WB) walls.set(blank, WB = { pos: [], uv: [], nor: [], idx: [] });
     const base = b.g1, bottom = b.g0 - 1.5;
     for (const part of b.parts) {
       if (part.f <= 0 || part.p.length < 3) continue;
@@ -33,6 +51,14 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds) {
           if (ri === 0) segs.push([a[0], a[1], c[0], c[1]]);
           if (skip) continue;
           const s = ccw ? 1 : -1, nx = s * dz / len, nz = -s * dx / len;
+          // ¿muro medianero? se muestrea justo fuera del muro en tres puntos
+          let hid = 0, adj = 0;
+          for (const t of [0.2, 0.5, 0.8]) {
+            const nt = topAt(a[0] + dx * t + nx * 0.35, a[1] + dz * t + nz * 0.35, part.p);
+            if (nt > -Infinity) adj++; if (nt >= top - 0.6) hid++;
+          }
+          if (hid === 3) continue;                       // tapado por completo por el vecino
+          const W = adj >= 2 ? WB : WF;
           const o = W.pos.length / 3;
           W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], top, c[1], a[0], top, a[1]);
           W.uv.push(u, bottom - base, u + len, bottom - base, u + len, top - base, u, top - base);
