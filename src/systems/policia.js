@@ -1049,7 +1049,15 @@ export function init(ctx) {
     const fresh = now - lastKnown.t < 2.5;
     let tx = lastKnown.x, tz = lastKnown.z;
     if (fresh && v.role === 1) { const k = clamp(Math.hypot(v.x - pp.x, v.z - pp.z) / 12, 1, 4); tx = pp.x + pp.vx * k; tz = pp.z + pp.vz * k; }   // cortar el paso
+    else if (fresh && v.role === 2) { tx = pp.x + pp.vx * 6; tz = pp.z + pp.vz * 6; }   // la tercera corta la salida, más adelante
     else if (fresh) { tx = pp.x; tz = pp.z; }
+    else {
+      // sin contacto: búsqueda por la zona, hacia donde iba (cada patrulla por un lado y cada vez más lejos)
+      const lost = Math.min(lostFor(), 40), sp = Math.hypot(lastKnown.vx, lastKnown.vz);
+      const reach = Math.min(90, 8 + lost * Math.min(sp, 8) * 0.6);
+      const ang = Math.atan2(lastKnown.vx, -lastKnown.vz) + (v.role === 1 ? 0.9 : v.role === 2 ? -0.9 : 0) + Math.sin(now * 0.1 + v.id) * 0.4;
+      tx = lastKnown.x + Math.sin(ang) * (sp > 0.5 ? reach : reach * 0.5); tz = lastKnown.z - Math.cos(ang) * (sp > 0.5 ? reach : reach * 0.5);
+    }
     const d = Math.hypot(v.x - pp.x, v.z - pp.z);
     // a la vista y sin muros por medio: directo a por él
     const clear = v.sees && d < 32 && !collider.crosses(v.x, v.z, pp.x, pp.z) && los(v.x, v.z, pp.x, pp.z, 1);
@@ -1065,7 +1073,7 @@ export function init(ctx) {
     if (v.mode !== 'busca' && Math.hypot(v.x - tx, v.z - tz) < 14 && !fresh) v.mode = 'busca';
     if (v.mode === 'busca') {
       if (fresh) { v.mode = 'persigue'; v.planT = 0; }
-      else if (Math.hypot(v.x - lastKnown.x, v.z - lastKnown.z) > 60) { v.mode = 'persigue'; v.planT = 0; }   // no alejarse de la zona
+      else if (Math.hypot(v.x - lastKnown.x, v.z - lastKnown.z) > 110) { v.mode = 'persigue'; v.planT = 0; }   // no alejarse de la zona
       else { if (v.route) { v.route = null; } drive(v, dt, true, null, 0.6); return; }
     }
     v.mode = 'persigue';
@@ -1128,7 +1136,11 @@ export function init(ctx) {
   function dispatch(a, urgent) {
     let best = null, bd = 1e9;
     for (const v of patrols) { if (!v.active || v.mode === 'multa' || v.aviso || v.siren) continue; const d = Math.hypot(v.x - a.x, v.z - a.z); if (d < bd) { bd = d; best = v; } }
-    if (!best) { const v = patrols.find(o => !o.active); if (v && spawnPatrol(v, 90, 200, false)) best = v; }
+    // la más cercana está lejos: sale otra (o esa misma, recolocada fuera de la vista) más cerca del aviso
+    if (!best || bd > 170) {
+      const v = patrols.find(o => !o.active) || (best && !onCamera(best.x, best.z, 0.2) ? best : null);
+      if (v) { readPlayer(); const sx = pp.x, sz = pp.z; pp.x = a.x; pp.z = a.z; if (spawnPatrol(v, 70, 140, false)) best = v; pp.x = sx; pp.z = sz; }
+    }
     if (!best) return null;
     best.aviso = { ...a, fase: 'va', t: 0, urgent }; best.siren = true; best.route = null; best.planT = 0; best.needPath = true;
     if (best.drv?.active) TSx.proxyOff(best.drv);

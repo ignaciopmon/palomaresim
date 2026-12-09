@@ -76,6 +76,14 @@ function orthoLik(edge, k0, col) {
   if (col) { const rb = col[0] - col[2], lum = (col[0] + col[1] + col[2]) / 3; lr = rb >= 16 && lum < 160 ? 3 : rb <= 8 || lum >= 164 ? 0.3 : 1; }
   return (1 - P1) * (edge === 'alero_teja' ? lr : 1);
 }
+// ¿el perfil es de azoteas con peto? (≥ 70 % con n ≥ 6, o uniforme y mayoritariamente peto)
+function petoZone(r) {
+  const L = r.roofEdgeD; if (!L) return false;
+  let t = 0, p = 0; for (const e of L) if (Array.isArray(e)) { t += +e[1] || 0; if (e[0] === 'peto') p += +e[1] || 0; }
+  return t > 0 && ((p / t >= 0.7 && r.n >= 6) || (r.uniform && p / t > 0.5));
+}
+// color de ortofoto claramente de teja roja saturada (no la confunde con solería ni con tela)
+const tejaRoja = col => !!col && col[0] - col[2] >= 48 && col[0] >= col[1] * 1.22;
 const probOf = v => {                                  // probabilidad de un perfil: número o [[true, w], [false, w]]
   if (typeof v === 'number') return v;
   if (!Array.isArray(v)) return 0;
@@ -96,12 +104,16 @@ function surveyIndex(town) {
   for (const J of svLoad()) {
     if (!J || typeof J !== 'object') continue;
     const zones = J.zones && typeof J.zones === 'object' ? J.zones : null;
+    // los perfiles de calle valen solo dentro de la zona censada del archivo (su perfil '*'): hay calles con el
+    // mismo nombre en otras urbanizaciones (C. Isla en el casco y en Las Lomas)
+    const star = J.profiles && Object.entries(J.profiles).find(([k, pr]) => /^\*/.test(k) && Array.isArray(pr?.bbox) && pr.bbox.length === 4);
+    const fbb = star ? star[1].bbox : null;
     if (J.profiles && typeof J.profiles === 'object') for (const [k, pr] of Object.entries(J.profiles)) {
       if (!pr || typeof pr !== 'object') continue;
       if (/^\*/.test(k)) { if (Array.isArray(pr.bbox) && pr.bbox.length === 4) zoneP.push(pr); }
       else if (zones?.[k]) prof.set('zona:' + k, pr);                                   // perfil de zona
       else if (k.includes('/')) { const i = k.indexOf('/'), st = normStreet(k.slice(i + 1)); prof.set('zs:' + k.slice(0, i) + '/' + st, pr); streets.add(st); }   // calle dentro de una zona
-      else { prof.set(normStreet(k), pr); streets.add(normStreet(k)); }
+      else { const ns = normStreet(k); if (!prof.has(ns)) prof.set(ns, []); prof.get(ns).unshift({ pr, bb: fbb }); streets.add(ns); }
     }
     if (J.buildingZone && typeof J.buildingZone === 'object') for (const [id, z] of Object.entries(J.buildingZone)) bZone.set(id, z);
     if (J.buildings && typeof J.buildings === 'object') for (const [id, f] of Object.entries(J.buildings)) {
@@ -128,24 +140,26 @@ function surveyIndex(town) {
     const F = fichas.get(b.id);
     if (F) {
       o = { ficha: true, conf: +F.conf || 1, roofEdge: F.roofEdge, roof: hexOk(F.roof) ? F.roof : null, wall: hexOk(F.wall2) ? F.wall2 : hexOk(F.wall) ? F.wall : null,
-        porch: F.porch === true ? 1 : 0, floors: +F.floors || 0, missing: F.missing === true, key: b.id };
+        porch: F.porch === true ? 1 : 0, floors: +F.floors || 0, missing: F.missing === true, key: b.id,
+        ruin: !F.missing && (+F.conf || 1) >= 2 && /derribad|ruina/i.test(F.note || '') };
     } else if (b.use === 'residential' && (prof.size || zoneP.length)) {
       const P = b.parts?.[0]?.p;
       if (P && P.length >= 3) {
         let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
-        let best = null, bd = 35;
+        const zn = bZone.get(b.id), M = 60;
+        const stProf = n => { const ns = normStreet(n); if (zn && prof.has('zs:' + zn + '/' + ns)) return prof.get('zs:' + zn + '/' + ns);
+          const L = prof.get(ns); return Array.isArray(L) ? L.find(e => !e.bb || (cx >= e.bb[0] - M && cx <= e.bb[2] + M && cz >= e.bb[1] - M && cz <= e.bb[3] + M))?.pr || null : null; };
+        let best = null, bd = 35, pr = null;
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, c, n] of grid.get((Math.floor(cx / G) + i) * 100003 + Math.floor(cz / G) + j) || []) {
-          const d = sd(cx, cz, a, c); if (d < bd) { bd = d; best = n; }
+          const d = sd(cx, cz, a, c); if (d < bd) { const q = stProf(n); if (q) { bd = d; best = n; pr = q; } }
         }
-        const zn = bZone.get(b.id);
-        let pr = best ? (zn && prof.get('zs:' + zn + '/' + normStreet(best))) || prof.get(normStreet(best)) : null;
         if (!pr && zn) pr = prof.get('zona:' + zn);
         if (!pr) pr = zoneP.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]);
         if (pr) {
           const key = pr.uniform ? 'u:' + (best || bZone.get(b.id) || '*') + ':' + b.id.slice(0, 5) : b.id;
           const wall = pickD(pr.wall2, h01(key, 51)) || pickD(pr.wall, h01(key, 52)), roof = pickD(pr.roof, h01(key, 53));
           o = { ficha: false, conf: 0, roofEdgeD: Array.isArray(pr.roofEdge) ? pr.roofEdge : null, roof: hexOk(roof) ? roof : null, wall: hexOk(wall) ? wall : null,
-            porch: probOf(pr.porch), floors: 0, missing: false, key, uniform: !!pr.uniform };
+            porch: probOf(pr.porch), floors: 0, missing: false, key, uniform: !!pr.uniform, n: +pr.n || 0 };
         }
       }
     }
@@ -175,8 +189,8 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // ---- censo: solares vacíos fuera (sin volumen ni colisión; f = 0 para que nadie más los trate como edificio)
   try { FAC?.prepareSurvey?.(town); } catch (e) { /* sin censo de fachadas */ }
   const rec = surveyIndex(town);
-  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, porchFachada: 0, muroColor: 0, tejaroz: 0 };
-  const SVL = { plantas: [], tipo: [], porches: [], tejaroz: [] };       // detalle para depurar (window.__bldSurvey)
+  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, ruinas: 0, aPeto: 0, porches: 0, porchFachada: 0, muroColor: 0, muroLejos: 0, tejaroz: 0 };
+  const SVL = { plantas: [], tipo: [], porches: [], tejaroz: [], aPeto: [], ruinas: [] };       // detalle para depurar (window.__bldSurvey)
   if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL };
   for (const b of town.buildings) {
     const r = rec(b); if (!r?.missing || r.conf < 2) continue;
@@ -202,6 +216,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           // caso: «azotea» de color pardo-rojizo, que según las fichas es casi siempre teja oscura o sucia (contrastado
           // con Street View: los cambios de tipo contra la ortofoto fuera de ese caso salían mal 3 de cada 4)
           if (k0 === undefined) edge = pickD(r.roofEdgeD, h01(r.key, 54));
+          // caso inverso: vía o zona de azoteas con peto (≥ 70 %, n ≥ 6, o hilera uniforme de peto) → azotea aunque la
+          // ortofoto diga teja, salvo teja rojiza saturada
+          else if (k0 === 1 && petoZone(r) && !tejaRoja(o.col)) edge = 'peto';
           else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col)]), h01(r.key, 54));
         }
         // alero de teja sobre una cubierta que la ortofoto ve clara (cal, solería, tela): azotea con tejaroz a la
@@ -220,10 +237,13 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     for (let pi = 0; pi < b.parts.length; pi++) {
       const o = A[pi], part = b.parts[pi];
       o.top = topRaw(b, pi, o);
+      if (r?.ruin) { o.ruin = true; o.kind = undefined; o.top = Math.min(o.top, b.g1 + 1.9); o.floors = 0; continue; }
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
       if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
     }
+    if (A.some(o => o.ruin)) { SV.ruinas++; SVL.ruinas.push(b.id); }
+    if (!r?.ficha && A.some(o => o.k0 === 1 && o.kind === 0)) { SV.aPeto++; SVL.aPeto.push(b.id); }
     if (changed) {
       SV.tipo++; if (r.ficha) SV.tipoFicha++; if (A.some(o => o.kind !== o.k0 && o.kind === 1)) SV.aTeja++; else SV.aAzotea++;
       SVL.tipo.push(b.id + (r.ficha ? ' ficha ' : ' perfil ') + A.map(o => o.k0 + '>' + o.kind).join(','));
@@ -461,7 +481,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       const part = b.parts[pi];
       if (part.f <= 0 || part.p.length < 3) continue;
       const top = partTop(b, pi), fl = I[pi].floors, corn = I[pi].cornice;
-      const flat = kindOf(b, pi) === 0, PR = corn ? 0.5 : PRETIL;
+      const flat = kindOf(b, pi) === 0, PR = corn ? 0.5 : PRETIL, ruin = I[pi].ruin;
       const rings = [part.p, ...(part.h || [])];
       rings.forEach((ring, ri) => {
         let ccw = area(ring) > 0; if (ri > 0) ccw = !ccw;
@@ -485,16 +505,16 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           // cada fachada arranca en la cota real de SU calle (en cuesta, la puerta queda a pie de acera)
           const fb = Math.min(base, (terrain.height(a[0], a[1]) + terrain.height(c[0], c[1])) / 2 + 0.04);
           const fS = Math.min(1.3, Math.max(0.62, (fl * FLOOR_H + 0.25) / (top - fb)));
-          if (out && adj < 2 && ri === 0 && len >= 2.5) out.faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: fl, flat, b });
+          if (out && adj < 2 && ri === 0 && len >= 2.5 && !ruin) out.faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: fl, flat, b });
           if (!geo) continue;
           const wt = flat ? top + PR : top;              // las azoteas llevan pretil
-          if (adj < 2 && len < 2.5) {                    // paño muy estrecho a la calle: liso, del color del muro
+          if (ruin || (adj < 2 && len < 2.5)) {          // ruina o paño muy estrecho a la calle: liso, del color del muro
             const o = geo.HS.pos.length / 3;
             geo.HS.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
             for (let k = 0; k < 4; k++) { geo.HS.nor.push(nx, 0, nz); geo.HS.col.push(wc[0], wc[1], wc[2]); }
             if (ccw) geo.HS.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else geo.HS.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           }
-          const W = adj >= 2 ? WB : len < 2.5 ? null : WF;   // medianeras: muro ciego
+          const W = ruin ? null : adj >= 2 ? WB : len < 2.5 ? null : WF;   // medianeras: muro ciego
           if (flat && I[pi].tejaroz && adj < 2 && ri === 0 && len >= 2) tejaroz(b, pi, a, c, nx, nz, len, wt, geo);
           if (flat) {
             // peto con grueso: cara interior retranqueada y albardilla volada por encima
@@ -530,7 +550,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
         }
       });
-      if (!geo) continue;
+      if (!geo || ruin) continue;                  // ruina: muros bajos sin cubierta
       roofOf(b, pi, part, top, geo, false);
     }
     // porche: se decide al construir el detalle (ya con los estilos de fachada agrupados) y sin colisión
@@ -655,6 +675,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (skipIds?.has(b.id)) continue;
       let hs = 0; for (let k = 0; k < b.id.length; k++) hs = (hs * 31 + b.id.charCodeAt(k)) >>> 0;
       const tint = 0.9 + (hs % 100) / 1000, wh = wallHex(b, false), wl = wh && hexLin(wh);
+      if (wl) SV.muroLejos++;
       const cr = wl ? wl[0] : 0.93 * tint, cg = wl ? wl[1] : 0.91 * tint, cb = wl ? wl[2] : 0.87 * tint;
       const bottom = b.g0 - 1.5, fgeo = { W, wallCol: [cr, cg, cb] };
       for (let pi = 0; pi < b.parts.length; pi++) {
@@ -670,7 +691,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           for (let k = 0; k < 4; k++) { W.nor.push(nx, 0, nz); W.col.push(cr, cg, cb); }
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
         }
-        try { roofOf(b, pi, part, top, fgeo, true); } catch (e) { console.warn('cubierta lejana', b.id, e); }
+        if (!info(b)[pi].ruin) try { roofOf(b, pi, part, top, fgeo, true); } catch (e) { console.warn('cubierta lejana', b.id, e); }
       }
       if (slice()) yield;
     }

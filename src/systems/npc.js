@@ -2621,7 +2621,7 @@ export async function init(ctx) {
     v0 = Math.min(v0, aheadLimit(v, v0));
     if (v.offT !== 0 && Math.abs(v.off) > 0.5) v0 = Math.min(v0, 4);
     const rem = v.P[v.P.length - 1].s - v.s;
-    const look = clamp(12 + v.v * 3, 14, v.v > 12 ? 75 : 48);
+    const look = clamp(12 + v.v * 3, 14, 48);
     let a = scanLeaders(v, v0, look);
     a = perceive(v, a, dt);
     if (nearOnc) { v0 = Math.min(v0, 2.2); a = Math.min(a, idm(v, 2.2, Infinity, 0, 0, 0)); v.limit = 'cruzarse'; }
@@ -3239,7 +3239,8 @@ export async function init(ctx) {
     if (push > 0.15 && nx * fx + nz * fz > 0.4 && v.mode !== 'rev' && v.mode !== 'parked') { v.backReq = simT + 1.5; v.revWhy = 'empujon'; }
   }
   function contactPlayerFoot(v) {
-    if (ps.mode !== 'pie' || riding()) return;
+    if (ps.mode !== 'pie' || riding() || ps.rag) return;
+    if (ctx.atropello && Math.abs(v.v) > 1.6) return;      // golpe de verdad: atropello.js
     const fx = Math.sin(v.h), fz = -Math.cos(v.h);
     const dx = ps.x - v.x, dz = ps.z - v.z, lo = dx * fx + dz * fz, la = dx * -fz + dz * fx;
     const hl = v.halfL + 0.35, hw = v.halfW + 0.35;
