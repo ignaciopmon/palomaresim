@@ -2073,10 +2073,13 @@
    "note": "obra de ladrillo sin revestir; portones de chapa oxidados"
   },
   "0646711QB6304N": {
-   "wall": "#efede6",
+   "wall": "#efe6cf",
    "floors": 2,
    "conf": 2,
-   "note": "tapia trasera desconchada"
+   "note": "tapia trasera desconchada",
+   "plinth": "#a8603e",
+   "plinthMat": "plaqueta",
+   "plinthH": 1.0
   },
   "0846136QB6304N": {
    "wall": "#e0b54a",
@@ -2270,6 +2273,177 @@
    "wall": "#f1ebdc",
    "floors": 2,
    "conf": 1
+  },
+  "0649342QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#b0a090",
+   "plinthMat": "plaqueta",
+   "plinthH": 1.0,
+   "trim": "#b0603e",
+   "floors": 2,
+   "door": "madera",
+   "doorColor": "#6b4426",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "zócalo de lajas de piedra; losa de balcón terracota"
+  },
+  "0648115QB6304N": {
+   "wall": "#d9b06a",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 2,
+   "door": "madera",
+   "doorColor": "#7a3a22",
+   "garage": true,
+   "garageColor": "#efefea",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "óculo arriba; puerta claveteada"
+  },
+  "0649341QB6304N": {
+   "wall": "#d8c4a8",
+   "plinth": "#b5583c",
+   "plinthMat": "azulejo",
+   "plinthH": 0.9,
+   "floors": 1,
+   "door": "madera",
+   "doorColor": "#7a4a2a",
+   "garage": false,
+   "grilles": "forja",
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "azulejo terracota de rombos; nº 8"
+  },
+  "0649340QB6304N": {
+   "wall": "#c0504a",
+   "floors": 2,
+   "balcony": "forja",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c0504a",
+    "h": 1.2,
+    "gate": "ninguna"
+   },
+   "conf": 3,
+   "note": "casa pintada almagra entera"
+  },
+  "0846133QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#a03a2e",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f4f2ec",
+    "h": 1.6,
+    "gate": "chapa",
+    "gateColor": "#6e7378"
+   },
+   "conf": 2,
+   "note": "foto de 2008"
+  },
+  "0846130QB6304N": {
+   "wall": "#e8cfa0",
+   "floors": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#a8603e",
+    "h": 1.4,
+    "gate": "chapa",
+    "gateColor": "#efefea"
+   },
+   "conf": 2,
+   "note": "murete de plaqueta con balaustrada blanca"
+  },
+  "0746802QB6304N": {
+   "wall": "#c0703e",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "door": "metal",
+   "doorColor": "#5a3a2a",
+   "conf": 2,
+   "note": "ladrillo visto sin revestir"
+  },
+  "0848704QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#b5583c",
+   "plinthMat": "azulejo",
+   "plinthH": 0.9,
+   "floors": 2,
+   "door": "madera",
+   "doorColor": "#f0efea",
+   "conf": 2
+  },
+  "0848703QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#6e7a6a",
+   "plinthMat": "plaqueta",
+   "plinthH": 1.0,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "zócalo de pizarra verdosa"
+  },
+  "0948210QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "plinth": "#d9c8a8",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "note": "promoción de 1992: portada de pilares albero con cancela de forja; guardapolvos albero sobre las ventanas",
+   "conf": 3
+  },
+  "0948207QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "plinth": "#d9c8a8",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "note": "promoción de 1992: portada de pilares albero con cancela de forja; guardapolvos albero sobre las ventanas",
+   "conf": 3
+  },
+  "0948206QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "plinth": "#d9c8a8",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "note": "promoción de 1992: portada de pilares albero con cancela de forja; guardapolvos albero sobre las ventanas",
+   "conf": 2
+  },
+  "0948205QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "plinth": "#d9c8a8",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "note": "promoción de 1992: portada de pilares albero con cancela de forja; guardapolvos albero sobre las ventanas",
+   "conf": 2
+  },
+  "0948204QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "plinth": "#d9c8a8",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "note": "promoción de 1992: portada de pilares albero con cancela de forja; guardapolvos albero sobre las ventanas",
+   "conf": 2
   }
  }
 }

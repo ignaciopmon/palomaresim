@@ -1876,7 +1876,9 @@ export async function init(ctx) {
   function corFree(cor, sg, who) {
     for (const [u, s] of cor.users) {
       if (!u.active) { cor.users.delete(u); continue; }
-      if (u !== who && s !== sg && corClash(cor, u, who)) { jBlk = u; return false; }
+      // (solo bloquea quien está comprometido con el pasillo: dentro, en marcha o recién entrado; el que espera
+      // parado fuera, aunque lo tenga reservado como parte de su tramo, no: así no se esperan dos tramos cruzados)
+      if (u !== who && s !== sg && corClash(cor, u, who) && (!u.npcV || u.corIn?.has(cor) || Math.abs(u.v) > 0.5 || simT - (u.corT || -9) < 1.5)) { jBlk = u; return false; }
     }
     // turno: si alguien espera hace rato en la otra boca, no entra nadie más por esta
     const w = cor.want;
@@ -1921,7 +1923,7 @@ export async function init(ctx) {
   function chainEnter(v, i0, force) {
     const ch = chainOf(v, i0);
     if (!force) for (let q = 0; q < ch.length; q += 2) if (!v.cors.has(ch[q]) && !corFree(ch[q], ch[q + 1], v)) { corWant(ch[q], ch[q + 1], v); return false; }
-    for (let q = 0; q < ch.length; q += 2) if (!v.cors.has(ch[q])) { ch[q].users.set(v, ch[q + 1]); v.cors.add(ch[q]); if (ch[q].want?.who === v) ch[q].want = null; }
+    for (let q = 0; q < ch.length; q += 2) if (!v.cors.has(ch[q])) { ch[q].users.set(v, ch[q + 1]); v.cors.add(ch[q]); v.corT = simT; if (ch[q].want?.who === v) ch[q].want = null; }
     return true;
   }
   const pIdx = (v, l) => { for (let i = v.k; i < v.P.length; i++) if (v.P[i].lane === l) return i; return -1; };
@@ -1945,7 +1947,8 @@ export async function init(ctx) {
       const e = _cors.get(c);
       if (!e || (v.v < 0.5 && !insideAny && !v.inBox && v.mode !== 'rev' && e.entry - v.s - v.halfL > 3)) { c.users.delete(v); v.cors.delete(c); }
     }
-    for (const [c, e] of _cors) if (e.inside && !v.cors.has(c)) { c.users.set(v, e.sg); v.cors.add(c); }
+    if (!v.corIn) v.corIn = new Set(); v.corIn.clear();
+    for (const [c, e] of _cors) { if (e.inside) v.corIn.add(c); if (e.inside && !v.cors.has(c)) { c.users.set(v, e.sg); v.cors.add(c); } }
   }
   // ¿hay sitio para todo el vehículo a la salida del cruce (o de la glorieta)? (no entrar si no se puede salir)
   // Devuelve el sólido que ocupa la zona [sFrom, sA + need] de mi ruta (parado o muy lento), o null.
