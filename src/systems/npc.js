@@ -1193,7 +1193,7 @@ export function init(ctx) {
       if (v.tp.tractor) x *= l.dens < 0.12 ? 3 : 0.15;
       if (l.e.k === 'living_street') x *= 0.2;
       const e = l.pts[l.pts.length - 1], d = Math.hypot(e.x - px, e.z - pz);
-      if (d > 140) x *= clamp(1 - (d - 140) / 120, 0.12, 1);                  // no alejarse mucho del jugador
+      if (d > 170) x *= clamp(1 - (d - 170) / 120, 0.2, 1);                   // no alejarse mucho del jugador
       tot += x; return x;
     });
     let r = rand() * tot; for (let i = 0; i < open.length; i++) { r -= w[i]; if (r <= 0) return open[i]; }
@@ -1439,7 +1439,6 @@ export function init(ctx) {
     v.modeT += dt; v.honkCD -= dt; v.crashCD -= dt;
     const tp = v.tp, fx = Math.sin(v.h), fz = -Math.cos(v.h);
     const lane = laneAt(v);
-    const Pk = v.P[v.k];
     v.blink = 0; v.limit = '';
     // ---- sirena cerca: arrimarse a la derecha y casi parar (salvo dentro de un cruce)
     v.sirenT = Math.max(0, v.sirenT - dt);
@@ -1505,7 +1504,8 @@ export function init(ctx) {
       // ceder el paso a quien tenga preferencia (gapOk solo mira a esos); tras una espera larga se entra igual
       if (ok && !(j.waitT > (minor ? 14 : 5)) && !gapOk(v, j)) { ok = false; v.jwhy = 'gap'; }
       // no entrar si no hay sitio a la salida (no bloquear el cruce)
-      if (ok && L && L.o.veh && Math.abs(L.vl) < 1 && L.ds - L.lonE < pend[pend.length - 1].s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) { ok = false; v.jwhy = 'salida'; }
+      // (con el de delante lento o parado: hace falta sitio para todo el coche al otro lado del cruce)
+      if (ok && L && L.o.veh && L.vl < 3 && L.ds - L.lonE < pend[pend.length - 1].s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) { ok = false; v.jwhy = 'salida'; }
       // calle estrecha con alguien de frente: esperar en la esquina
       if (ok && j.outL.narrow && edgeBusy(j.outL, v)) { ok = false; v.jwhy = 'estrecha'; }
       if (!ok) {
@@ -1678,6 +1678,12 @@ export function init(ctx) {
     }
     v.faceT = Math.max(0, v.faceT - dt);
     if (L.gap < 14 && v.v < 0.5) v.waitT += dt; else if (L.gap > 18 || !still) v.waitT = Math.max(0, v.waitT - dt);
+    // atasco de los gordos (el de delante tampoco se mueve desde hace rato): si hay sitio detrás,
+    // marcha atrás hasta el cruce anterior y por otra calle
+    if (!still && o.npc && v.stall > 35 && o.ref.stall > 30 && !behindOf(v) && (v.id + Math.floor(simT)) % 7 === 0) {
+      const j = prevJ(v);
+      if (j && v.s - j.s0 < 45 && startReverse(v, j.s0 - v.halfL - 1.5, 'cortada')) { v.holdFor = null; return; }
+    }
     if (!still) return;
     v.stillWait += dt;
     // obstáculo quieto: rodearlo por la izquierda (o por la derecha si está a la izquierda) si cabe
@@ -1757,7 +1763,7 @@ export function init(ctx) {
     if (v.holdT > 25 && v.holdFor === 'jugador' && !v.honked2) { honk(v); v.honked2 = true; }
   }
   function reverseLogic(v, dt) {
-    const tp = v.tp, remain = v.s - v.revS;
+    const remain = v.s - v.revS;
     const vt = -Math.min(2.4, Math.max(0.5, remain * 0.7));
     v.v += clamp(vt - v.v, -1.8 * dt, 1.8 * dt);
     v.blink = 0; v.braking = false; v.limit = 'atras';
@@ -1981,9 +1987,7 @@ export function init(ctx) {
     } else p.state = 'return';
   }
   // claxon (del jugador o de un coche del tráfico): los que estorban delante se apartan; los demás miran
-  let hornN = 0;
   function hornReact(x, z, h, range = 20, fromPlayer = false) {
-    hornN++;
     const fx = Math.sin(h), fz = -Math.cos(h);
     for (const p of nearPed.near(x, z, range, _hr)) {
       if (!p.active || p.state === 'sit' || p.state === 'down' || p.state === 'getup') continue;
@@ -2313,7 +2317,7 @@ export function init(ctx) {
 
   // ------------------------------------------------------------ bucle
   const stats = { prof: { obs: 0, peds: 0, veh: 0, draw: 0 }, ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length, dogs: 0, signs: nSign, busStops: busStops.length, walkTarget: 0 };
-  let frame = 0, msAcc = 0, msN = 0, walkTarget = 40, densT = 0;
+  let frame = 0, msAcc = 0, msN = 0, walkTarget = 40, densT = 0, walkDens = 0.3;
   const walkers = peds.filter(p => p.role === 'walk');
   function update(dt) {
     const tA = performance.now();
@@ -2352,6 +2356,7 @@ export function init(ctx) {
     if (densT <= 0) {
       densT = 1;
       const h = hourNow(), dz = density(px, pz) * 0.6 + density(px + 60, pz) * 0.1 + density(px - 60, pz) * 0.1 + density(px, pz + 60) * 0.1 + density(px, pz - 60) * 0.1;
+      walkDens = dz;
       const hf = h < 7 ? 0.35 : h < 8 ? 0.7 : h >= 14.5 && h < 17 ? 0.6 : 1;
       walkTarget = Math.round(walkers.length * clamp(0.22 + dz * 1.7, 0.22, 1) * hf);
       stats.walkTarget = walkTarget;
@@ -2391,9 +2396,13 @@ export function init(ctx) {
     const tC = performance.now();
     // --- vehículos
     let nv = 0, spawnBudget = 2;
+    // en el casco (calles estrechas) hay menos coches circulando que en las avenidas y urbanizaciones
+    const vTarget = walkDens > 0.35 ? 16 : walkDens > 0.2 ? 19 : vehicles.length;
+    let nAct = 0; for (const v of vehicles) if (v.active) nAct++;
     for (const v of vehicles) {
       if (v.active) {
         const d = Math.hypot(v.x - px, v.z - pz);
+        if (nAct > vTarget && d > 120 && !visible(v.x, v.z, 0.2) && v.mode === 'drive' && !v.tp.bus) { releaseAll(v); v.active = false; nAct--; v.retryT = 2; continue; }
         // solo se recolocan fuera de la vista y lejos (> 120 m)
         const far = d > 240 && (!visible(v.x, v.z, 0.15) || d > 340);
         const stuck = v.stall > 45 && d > 120 && !visible(v.x, v.z, 0.2);
@@ -2401,9 +2410,10 @@ export function init(ctx) {
       }
       if (!v.active) {
         v.retryT -= dt;
-        if (v.retryT > 0 || spawnBudget <= 0) continue;
+        if (v.retryT > 0 || spawnBudget <= 0 || nAct >= vTarget) continue;
+        nAct++;
         spawnBudget--;
-        if (!spawnVehicle(v, 95, 215, false)) { v.active = false; v.retryT = 0.5 + rand(); continue; }
+        if (!spawnVehicle(v, 95, 215, false)) { v.active = false; v.retryT = 0.5 + rand(); nAct--; continue; }
         v.sol = addSol(v.x, v.z, v.h, v.v, v.halfL, v.halfW, 'veh', v, false, true, 0, false);
       }
       updateVehicle(v, dt); contactPlayerCar(v, dt); contactPlayerFoot(v); nv++;
