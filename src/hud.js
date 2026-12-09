@@ -111,6 +111,7 @@ const HELP_ROWS = [
   [['F'], 'entrar / salir del coche'],
   [['Espacio'], 'freno de mano'],
   [['H'], 'claxon'],
+  [['R'], 'desatascar (vuelve a la calle)'],
   [['M'], 'mapa grande'],
   [['J'], 'diario de encargos'],
   [['T'], 'avanzar la hora (Mayús: atrás)'],
