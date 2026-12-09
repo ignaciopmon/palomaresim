@@ -7,6 +7,7 @@ import { createPlayer } from './player.js';
 
 // módulos opcionales (se cargan si existen)
 const opt = import.meta.glob('./{facades,props,hud,landmarks,tapias,traffic}.js');
+const systemMods = import.meta.glob('./systems/*.js');
 const load = async n => { try { return opt[`./${n}.js`] ? await opt[`./${n}.js`]() : null; } catch (e) { console.warn('módulo', n, e); return null; } };
 
 const Q = new URLSearchParams(location.search);
@@ -27,7 +28,7 @@ Object.assign(sky.material.uniforms, {});
 sky.material.uniforms.sunPosition.value.copy(sunDir);
 sky.material.uniforms.turbidity.value = 3; sky.material.uniforms.rayleigh.value = 1.1;
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.8;
-scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x9a8c70, 1.15));
+const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9a8c70, 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
 sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 const sc = sun.shadow.camera; sc.left = sc.bottom = -110; sc.right = sc.top = 110; sc.near = 1; sc.far = 600;
@@ -65,7 +66,13 @@ async function start() {
 
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
-  window.__game = { town, player, terrain, scene, camera, renderer };
+  // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
+  const ctx = { THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
+  const systems = [];
+  for (const [path, imp] of Object.entries(systemMods)) {
+    try { const m = await imp(); const sys = m.init ? await m.init(ctx) : null; if (sys) { systems.push(sys); ctx[path.match(/([^/]+)\.js$/)[1]] = sys; } } catch (e) { console.warn('sistema', path, e); }
+  }
+  window.__game = { town, player, terrain, scene, camera, renderer, ctx, systems };
 
   const clock = new THREE.Clock(); let fps = 60;
   renderer.setAnimationLoop(() => {
@@ -74,6 +81,7 @@ async function start() {
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
     props?.updateProps?.(dt, camera);
+    for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn(e); } } }
     hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps });
     renderer.render(scene, camera);
   });

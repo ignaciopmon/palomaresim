@@ -164,7 +164,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const hBL = terrain.height(c.x - fx * wb - rx * tr, c.z - fz * wb - rz * tr), hBR = terrain.height(c.x - fx * wb + rx * tr, c.z - fz * wb + rz * tr);
     const gy = (hFL + hFR + hBL + hBR) / 4;
     const gp = Math.atan2((hFL + hFR) - (hBL + hBR), 2 * CAR.wheelBase), gr = Math.atan2((hFR + hBR) - (hFL + hBL), 2 * CAR_DIMS.track);
-    const k = Math.min(1, dt * 14);
+    const k = Math.min(1, dt * 14); c.slope = gp;
     c.y += (gy - c.y) * k; if (Math.abs(gy - c.y) > 0.4) c.y = gy;
     // inclinación por inercia (cabeceo al frenar/acelerar, balanceo en curva)
     const accLong = c.accLong || 0, accLat = (c.speed * c.yawRate) || 0;
@@ -221,9 +221,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (hand) c.braking = true;
     c.speed = Math.abs(c.speed) <= res ? 0 : c.speed - Math.sign(c.speed) * res;
     // pendiente: g·sen(cabeceo)
-    c.speed -= 9.8 * Math.sin(c.pitch) * dt * 0.6;
+    c.speed -= 9.8 * Math.sin(c.slope || 0) * dt * 0.6;
     c.speed = clamp(c.speed, -CAR.vRev, CAR.vMax);
-    if (!fwd && Math.abs(c.speed) < 0.12 && Math.abs(c.pitch) < 0.06) c.speed = 0;
+    if (!fwd && Math.abs(c.speed) < 0.15) c.speed = 0;
     // --- dirección: menor ángulo a más velocidad, vuelve al centro sola
     const sMax = CAR.steerMax / (1 + Math.abs(c.speed) * 0.075);
     const sT = side * sMax, rate = side ? 2.6 : 4.5;
@@ -255,9 +255,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     c.hit = Math.max(0, c.hit - dt * 8);
     c.accLong = (c.speed - v0) / Math.max(dt, 1e-3);
     st.x = c.x; st.z = c.z; st.heading = c.heading;
-    st.speed = Math.hypot(c.speed, c.vl) * Math.sign(c.speed || 1);
-    st.speed = Math.abs(st.speed) < 0.05 ? 0 : st.speed;
-    st.speed = Math.abs(st.speed);
+    st.speed = Math.hypot(c.speed, c.vl); if (st.speed < 0.05) st.speed = 0;
     c.moved = Math.hypot(c.x - ox, c.z - oz);
   }
 

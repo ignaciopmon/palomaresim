@@ -48,7 +48,7 @@ export function makePerson(opts = {}) {
   // brazos: hombro -> codo -> mano
   const arm = s => {
     const sh = new THREE.Group(); sh.position.set(s * 0.215, 0.47, 0); spine.add(sh);
-    const up = limbSeg(shirt, 0.052, 0.045, 0.29); sh.add(up);
+    const up = limbSeg(shirt, 0.056, 0.047, 0.29); sh.add(up);
     const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
     const fo = limbSeg(skin, 0.042, 0.034, 0.25); el.add(fo);
     const hand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.035), skin); hand.position.y = -0.3; el.add(hand);
@@ -58,9 +58,9 @@ export function makePerson(opts = {}) {
   // piernas: cadera -> rodilla -> tobillo
   const leg = s => {
     const hp = new THREE.Group(); hp.position.set(s * 0.09, 0, 0); hips.add(hp);
-    const th = limbSeg(pants, 0.075, 0.058, 0.45); hp.add(th);
+    const th = limbSeg(pants, 0.082, 0.062, 0.45); hp.add(th);
     const kn = new THREE.Group(); kn.position.y = -0.45; hp.add(kn);
-    const sn = limbSeg(pants, 0.055, 0.042, 0.42); kn.add(sn);
+    const sn = limbSeg(pants, 0.06, 0.045, 0.42); kn.add(sn);
     const an = new THREE.Group(); an.position.y = -0.42; kn.add(an);
     const fg = new THREE.BoxGeometry(0.095, 0.07, 0.25); fg.translate(0, -0.035, -0.06);
     const foot = new THREE.Mesh(fg, shoe); an.add(foot);
@@ -153,7 +153,7 @@ function archPts(sc, r, y0, n = 7) {          // borde inferior con pasos de rue
 
 export function carMaterials(color = CAR_COLORS[0]) {
   return {
-    paint: new THREE.MeshStandardMaterial({ color, roughness: 0.32, metalness: 0.45 }),
+    paint: new THREE.MeshStandardMaterial({ color, roughness: 0.38, metalness: 0.12 }),
     glass: new THREE.MeshStandardMaterial({ color: 0x1b252e, roughness: 0.08, metalness: 0.6 }),
     trim: new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.75 }),
     tire: new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.95 }),
@@ -175,34 +175,41 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
   const yb = 0.2;                              // bajos de la carrocería
   // carrocería inferior: paragolpes, capó, cintura, portón (de delante abajo, en sentido horario)
   const lower = [
-    [2.02, 0.32], [2.04, 0.5], [2.0, 0.66], [1.86, 0.78], [1.3, 0.86], [0.75, 0.92], [0.5, 0.94],
-    [-1.6, 0.98], [-1.92, 0.96], [-2.0, 0.84], [-2.02, 0.5], [-1.98, 0.3], [-1.85, yb],
+    [2.0, 0.3], [2.04, 0.48], [2.01, 0.63], [1.88, 0.73], [1.5, 0.8], [1.1, 0.86], [0.76, 0.91],
+    [-1.6, 0.98], [-1.9, 0.95], [-2.0, 0.82], [-2.02, 0.5], [-1.98, 0.3], [-1.85, yb],
     ...archPts([rz, fz], R + 0.06, yb),
     [1.9, yb],
   ];
   const body = new THREE.Mesh(profileGeo(lower, W), M.paint); g.add(body);
-  // habitáculo (cristal) con caída lateral (tumblehome) mediante escala en el ancho
-  const cabin = [[0.52, 0.93], [-1.62, 0.97], [-1.86, 1.0], [-1.72, 1.42], [-1.4, 1.5], [-0.05, 1.53], [0.1, 1.5]];
-  const cab = new THREE.Mesh(profileGeo(cabin, W - 0.16, 0.03), M.glass); g.add(cab);
+  // caída lateral del habitáculo (tumblehome): se estrecha con la altura
+  const taper = geo => {
+    const P = geo.attributes.position;
+    for (let i = 0; i < P.count; i++) { const y = P.getY(i), f = 1 - 0.12 * THREE.MathUtils.clamp((y - 0.93) / 0.62, 0, 1); P.setX(i, P.getX(i) * f); }
+    geo.computeVertexNormals(); return geo;
+  };
+  // habitáculo (cristal): parabrisas inclinado, techo y portón trasero
+  const cabin = [[0.8, 0.9], [-1.62, 0.97], [-1.9, 0.96], [-1.79, 1.37], [-1.52, 1.5], [-0.15, 1.535], [0.0, 1.5]];
+  g.add(new THREE.Mesh(taper(profileGeo(cabin, W - 0.14, 0.03)), M.glass));
   // techo
-  const roof = new THREE.Mesh(profileGeo([[-1.74, 1.46], [-1.4, 1.535], [-0.03, 1.565], [0.08, 1.53], [-0.05, 1.5], [-1.4, 1.48], [-1.72, 1.42]], W - 0.2, 0.03), M.paint);
-  g.add(roof);
+  g.add(new THREE.Mesh(taper(profileGeo([[-1.8, 1.42], [-1.52, 1.54], [-0.14, 1.57], [-0.01, 1.53], [-0.15, 1.505], [-1.52, 1.475], [-1.77, 1.38]], W - 0.12, 0.03)), M.paint));
   // pilares A, B, C (pintura) en ambos lados
   const pillar = (s0, y0, s1, y1, th = 0.07) => {
     const len = Math.hypot(s1 - s0, y1 - y0);
     for (const sd of [-1, 1]) {
-      const m = new THREE.Mesh(new THREE.BoxGeometry(0.06, len, th), M.paint);
-      m.position.set(sd * (W / 2 - 0.085), (y0 + y1) / 2, -(s0 + s1) / 2);
-      m.rotation.x = -Math.atan2(s1 - s0, y1 - y0);
-      g.add(m);
+      const m = new THREE.Object3D();
+      m.position.set(sd * ((W - 0.14) / 2 + 0.005), (y0 + y1) / 2, -(s0 + s1) / 2);
+      m.rotation.x = -Math.atan2(s1 - s0, y1 - y0); m.updateMatrix();
+      g.add(new THREE.Mesh(taper(new THREE.BoxGeometry(0.05, len, th).applyMatrix4(m.matrix)), M.paint));
     }
   };
-  pillar(0.5, 0.94, 0.06, 1.52, 0.08);         // A
-  pillar(-0.72, 0.96, -0.72, 1.53, 0.1);       // B
-  pillar(-1.52, 0.97, -1.42, 1.5, 0.22);       // C
+  pillar(0.74, 0.92, -0.01, 1.52, 0.08);       // A
+  pillar(-0.66, 0.95, -0.7, 1.54, 0.1);        // B
+  pillar(-1.48, 0.97, -1.62, 1.5, 0.3);        // C
+  // moldura de cintura
+  for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 2.5), M.trim); m.position.set(sd * (W / 2 - 0.06), 0.935, 0.42); m.rotation.x = 0.03; g.add(m); }
   // paragolpes y bajos en negro
-  const bump = (s, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.18, 0.16), M.trim); m.position.set(0, 0.34, -s); g.add(m); };
-  bump(2.04); bump(-2.04);
+  const bump = s => { const m = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.15, 0.1), M.trim); m.position.set(0, 0.33, -s); g.add(m); };
+  bump(2.05); bump(-2.04);
   const sill = new THREE.Mesh(new THREE.BoxGeometry(W + 0.01, 0.08, 1.7), M.trim); sill.position.set(0, 0.24, 0); g.add(sill);
   // rejilla
   const grille = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.04), M.trim); grille.position.set(0, 0.58, -2.075); g.add(grille);
@@ -212,12 +219,12 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.06), M.tail); t.position.set(sd * 0.7, 0.8, 2.04); g.add(t);
     const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.07), M.rev); r.position.set(sd * 0.5, 0.72, 2.04); g.add(r);
     // retrovisores
-    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07), M.paint); mir.position.set(sd * (W / 2 + 0.06), 1.0, -0.4); g.add(mir);
+    const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07), M.paint); mir.position.set(sd * (W / 2 + 0.04), 0.99, -0.62); g.add(mir);
     // manetas
-    for (const s of [0.05, -0.85]) { const hd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), M.trim); hd.position.set(sd * (W / 2 + 0.005), 0.86, -s); g.add(hd); }
+    for (const s of [0.05, -0.95]) { const hd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), M.trim); hd.position.set(sd * (W / 2 + 0.005), 0.86, -s); g.add(hd); }
   }
   // tercera luz de freno
-  const s3 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), M.tail); s3.position.set(0, 1.43, 1.77); g.add(s3);
+  const s3 = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.04, 0.04), M.tail); s3.position.set(0, 1.44, 1.785); g.add(s3);
   // matrículas (520x110 mm)
   const pg = new THREE.PlaneGeometry(0.52, 0.11);
   const pf = new THREE.Mesh(pg, M.plate); pf.position.set(0, 0.36, -2.145); pf.rotation.y = Math.PI; g.add(pf);

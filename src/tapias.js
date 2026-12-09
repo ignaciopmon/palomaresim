@@ -100,22 +100,23 @@ function stuccoTex() {
   const c = canvas(256, 256), g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 2600; i++) { const v = 225 + r() * 30 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},.5)`; g.fillRect(r() * 256, r() * 256, 2 + r() * 6, 2 + r() * 6); }
-  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.05)'; g.beginPath(); g.ellipse(r() * 256, 200 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
+  for (let i = 0; i < 9000; i++) { const v = 236 + r() * 19 | 0; g.fillStyle = `rgba(${v},${v},${v - 3},.6)`; g.fillRect(r() * 256, r() * 256, 1 + r() * 3, 1 + r() * 3); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.035)'; g.beginPath(); g.ellipse(r() * 256, 200 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
-// u ∈ [0,.5): chapa con nervios; u ∈ [.5,1): reja de barrotes (alfa)
+// v ∈ [0,.5): chapa con nervios; v ∈ [.5,1]: reja de barrotes (alfa). Repite en U cada metro.
 function metalTex() {
-  const c = canvas(256, 128), g = c.getContext('2d');
-  g.clearRect(0, 0, 256, 128);
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 128, 128);
-  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 0, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 0, 2, 128); }
-  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 128, 5); g.fillRect(0, 123, 128, 5); g.fillRect(0, 62, 128, 4);
-  // reja: pletinas arriba/abajo y barrotes
+  const c = canvas(128, 256), g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 256);
+  // mitad superior del canvas (v alta): reja
   g.fillStyle = '#ffffff';
-  g.fillRect(128, 0, 128, 7); g.fillRect(128, 121, 128, 7); g.fillRect(128, 86, 128, 4);
-  for (let x = 132; x < 256; x += 16) g.fillRect(x, 0, 4, 128);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+  g.fillRect(0, 4, 128, 8); g.fillRect(0, 116, 128, 8); g.fillRect(0, 84, 128, 4);
+  for (let x = 6; x < 128; x += 16) g.fillRect(x, 4, 4, 120);
+  // mitad inferior: chapa
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 128, 128, 128);
+  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 128, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 128, 2, 128); }
+  g.fillStyle = '#8a8a8a'; g.fillRect(0, 128, 128, 6); g.fillRect(0, 250, 128, 6); g.fillRect(0, 188, 128, 4); g.fillRect(0, 128, 3, 128);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 function makeAtlas(items, cw, ch, draw) {
   const cols = Math.max(1, Math.min(items.length, Math.floor(2048 / cw))), rows = Math.max(1, Math.ceil(items.length / cols));
@@ -138,9 +139,9 @@ function drawNumber(g, n, w, h) {
   // esquineros
   g.fillStyle = '#1d3f9a';
   for (const [x, y] of [[.13, .13], [.87, .13], [.13, .87], [.87, .87]]) { g.beginPath(); g.arc(x * w, y * h, w * 0.04, 0, 7); g.fill(); }
-  let fs = h * 0.56; g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
-  while (g.measureText(n).width > w * 0.66 && fs > 10) { fs -= 2; g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`; }
-  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h * 0.54);
+  let fs = h * 0.46; g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  const tw = g.measureText(n).width; if (tw > w * 0.56) { fs = Math.floor(fs * w * 0.56 / tw); g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h * 0.53);
 }
 function splitName(name) {
   const m = name.match(/^(Calle|Avenida|Plaza|Camino|Callejón|Travesía|Paseo|Carretera|Ronda|Glorieta|Pasaje)\s+(.*)$/);
@@ -161,7 +162,7 @@ function drawPlate(g, name, w, h) {
   if (via) { g.fillStyle = '#1c3d8f'; g.font = `bold ${h * 0.15}px ${fam}`; g.fillText(via.toUpperCase(), w / 2, h * 0.25); }
   g.fillStyle = '#141414';
   const maxW = w * 0.84;
-  const fit = (txt, fs0) => { let fs = fs0; g.font = `bold ${fs}px ${fam}`; while (g.measureText(txt).width > maxW && fs > 8) { fs -= 1; g.font = `bold ${fs}px ${fam}`; } return fs; };
+  const fit = (txt, fs0) => { g.font = `bold ${fs0}px ${fam}`; const w0 = g.measureText(txt).width; return w0 > maxW ? Math.max(8, Math.floor(fs0 * maxW / w0)) : fs0; };
   const one = fit(rest, h * 0.3);
   if (one >= h * 0.2 || !rest.includes(' ')) { g.font = `bold ${one}px ${fam}`; g.fillText(rest, w / 2, via ? h * 0.6 : h / 2); return; }
   // dos líneas equilibradas
@@ -185,6 +186,7 @@ export function buildTapias(town, groundHeight) {
 
   // ── índices: parcelas y volúmenes edificados ──
   const parcels = town.parcels || [];
+  const lim = (town.meta?.half ?? 1e6) - 2;
   const pGrid = new Grid(16);
   parcels.forEach((q, i) => { const b = bbox(q.p); pGrid.add(b[0], b[1], b[2], b[3], i); });
   const parcelAt = (x, z, skip = -1) => { for (const i of pGrid.at(x, z)) if (i !== skip && pip(x, z, parcels[i].p)) return i; return -1; };
@@ -267,7 +269,6 @@ export function buildTapias(town, groundHeight) {
       segs.push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]);
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
-      const uv = (ua, ub, va, vb) => [ua / 3, va / 3, ub / 3, vb / 3, ub / 3, vb * 0 + (vb + spec.H) / 3, ua / 3, (va + spec.H) / 3];
       for (const side of [1, -1]) {
         const w = side * h2, nn = [nx * side, 0, nz * side];
         if (spec.zoc != null && side === 1) {
@@ -287,15 +288,14 @@ export function buildTapias(town, groundHeight) {
       }
       if (spec.low) {   // reja sobre el murete
         const r0 = ya + (cp ? cH : 0), r1 = yb + (cp ? cH : 0), rh = 0.85;
-        const nb = Math.max(1, Math.round(L / 1.0));
-        M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0.5, 0, 0.5 + 0.5 * nb, 0, 0.5 + 0.5 * nb, 1, 0.5, 1]);
+        const nb = Math.max(1, Math.round(L));
+        M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0, 0.52, nb, 0.52, nb, 0.98, 0, 0.98]);
       }
       if (spec.target) facadeTargets.push({ ax: P(k0, h2, 0)[0], az: P(k0, h2, 0)[2], bx: P(k1, h2, 0)[0], bz: P(k1, h2, 0)[2], nx, nz, L, kind: 't', H: spec.H });
       u += L;
     }
     if (!closed) {   // testeros (jambas de cancela incluidas)
       for (const [k, sg] of [[0, 0], [n - 1, nsg - 1]]) {
-        const dir = k === 0 ? -1 : 1;
         const dx = ctr[k === 0 ? 1 : n - 2][0] - ctr[k][0], dz = ctr[k === 0 ? 1 : n - 2][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
         const en = [-dx / l, 0, -dz / l];
         const y0 = G[k] - 0.35, y1 = G[k] + spec.H;
@@ -311,7 +311,6 @@ export function buildTapias(town, groundHeight) {
           W.quad(P(k, hc, y1 + cH), Q(hc, y1 + cH), Q(-hc, y1 + cH), P(k, -hc, y1 + cH), [0, 1, 0], cp);
           W.quad(P(k, hc, y1 - 0.01), Q(hc, y1 - 0.01), Q(hc, y1 + cH), P(k, hc, y1 + cH), [nx, 0, nz], cp);
           W.quad(P(k, -hc, y1 - 0.01), Q(-hc, y1 - 0.01), Q(-hc, y1 + cH), P(k, -hc, y1 + cH), [-nx, 0, -nz], cp);
-          void dir;
         }
       }
     }
@@ -325,16 +324,8 @@ export function buildTapias(town, groundHeight) {
     const col = C(CHAPAS[hsh % CHAPAS.length]);
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
     const reja = rnd01(hsh, 3) < 0.35;
-    const u0 = reja ? 0.5 : 0, u1 = reja ? 0.5 + 0.5 * Math.max(1, Math.round(L / 1.0)) : 0.5 * Math.max(1, Math.round(L / 1.2));
-    // la reja/chapa repite en U: se repite fuera de [0,.5] solo para reja (wrap clamp) → hojas separadas
-    const leaves = reja ? Math.max(1, Math.round(L / 1.0)) : Math.max(1, Math.round(L / 1.25));
-    for (let i = 0; i < leaves; i++) {
-      const t0 = i / leaves, t1 = (i + 1) / leaves;
-      const x0 = pa[0] + (pb[0] - pa[0]) * t0, z0 = pa[1] + (pb[1] - pa[1]) * t0, x1 = pa[0] + (pb[0] - pa[0]) * t1, z1 = pa[1] + (pb[1] - pa[1]) * t1;
-      const ua = reja ? 0.5 : 0, ub = reja ? 1 : 0.5;
-      M.quad([x0, g0 - 0.05, z0], [x1, g0 - 0.05, z1], [x1, top, z1], [x0, top, z0], [n[0], 0, n[1]], col, [ua, 0, ub, 0, ub, 1, ua, 1]);
-    }
-    void u0; void u1;
+    const rep = Math.max(1, Math.round(L)), v0 = reja ? 0.52 : 0.02, v1 = reja ? 0.98 : 0.48;
+    M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]);
     segs.push([pa[0], pa[1], pb[0], pb[1]]);
     stats.gates++;
   }
@@ -357,7 +348,8 @@ export function buildTapias(town, groundHeight) {
       for (let j = 0; j < k; j++) {
         const tm = (j + 0.5) / k, mx = A[0] + dx * tm, mz = A[1] + dz * tm;
         let cls;
-        if (nearBuilding(mx, mz, 0.6)) cls = CLS_NONE;
+        if (Math.abs(mx) > lim || Math.abs(mz) > lim) cls = CLS_NONE;          // borde del recorte: no se sabe qué hay fuera
+        else if (nearBuilding(mx, mz, 0.6)) cls = CLS_NONE;
         else {
           const o1 = parcelAt(mx + nx * 0.6, mz + nz * 0.6, pi), o2 = parcelAt(mx + nx * 1.4, mz + nz * 1.4, pi);
           if (o1 < 0 && o2 < 0) {
@@ -365,7 +357,7 @@ export function buildTapias(town, groundHeight) {
             else {
               // fachada justo detrás (jardín delantero): murete con reja
               let low = false;
-              for (const d of [1.2, 2.2, 3.4]) if (inBuilding(mx - nx * d, mz - nz * d)) { low = true; break; }
+              for (const d of [1.2, 2.2, 3.4, 4.6]) if (inBuilding(mx - nx * d, mz - nz * d)) { low = true; break; }
               cls = low ? CLS_LOW : CLS_STREET;
             }
           } else {
@@ -548,7 +540,14 @@ export function buildTapias(town, groundHeight) {
         for (const c of side) {
           if (!c) continue;
           if (plates.some(o => o.n === r.n && Math.hypot(o.sp.x - c.sp.x, o.sp.z - c.sp.z) < 12)) continue;
-          plates.push({ n: r.n, ...c });
+          // otra placa (de la otra calle de la esquina) en el mismo sitio: se desplaza a lo largo del muro
+          const clash = sp => plates.some(o => Math.hypot(o.sp.x - sp.x, o.sp.z - sp.z) < 0.75 && Math.abs(o.y - yOn(c.e, sp.x, sp.z, 2.8, 0.175)) < 0.4);
+          if (clash(c.sp)) {
+            let ok = null;
+            for (const dt of [0.75, -0.75, 1.5, -1.5]) { const sp = spot(c.e, c.sp.t + dt / c.e.L, 0.45); if (sp && !clash(sp)) { ok = sp; break; } }
+            if (!ok) continue; c.sp = ok;
+          }
+          plates.push({ n: r.n, ...c, y: yOn(c.e, c.sp.x, c.sp.z, 2.8, 0.175) });
         }
       }
     });
@@ -556,7 +555,7 @@ export function buildTapias(town, groundHeight) {
   if (plates.length) {
     const PB = new Buf();
     const atlas = makeAtlas([...new Set(plates.map(p => p.n))], 384, 224, drawPlate);
-    for (const p of plates) tile(PB, p.e, p.sp.x, p.sp.z, yOn(p.e, p.sp.x, p.sp.z, 2.8, 0.175), 0.6, 0.35, atlas.uv.get(p.n));
+    for (const p of plates) tile(PB, p.e, p.sp.x, p.sp.z, p.y, 0.6, 0.35, atlas.uv.get(p.n));
     const pm = PB.mesh(new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 }), false);
     pm.receiveShadow = true; pm.name = 'placas-calle'; group.add(pm);
   }

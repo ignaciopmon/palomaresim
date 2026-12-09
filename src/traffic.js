@@ -73,6 +73,47 @@ function carTemplate() {
   return { parts: [...byMat].map(([m, gs]) => ({ mat: m, geo: mergeGeometries(gs) })), mats };
 }
 
+// Hueco junto al bordillo más cercano a (x,z) para dejar un coche (p. ej. el del jugador).
+// Devuelve {x,z,heading} o null.
+export function curbSpot(town, x, z, collider, maxDist = 60) {
+  const roadEdges = edgeGrid(town.roadway, 10), inRoad = polyIndex(town.roadway || [], 25);
+  const solid = []; for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) solid.push({ p: p.p });
+  const inBuilding = polyIndex(solid, 20);
+  const cand = [];
+  for (const r of town.roads) {
+    if (!['residential', 'tertiary', 'secondary', 'living_street', 'unclassified'].includes(r.k) || !r.p) continue;
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], len = Math.hypot(bx - ax, bz - az); if (len < 1e-3) continue;
+      const dx = (bx - ax) / len, dz = (bz - az) / len;
+      for (let s = 1; s < len; s += 2) {
+        const cx = ax + dx * s, cz = az + dz * s, d = Math.hypot(cx - x, cz - z);
+        if (d < maxDist) cand.push({ d, cx, cz, dx, dz, ow: r.ow });
+      }
+    }
+  }
+  cand.sort((a, b) => a.d - b.d);
+  const HW = CAR_DIMS.width / 2, L = CAR_DIMS.length, probe = { x: 0, z: 0 };
+  for (const c of cand) {
+    if (!inRoad(c.cx, c.cz)) continue;
+    const nx = -c.dz, nz = c.dx;
+    const curb = roadEdges.ray(c.cx, c.cz, nx, nz, 9); if (curb > 8) continue;
+    const off = curb - HW - 0.25; if (off < 0) continue;
+    const px = c.cx + nx * off, pz = c.cz + nz * off;
+    let ok = true;
+    for (const [a, b] of [[-L / 2, -HW], [-L / 2, HW], [L / 2, -HW], [L / 2, HW]]) {
+      const qx = px + c.dx * a + nx * b, qz = pz + c.dz * a + nz * b;
+      if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+    }
+    if (!ok) continue;
+    if (collider) {
+      for (const o of [-1.4, 0, 1.4]) { probe.x = px + c.dx * o; probe.z = pz + c.dz * o; if (collider.resolve(probe, 1.0)) { ok = false; break; } }
+      if (!ok) continue;
+    }
+    return { x: px, z: pz, heading: Math.atan2(c.dx, -c.dz) };
+  }
+  return null;
+}
+
 export function buildParked(town, groundHeight, collider) {
   const group = new THREE.Group(); group.name = 'parked-cars';
   const roadEdges = edgeGrid(town.roadway, 10);
