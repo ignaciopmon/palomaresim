@@ -40,16 +40,17 @@ scene.add(sun, sun.target);
 const PH = window.__phases = []; let phT = performance.now(); const T0 = performance.now();
 const loadEl = document.getElementById('load'), barEl = document.getElementById('load-bar'), msgEl = document.getElementById('load-msg');
 const STEPS = ['datos', 'modulos', 'terreno', 'edificios', 'props', 'hitos', 'tapias', 'aparcados', 'colision', 'jugador', 'hud', 'sistemas', 'entorno'];
+const WEIGHT = [5, 3, 4, 2, 25, 9, 8, 3, 1, 2, 2, 26, 10];     // reparto aproximado del tiempo de carga (%)
+const ACC = WEIGHT.map((w, i) => WEIGHT.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const LABEL = { datos: 'Datos del pueblo', modulos: 'Código', terreno: 'Terreno y ortofoto', edificios: 'Edificios', props: 'Árboles y mobiliario', hitos: 'Monumentos', tapias: 'Tapias y azulejos', aparcados: 'Coches aparcados', colision: 'Colisiones', jugador: 'Jugador', hud: 'Mapa', sistemas: 'Vecinos, tráfico y misiones', entorno: 'Calles cercanas' };
 const tick = () => new Promise(r => setTimeout(r, 0));          // deja pintar la pantalla de carga entre fases
 const phase = async name => {
   if (Q.get('prof') && window.gc) window.gc();
   const t = performance.now(); PH.push({ name, ms: Math.round(t - phT), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
   const k = STEPS.indexOf(name), nxt = STEPS[k + 1];
-  if (k >= 0 && barEl) { barEl.style.width = Math.round((k + 1) / STEPS.length * 100) + '%'; if (msgEl && nxt) msgEl.textContent = LABEL[nxt] + '…'; }
+  if (k >= 0 && barEl) { barEl.style.width = Math.round(ACC[k] / ACC[ACC.length - 1] * 100) + '%'; if (msgEl && nxt) msgEl.textContent = LABEL[nxt] + '…'; }
   await tick(); phT = performance.now();
 };
-window.__phase = n => PH.push({ name: n, ms: Math.round(performance.now() - phT), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
 // construcción perezosa por celdas alrededor de la cámara, con presupuesto por fotograma
 const stream = makeStream();
 window.__stream = stream;
@@ -106,8 +107,10 @@ async function start() {
   // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
   const ctx = { stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
   const systems = [];
-  for (const [path, imp] of Object.entries(systemMods)) {
+  const sysList = Object.entries(systemMods);
+  for (const [si, [path, imp]] of sysList.entries()) {
     const name = path.match(/([^/]+)\.js$/)[1];
+    if (barEl) barEl.style.width = Math.round((ACC[10] + WEIGHT[11] * si / sysList.length) / ACC[ACC.length - 1] * 100) + '%';
     if (msgEl) msgEl.textContent = LABEL.sistemas + ' (' + name + ')…';
     try { const m = await imp(); const sys = m.init ? await m.init(ctx) : null; if (sys) { systems.push(sys); ctx[name] = sys; } } catch (e) { console.warn('sistema', path, e); }
     if (Q.get('prof') && window.gc) window.gc();

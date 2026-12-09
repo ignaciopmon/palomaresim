@@ -138,12 +138,14 @@ export function init(ctx) {
     const nx = allowRev ? nextA : nextF, s = idx.get(from), g = idx.get(goal);
     gen++; heap.length = 0;
     const relax = (o, c, p) => { if (seenG[o] === gen && dist[o] <= c) return; seenG[o] = gen; dist[o] = c; prev[o] = p; hpush(c, o); };
-    for (const o of nx[s]) relax(o, lanes[o].len * (lanes[o].rev ? 1.3 : 1), -1);
+    // las calles estrechas (un solo carril útil) se evitan si hay alternativa: con tráfico no se puede adelantar
+    const cost = o => lanes[o].len * (lanes[o].rev ? 1.3 : 1) * (lanes[o].wAvg && lanes[o].wAvg < 4.6 ? 1.8 : 1);
+    for (const o of nx[s]) relax(o, cost(o), -1);
     let found = false, pops = 0;
     while (heap.length && pops++ < 4000) {
       const [c, u] = hpop(); if (c > dist[u]) continue;
       if (u === g) { found = true; break; }
-      for (const o of nx[u]) relax(o, c + lanes[o].len * (lanes[o].rev ? 1.3 : 1) + 4, u);
+      for (const o of nx[u]) relax(o, c + cost(o) + 4, u);
     }
     if (!found) return null;
     const out = []; for (let u = g; u !== -1; u = prev[u]) out.push(lanes[u]);
@@ -423,7 +425,7 @@ export function init(ctx) {
     // otro coche). Con la sirena, los coches se arriman a la derecha y la patrulla pasa por el hueco que dejan.
     let blocker = 0;
     const look = 6 + Math.abs(v.v) * 1.3;
-    const check = (ox, oz, r, isCar, ov, down) => {
+    const check = (ox, oz, r, isCar, ov, down, onc) => {
       const dx = ox - v.x, dz = oz - v.z, lo = dx * fx + dz * fz; if (lo < 1 || lo > look + 3) return;
       // lateral respecto a la trayectoria prevista (con el desplazamiento que lleve)
       pointAt(v, v.s + lo, _b);
@@ -431,13 +433,13 @@ export function init(ctx) {
       if (Math.abs(lc - v.off) > 1.0 + r) return;
       const gap = lo - 2.1 - r - (isCar ? 1.2 : 1.8);
       const va = Math.sqrt(2 * 4 * Math.max(0, gap)) + (isCar ? Math.max(0, ov) * 0.4 : 0);
-      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = lc; v.blockR = r; v.blockLo = lo; }
+      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = lc; v.blockR = r; v.blockLo = lo; v.blockOnc = !!onc; }
     };
     for (const o of npc.vehicles) {
       if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > 1600) continue;
-      const ofx = Math.sin(o.h), ofz = -Math.cos(o.h), k = Math.max(0, o.halfL - o.halfW), ov = o.v * (ofx * fx + ofz * fz);
-      check(o.x, o.z, o.halfW, true, ov);
-      if (k > 0.3) { check(o.x + ofx * k, o.z + ofz * k, o.halfW, true, ov); check(o.x - ofx * k, o.z - ofz * k, o.halfW, true, ov); }
+      const ofx = Math.sin(o.h), ofz = -Math.cos(o.h), k = Math.max(0, o.halfL - o.halfW), al = ofx * fx + ofz * fz, ov = o.v * al, onc = al < -0.5;
+      check(o.x, o.z, o.halfW, true, ov, false, onc);
+      if (k > 0.3) { check(o.x + ofx * k, o.z + ofz * k, o.halfW, true, ov, false, onc); check(o.x - ofx * k, o.z - ofz * k, o.halfW, true, ov, false, onc); }
     }
     for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0, p.state === 'down');
     if (!direct) check(pp.x, pp.z, pp.car ? 1 : 0.4, pp.car, pp.speed);
@@ -468,7 +470,7 @@ export function init(ctx) {
       v.stuck = Math.abs(v.v) < 0.4 && vt > 1 ? v.stuck + dt : Math.max(0, v.stuck - dt);
       if (v.stuck > 2.5) { v.stuck = 0; v.rev = 1.4; v.planT = 0; }
       // un coche parado delante que no se aparta (calle estrecha, de frente): dejarle sitio
-      if (v.blockT > 6 && v.lim === 'coche') { v.blockT = 0; v.rev = 1.8; v.planT = 0; }
+      if (v.blockT > 6 && v.lim === 'coche' && v.blockOnc) { v.blockT = 0; v.rev = 1.8; v.planT = 0; }
     }
     // aceleración y dirección (persecución pura)
     const acc = vt > v.v ? (chase ? 5 : 2.5) : -Math.min(10, (v.v - vt) * 3 + 2);
@@ -905,7 +907,8 @@ export function init(ctx) {
     });
     // ¿alcanzado? cerca de una patrulla y parado (o bloqueado 3 s)
     let close = null;
-    if (hunting && grace <= 0) for (const v of patrols) { if (!v.active || !v.siren) continue; const d = Math.hypot(v.x - pp.x, v.z - pp.z); if ((d < 8.5 || (d < 12 && pp.speed < 1)) && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; } }
+    if (hunting && grace <= 0) for (const v of patrols) { if (!v.active || !v.siren) continue; const d = Math.hypot(v.x - pp.x, v.z - pp.z); // (si la patrulla no puede acercarse más por el tráfico y estás parado, el agente se baja y va andando)
+      if ((d < 8.5 || (d < 12 && pp.speed < 1) || (d < 26 && pp.speed < 0.5 && ((v.vetoT || 0) > 1 || v.blockT > 2))) && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; } }
     if (close && pp.speed < 3.5) nearT += dt; else nearT = Math.max(0, nearT - dt * 2);
     if (close && ((pp.speed < 1 && nearT > 1.2) || nearT > 3)) { fineNow(lv, false, close); return; }
     // lío: sube un poco si huyes a la vista; baja si los despistas

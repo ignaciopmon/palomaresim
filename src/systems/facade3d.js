@@ -119,12 +119,21 @@ export function init(ctx) {
   };
   const farOf = (x, z) => { const i = Math.floor(x / FAR_CELL), j = Math.floor(z / FAR_CELL), k = i * 4099 + j; let c = far.get(k); if (!c) far.set(k, c = { k, cx: (i + .5) * FAR_CELL, cz: (j + .5) * FAR_CELL, faces: [], mesh: null }); return c; };
   const nearAcc = () => ({ coarse: [], fine: [], iron: [], tiles: { pos: [], col: [], idx: [] }, signs: { pos: [], uv: [], idx: [] }, reqs: [] });
-  const farAcc = () => ({ pos: [], col: [], idx: [] });
+  const farAcc = () => ({ pos: [], col: [], idx: [], nor: [] });
   const col = new THREE.Color();
   const C = hex => { col.set(hex); return [col.r, col.g, col.b]; };
   const Cm = (hex, k) => { col.set(hex).multiplyScalar(k); return [col.r, col.g, col.b]; };
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; return (h & 0xffff) / 0xffff; };
-  function quad(T, p0, p1, p2, p3, c) { if (!T) return; const o = T.pos.length / 3; for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c[0], c[1], c[2]); } T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  function quad(T, p0, p1, p2, p3, c) {
+    if (!T) return; const o = T.pos.length / 3;
+    for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c[0], c[1], c[2]); }
+    T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    if (T.nor) {                       // normal del cuadrilátero (producto de las diagonales): evita computeVertexNormals al hornear
+      const ax = p2[0] - p0[0], ay = p2[1] - p0[1], az = p2[2] - p0[2], bx = p3[0] - p1[0], by = p3[1] - p1[1], bz = p3[2] - p1[2];
+      let nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx; const l = Math.hypot(nx, ny, nz) || 1; nx /= l; ny /= l; nz /= l;
+      T.nor.push(nx, ny, nz, nx, ny, nz, nx, ny, nz, nx, ny, nz);
+    }
+  }
 
   // rótulos: se reúnen primero y luego se pinta el atlas
   const signPos = [];
@@ -563,7 +572,7 @@ export function init(ctx) {
     bg.setAttribute('position', new THREE.Float32BufferAttribute(T.pos, 3));
     if (T.col) bg.setAttribute('color', new THREE.Float32BufferAttribute(T.col, 3));
     if (uv) bg.setAttribute('uv', new THREE.Float32BufferAttribute(T.uv, 2));
-    bg.setIndex(T.idx); bg.computeVertexNormals();
+    bg.setIndex(T.idx); if (T.nor) bg.setAttribute('normal', new THREE.Float32BufferAttribute(T.nor, 3)); else bg.computeVertexNormals();
     const m = new THREE.Mesh(bg, mat); m.castShadow = m.receiveShadow = true; return m;
   };
   let tris = 0, farTris = 0;
@@ -571,7 +580,7 @@ export function init(ctx) {
     const A = farAcc(); let n = 0;
     for (const f of T.faces) { emitFace(f, null, A); if (slice()) yield; }
     yield;
-    if (A.idx.length) { T.mesh = merged(A, trimMat); T.tris = A.idx.length / 3; farTris += T.tris; freeAfterUpload(T.mesh); root.add(T.mesh); }
+    if (A.idx.length) { A.pos = new Float32Array(A.pos); yield; A.col = new Float32Array(A.col); A.nor = new Float32Array(A.nor); yield; T.mesh = merged(A, trimMat); T.tris = A.idx.length / 3; farTris += T.tris; freeAfterUpload(T.mesh); root.add(T.mesh); builtFar.add(T); }
     else T.mesh = false;
   }
   const near = new THREE.Group(); root.add(near);
@@ -587,7 +596,9 @@ export function init(ctx) {
         q.setFromAxisAngle(up, L[j + 3]); if (L[j + 4]) q.multiply(qt.setFromAxisAngle(ax, L[j + 4]));
         m4.compose(v3.set(L[j], L[j + 1], L[j + 2]), q, sc.set(L[j + 5], L[j + 6], L[j + 7])); m.setMatrixAt(i, m4);
         m.setColorAt(i, col.setRGB(L[j + 8], L[j + 9], L[j + 10]));
+        if ((i & 255) === 255 && slice()) yield;
       }
+      yield;
       m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = A.coarse.length / 11; c.nAll = nb; g2.add(m); c.tris += nb * 12;
       m.computeBoundingSphere();
     }
@@ -597,6 +608,7 @@ export function init(ctx) {
       for (let i = 0, j = 0; i < ni; i++, j += 6) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], 1)); m.setMatrixAt(i, m4); }
       m.castShadow = true; m.receiveShadow = true; g2.add(m); c.tris += ni * 2; m.computeBoundingSphere();
     }
+    yield;
     if (A.tiles.idx.length) { c.tileMesh = merged(A.tiles, tileMat); c.tileMesh.castShadow = false; g2.add(c.tileMesh); c.tris += A.tiles.idx.length / 3; }
     for (const r of A.reqs) {
       const uv = r.cross ? crossUv : rows.get(r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1)); if (!uv) continue;
@@ -606,10 +618,11 @@ export function init(ctx) {
     }
     if (A.signs.idx.length) { const m = merged(A.signs, signMat, true); m.castShadow = false; g2.add(m); c.tris += A.signs.idx.length / 3; }
     freeAfterUpload(g2);
-    c.group = g2; near.add(g2); tris += c.tris;
+    c.group = g2; near.add(g2); tris += c.tris; builtNear.add(c);
   }
-  function dropNear(c) { if (c.group) { disposeTree(c.group); tris -= c.tris; } c.group = null; c.boxes = c.tileMesh = null; }
-  function dropFar(T) { if (T.mesh) { disposeTree(T.mesh); farTris -= T.tris; } T.mesh = null; }
+  const builtNear = new Set(), builtFar = new Set();     // solo se recorren las celdas construidas en cada fotograma
+  function dropNear(c) { if (c.group) { disposeTree(c.group); tris -= c.tris; } c.group = null; c.boxes = c.tileMesh = null; builtNear.delete(c); }
+  function dropFar(T) { if (T.mesh) { disposeTree(T.mesh); farTris -= T.tris; } T.mesh = null; builtFar.delete(T); }
   const cam = ctx.camera, stream = ctx.stream;
   // sin gestor de carga (o con ?relieve=todo): todo de golpe, como antes
   const all = !stream || ctx.query.get('relieve') === 'todo';
@@ -634,9 +647,8 @@ export function init(ctx) {
     update() {      // relieve cerca; piezas finas a media distancia; coronación hasta FAR_VIS
       const px = cam.position.x, pz = cam.position.z;
       if (!all && (px - lx) ** 2 + (pz - lz) ** 2 > 100) { lx = px; lz = pz; plan(px, pz); }
-      for (const T of far.values()) if (T.mesh) T.mesh.visible = Math.hypot(px - T.cx, pz - T.cz) < FAR_VIS + FAR_CELL * 0.71;
-      for (const c of cells.values()) {
-        if (!c.group) continue;
+      for (const T of builtFar) T.mesh.visible = Math.hypot(px - T.cx, pz - T.cz) < FAR_VIS + FAR_CELL * 0.71;
+      for (const c of builtNear) {
         const d = Math.hypot(px - c.cx, pz - c.cz), nearC = d < NEAR + CELL * 0.71;
         c.group.visible = nearC;
         if (nearC && c.boxes) c.boxes.count = d < FINE + CELL * 0.71 ? c.nAll : c.nCoarse;

@@ -621,6 +621,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
     yield;
     const g = new THREE.Group(); g.name = 'tapias-' + c.k;
     if (sink.W.idx.length) { const m = sink.W.mesh(wallMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-muros'; g.add(m); }
+    yield;
     if (sink.M.idx.length) { const m = sink.M.mesh(metalMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-cancelas'; g.add(m); }
     c.nv = sink.W.pos.length / 3 + sink.M.pos.length / 3; verts += c.nv;
     freeAfterUpload(g); c.walls = g; group.add(g);
