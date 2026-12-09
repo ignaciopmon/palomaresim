@@ -1,0 +1,194 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS } from './models.js';
+import { pointInPoly } from './collide.js';
+
+// Coches aparcados en línea junto al bordillo de las calles residenciales.
+// Determinista (hash de la posición). Devuelve { group, segs, cars }:
+//   segs: segmentos [x1,z1,x2,z2] del contorno de cada coche (para makeCollider)
+//   cars: [{x,z,heading}]
+const hash = (x, z, k = 0) => { let h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
+
+function edgeGrid(polys, cell) {
+  const grid = new Map(), edges = [];
+  for (const pl of polys || []) for (const ring of [pl.p, ...(pl.h || [])]) {
+    for (let i = 0, n = ring.length; i < n; i++) {
+      const a = ring[i], b = ring[(i + 1) % n], id = edges.length; edges.push([a[0], a[1], b[0], b[1]]);
+      for (let gi = Math.floor(Math.min(a[0], b[0]) / cell); gi <= Math.floor(Math.max(a[0], b[0]) / cell); gi++)
+        for (let gj = Math.floor(Math.min(a[1], b[1]) / cell); gj <= Math.floor(Math.max(a[1], b[1]) / cell); gj++) {
+          const k = gi * 100003 + gj; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(id);
+        }
+    }
+  }
+  // distancia a lo largo del rayo (x,z)+t(dx,dz) hasta el primer borde (o maxT)
+  function ray(x, z, dx, dz, maxT) {
+    let best = maxT; const seen = new Set();
+    const x1 = x + dx * maxT, z1 = z + dz * maxT;
+    for (let gi = Math.floor(Math.min(x, x1) / cell); gi <= Math.floor(Math.max(x, x1) / cell); gi++)
+      for (let gj = Math.floor(Math.min(z, z1) / cell); gj <= Math.floor(Math.max(z, z1) / cell); gj++) {
+        const L = grid.get(gi * 100003 + gj); if (!L) continue;
+        for (const id of L) {
+          if (seen.has(id)) continue; seen.add(id);
+          const e = edges[id], ex = e[2] - e[0], ez = e[3] - e[1], den = dx * ez - dz * ex;
+          if (Math.abs(den) < 1e-9) continue;
+          const wx = e[0] - x, wz = e[1] - z, t = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
+          if (t >= 0 && t < best && u >= 0 && u <= 1) best = t;
+        }
+      }
+    return best;
+  }
+  return { ray };
+}
+
+function polyIndex(polys, cell) {
+  const grid = new Map();
+  polys.forEach(pl => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const q of pl.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) {
+      const k = i * 100003 + j; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(pl);
+    }
+  });
+  return (x, z) => {
+    const L = grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell));
+    return !!L && L.some(pl => pointInPoly(x, z, pl.p) && !(pl.h || []).some(h => pointInPoly(x, z, h)));
+  };
+}
+
+// plantilla de coche fusionada por material (sin ruedas articuladas)
+function carTemplate() {
+  const mats = carMaterials(0xffffff);
+  const car = makeCar(0xffffff, { materials: mats });
+  car.updateMatrixWorld(true);
+  const byMat = new Map();
+  car.traverse(o => {
+    if (!o.isMesh) return;
+    let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+    if (g.index) g = g.toNonIndexed();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    let L = byMat.get(o.material); if (!L) byMat.set(o.material, L = []); L.push(g);
+  });
+  mats.tail.emissiveIntensity = 0; mats.head.emissiveIntensity = 0.05;
+  return { parts: [...byMat].map(([m, gs]) => ({ mat: m, geo: mergeGeometries(gs) })), mats };
+}
+
+export function buildParked(town, groundHeight, collider) {
+  const group = new THREE.Group(); group.name = 'parked-cars';
+  const roadEdges = edgeGrid(town.roadway, 10);
+  const inRoad = polyIndex(town.roadway || [], 25);
+  const solid = [];
+  for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) solid.push({ p: p.p });
+  const inBuilding = polyIndex(solid, 20);
+  // nodos de cruce: vértices compartidos por dos o más vías rodadas + pasos de peatones
+  const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'primary', 'service', 'unclassified', 'living_street', 'track']);
+  const roads = town.roads.filter(r => DRIVE.has(r.k) && r.p?.length > 1);
+  const nodeCount = new Map(), nk = (p) => `${Math.round(p[0] * 2)},${Math.round(p[1] * 2)}`;
+  roads.forEach(r => new Set(r.p.map(nk)).forEach(k => nodeCount.set(k, (nodeCount.get(k) || 0) + 1)));
+  const junctions = [];
+  roads.forEach(r => { for (const p of r.p) if (nodeCount.get(nk(p)) > 1) junctions.push(p); junctions.push(r.p[0], r.p[r.p.length - 1]); });
+  for (const p of town.pois || []) if (p.k === 'crossing') junctions.push(p.p);
+  const jGrid = new Map(); const JC = 20;
+  for (const p of junctions) { const k = Math.floor(p[0] / JC) * 100003 + Math.floor(p[1] / JC); let L = jGrid.get(k); if (!L) jGrid.set(k, L = []); L.push(p); }
+  const nearJunction = (x, z, d) => {
+    for (let i = Math.floor((x - d) / JC); i <= Math.floor((x + d) / JC); i++) for (let j = Math.floor((z - d) / JC); j <= Math.floor((z + d) / JC); j++) {
+      const L = jGrid.get(i * 100003 + j); if (L) for (const p of L) if ((p[0] - x) ** 2 + (p[1] - z) ** 2 < d * d) return true;
+    }
+    return false;
+  };
+  const placed = []; const PC = 10, pGrid = new Map();
+  const nearCar = (x, z, d) => {
+    for (let i = Math.floor((x - d) / PC); i <= Math.floor((x + d) / PC); i++) for (let j = Math.floor((z - d) / PC); j <= Math.floor((z + d) / PC); j++) {
+      const L = pGrid.get(i * 100003 + j); if (L) for (const c of L) if ((c.x - x) ** 2 + (c.z - z) ** 2 < d * d) return true;
+    }
+    return false;
+  };
+
+  const L = CAR_DIMS.length + 0.1, HW = CAR_DIMS.width / 2;
+  const probe = { x: 0, z: 0 };
+  const STEP = 5.6;                                   // plaza de aparcamiento en línea
+  for (const r of roads) {
+    if (r.k !== 'residential') continue;
+    const seed = hash(r.p[0][0], r.p[0][1], 1);
+    if (seed < 0.12) continue;                        // alguna calle sin coches
+    const density = 0.35 + 0.35 * hash(r.p[0][0], r.p[0][1], 2);
+    let carry = STEP * hash(r.p[0][0], r.p[0][1], 3);
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+      const len = Math.hypot(bx - ax, bz - az); if (len < 1e-3) continue;
+      const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
+      let s = carry;
+      for (; s < len; s += STEP) {
+        const cx = ax + dx * s, cz = az + dz * s;
+        if (!inRoad(cx, cz) || nearJunction(cx, cz, 13)) continue;
+        // bordillos a ambos lados
+        const dR = roadEdges.ray(cx, cz, nx, nz, 9), dL = roadEdges.ray(cx, cz, -nx, -nz, 9);
+        const wid = dR + dL; if (wid < 5.4 || wid > 13) continue;
+        // lados: en calles estrechas solo uno (fijo por calle), en anchas los dos
+        const sides = wid >= 8.6 ? [1, -1] : [hash(r.p[0][0], r.p[0][1], 4) < 0.5 ? 1 : -1];
+        for (const sd of sides) {
+          if (hash(cx, cz, 5 + sd) > density) continue;
+          const curb = sd > 0 ? dR : dL;
+          const off = sd * (curb - HW - 0.22);
+          const x = cx + nx * off, z = cz + nz * off;
+          // el bordillo debe ser recto a lo largo del coche (sin vados ni esquinas)
+          let ok = true;
+          for (const t of [-L / 2, -L / 4, L / 4, L / 2]) {
+            const qx = cx + dx * t, qz = cz + dz * t;
+            const c2 = roadEdges.ray(qx, qz, nx * sd, nz * sd, 9);
+            if (Math.abs(c2 - curb) > 0.45) { ok = false; break; }
+          }
+          if (!ok) continue;
+          // esquinas del coche: dentro de la calzada y fuera de edificios
+          for (const [a, b] of [[-L / 2, -HW], [-L / 2, HW], [L / 2, -HW], [L / 2, HW], [0, 0]]) {
+            const qx = x + dx * a + nx * b, qz = z + dz * a + nz * b;
+            if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+          }
+          if (!ok || nearCar(x, z, 5.0)) continue;
+          if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
+          // en el sentido de la marcha del carril (derecha) o, en calles de un sentido, el de la vía
+          let heading = Math.atan2(dx, -dz);
+          if (!r.ow && sd < 0) heading += Math.PI;
+          heading += (hash(x, z, 9) - 0.5) * 0.05;
+          const c = { x: x + dx * (hash(x, z, 8) - 0.5) * 0.5, z: z + dz * (hash(x, z, 8) - 0.5) * 0.5, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)] };
+          placed.push(c);
+          const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c);
+        }
+      }
+      carry = s - len;
+    }
+  }
+
+  // InstancedMesh por material
+  const N = placed.length;
+  const segs = [];
+  if (N) {
+    const tpl = carTemplate();
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
+    const mats = placed.map(c => {
+      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), rx = -fz, rz = fx;
+      const hF = groundHeight(c.x + fx * 1.3, c.z + fz * 1.3), hB = groundHeight(c.x - fx * 1.3, c.z - fz * 1.3);
+      const hR = groundHeight(c.x + rx * 0.75, c.z + rz * 0.75), hL = groundHeight(c.x - rx * 0.75, c.z - rz * 0.75);
+      e.set(Math.atan2(hF - hB, 2.6), -c.heading, -Math.atan2(hR - hL, 1.5), 'YXZ'); q.setFromEuler(e);
+      pos.set(c.x, (hF + hB + hR + hL) / 4 - 0.02, c.z);
+      // contorno para colisión (rectángulo algo redondeado: 6 lados)
+      const hl = CAR_DIMS.length / 2 + 0.05, hw = HW + 0.03, ch = 0.35;
+      const P = [[-hw + ch, -hl], [hw - ch, -hl], [hw, -hl + ch], [hw, hl - ch], [hw - ch, hl], [-hw + ch, hl], [-hw, hl - ch], [-hw, -hl + ch]]
+        .map(([a, b]) => [c.x + rx * a - fx * b, c.z + rz * a - fz * b]);
+      for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; segs.push([A[0], A[1], B[0], B[1]]); }
+      return m4.clone().compose(pos, q, one);
+    });
+    for (const part of tpl.parts) {
+      const im = new THREE.InstancedMesh(part.geo, part.mat, N);
+      for (let i = 0; i < N; i++) {
+        im.setMatrixAt(i, mats[i]);
+        if (part.mat === tpl.mats.paint) im.setColorAt(i, col.set(placed[i].color));
+      }
+      im.castShadow = true; im.receiveShadow = part.mat === tpl.mats.paint;
+      im.computeBoundingSphere();
+      group.add(im);
+    }
+  }
+  group.userData.count = N;
+  return { group, segs, cars: placed };
+}

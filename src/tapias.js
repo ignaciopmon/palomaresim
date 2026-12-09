@@ -1,0 +1,569 @@
+import * as THREE from 'three';
+
+// Tapias encaladas, números de portal y placas de calle de Palomares del Río.
+//
+//   buildTapias(town, groundHeight) -> { group: THREE.Group, segs: [[x1,z1,x2,z2], ...] }
+//
+// · Tapias: muros de cerramiento (cal, zócalo, albardilla de teja/ladrillo) sobre los
+//   linderos de cada parcela con edificio que dan a la calle y no están ocupados por
+//   una fachada. Si hay una fachada justo detrás (jardín delantero) el muro es un
+//   murete bajo con reja. Entre parcelas vecinas: medianera de patio, más baja y sencilla.
+//   Siguen el terreno (tramos ≤ 3 m) y llevan alguna cancela/portón en tramos largos.
+// · Números de portal: azulejo blanco con número azul cobalto sobre la fachada más cercana.
+// · Placas de calle: azulejo crema con el nombre de la vía en las esquinas.
+//
+// Draw calls: 4 (muros, cancelas/rejas, números, placas).
+
+const CAL = 0xf4f2ec;
+const ZOCALOS = [0x8f8a80, 0x8e2a2a, 0xc99a3c, 0x6f7f8f, null, null, null];   // null = sin zócalo
+const REMATES = [0xa3543a, 0x9a5a3c, 0xb36a48, 0xd9d4c8];                       // teja, ladrillo, teja clara, cemento
+const CHAPAS = [0x2e4a3a, 0x3b2a22, 0x26292c, 0x6b2420, 0x1f3b5a];
+
+const T_STREET = 0.25;     // grosor de tapia a calle
+const T_MED = 0.2;         // grosor de medianera
+const H_MED = 2.0;         // altura de medianera
+const H_LOW = 0.95;        // murete con reja
+const MAX_PARCEL = 4000;   // m²: parcelas mayores (rústicas, industriales) se omiten salvo muy edificadas
+const PIECE = 1.0;         // resolución de clasificación del lindero (m)
+const SEG = 3.0;           // longitud máxima de tramo que se apoya en el terreno (m)
+
+// ───────────────────────── utilidades ─────────────────────────
+function areaOf(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[(i + 1) % n]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
+function pip(x, z, p) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+    if ((p[i][1] > z) !== (p[j][1] > z) && x < (p[j][0] - p[i][0]) * (z - p[i][1]) / (p[j][1] - p[i][1]) + p[i][0]) c = !c;
+  }
+  return c;
+}
+function hashStr(s) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; }
+const frac = x => x - Math.floor(x);
+const rnd01 = (s, k = 0) => frac(Math.sin(s * 12.9898 + k * 78.233) * 43758.5453);
+
+// rejilla espacial genérica por caja envolvente
+class Grid {
+  constructor(cell) { this.c = cell; this.m = new Map(); }
+  key(i, j) { return i * 100003 + j; }
+  add(x0, z0, x1, z1, item) {
+    const c = this.c;
+    for (let i = Math.floor(x0 / c); i <= Math.floor(x1 / c); i++) for (let j = Math.floor(z0 / c); j <= Math.floor(z1 / c); j++) {
+      const k = this.key(i, j); let a = this.m.get(k); if (!a) this.m.set(k, a = []); a.push(item);
+    }
+  }
+  at(x, z) { return this.m.get(this.key(Math.floor(x / this.c), Math.floor(z / this.c))) || EMPTY; }
+  near(x, z, r, out) {
+    const c = this.c; out.length = 0; const seen = new Set();
+    for (let i = Math.floor((x - r) / c); i <= Math.floor((x + r) / c); i++) for (let j = Math.floor((z - r) / c); j <= Math.floor((z + r) / c); j++) {
+      const a = this.m.get(this.key(i, j)); if (!a) continue;
+      for (const it of a) if (!seen.has(it)) { seen.add(it); out.push(it); }
+    }
+    return out;
+  }
+}
+const EMPTY = [];
+function bbox(p) { let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } return [x0, z0, x1, z1]; }
+function segDist(px, pz, s) {
+  const dx = s.bx - s.ax, dz = s.bz - s.az, l2 = dx * dx + dz * dz || 1e-9;
+  let t = ((px - s.ax) * dx + (pz - s.az) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+  return { d: Math.hypot(s.ax + dx * t - px, s.az + dz * t - pz), t };
+}
+
+// ───────────────────────── geometría acumulada ─────────────────────────
+class Buf {
+  constructor() { this.pos = []; this.nor = []; this.col = []; this.uv = []; this.idx = []; }
+  // cuadrilátero p0,p1,p2,p3 (en orden de contorno); n = normal deseada; se corrige el sentido
+  quad(p0, p1, p2, p3, n, c, uv) {
+    const o = this.pos.length / 3;
+    for (const p of [p0, p1, p2, p3]) this.pos.push(p[0], p[1], p[2]);
+    for (let k = 0; k < 4; k++) { this.nor.push(n[0], n[1], n[2]); this.col.push(c.r, c.g, c.b); }
+    if (uv) this.uv.push(...uv); else this.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    const ax = p1[0] - p0[0], ay = p1[1] - p0[1], az = p1[2] - p0[2], bx = p2[0] - p0[0], by = p2[1] - p0[1], bz = p2[2] - p0[2];
+    const cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+    if (cx * n[0] + cy * n[1] + cz * n[2] >= 0) this.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+    else this.idx.push(o, o + 2, o + 1, o, o + 3, o + 2);
+  }
+  mesh(mat, color = true) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3));
+    g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2));
+    if (color) g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3));
+    g.setIndex(this.idx);
+    g.computeBoundingSphere();
+    return new THREE.Mesh(g, mat);
+  }
+}
+
+// ───────────────────────── texturas en canvas ─────────────────────────
+function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+function stuccoTex() {
+  const c = canvas(256, 256), g = c.getContext('2d');
+  g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 256);
+  let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { const v = 225 + r() * 30 | 0; g.fillStyle = `rgba(${v},${v},${v - 4},.5)`; g.fillRect(r() * 256, r() * 256, 2 + r() * 6, 2 + r() * 6); }
+  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.05)'; g.beginPath(); g.ellipse(r() * 256, 200 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// u ∈ [0,.5): chapa con nervios; u ∈ [.5,1): reja de barrotes (alfa)
+function metalTex() {
+  const c = canvas(256, 128), g = c.getContext('2d');
+  g.clearRect(0, 0, 256, 128);
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 0, 128, 128);
+  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 0, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 0, 2, 128); }
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 0, 128, 5); g.fillRect(0, 123, 128, 5); g.fillRect(0, 62, 128, 4);
+  // reja: pletinas arriba/abajo y barrotes
+  g.fillStyle = '#ffffff';
+  g.fillRect(128, 0, 128, 7); g.fillRect(128, 121, 128, 7); g.fillRect(128, 86, 128, 4);
+  for (let x = 132; x < 256; x += 16) g.fillRect(x, 0, 4, 128);
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.ClampToEdgeWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+function makeAtlas(items, cw, ch, draw) {
+  const cols = Math.max(1, Math.min(items.length, Math.floor(2048 / cw))), rows = Math.max(1, Math.ceil(items.length / cols));
+  const W = cols * cw, H = rows * ch, c = canvas(W, H), g = c.getContext('2d');
+  const uv = new Map();
+  items.forEach((it, i) => {
+    const x = (i % cols) * cw, y = Math.floor(i / cols) * ch;
+    g.save(); g.translate(x, y); g.beginPath(); g.rect(0, 0, cw, ch); g.clip(); draw(g, it, cw, ch); g.restore();
+    const e = 1.5;   // margen para que el mipmap no sangre
+    uv.set(it, [(x + e) / W, (x + cw - e) / W, 1 - (y + ch - e) / H, 1 - (y + e) / H]);
+  });
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; t.generateMipmaps = true;
+  t.minFilter = THREE.LinearMipmapLinearFilter;
+  return { tex: t, uv };
+}
+function drawNumber(g, n, w, h) {
+  g.fillStyle = '#f7f5ef'; g.fillRect(0, 0, w, h);
+  g.strokeStyle = '#1d3f9a'; g.lineWidth = w * 0.05; g.strokeRect(w * 0.06, h * 0.06, w * 0.88, h * 0.88);
+  g.lineWidth = w * 0.015; g.strokeRect(w * 0.13, h * 0.13, w * 0.74, h * 0.74);
+  // esquineros
+  g.fillStyle = '#1d3f9a';
+  for (const [x, y] of [[.13, .13], [.87, .13], [.13, .87], [.87, .87]]) { g.beginPath(); g.arc(x * w, y * h, w * 0.04, 0, 7); g.fill(); }
+  let fs = h * 0.56; g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`;
+  while (g.measureText(n).width > w * 0.66 && fs > 10) { fs -= 2; g.font = `bold ${fs}px Georgia, 'Times New Roman', serif`; }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(n, w / 2, h * 0.54);
+}
+function splitName(name) {
+  const m = name.match(/^(Calle|Avenida|Plaza|Camino|Callejón|Travesía|Paseo|Carretera|Ronda|Glorieta|Pasaje)\s+(.*)$/);
+  return m ? [m[1], m[2]] : ['', name];
+}
+function drawPlate(g, name, w, h) {
+  g.fillStyle = '#f1dd96'; g.fillRect(0, 0, w, h);
+  // cenefa de azulejo: borde azul con trazo amarillo oscuro
+  g.strokeStyle = '#1c3d8f'; g.lineWidth = h * 0.06; g.strokeRect(h * 0.04, h * 0.04, w - h * 0.08, h - h * 0.08);
+  g.strokeStyle = '#b8892c'; g.lineWidth = h * 0.015; g.strokeRect(h * 0.11, h * 0.11, w - h * 0.22, h - h * 0.22);
+  // juntas de los 6 azulejos (3×2)
+  g.strokeStyle = 'rgba(120,100,60,.35)'; g.lineWidth = 1;
+  for (let i = 1; i < 3; i++) { g.beginPath(); g.moveTo(w * i / 3, 0); g.lineTo(w * i / 3, h); g.stroke(); }
+  g.beginPath(); g.moveTo(0, h / 2); g.lineTo(w, h / 2); g.stroke();
+  const [via, rest] = splitName(name);
+  g.textAlign = 'center'; g.textBaseline = 'middle';
+  const fam = "Georgia, 'Times New Roman', serif";
+  if (via) { g.fillStyle = '#1c3d8f'; g.font = `bold ${h * 0.15}px ${fam}`; g.fillText(via.toUpperCase(), w / 2, h * 0.25); }
+  g.fillStyle = '#141414';
+  const maxW = w * 0.84;
+  const fit = (txt, fs0) => { let fs = fs0; g.font = `bold ${fs}px ${fam}`; while (g.measureText(txt).width > maxW && fs > 8) { fs -= 1; g.font = `bold ${fs}px ${fam}`; } return fs; };
+  const one = fit(rest, h * 0.3);
+  if (one >= h * 0.2 || !rest.includes(' ')) { g.font = `bold ${one}px ${fam}`; g.fillText(rest, w / 2, via ? h * 0.6 : h / 2); return; }
+  // dos líneas equilibradas
+  const words = rest.split(' '); let best = null;
+  for (let k = 1; k < words.length; k++) {
+    const a = words.slice(0, k).join(' '), b = words.slice(k).join(' ');
+    g.font = `bold 10px ${fam}`; const m = Math.max(g.measureText(a).width, g.measureText(b).width);
+    if (!best || m < best.m) best = { a, b, m };
+  }
+  const fs = Math.min(fit(best.a, h * 0.22), fit(best.b, h * 0.22));
+  g.font = `bold ${fs}px ${fam}`;
+  g.fillText(best.a, w / 2, h * (via ? 0.5 : 0.38)); g.fillText(best.b, w / 2, h * (via ? 0.74 : 0.64));
+}
+
+// ───────────────────────── API ─────────────────────────
+export function buildTapias(town, groundHeight) {
+  const t0 = performance.now();
+  const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
+  const group = new THREE.Group(); group.name = 'tapias';
+  const segs = [];
+
+  // ── índices: parcelas y volúmenes edificados ──
+  const parcels = town.parcels || [];
+  const pGrid = new Grid(16);
+  parcels.forEach((q, i) => { const b = bbox(q.p); pGrid.add(b[0], b[1], b[2], b[3], i); });
+  const parcelAt = (x, z, skip = -1) => { for (const i of pGrid.at(x, z)) if (i !== skip && pip(x, z, parcels[i].p)) return i; return -1; };
+
+  const parts = [];             // {p, b, top}
+  const bGrid = new Grid(12);   // volúmenes
+  const eGrid = new Grid(8);    // aristas de fachada
+  const edges = [];
+  const byId = new Map();
+  for (const b of town.buildings) {
+    for (const pa of b.parts) {
+      if (!(pa.f > 0) || pa.p.length < 3) continue;
+      const v = { p: pa.p, b, top: b.g1 + pa.f * 3.1 + 0.25 }; parts.push(v);
+      const bb = bbox(pa.p); bGrid.add(bb[0], bb[1], bb[2], bb[3], v);
+      let a = byId.get(b.id); if (!a) byId.set(b.id, a = []); a.push(v);
+      const s = areaOf(pa.p) > 0 ? 1 : -1;
+      for (let i = 0, n = pa.p.length; i < n; i++) {
+        const A = pa.p[i], C = pa.p[(i + 1) % n], dx = C[0] - A[0], dz = C[1] - A[1], L = Math.hypot(dx, dz);
+        if (L < 0.3) continue;
+        const e = { ax: A[0], az: A[1], bx: C[0], bz: C[1], L, nx: s * dz / L, nz: -s * dx / L, v, kind: 'b' };
+        edges.push(e);
+        eGrid.add(Math.min(A[0], C[0]), Math.min(A[1], C[1]), Math.max(A[0], C[0]), Math.max(A[1], C[1]), e);
+      }
+    }
+  }
+  const inBuilding = (x, z) => { for (const v of bGrid.at(x, z)) if (pip(x, z, v.p)) return v; return null; };
+  const tmp = [];
+  const nearBuilding = (x, z, r) => {
+    if (inBuilding(x, z)) return true;
+    for (const e of eGrid.near(x, z, r, tmp)) if (segDist(x, z, e).d < r) return true;
+    return false;
+  };
+
+  // parcelas candidatas: con edificio, no enormes, no en parques ni plazas
+  const openAreas = (town.areas || []).filter(a => /park|plaza|pitch|playground|grass/.test(a.k)).map(a => a.p);
+  const eligible = new Uint8Array(parcels.length);
+  parcels.forEach((q, i) => {
+    const vs = byId.get(q.id); if (!vs || q.p.length < 3) return;
+    const A = Math.abs(areaOf(q.p));
+    const built = vs.reduce((s, v) => s + Math.abs(areaOf(v.p)), 0);
+    if (A > MAX_PARCEL && built / A < 0.35) return;
+    let cx = 0, cz = 0; for (const p of q.p) { cx += p[0]; cz += p[1]; } cx /= q.p.length; cz /= q.p.length;
+    if (openAreas.some(p => pip(cx, cz, p))) return;
+    eligible[i] = 1;
+  });
+
+  // ── materiales y buffers ──
+  const W = new Buf(), M = new Buf();
+  const wallMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: stuccoTex(), roughness: 0.93, metalness: 0 });
+  const metalMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: metalTex(), roughness: 0.55, metalness: 0.35, alphaTest: 0.5, side: THREE.DoubleSide });
+  const C = hex => new THREE.Color(hex);
+  const facadeTargets = [];    // tramos de tapia a calle donde se pueden poner azulejos
+
+  const stats = { street: 0, low: 0, med: 0, gates: 0 };
+
+  // ── muro a lo largo de una polilínea (puntos de lindero, normales hacia fuera por tramo) ──
+  // B: puntos del lindero; N: normal exterior de cada tramo; spec: {t, d0, H, zoc, cope, low, cal}
+  function wall(B, N, closed, spec) {
+    const n = B.length; if (n < 2) return;
+    const nsg = closed ? n : n - 1;
+    // desplazamiento en inglete por vértice
+    const off = [];
+    for (let k = 0; k < n; k++) {
+      let a = closed ? N[(k - 1 + nsg) % nsg] : (k > 0 ? N[k - 1] : null), b = (closed || k < nsg) ? N[k % nsg] : null;
+      if (!a) a = b; if (!b) b = a;
+      let mx = a[0] + b[0], mz = a[1] + b[1]; const ml = Math.hypot(mx, mz) || 1; mx /= ml; mz /= ml;
+      const sc = 1 / Math.max(0.35, mx * b[0] + mz * b[1]);
+      off.push([mx * sc, mz * sc]);
+    }
+    const ctr = B.map((p, k) => [p[0] - off[k][0] * spec.d0, p[1] - off[k][1] * spec.d0]);
+    const G = ctr.map(p => gh(p[0], p[1]));
+    const h2 = spec.t / 2, hc = h2 + 0.05, cH = 0.07;
+    const P = (k, w, y) => [ctr[k][0] + off[k][0] * w, y, ctr[k][1] + off[k][1] * w];
+    const cal = spec.cal, zc = spec.zoc != null ? C(spec.zoc) : cal, cp = spec.cope != null ? C(spec.cope) : null;
+    let u = 0;
+    for (let s = 0; s < nsg; s++) {
+      const k0 = s, k1 = (s + 1) % n;
+      const nx = N[s][0], nz = N[s][1];
+      const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
+      segs.push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]);
+      const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
+      const za = G[k0] + 0.5, zb = G[k1] + 0.5;
+      const uv = (ua, ub, va, vb) => [ua / 3, va / 3, ub / 3, vb / 3, ub / 3, vb * 0 + (vb + spec.H) / 3, ua / 3, (va + spec.H) / 3];
+      for (const side of [1, -1]) {
+        const w = side * h2, nn = [nx * side, 0, nz * side];
+        if (spec.zoc != null && side === 1) {
+          W.quad(P(k0, w, y0a), P(k1, w, y0b), P(k1, w, zb), P(k0, w, za), nn, zc, [u / 3, 0, (u + L) / 3, 0, (u + L) / 3, .3, u / 3, .3]);
+          W.quad(P(k0, w, za), P(k1, w, zb), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, .3, (u + L) / 3, .3, (u + L) / 3, spec.H / 3, u / 3, spec.H / 3]);
+        } else {
+          W.quad(P(k0, w, y0a), P(k1, w, y0b), P(k1, w, yb), P(k0, w, ya), nn, cal, [u / 3, 0, (u + L) / 3, 0, (u + L) / 3, spec.H / 3, u / 3, spec.H / 3]);
+        }
+      }
+      if (cp) {   // albardilla
+        W.quad(P(k0, hc, ya + cH), P(k1, hc, yb + cH), P(k1, -hc, yb + cH), P(k0, -hc, ya + cH), [0, 1, 0], cp);
+        W.quad(P(k0, hc, ya - 0.01), P(k1, hc, yb - 0.01), P(k1, hc, yb + cH), P(k0, hc, ya + cH), [nx, 0, nz], cp);
+        W.quad(P(k0, -hc, ya - 0.01), P(k1, -hc, yb - 0.01), P(k1, -hc, yb + cH), P(k0, -hc, ya + cH), [-nx, 0, -nz], cp);
+        W.quad(P(k0, hc, ya - 0.01), P(k1, hc, yb - 0.01), P(k1, -hc, yb - 0.01), P(k0, -hc, ya - 0.01), [0, -1, 0], cp);
+      } else {
+        W.quad(P(k0, h2, ya), P(k1, h2, yb), P(k1, -h2, yb), P(k0, -h2, ya), [0, 1, 0], cal);
+      }
+      if (spec.low) {   // reja sobre el murete
+        const r0 = ya + (cp ? cH : 0), r1 = yb + (cp ? cH : 0), rh = 0.85;
+        const nb = Math.max(1, Math.round(L / 1.0));
+        M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0.5, 0, 0.5 + 0.5 * nb, 0, 0.5 + 0.5 * nb, 1, 0.5, 1]);
+      }
+      if (spec.target) facadeTargets.push({ ax: P(k0, h2, 0)[0], az: P(k0, h2, 0)[2], bx: P(k1, h2, 0)[0], bz: P(k1, h2, 0)[2], nx, nz, L, kind: 't', H: spec.H });
+      u += L;
+    }
+    if (!closed) {   // testeros (jambas de cancela incluidas)
+      for (const [k, sg] of [[0, 0], [n - 1, nsg - 1]]) {
+        const dir = k === 0 ? -1 : 1;
+        const dx = ctr[k === 0 ? 1 : n - 2][0] - ctr[k][0], dz = ctr[k === 0 ? 1 : n - 2][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
+        const en = [-dx / l, 0, -dz / l];
+        const y0 = G[k] - 0.35, y1 = G[k] + spec.H;
+        if (spec.zoc != null) {
+          W.quad(P(k, h2, y0), P(k, -h2, y0), P(k, -h2, G[k] + 0.5), P(k, h2, G[k] + 0.5), en, zc);
+          W.quad(P(k, h2, G[k] + 0.5), P(k, -h2, G[k] + 0.5), P(k, -h2, y1), P(k, h2, y1), en, cal);
+        } else W.quad(P(k, h2, y0), P(k, -h2, y0), P(k, -h2, y1), P(k, h2, y1), en, cal);
+        if (cp) {
+          const ex = en[0] * 0.04, ez = en[2] * 0.04, Q = (w, y) => { const p = P(k, w, y); p[0] += ex; p[2] += ez; return p; };
+          W.quad(Q(hc, y1 - 0.01), Q(-hc, y1 - 0.01), Q(-hc, y1 + cH), Q(hc, y1 + cH), en, cp);
+          // prolonga la albardilla 4 cm para cubrir el testero
+          const nx = N[sg][0], nz = N[sg][1];
+          W.quad(P(k, hc, y1 + cH), Q(hc, y1 + cH), Q(-hc, y1 + cH), P(k, -hc, y1 + cH), [0, 1, 0], cp);
+          W.quad(P(k, hc, y1 - 0.01), Q(hc, y1 - 0.01), Q(hc, y1 + cH), P(k, hc, y1 + cH), [nx, 0, nz], cp);
+          W.quad(P(k, -hc, y1 - 0.01), Q(-hc, y1 - 0.01), Q(-hc, y1 + cH), P(k, -hc, y1 + cH), [-nx, 0, -nz], cp);
+          void dir;
+        }
+      }
+    }
+  }
+
+  // cancela/portón entre dos puntos de la línea del muro
+  function gate(a, b, n, spec, hsh) {
+    const ga = gh(a[0], a[1]), gb = gh(b[0], b[1]);
+    const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(spec.H - 0.15, 2.15);
+    const pa = [a[0] - n[0] * spec.d0, a[1] - n[1] * spec.d0], pb = [b[0] - n[0] * spec.d0, b[1] - n[1] * spec.d0];
+    const col = C(CHAPAS[hsh % CHAPAS.length]);
+    const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
+    const reja = rnd01(hsh, 3) < 0.35;
+    const u0 = reja ? 0.5 : 0, u1 = reja ? 0.5 + 0.5 * Math.max(1, Math.round(L / 1.0)) : 0.5 * Math.max(1, Math.round(L / 1.2));
+    // la reja/chapa repite en U: se repite fuera de [0,.5] solo para reja (wrap clamp) → hojas separadas
+    const leaves = reja ? Math.max(1, Math.round(L / 1.0)) : Math.max(1, Math.round(L / 1.25));
+    for (let i = 0; i < leaves; i++) {
+      const t0 = i / leaves, t1 = (i + 1) / leaves;
+      const x0 = pa[0] + (pb[0] - pa[0]) * t0, z0 = pa[1] + (pb[1] - pa[1]) * t0, x1 = pa[0] + (pb[0] - pa[0]) * t1, z1 = pa[1] + (pb[1] - pa[1]) * t1;
+      const ua = reja ? 0.5 : 0, ub = reja ? 1 : 0.5;
+      M.quad([x0, g0 - 0.05, z0], [x1, g0 - 0.05, z1], [x1, top, z1], [x0, top, z0], [n[0], 0, n[1]], col, [ua, 0, ub, 0, ub, 1, ua, 1]);
+    }
+    void u0; void u1;
+    segs.push([pa[0], pa[1], pb[0], pb[1]]);
+    stats.gates++;
+  }
+
+  // ── tapias por parcela ──
+  const CLS_NONE = 0, CLS_STREET = 1, CLS_LOW = 2, CLS_MED = 3;
+  parcels.forEach((q, pi) => {
+    if (!eligible[pi]) return;
+    const ring = q.p, nE = ring.length, s = areaOf(ring) > 0 ? 1 : -1;
+    const hsh = hashStr(q.id);
+    const H = 2.2 + rnd01(hsh, 1) * 0.4;
+    const zoc = ZOCALOS[hsh % ZOCALOS.length], cope = REMATES[(hsh >>> 3) % REMATES.length];
+    const calC = C(CAL).multiplyScalar(0.97 + rnd01(hsh, 2) * 0.03);
+    // piezas de ~1 m a lo largo del contorno
+    const pcs = [];
+    for (let i = 0; i < nE; i++) {
+      const A = ring[i], B = ring[(i + 1) % nE], dx = B[0] - A[0], dz = B[1] - A[1], L = Math.hypot(dx, dz);
+      if (L < 0.05) continue;
+      const nx = s * dz / L, nz = -s * dx / L, k = Math.max(1, Math.round(L / PIECE));
+      for (let j = 0; j < k; j++) {
+        const tm = (j + 0.5) / k, mx = A[0] + dx * tm, mz = A[1] + dz * tm;
+        let cls;
+        if (nearBuilding(mx, mz, 0.6)) cls = CLS_NONE;
+        else {
+          const o1 = parcelAt(mx + nx * 0.6, mz + nz * 0.6, pi), o2 = parcelAt(mx + nx * 1.4, mz + nz * 1.4, pi);
+          if (o1 < 0 && o2 < 0) {
+            if (inBuilding(mx + nx * 0.6, mz + nz * 0.6)) cls = CLS_NONE;
+            else {
+              // fachada justo detrás (jardín delantero): murete con reja
+              let low = false;
+              for (const d of [1.2, 2.2, 3.4]) if (inBuilding(mx - nx * d, mz - nz * d)) { low = true; break; }
+              cls = low ? CLS_LOW : CLS_STREET;
+            }
+          } else {
+            const nb = o1 >= 0 ? o1 : o2;
+            // medianera: se dibuja una sola vez por pareja
+            cls = (nb >= 0 && eligible[nb] && nb < pi) ? CLS_NONE : CLS_MED;
+          }
+        }
+        pcs.push({ e: i, t0: j / k, t1: (j + 1) / k, cls, A, B, n: [nx, nz] });
+      }
+    }
+    const np = pcs.length; if (!np) return;
+    // limpieza: piezas sueltas de 1 m rodeadas de otra clase
+    for (let pass = 0; pass < 2; pass++) for (let i = 0; i < np; i++) {
+      const a = pcs[(i - 1 + np) % np].cls, b = pcs[(i + 1) % np].cls;
+      if (a === b && pcs[i].cls !== a && !(pcs[i].cls === CLS_NONE && a === CLS_MED)) pcs[i].cls = a;
+    }
+    // tramos (runs) de la misma clase, empezando en un cambio
+    let st = 0; while (st < np && pcs[st].cls === pcs[(st - 1 + np) % np].cls) st++;
+    const allSame = st === np; if (allSame) st = 0;
+    const runs = []; let cur = null;
+    for (let k = 0; k < np; k++) {
+      const pc = pcs[(st + k) % np];
+      if (!cur || pc.cls !== cur.cls) { cur = { cls: pc.cls, pcs: [] }; runs.push(cur); }
+      cur.pcs.push(pc);
+    }
+    for (const run of runs) {
+      if (run.cls === CLS_NONE) continue;
+      // tramos rectos por arista del lindero
+      const straights = [];
+      for (const pc of run.pcs) {
+        const last = straights[straights.length - 1];
+        if (last && last.e === pc.e) last.t1 = pc.t1; else straights.push({ e: pc.e, t0: pc.t0, t1: pc.t1, A: pc.A, B: pc.B, n: pc.n });
+      }
+      const len = st => Math.hypot(st.B[0] - st.A[0], st.B[1] - st.A[1]) * (st.t1 - st.t0);
+      const total = straights.reduce((a, st) => a + len(st), 0);
+      if (total < 0.8) continue;
+      const closed = allSame && runs.length === 1;
+      const street = run.cls === CLS_STREET;
+      const spec = run.cls === CLS_MED ? { t: T_MED, d0: 0, H: H_MED, zoc: null, cope: null, cal: calC.clone().multiplyScalar(0.97) }
+        : run.cls === CLS_LOW ? { t: T_STREET, d0: T_STREET / 2 + 0.02, H: H_LOW, zoc, cope, low: true, cal: calC, iron: C(CHAPAS[hsh % CHAPAS.length]) }
+          : { t: T_STREET, d0: T_STREET / 2 + 0.02, H, zoc, cope, cal: calC, target: true };
+      stats[run.cls === CLS_MED ? 'med' : run.cls === CLS_LOW ? 'low' : 'street'] += total;
+      // ¿cancela? en tramos largos a calle
+      let gateAt = -1, gw = 0, gt = 0;
+      if (street && total >= 6.5) {
+        gw = rnd01(hsh, 5) < 0.45 ? 1.1 : 2.8;
+        let best = -1, bl = 0;
+        straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.4 && l > bl) { bl = l; best = i; } });
+        if (best >= 0) { gateAt = best; gt = 0.3 + rnd01(hsh, 6) * 0.4; }
+      }
+      // polilíneas (se parten en la cancela)
+      const lines = []; let Bp = [], Np = [];
+      const pt = (st, t) => [st.A[0] + (st.B[0] - st.A[0]) * t, st.A[1] + (st.B[1] - st.A[1]) * t];
+      const pushRange = (st, ta, tb) => {
+        const L = Math.hypot(st.B[0] - st.A[0], st.B[1] - st.A[1]) * (tb - ta), k = Math.max(1, Math.ceil(L / SEG - 1e-6));
+        if (!Bp.length) Bp.push(pt(st, ta));
+        for (let j = 1; j <= k; j++) { Bp.push(pt(st, ta + (tb - ta) * j / k)); Np.push(st.n); }
+      };
+      straights.forEach((st, i) => {
+        if (i !== gateAt) {
+          if (Bp.length && i > 0) {   // esquina: el punto final del anterior es el inicial de éste
+            const p = pt(st, st.t0), l = Bp[Bp.length - 1];
+            if (Math.hypot(p[0] - l[0], p[1] - l[1]) > 0.05) { lines.push([Bp, Np]); Bp = []; Np = []; }
+          }
+          pushRange(st, st.t0, st.t1); return;
+        }
+        const Lst = len(st), span = st.t1 - st.t0, c = st.t0 + span * (gt * (1 - (gw + 1.4) / Lst) + (0.7 + gw / 2) / Lst);
+        const ga = c - span * (gw / 2) / Lst, gb = c + span * (gw / 2) / Lst;
+        pushRange(st, st.t0, ga); lines.push([Bp, Np]); Bp = []; Np = [];
+        gate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i);
+        Bp.push(pt(st, gb)); pushRange(st, gb, st.t1);
+      });
+      if (Bp.length > 1) lines.push([Bp, Np]);
+      for (const [Bl, Nl] of lines) {
+        if (Bl.length < 2) continue;
+        const isClosed = closed && lines.length === 1;
+        if (isClosed) { Bl.pop(); }
+        wall(Bl, Nl, isClosed, spec);
+      }
+    }
+  });
+
+  const wallMesh = W.mesh(wallMat); wallMesh.castShadow = wallMesh.receiveShadow = true; wallMesh.name = 'tapias-muros'; group.add(wallMesh);
+  if (M.idx.length) { const mm = M.mesh(metalMat); mm.castShadow = mm.receiveShadow = true; mm.name = 'tapias-cancelas'; group.add(mm); }
+
+  // ── soportes para azulejos: fachadas a calle (y tapias a calle) ──
+  const tGrid = new Grid(8);
+  for (const e of edges) {
+    const mx = (e.ax + e.bx) / 2 + e.nx * 0.5, mz = (e.az + e.bz) / 2 + e.nz * 0.5;
+    if (inBuilding(mx, mz)) continue;
+    e.pub = parcelAt(mx + e.nx * 0.4, mz + e.nz * 0.4) < 0;
+    tGrid.add(Math.min(e.ax, e.bx), Math.min(e.az, e.bz), Math.max(e.ax, e.bx), Math.max(e.az, e.bz), e);
+  }
+  for (const e of facadeTargets) { e.pub = true; tGrid.add(Math.min(e.ax, e.bx), Math.min(e.az, e.bz), Math.max(e.ax, e.bx), Math.max(e.az, e.bz), e); }
+  // punto de colocación válido sobre el soporte e en el parámetro t
+  const spot = (e, t, half) => {
+    const m = half / e.L; if (m * 2 >= 1) return null;
+    t = Math.min(1 - m, Math.max(m, t));
+    const x = e.ax + (e.bx - e.ax) * t, z = e.az + (e.bz - e.az) * t;
+    if (inBuilding(x + e.nx * 0.3, z + e.nz * 0.3)) return null;
+    return { x, z, t };
+  };
+  const yOn = (e, x, z, hWanted, hh) => {
+    const g = gh(x + e.nx * 0.5, z + e.nz * 0.5);
+    if (e.kind === 't') return Math.min(g + hWanted, gh(x, z) + e.H - hh - 0.12);
+    return Math.min(Math.max(g, e.v.b.g1) + hWanted, e.v.top - hh - 0.15);
+  };
+  function tile(B, e, x, z, y, w, h, uv) {
+    const off = 0.02, rx = e.nz, rz = -e.nx;     // derecha vista desde la calle
+    const cx = x + e.nx * off, cz = z + e.nz * off;
+    const p = (a, b) => [cx + rx * a, y + b, cz + rz * a];
+    const [u0, u1, v0, v1] = uv;
+    B.quad(p(-w / 2, -h / 2), p(w / 2, -h / 2), p(w / 2, h / 2), p(-w / 2, h / 2), [e.nx, 0, e.nz], WHITE, [u0, v0, u1, v0, u1, v1, u0, v1]);
+  }
+  const WHITE = new THREE.Color(1, 1, 1);
+
+  // ── números de portal ──
+  const addrs = [], seenA = [];
+  for (const a of town.addresses || []) {
+    if (!a.n || !a.p) continue;
+    if (seenA.some(o => o.n === a.n && o.s === a.s && Math.hypot(o.p[0] - a.p[0], o.p[1] - a.p[1]) < 3)) continue;
+    seenA.push(a);
+    let best = null, bs = 1e9;
+    for (const e of tGrid.near(a.p[0], a.p[1], 6, tmp)) {
+      if (e.kind === 't' && e.H < 1.9) continue;
+      const { d, t } = segDist(a.p[0], a.p[1], e);
+      if (d > 6) continue;
+      const sc = d + (e.pub ? 0 : 2.5) + (e.kind === 't' ? 0.5 : 0);
+      if (sc < bs) { const sp = spot(e, t, 0.15); if (sp) { bs = sc; best = { e, sp }; } }
+    }
+    if (best) addrs.push({ n: a.n, ...best });
+  }
+  const NB = new Buf();
+  let numMesh = null;
+  if (addrs.length) {
+    const atlas = makeAtlas([...new Set(addrs.map(a => a.n))].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)), 96, 96, drawNumber);
+    for (const a of addrs) {
+      const { e, sp } = a;
+      tile(NB, e, sp.x, sp.z, yOn(e, sp.x, sp.z, 2.1, 0.09), 0.18, 0.18, atlas.uv.get(a.n));
+    }
+    numMesh = NB.mesh(new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 }), false);
+    numMesh.receiveShadow = true; numMesh.name = 'numeros-portal'; group.add(numMesh);
+  }
+
+  // ── placas de calle en esquinas ──
+  const roads = (town.roads || []).filter(r => r.p && r.p.length >= 2);
+  const nodeKey = p => Math.round(p[0] * 10) + ',' + Math.round(p[1] * 10);
+  const nodeRoads = new Map();
+  roads.forEach((r, i) => { for (const p of r.p) { const k = nodeKey(p); let a = nodeRoads.get(k); if (!a) nodeRoads.set(k, a = new Set()); a.add(i); } });
+  const SKIPK = /footway|cycleway|path|track|steps/;
+  const plates = [];
+  roads.forEach((r, ri) => {
+    if (!r.n || SKIPK.test(r.k)) return;
+    r.p.forEach((P, vi) => {
+      const others = [...nodeRoads.get(nodeKey(P))].filter(j => j !== ri && roads[j].n !== r.n && !SKIPK.test(roads[j].k));
+      if (!others.length) return;
+      // dirección de la calle desde la esquina, hacia dentro (una por cada sentido si es vértice intermedio)
+      const dirs = [];
+      if (vi < r.p.length - 1) dirs.push(r.p[vi + 1]);
+      if (vi > 0) dirs.push(r.p[vi - 1]);
+      for (const Q of dirs) {
+        let dx = Q[0] - P[0], dz = Q[1] - P[1]; const l = Math.hypot(dx, dz); if (l < 0.5) continue; dx /= l; dz /= l;
+        const side = [null, null];
+        for (const e of tGrid.near(P[0], P[1], 16, tmp)) {
+          if (!e.pub || (e.kind === 't' && e.H < 1.9)) continue;
+          const ex = (e.bx - e.ax) / e.L, ez = (e.bz - e.az) / e.L;
+          if (Math.abs(ex * dx + ez * dz) < 0.85) continue;     // fachada paralela a la calle
+          const { t } = segDist(P[0], P[1], e);
+          const sp = spot(e, t, 0.45); if (!sp) continue;
+          const vx = sp.x - P[0], vz = sp.z - P[1];
+          const along = vx * dx + vz * dz, lat = dx * vz - dz * vx;
+          if (along < -2 || along > 14 || Math.abs(lat) < 1.5 || Math.abs(lat) > 14) continue;
+          // la fachada mira hacia el eje de la calle
+          const toAxis = lat > 0 ? [dz, -dx] : [-dz, dx];
+          if (e.nx * toAxis[0] + e.nz * toAxis[1] < 0.8) continue;
+          const sc = Math.hypot(vx, vz) + (e.kind === 't' ? 1.5 : 0), sd = lat > 0 ? 0 : 1;
+          if (!side[sd] || sc < side[sd].sc) side[sd] = { e, sp, sc };
+        }
+        for (const c of side) {
+          if (!c) continue;
+          if (plates.some(o => o.n === r.n && Math.hypot(o.sp.x - c.sp.x, o.sp.z - c.sp.z) < 12)) continue;
+          plates.push({ n: r.n, ...c });
+        }
+      }
+    });
+  });
+  if (plates.length) {
+    const PB = new Buf();
+    const atlas = makeAtlas([...new Set(plates.map(p => p.n))], 384, 224, drawPlate);
+    for (const p of plates) tile(PB, p.e, p.sp.x, p.sp.z, yOn(p.e, p.sp.x, p.sp.z, 2.8, 0.175), 0.6, 0.35, atlas.uv.get(p.n));
+    const pm = PB.mesh(new THREE.MeshStandardMaterial({ map: atlas.tex, roughness: 0.3, metalness: 0.02 }), false);
+    pm.receiveShadow = true; pm.name = 'placas-calle'; group.add(pm);
+  }
+
+  group.userData.stats = {
+    ms: Math.round(performance.now() - t0), streetM: Math.round(stats.street), lowM: Math.round(stats.low), medM: Math.round(stats.med),
+    gates: stats.gates, numbers: addrs.length, plates: plates.length, segs: segs.length, verts: W.pos.length / 3 + M.pos.length / 3,
+  };
+  return { group, segs };
+}
