@@ -20,7 +20,10 @@ const SUB_PAL_TRAFOS = [[800.1, 1087.4], [802.3, 1098.9]];
 const SUB_LAM_WALL = [[-355.8,-761.0],[-349.0,-762.6],[-304.8,-773.1],[-296.2,-737.2],[-336.4,-727.7],[-335.9,-725.7],[-346.8,-723.2]];
 
 // hitos sustituidos (refcat / volúmenes provisionales LiDAR que este módulo dibuja a mano)
-export const AFUERAS_IDS = ['1046402QB5393N', 'LIDAR00501', 'LIDAR00594', 'LIDAR00067'];
+// (los volúmenes sin Catastro cambian de id al regenerar los datos: se buscan además por posición)
+export const AFUERAS_IDS = ['1046402QB5393N', 'OV007469', 'OV008641', 'OV008642', 'OV006910'];
+// huellas provisionales que se sustituyen, por posición (Baños Árabes, gasolinera BP, subestación Laminillas)
+const REPLACE_AT = [[200, 85, 212, 101], [-1190, 300, -1158, 319], [-345, -762, -306, -735]];
 
 // ───────────────────────── utilidades ─────────────────────────
 function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -364,13 +367,15 @@ function buildAleixandre(H, far, near, gh, mats) {
 }
 
 // ═════════════════════════ 3. PISTAS DEPORTIVAS (porterías, canastas, redes, vallas) ═════════════════════════
+// deporte de cada pista según OSM (sport=*), por centroide
+const PITCH_SPORT = [[-878, 1284, 'soccer'], [-1001, 1200, 'basketball'], [-974, 1214, 'tennis'], [-1015, 790, 'tennis'], [727, -1447, 'tennis'], [-1452, 287, 'basketball']];
 function rectFrame(H, poly) {
   const F = H.frameOf([poly]);
   return F;
 }
-function goalAt(ms, H, M, hoop = true) {
-  // portería de fútbol sala 3 × 2 m (z local hacia el campo)
-  const w = 3, h = 2, d = 0.9, t = 0.08;
+function goalAt(ms, H, M, hoop = true, w = 3, h = 2) {
+  // portería (fútbol sala 3 × 2 m por defecto; z local hacia el campo)
+  const d = w > 4 ? 1.8 : 0.9, t = w > 4 ? 0.12 : 0.08;
   for (const s of [-1, 1]) H.box(ms, 'pintura', M, s * (w / 2 + t / 2), h / 2, 0, t, h, t, P.blanco);
   H.box(ms, 'pintura', M, 0, h + t / 2, 0, w + 2 * t, t, t, P.blanco);
   for (const s of [-1, 1]) { H.box(ms, 'hierro', M, s * w / 2, 0.02, -d / 2, 0.04, 0.04, d); H.box(ms, 'hierro', M, s * w / 2, h / 2, -d, 0.04, h, 0.04); }
@@ -407,13 +412,20 @@ function buildPitches(H, far, near, town, gh) {
   for (const a of town.areas || []) {
     if (a.k !== 'pitch' || /skate/i.test(a.n || '')) continue;
     const c = a.p.reduce((s, q) => [s[0] + q[0] / a.p.length, s[1] + q[1] / a.p.length], [0, 0]);
-    if (Math.abs(c[0]) > 1180 || Math.abs(c[1]) > 1180) continue;
+    const hm = (town.meta?.half ?? 1200) - 20; if (Math.abs(c[0]) > hm || Math.abs(c[1]) > hm) continue;
+    const sport = (PITCH_SPORT.find(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < 10) || [])[2];
     const F = rectFrame(H, a.p), L = F.u1 - F.u0, W = F.v1 - F.v0, um = (F.u0 + F.u1) / 2, vm = (F.v0 + F.v1) / 2;
     if (L < 15 || W < 8) continue;
     const ms = near(c[0], c[1], 260);
     const y = gh(c[0], c[1]);
-    const tennis = L < 40 && L > 30 && W < 21 && W > 15 && Math.abs(c[0] + 1012) < 30;   // pista de tenis (OSM sport=tennis)
-    if (tennis) {
+    if (sport === 'soccer' || L > 70) {
+      // campo de fútbol: porterías de 7.32 × 2.44 m
+      for (const s of [-1, 1]) {
+        const [ex, ez] = F.w(s < 0 ? F.u0 + 1 : F.u1 - 1, vm);
+        const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(s * F.e2[0], 0, s * F.e2[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * F.e1[0], 0, -s * F.e1[1])).setPosition(ex, gh(ex, ez), ez);
+        goalAt(ms, H, M, false, 7.32, 2.44);
+      }
+    } else if (sport === 'tennis') {
       // red de tenis y valla de 3.5 m (OSM way 206161325)
       const M = H.mul(fm(F, um, y, vm), H.rotY(Math.PI / 2));
       for (const s of [-1, 1]) H.box(ms, 'pintura', M, s * (W / 2 - 0.9 + 0.9), 0.53, 0, 0.08, 1.07, 0.08, P.verde);
@@ -426,7 +438,7 @@ function buildPitches(H, far, near, town, gh) {
         const uEnd = s < 0 ? F.u0 : F.u1, [ex, ez] = F.w(uEnd, vm);
         const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(s * F.e2[0], 0, s * F.e2[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * F.e1[0], 0, -s * F.e1[1])).setPosition(ex, gh(ex, ez), ez);
         const inset = H.mul(M, H.tr(0, 0, Math.min(1.0, L * 0.03)));
-        if (L > 26) goalAt(ms, H, inset, true); else hoopAt(ms, H, inset);
+        if (L > 26 && sport !== 'basketball') goalAt(ms, H, inset, true); else hoopAt(ms, H, inset);
       }
     }
     done.push(c);
@@ -768,7 +780,7 @@ function towerArms(kind) {
   return [[17, 2.8, [-1, 1]], [19.5, 3.4, [-1, 1]], [22, 2.8, [-1, 1]]];
 }
 function buildPower(H, far, near, town, gh, lines, hide) {
-  const IN = 1198, inb = p => Math.abs(p[0]) <= IN && Math.abs(p[1]) <= IN;
+  const IN = (town.meta?.half ?? 1200) - 2, inb = p => Math.abs(p[0]) <= IN && Math.abs(p[1]) <= IN;
   // torres: posición → {dirs, kind}
   const towers = new Map(), key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1);
   for (const [kv, cab, pts] of POWER) for (let i = 0; i < pts.length; i++) {
@@ -984,5 +996,14 @@ export function buildAfueras(town, gh, H) {
     olivo: std(0x8d9a6a, { roughness: 1, flatShading: true }),
   });
   mats.malla.map.repeat.set(1, 1);
-  return { far, nears, ids: AFUERAS_IDS.slice(), lines: new Float32Array(lines), hide, mats };
+  const ids = AFUERAS_IDS.filter(id => town.buildings.some(b => b.id === id));
+  for (const b of town.buildings) {
+    if (ids.includes(b.id) || /^\d{7}[A-Z]{2}\d{4}[A-Z]$/.test(b.id)) continue;   // nunca una finca de Catastro
+    for (const pa of b.parts) {
+      if (!(pa.f > 0) || !pa.p.length) continue;
+      const cx = pa.p.reduce((a, q) => a + q[0], 0) / pa.p.length, cz = pa.p.reduce((a, q) => a + q[1], 0) / pa.p.length;
+      if (REPLACE_AT.some(r => cx > r[0] && cx < r[2] && cz > r[1] && cz < r[3])) { ids.push(b.id); break; }
+    }
+  }
+  return { far, nears, ids, lines: new Float32Array(lines), hide, mats };
 }

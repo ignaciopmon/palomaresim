@@ -122,7 +122,8 @@ function maxFloors(b) { let m = 0; for (const p of b.parts || []) m = Math.max(m
 function styleIndex(building) {
   const b = building || {};
   const h = hashStr(b.id);
-  const year = b.year | 0, fl = maxFloors(b), recent = year >= 1990 || b.lidar;
+  // volúmenes provisionales (LiDAR) y huellas de fuera del Catastro (IGN/Overture): vivienda reciente sencilla
+  const year = b.year | 0, fl = maxFloors(b), vol = b.lidar || b.src === 'ign', recent = year >= 1990 || vol;
   switch (b.use) {
     case 'retail':
       return fl >= 3 ? [15, 7, 8][h % 3] : 7 + (h % 2);
@@ -133,7 +134,7 @@ function styleIndex(building) {
     case 'office':
       return 11;
     default: {
-      if (b.lidar) return fl >= 3 ? [15, 16][h % 2] : [12, 13, 14, 12, 13][h % 5];
+      if (vol) return fl >= 3 ? [15, 16][h % 2] : [12, 13, 14, 12, 13][h % 5];
       if (fl >= 3) return year >= 1990 ? [15, 16, 5][h % 3] : [15, 4, 0][h % 3];
       const list = year >= 1990 ? RES_NEW : RES_OLD;
       return list[h % list.length];

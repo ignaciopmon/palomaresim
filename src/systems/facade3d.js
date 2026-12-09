@@ -52,9 +52,9 @@ function palette(b, S) {
     sign: S.sign ? (R() < 0.4 ? S.sign : pick(R, SIGN_COL)) : pick(R, SIGN_COL),
     awn: Math.floor(R() * AWN),
     shutters: !modern && !S.block && S.kind === 'res' && R() < 0.45,
-    gutter: (b.lidar || (b.year | 0) >= 1960) && R() < 0.75,
+    gutter: (b.lidar || b.src === 'ign' || (b.year | 0) >= 1960) && R() < 0.75,
     pvc: R() < 0.5 ? '#e4e3de' : R() < 0.5 ? '#8c8f92' : '#9a5a3c',
-    remates: !modern && !b.lidar && R() < 0.5,
+    remates: !modern && !b.lidar && b.src !== 'ign' && R() < 0.5,
   };
 }
 
@@ -215,7 +215,7 @@ export function init(ctx) {
     if (roofFace.get(f.b.id) === f && f.len > 3) {
       const R = rnd(strHash(f.b.id) ^ 0x9e37);
       const inside = (t, inw, r) => [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(([a, c]) => { const [x, z] = W(t + a, -inw + c); return inOwn(f.b, x, z); });
-      const old = !S.modern && !f.b.lidar;
+      const old = !S.modern && !f.b.lidar && f.b.src !== 'ign';
       if (R() < (old ? 0.55 : 0.3)) {                      // chimenea encalada con sombrerete
         const t = f.len * (0.2 + R() * 0.6), inw = f.flat ? 1.0 + R() * 1.5 : 0.9, hC = f.flat ? 1.5 + R() * 0.6 : 1.7 + R() * 0.5;
         if (inside(t, inw, 0.4)) {
@@ -237,7 +237,7 @@ export function init(ctx) {
           const t = f.len * (0.25 + R() * 0.5), inw = 2 + R() * 1.5;
           if (inside(t, inw, 0.8)) { const tc = C(R() < 0.6 ? '#e8e6df' : '#3b3d3f'); box(t, -inw, y1 + 0.6, 1.0, 1.2, 1.0, tc); box(t, -inw, y1 + 1.25, 0.5, 0.1, 0.5, tc.map(v => v * 0.85)); }
         }
-        if (R() < ((f.b.year | 0) >= 2000 || f.b.lidar ? 0.4 : 0.2)) {   // placas solares orientadas al sur
+        if (R() < ((f.b.year | 0) >= 2000 || f.b.lidar || f.b.src === 'ign' ? 0.4 : 0.2)) {   // placas solares orientadas al sur
           const t = f.len * (0.3 + R() * 0.4), inw = 2.5 + R() * 2, n = 2 + Math.floor(R() * 3);
           for (let i = 0; i < n; i++) {
             const tt = t + (i - (n - 1) / 2) * 1.08;
@@ -401,10 +401,10 @@ export function init(ctx) {
       if (!closed && fl === 0 && !terraceDone && nearPlaza(mx, mz) && hash(k * 17, f.len * 3) < 0.7) { terraceDone = true; terrace(t); }
     }
     function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
-      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 4) * 0.25, v0 = 0.75, o = SG.pos.length / 3;
+      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 4) * 0.25 + 0.002, o = SG.pos.length / 3;
       const p = [P(t - w / 2, 0.02, y), P(t + w / 2, 0.02, y), P(t + w / 2, D, y - drop), P(t - w / 2, D, y - drop), P(t - w / 2, D, y - drop - 0.22), P(t + w / 2, D, y - drop - 0.22)];
       for (const q of p) SG.pos.push(q[0], q[1], q[2]);
-      SG.uv.push(u0, v0 + 0.24, u0 + 0.245, v0 + 0.24, u0 + 0.245, v0 + 0.02, u0, v0 + 0.02, u0, v0, u0 + 0.245, v0);
+      SG.uv.push(u0, 0.122, u0 + 0.245, 0.122, u0 + 0.245, 0.05, u0, 0.05, u0, 0.012, u0 + 0.245, 0.012);   // lona y faldón festoneado
       SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 5, o + 3, o + 5, o + 4);
     }
     function poiSign(s, t, yAt) {                           // rótulo con el nombre real del comercio
@@ -482,43 +482,45 @@ export function init(ctx) {
   }
 
   // ---------------- atlas de rótulos (nombres reales) y toldos
-  const AT = 1024, atlas = document.createElement('canvas'); atlas.width = atlas.height = AT;
+  // atlas 2048²: 28 filas × 4 huecos de 512×64 px para rótulos (el hueco 0 es la cruz de farmacia);
+  // franjas de toldo en la banda inferior (y 1792..2048 → v 0..0.125)
+  const AT = 2048, atlas = document.createElement('canvas'); atlas.width = atlas.height = AT;
   const emis = document.createElement('canvas'); emis.width = emis.height = AT;
   const g = atlas.getContext('2d'), ge = emis.getContext('2d');
   g.fillStyle = '#777'; g.fillRect(0, 0, AT, AT); ge.fillStyle = '#000'; ge.fillRect(0, 0, AT, AT);
-  // toldos: 4 franjas en la fila inferior (v 0..0.25)
   ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a'].forEach((c, i) => {
-    const x0 = i * 256, n = 14;
-    for (let s = 0; s < n; s++) { g.fillStyle = s % 2 ? '#f1ecdc' : c; g.fillRect(x0 + s * 256 / n, 768, 256 / n + 1, 256); }
-    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0, 768, 256, 10);
-    for (let s = 0; s < n; s++) { g.fillStyle = s % 2 ? '#f1ecdc' : c; g.beginPath(); g.arc(x0 + (s + 0.5) * 256 / n, 1024 - 14, 256 / n / 2, 0, Math.PI); g.fill(); }
+    const x0 = i * 512, n = 14, sw = 512 / n;
+    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#f1ecdc' : c; g.fillRect(x0 + k * sw, 1792, sw + 1, 256); }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0, 1792, 512, 12);
+    g.fillStyle = '#777'; g.fillRect(x0, 2048 - 20, 512, 20);
+    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#f1ecdc' : c; g.beginPath(); g.arc(x0 + (k + 0.5) * sw, 2048 - 72, sw / 2, 0, Math.PI); g.fill(); }
   });
-  // cruz de farmacia (u 0.8..1, v 0.55..0.75)
   {
-    const cx = 0.9 * AT, cy = AT - 0.65 * AT, s = 90;
+    const cx = 32, cy = 32, sz = 30;                       // cruz de farmacia
     for (const [ctx2, c1, c2] of [[g, '#ffffff', '#12b04a'], [ge, '#444', '#22ff66']]) {
-      ctx2.fillStyle = c1; ctx2.fillRect(cx - s, cy - s, 2 * s, 2 * s);
-      ctx2.fillStyle = c2; ctx2.fillRect(cx - s * 0.3, cy - s * 0.85, s * 0.6, s * 1.7); ctx2.fillRect(cx - s * 0.85, cy - s * 0.3, s * 1.7, s * 0.6);
+      ctx2.fillStyle = c1; ctx2.fillRect(cx - sz, cy - sz, 2 * sz, 2 * sz);
+      ctx2.fillStyle = c2; ctx2.fillRect(cx - sz * 0.3, cy - sz * 0.85, sz * 0.6, sz * 1.7); ctx2.fillRect(cx - sz * 0.85, cy - sz * 0.3, sz * 1.7, sz * 0.6);
     }
   }
-  const rowH = 96; let row = 0; const rows = new Map();
+  const SH = 64, SW = 512; let slot = 1; const rows = new Map();
   for (const r of signReqs) {
-    if (r.cross) { r.uv = [0.8, 0.55, 1.0, 0.55, 1.0, 0.75, 0.8, 0.75]; continue; }
+    if (r.cross) { r.uv = [2 / AT, 1 - 62 / AT, 62 / AT, 1 - 62 / AT, 62 / AT, 1 - 2 / AT, 2 / AT, 1 - 2 / AT]; continue; }
     const key = r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1);
     let uv = rows.get(key);
-    if (!uv && row < 7) {
-      const y0 = row * rowH, pw = Math.min(AT, Math.round(rowH * r.w / r.h)); row++;
+    if (!uv && slot < 28 * 4) {
+      const x0 = (slot % 4) * SW, y0 = Math.floor(slot / 4) * SH, pw = Math.min(SW, Math.round(SH * r.w / r.h)); slot++;
       const main = r.s.st.text(r.s.poi.n), sub = r.s.st.sub?.(r.s.poi.n);
-      g.fillStyle = r.s.st.bg; g.fillRect(0, y0, pw, rowH);
-      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, y0 + 3, pw, 3); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, y0 + rowH - 5, pw, 5);
+      g.save(); g.beginPath(); g.rect(x0, y0, pw, SH); g.clip();
+      g.fillStyle = r.s.st.bg; g.fillRect(x0, y0, pw, SH);
+      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(x0, y0 + 2, pw, 2); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0, y0 + SH - 3, pw, 3);
       g.fillStyle = r.s.st.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
-      const fit = (txt, size, wmax) => { let sz = size; do { g.font = `bold ${sz}px "Helvetica Neue", Arial, sans-serif`; sz -= 2; } while (g.measureText(txt).width > wmax && sz > 10); };
-      if (sub) { fit(main, 50, pw - 40); g.fillText(main, pw / 2, y0 + 36); fit(sub, 22, pw - 40); g.fillText(sub, pw / 2, y0 + 76); }
-      else { fit(main, 62, pw - 40); g.fillText(main, pw / 2, y0 + rowH / 2 + 2); }
-      ge.fillStyle = '#000'; ge.fillRect(0, y0, pw, rowH);
-      ge.drawImage(atlas, 0, y0, pw, rowH, 0, y0, pw, rowH); ge.fillStyle = 'rgba(0,0,0,0.55)'; ge.fillRect(0, y0, pw, rowH);
-      const v0 = 1 - (y0 + rowH - 2) / AT, v1 = 1 - (y0 + 2) / AT, u1 = (pw - 1) / AT;
-      uv = [0, v0, u1, v0, u1, v1, 0, v1]; rows.set(key, uv);
+      const fit = (txt, size, wmax) => { let sz = size; do { g.font = `bold ${sz}px "Helvetica Neue", Arial, sans-serif`; sz -= 1; } while (g.measureText(txt).width > wmax && sz > 8); };
+      if (sub) { fit(main, 33, pw - 24); g.fillText(main, x0 + pw / 2, y0 + 24); fit(sub, 15, pw - 24); g.fillText(sub, x0 + pw / 2, y0 + 51); }
+      else { fit(main, 40, pw - 24); g.fillText(main, x0 + pw / 2, y0 + SH / 2 + 1); }
+      g.restore();
+      ge.drawImage(atlas, x0, y0, pw, SH, x0, y0, pw, SH); ge.fillStyle = 'rgba(0,0,0,0.55)'; ge.fillRect(x0, y0, pw, SH);
+      const v0 = 1 - (y0 + SH - 1) / AT, v1 = 1 - (y0 + 1) / AT, u0 = (x0 + 1) / AT, u1 = (x0 + pw - 1) / AT;
+      uv = [u0, v0, u1, v0, u1, v1, u0, v1]; rows.set(key, uv);
     }
     r.uv = uv;
   }
