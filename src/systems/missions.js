@@ -42,6 +42,7 @@ const REP_TITLES = [[-1e9, 'De mala fama'], [0, 'Forastero'], [10, 'Recién lleg
 const repTitle = r => REP_TITLES.reduce((t, [min, n]) => r >= min ? n : t, '');
 
 export function init(ctx) {
+  const t0 = performance.now();
   const { THREE, scene, camera, town, terrain, player } = ctx;
   const collider = ctx.collider;
   const half = town.meta?.half || 400;
@@ -356,7 +357,10 @@ export function init(ctx) {
     const u = g.userData, p = t + u.phase;
     u.ring.scale.setScalar(u.r * (1 + 0.06 * Math.sin(p * 3)));
     u.ring2.position.y = 0.3 + ((p * 0.8) % 1) * 3.2; u.ring2.material.opacity = (1 - ((p * 0.8) % 1)) * 0.8 * dim;
-    u.col.material.uniforms.uA.value = 0.85 * dim;
+    // si el jugador está dentro de la columna, se atenúa para no teñir toda la pantalla
+    const pp = ppos(), dn = Math.hypot(pp.x - g.position.x, pp.z - g.position.z), near = clamp((dn - u.r * 0.3) / (u.r * 2.5), 0.12, 1);
+    u.col.material.uniforms.uA.value = 0.85 * dim * near;
+    g.children[1].material.uniforms.uA.value = 0.5 + 0.5 * near;
     if (u.sp) { u.sp.position.y = u.iconY + Math.sin(p * 2) * 0.25; u.sp.material.opacity = dim; }
   }
   function disposeMarker(g) {
@@ -602,8 +606,9 @@ export function init(ctx) {
     for (const rk of repartoKinds) for (const p of namedPois.filter(p => rk.k.includes(p.k)).slice(0, 2)) {
       if (cnt >= 5) break;
       const s = poiSpot(p); if (!s) continue;
-      const title = rk.k[0] === 'pharmacy' ? `Recetas de la ${p.n}` : rk.k[0] === 'townhall' ? rk.title : `${rk.title} (${p.n})`;
-      addDef({ id: 'reparto:' + slug(p.n), kind: 'reparto', title, giver: rk.giver, start: s, where: p.n,
+      const dup = defs.some(o => o.title === rk.title);
+      const title = rk.k[0] === 'pharmacy' ? (/^Farmacia/i.test(p.n) ? `Recetas de la ${p.n}` : `Recetas de la farmacia ${defs.some(o => o.title === 'Recetas de la farmacia de guardia') ? 'de la esquina' : 'de guardia'}`) : dup ? `${rk.title} (${p.n})` : rk.title;
+      addDef({ id: 'reparto:' + slug(p.n), kind: 'reparto', title, giver: rk.k[0] === 'townhall' || rk.k[0] === 'pharmacy' ? rk.giver : `${rk.giver} · ${p.n}`, start: s, where: p.n,
         blurb: `Reparte a ${rk.n[0]}–${rk.n[1]} portales antes de que se acabe el tiempo. Cuanto antes, más propina.`, build: () => buildReparto(s, rk, p.n) });
       cnt++;
     }
@@ -869,8 +874,8 @@ export function init(ctx) {
           tick: (run, dt) => {
             if (st.mode !== 'pie') { run.failNow = '¡Con el coche no se lleva un paso, hombre! El capataz se ha desmayado.'; return; }
             const v = st.speed;
-            if (v > 3.0) { run.meter.v -= dt * (12 + (v - 3) * 9); if (!run.warned || T.value - run.warned > 4) { run.warned = T.value; sayNow('El capataz', pick(['¡Despacio, que se nos cae!', '¡Esto no es una carrera!', '¡Poquito a poco, valiente!'])); } }
-            else run.meter.v = Math.min(100, run.meter.v + dt * 2);
+            if (v > 3.0) { run.meter.v -= dt * (8 + (v - 3) * 4); if (!run.warned || T.value - run.warned > 4) { run.warned = T.value; sayNow('El capataz', pick(['¡Despacio, que se nos cae!', '¡Esto no es una carrera!', '¡Poquito a poco, valiente!'])); } }
+            else run.meter.v = Math.min(100, run.meter.v + dt * 3);
             const s = ppos(), y = hy(s.x, s.z);
             paso.position.set(s.x, y + 2.05, s.z); paso.rotation.y = -st.heading;
             paso.rotation.z = Math.sin(T.value * 2.2) * 0.04 + (v > 3 ? Math.sin(T.value * 11) * 0.12 : 0);
@@ -1227,6 +1232,7 @@ export function init(ctx) {
     if (saveT > 0) { saveT -= dt; if (saveT <= 0) flush(); }
   }
 
+  console.info(`missions: ${defs.length} encargos, ${tiles.length} azulejos, ${nodes.length} nudos de calle, init ${(performance.now() - t0).toFixed(0)} ms`);
   return {
     update, state, startMission, abort: () => abort(false),
     get active() { return active; },
@@ -1235,6 +1241,6 @@ export function init(ctx) {
     toggleJournal,
     setGps: id => { gpsDef = defs.find(d => d.id === id) || null; },
     reset: () => { Object.assign(state, { money: 0, rep: 0, tiles: [], done: {}, best: {}, medal: {}, seen: true }); tiles.forEach(t => { t.got = false; }); flush(); },
-    _debug: { route, nearestNode, free, curbSpot, defs },
+    _debug: { route, nearestNode, free, curbSpot, defs, toast, say },
   };
 }

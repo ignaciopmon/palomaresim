@@ -1134,7 +1134,7 @@ function buildSanRafael(ms, town, gh) {
     const dn = sub(mid, ctr), L = len2(dn);
     planes.push(planeFrom(-kk * dn[0] / L, -kk * dn[1] / L, ...ctr, apex.y));
   }
-  pitchedRoof(ms, ring, planes, gh, { over: 0.0, roof: 'tejaSR', wallsFrom: E - 0.01, fascia: 0.12, fasciaK: 'vidriadoV' });
+  pitchedRoof(ms, ring, planes, gh, { over: 0.0, roof: 'tejaSR', wallsFrom: g0 + E - 0.01, fascia: 0.12, fasciaK: 'vidriadoV' });
   corners.forEach((v, i) => {
     const A = [v.x, v.y + 0.05, v.z], B = [apex.x, apex.y + 0.05, apex.z];
     beam(ms, i % 2 ? 'vidriadoA' : 'vidriadoV', A, B, 0.16, 0.12);

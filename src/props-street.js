@@ -520,7 +520,7 @@ export function buildStreet(o) {
       if (smp.s < next) continue;
       const narrow = smp.W < 6.2;
       const kind = !core(smp.x, smp.z) && avenue && smp.W > 9 ? 'baculo' : 'fernandina';
-      const SP = narrow ? 17 : kind === 'baculo' ? 30 : 23;
+      const SP = narrow ? 15 : kind === 'baculo' ? 30 : core(smp.x, smp.z) ? 18 : 24;
       if (lampOcc.near(smp.x, smp.z, SP * 0.55) || jOcc.near(smp.x, smp.z, 3.5)) continue;
       let placed = false;
       for (const sd of [side, -side]) {
@@ -872,22 +872,31 @@ export function buildStreet(o) {
     const rural = ['track', 'service', 'unclassified'].includes(r.k);
     if (!rural && !(r.k === 'residential' && h2(r.p[0][0], r.p[0][1], 142) < 0.3)) return;
     const sd = h2(r.p[0][0], r.p[0][1], 140) < 0.5 ? 1 : -1;
-    let next = list[0].s + 5, prev = null;
+    // tramos de postes consecutivos: solo se dibujan cadenas de 3 o más (un poste suelto no tiene sentido)
+    let next = list[0].s + 5, chain = [];
+    const flushChain = () => {
+      if (chain.length >= 3) for (let i = 0; i < chain.length; i++) {
+        const P = chain[i];
+        solid.put(poleGeo, P.x, P.y, P.z, P.yaw); occ.add(P.x, P.z, 0.3); inc('postesMadera');
+        if (i) for (let w = 0; w < P.tips.length; w++) catenary(chain[i - 1].tips[w], P.tips[w], 0.45, 8);
+      }
+      chain = [];
+    };
     for (const smp of list) {
-      if (Math.hypot(smp.x - CORE[0], smp.z - CORE[1]) < CORE_R + (rural ? 60 : 220)) { prev = null; continue; }
+      if (Math.hypot(smp.x - CORE[0], smp.z - CORE[1]) < CORE_R + (rural ? 60 : 220)) { flushChain(); continue; }
       if (smp.s < next) continue;
       const S = smp.side[sd === 1 ? 0 : 1];
       // solo donde no hay fachada a la calle (afueras con tapias/jardines o campo)
       if (S.bfac - S.fac < 0.5 && S.bfac < 20) continue;
       const P = sidewalkPt(smp, sd, 0.4, r);
       if (P.w < 0.8 || !okSpot(P.x, P.z, 0.3, 0.2, 0.6) || tGrid.near(P.x, P.z, 1.2)) continue;
-      const yaw = Math.atan2(smp.dx, smp.dz), y = gh(P.x, P.z) - 0.05;
-      solid.put(poleGeo, P.x, y, P.z, yaw); occ.add(P.x, P.z, 0.3); inc('postesMadera');
-      const c = Math.cos(yaw), s = Math.sin(yaw);
-      const tips = poleWires.map(([lx, ly]) => [P.x + lx * c, y + ly, P.z - lx * s]);
-      if (prev && Math.hypot(prev[0][0] - P.x, prev[0][2] - P.z) < 48) for (let w = 0; w < tips.length; w++) catenary(prev[w], tips[w], 0.45, 8);
-      prev = tips; next = smp.s + 36 + h2(smp.x, smp.z, 141) * 8;
+      const last = chain[chain.length - 1];
+      if (last && Math.hypot(last.x - P.x, last.z - P.z) > 48) flushChain();
+      const yaw = Math.atan2(smp.dx, smp.dz), y = gh(P.x, P.z) - 0.05, c = Math.cos(yaw), sn = Math.sin(yaw);
+      chain.push({ x: P.x, y, z: P.z, yaw, tips: poleWires.map(([lx, ly]) => [P.x + lx * c, y + ly, P.z - lx * sn]) });
+      next = smp.s + 36 + h2(smp.x, smp.z, 141) * 8;
     }
+    flushChain();
   });
 
   // ── mallas ──
@@ -914,7 +923,7 @@ export function buildStreet(o) {
   hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
   hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
   group.add(hook);
-  group.userData.sets = sets; group.userData.debug = debug;
+  group.userData.sets = sets; group.userData.debug = debug; group.userData._dbg = { samples, roads, wallMount, partAt };
   return { group, lampPositions, counts, update };
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)
