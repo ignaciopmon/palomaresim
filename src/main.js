@@ -80,7 +80,7 @@ async function start() {
   let tapiasUpd = null, parkedUpd = null;
   if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height, { stream }); tapiasUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('tapias');
-  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('aparcados');
   const collider = makeCollider(segs);
   await phase('colision');
@@ -94,7 +94,11 @@ async function start() {
     const x = spawn.x + Math.cos(a) * r, z = spawn.z + Math.sin(a) * r; if (free(x, z)) { spawn.x = x; spawn.z = z; break; }
   }
   solid.length = 0;
-  spawn.town = town;          // para dejar el coche junto al bordillo más cercano desde el primer instante
+  spawn.town = town;
+  // coche inicial: junto al bordillo más cercano, alineado con la calle y con hueco para salir
+  let carStart = null;
+  try { const cs = trafficMod?.curbSpot?.(town, spawn.x, spawn.z, collider); if (cs) carStart = { x: cs.x - Math.cos(cs.heading) * 1.1, z: cs.z - Math.sin(cs.heading) * 1.1, heading: cs.heading }; } catch (e) { console.warn(e); }
+  if (carStart) spawn.car = carStart;          // para dejar el coche junto al bordillo más cercano desde el primer instante
   const player = createPlayer(scene, camera, canvas, terrain, collider, spawn);
   await phase('jugador');
   if (Q.get('pitch')) player.state.camPitch = +Q.get('pitch');
@@ -139,11 +143,13 @@ async function start() {
   PH.push({ name: 'total', ms: Math.round(performance.now() - T0), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
   loadEl?.remove();
 
+  let frameN = 0;
   const clock = new THREE.Clock(); let fps = 60;
   // un fotograma completo; las pruebas automáticas lo llaman con dt fijo (window.__game.step)
   function frame(dt, draw = true) {
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     player.update(dt);
+    if (carStart && frameN < 12) { frameN++; const c = player.state.car; if (player.state.mode === 'pie' && Math.abs(c.speed) < 0.05) { c.x = carStart.x; c.z = carStart.z; c.heading = carStart.heading; c.yawRate = 0; } }   // que nada lo gire antes de empezar
     if (freeCam) placeFreeCam();
     terrain.update(camera.position.x, camera.position.z, dt);   // el detalle se carga alrededor de la cámara
     plT += dt; plan(camera.position.x, camera.position.z);

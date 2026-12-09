@@ -114,7 +114,7 @@ export function curbSpot(town, x, z, collider, maxDist = 60) {
   return null;
 }
 
-export function buildParked(town, groundHeight, collider) {
+export function buildParked(town, groundHeight, collider, avoid) {
   const group = new THREE.Group(); group.name = 'parked-cars';
   const roadEdges = edgeGrid(town.roadway, 10);
   const inRoad = polyIndex(town.roadway || [], 25);
@@ -201,6 +201,7 @@ export function buildParked(town, groundHeight, collider) {
           if (!r.ow && sd < 0) heading += Math.PI;
           heading += (hash(x, z, 9) - 0.5) * 0.05;
           const c = { x: x + dx * (hash(x, z, 8) - 0.5) * 0.5, z: z + dz * (hash(x, z, 8) - 0.5) * 0.5, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)] };
+          if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;   // hueco libre donde aparece el coche del jugador
           placed.push(c);
           const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c);
         }

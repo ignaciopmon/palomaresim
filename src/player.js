@@ -447,7 +447,10 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const town = getTown(); if (!town) return;
     carPlaced = true;
     if (spawn.car) Object.assign(st.car, spawn.car);
-    else { try { const p = curbSpot(town, spawn.x, spawn.z, collider); if (p) Object.assign(st.car, p); } catch (e) { console.warn(e); } }
+    else { try { const p = curbSpot(town, spawn.x, spawn.z, collider);
+      if (p) {     // 1,1 m separado del bordillo: pegado a él rozaba el mobiliario, giraba solo y salía torcido
+        p.x -= Math.cos(p.heading) * 1.1; p.z -= Math.sin(p.heading) * 1.1; Object.assign(st.car, p, { speed: 0, vl: 0, yawRate: 0, steer: 0 });
+      } } catch (e) { console.warn(e); } }
     resetCarVert(st.car);
     if (typeof lastOk !== 'undefined') { lastOk.cx = st.car.x; lastOk.cz = st.car.z; }   // la recolocación inicial no es un «empujón» que deshacer
   }
