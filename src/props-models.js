@@ -284,7 +284,7 @@ export function geoFernandinaBrazos(n) {
     // brazo en S con voluta inferior
     k.path([P(0.05, yA), P(0.25, yA + 0.03), P(0.45, yA + 0.02), P(R - 0.05, yA + 0.06), P(R, yA + 0.14)], 0.035, IRON, 6);
     k.path([P(0.05, top - 0.25), P(0.18, top - 0.12), P(0.3, yA - 0.04), P(0.42, yA)], 0.025, IRON, 5);
-    k.add(new THREE.TorusGeometry(0.06, 0.012, 4, 10), IRON, { t: P(0.3, yA - 0.1), r: [0, -a + Math.PI / 2, 0] });
+    k.add(new THREE.TorusGeometry(0.06, 0.012, 4, 10), IRON, { t: P(0.3, yA - 0.1), r: [0, -a, 0] });
     k.kit(lantern(0.9), { t: P(R, yA + 0.14) });
     lights.push(P(R, yA + 0.14 + 0.3));
   }
@@ -392,7 +392,7 @@ export function geoContenedor() {
   k.box(Lx, H - 0.2, D, BODY, { t: [0, 0.15 + (H - 0.2) / 2, 0] });
   k.box(Lx + 0.04, 0.12, D + 0.04, '#d8d8d8', { t: [0, 0.2, 0] });   // zócalo
   // tapa abombada en dos hojas
-  for (const sx of [-1, 1]) k.add(new THREE.CylinderGeometry(D / 2 + 0.03, D / 2 + 0.03, Lx / 2 - 0.02, 10, 1, false, -Math.PI / 2, Math.PI), BODY, { t: [sx * Lx / 4, H - 0.05, 0], r: [0, 0, Math.PI / 2], s: [1, 0.36, 1] });
+  for (const sx of [-1, 1]) k.add(new THREE.CylinderGeometry(D / 2 + 0.03, D / 2 + 0.03, Lx / 2 - 0.02, 10, 1, false, 0, Math.PI), BODY, { t: [sx * Lx / 4, H - 0.05, 0], r: [0, 0, Math.PI / 2], s: [0.36, 1, 1] });
   // barra de elevación lateral (lado de calzada) y escuadras
   k.box(Lx - 0.2, 0.08, 0.08, DARK, { t: [0, H - 0.35, D / 2 + 0.06] });
   for (const sx of [-0.6, 0.6]) k.box(0.08, 0.35, 0.06, DARK, { t: [sx, H - 0.5, D / 2 + 0.04] });
@@ -426,7 +426,11 @@ export function geoMarquesina() {
   }
   k.box(0.09, H, 0.09, metal, { t: [0, H / 2, -D / 2 + 0.05] });
   // cubierta curva de policarbonato
-  k.add(new THREE.CylinderGeometry(2.4, 2.4, L + 0.3, 16, 1, true, -0.38, 0.76), '#7e8a8f', { t: [0, H - 2.32, 0.05], r: [0, 0, Math.PI / 2], s: [1, 1, 1] });
+  for (let i = 0; i < 4; i++) {   // cubierta curva de policarbonato (4 lamas)
+    const a0 = -0.36 + i * 0.18, a1 = a0 + 0.18, R = 2.4, y0 = H - 2.32;
+    const zc = 0.05 + Math.sin((a0 + a1) / 2) * R, yc = y0 + Math.cos((a0 + a1) / 2) * R;
+    k.box(L + 0.3, 0.04, R * 0.18 + 0.02, '#7e8a8f', { t: [0, yc, zc], r: [(a0 + a1) / 2, 0, 0] });
+  }
   k.box(L + 0.3, 0.16, 0.08, '#1b7a4d', { t: [0, H - 0.06, D / 2 + 0.2] });   // frontis verde del Consorcio
   k.box(L + 0.3, 0.05, 0.08, '#eeeeee', { t: [0, H + 0.04, D / 2 + 0.2] });
   // trasera de vidrio con montantes
@@ -448,7 +452,7 @@ export function geoMarquesina() {
   const px = L / 2 + 0.8, pz = D / 2 - 0.1;
   k.cyl(0.04, 0.04, 2.8, 8, '#6f7579', { t: [px, 1.4, pz] });
   k.box(0.46, 0.46, 0.03, '#1b7a4d', { t: [px, 2.5, pz] });
-  k.add(new THREE.PlaneGeometry(0.42, 0.42), '#ffffff', { t: [px, 2.5, pz + 0.017], tex: TEX.bus, uvRect: cellUV(TEX.bus).map((v, i) => i === 1 ? v + (cellUV(TEX.bus)[3] - v) * 0.7 : v) });
+  k.add(new THREE.PlaneGeometry(0.42, 0.42), '#ffffff', { t: [px, 2.5, pz + 0.017], tex: TEX.bus });
   k.box(0.3, 0.5, 0.03, '#f4f2ea', { t: [px, 1.85, pz] });
   return k.geo();
 }
@@ -529,7 +533,6 @@ function plate(k, kind, size, t) {
   k.add(geo(), '#ffffff', { t: [t[0], t[1], t[2] + 0.012], tex: TEX[kind === 'cuadrada' ? 'peatones' : kind === 'circular' ? 'prohibida' : kind] });
   k.add(geo(), back, { t: [t[0], t[1], t[2] - 0.002], r: [0, Math.PI, 0] });
   if (kind === 'cuadrada') k.box(size, size, 0.012, back, { t: [t[0], t[1], t[2] + 0.005] });
-  else k.cyl(size / 2 * (kind === 'ceda' ? 0.5 : 0.98), size / 2 * (kind === 'ceda' ? 0.5 : 0.98), 0.012, kind === 'stop' ? 8 : 12, back, { t: [t[0], t[1], t[2] + 0.005], r: [Math.PI / 2, 0, kind === 'stop' ? Math.PI / 8 : 0] });
 }
 // señal sobre poste (placa con frente a +z, el poste queda detrás)
 export function geoSenal(kind, size = 0.6) {
@@ -562,8 +565,6 @@ export function geoEspejo() {
   k.add(new THREE.TorusGeometry(R, 0.035, 5, 20), '#d8411f', { t: [0, y, 0.02], r: [tilt, 0, 0] });
   k.add(new THREE.CylinderGeometry(R + 0.02, R + 0.02, 0.08, 20, 1, true), '#d8411f', { t: [0, y, -0.02], r: [Math.PI / 2 + tilt, 0, 0] });
   k.add(new THREE.CircleGeometry(R + 0.02, 20), '#3a3d40', { t: [0, y, -0.06], r: [tilt, Math.PI, 0] });
-  // visera
-  k.add(new THREE.CylinderGeometry(R + 0.05, R + 0.05, 0.12, 12, 1, true, -Math.PI / 2, Math.PI), '#d8411f', { t: [0, y + 0.01, 0.06], r: [Math.PI / 2 + tilt, 0, 0], s: [1, 1, 1] });
   return k;
 }
 

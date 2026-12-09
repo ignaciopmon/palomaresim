@@ -82,7 +82,7 @@ async function start() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05); fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     player.update(dt);
-    terrain.update(player.state.x, player.state.z, dt);
+    terrain.update(camera.position.x, camera.position.z, dt);   // el detalle se carga alrededor de la cámara
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
     props?.updateProps?.(dt, camera);

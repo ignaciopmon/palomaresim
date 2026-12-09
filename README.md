@@ -1,6 +1,6 @@
 # PalomareSim
 
-Reconstrucción 3D jugable del centro real de **Palomares del Río** (Sevilla), generada a partir de datos oficiales.
+Reconstrucción 3D jugable de **Palomares del Río** (Sevilla), generada a partir de datos oficiales. El mapa cubre 2,4 × 2,4 km centrados en la Plaza de Andalucía; los edificios en 3D cubren de momento el centro (800 × 800 m) y se amplían según Catastro permite descargar.
 
 ## Arrancar
 
@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Controles: WASD/flechas mover · Mayús correr · F entrar/salir del coche · Espacio freno de mano · ratón cámara · M mapa · T avanzar hora.
+Controles: WASD/flechas mover · Mayús correr · F entrar/salir del coche · Espacio freno de mano · H claxon · ratón cámara · M mapa · J encargos · T avanzar hora · G calidad gráfica · N sonido.
 
 Cámara libre para capturas: `/?cam=x,altura,z,tx,talt,tz` (metros locales; origen en la Plaza de Andalucía, x = Este, z = Sur).
 
@@ -32,7 +32,7 @@ No son reales (son verosímiles): el alzado de cada fachada, la especie de cada 
 npm run data
 ```
 
-Descarga a `data/raw/` lo que falte y regenera `public/data/`. Necesita Python 3 con `numpy pillow scipy shapely pyproj tifffile imagecodecs`. Catastro limita las peticiones por hora; si corta, se relanza más tarde y continúa.
+Descarga a `data/raw_full/` lo que falte y regenera `public/data/` (pueblo completo). `npm run data:centro` genera solo el centro. Necesita Python 3 con `numpy pillow scipy shapely pyproj tifffile imagecodecs`. Catastro limita las peticiones por hora; si corta, se relanza más tarde y continúa.
 
 ## Licencias de los datos
 
