@@ -1605,6 +1605,7 @@ export async function init(ctx) {
     if (cut > 0) { v.P.splice(0, cut); v.k -= cut; }
     while (v.J.length && v.J[0].s1 < v.s - 60) release(v.J.shift());
     while (v.CR.length && v.CR[0].s < v.s - 12) v.CR.shift();
+    if (v.line) while (v.lsegs.length > 1 && v.lsegs[1].s < v.s - 60) v.lsegs.shift();
   }
   function pointAt(v, s, out) {
     const P = v.P; let i = clamp(v.k, 0, P.length - 2);
@@ -1658,11 +1659,8 @@ export async function init(ctx) {
       if (!(Math.hypot(ps.car.x - p.x, ps.car.z - p.z) > 12 && Math.hypot(ps.x - p.x, ps.z - p.z) > 10)) return false;
       return h === undefined || footFree(p.x, p.z, h, v.halfL, v.halfW, v);
     };
-    if (tp.bus) {
-      const st = busB.sample(cx, cz, minD, maxD + 80, rand, q => q, q => q.s > 30 && clear(q.l.pts[Math.max(0, q.i - 10)]) && (initial || !visible(q.l.pts[Math.max(0, q.i - 10)].x, q.l.pts[Math.max(0, q.i - 10)].z, 0.15)), 30);
-      if (!st) return false;
-      lane = st.l; i = Math.max(0, st.i - 10); v.bus.stop = st; v.bus.done = [st.id];
-    } else {
+    if (tp.bus) return false;                     // los autobuses salen de su horario (busManager)
+    {
       const it = RG.buckets.sample(cx, cz, minD, maxD, rand, q => q.lane.pts[q.i], (q) => {
         const p = q.lane.pts[q.i];
         if (!initial && visible(p.x, p.z, 0.15)) return false;
@@ -1675,8 +1673,14 @@ export async function init(ctx) {
       if (!it) return false;
       lane = it.lane; i = it.i;
     }
+    placeOn(v, lane, i, initial);
+    return true;
+  }
+  function placeOn(v, lane, i, initial) {
+    const tp = v.tp;
     releaseAll(v);
     v.P = []; v.J = []; v.CR = []; v.last = null; v.k = 0; v.plan = null; v.route = null; v.avoid = null;
+    if (v.bus) { v.lsegs = []; v.bus.queue = []; v.bus.at = null; v.bus.doors = 0; v.bus.doorT = 0; v.bus.req = false; v.bus.hold = 0; }
     const p = lane.pts[i], q = lane.pts[i + 1];
     v.x = p.x; v.z = p.z; v.h = Math.atan2(q.x - p.x, -(q.z - p.z));
     pathAppend(v, lane, i);
@@ -1686,7 +1690,50 @@ export async function init(ctx) {
     v.y = terrain.height(v.x, v.z);
     if (tp.tractor) v.color = pick(tp.colors);
     pathExtend(v);
-    return true;
+  }
+  // ------------------------------------------------------------ autobuses de línea: horario virtual
+  // Cada línea tiene nb autobuses repartidos a lo largo de su ciclo según el horario (τ). Solo se «materializan»
+  // como vehículos cerca del jugador (aparecen fuera de cámara o lejos); el resto sigue su horario en abstracto.
+  const busVeh = () => vehicles.filter(v => v.tp.bus);
+  for (const line of BL.lines) {
+    line.vbs = []; for (let k = 0; k < line.nb; k++) line.vbs.push({ line, k, tau: (k * line.head + rand() * 30) % line.T, veh: null });
+    line.liOf = new Map(); line.loop.forEach((l, j) => { let L = line.liOf.get(l); if (!L) line.liOf.set(l, L = []); L.push(j); });
+  }
+  function busLoopS(v) {
+    let g = v.lsegs[0]; for (const q of v.lsegs) if (q.s <= v.s) g = q;
+    if (!g) return 0;
+    const l = v.line.loop[g.li];
+    return v.line.s0[g.li] + clamp(g.s0 + v.s - g.s, 0, l.len);
+  }
+  function busLocate(line, S) {          // carril del ciclo y punto para una distancia S
+    let j = 0; while (j + 1 < line.loop.length && line.s0[j + 1] <= S) j++;
+    const l = line.loop[j], ls = clamp(S - line.s0[j], 0, l.len);
+    let i = 0; while (i + 2 < l.pts.length && l.pts[i + 1].s <= ls) i++;
+    return { j, l, i, p: l.pts[i] };
+  }
+  let busMgrT = 0;
+  function busManager(dt, px, pz) {
+    busMgrT -= dt;
+    for (const line of BL.lines) for (const vb of line.vbs) {
+      const v = vb.veh;
+      if (v && v.active && v.line === line && v.bus.vb === vb) { vb.tau = busSToTau(line, busLoopS(v)); continue; }
+      vb.veh = null; vb.tau = (vb.tau + dt) % line.T;
+    }
+    if (busMgrT > 0) return; busMgrT = 0.5;
+    for (const line of BL.lines) for (const vb of line.vbs) {
+      if (vb.veh) continue;
+      const S = busTauToS(line, vb.tau), L = busLocate(line, Math.max(0, S - 6)), p = L.p;
+      const d = Math.hypot(p.x - px, p.z - pz);
+      if (d > 235 || (d < 150 && visible(p.x, p.z, 0.15)) || d < 60) continue;
+      const v = busVeh().find(o => !o.active); if (!v) continue;
+      const q = L.l.pts[L.i + 1], h = Math.atan2(q.x - p.x, -(q.z - p.z));
+      let free = footFree(p.x, p.z, h, v.halfL, v.halfW, v);
+      for (const o of vehicles) if (o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 16 + o.halfL) free = false;
+      if (!free) continue;
+      v.line = line; v.liApp = L.j; vb.veh = v; v.bus.vb = vb;
+      placeOn(v, L.l, L.i, false);
+      v.v = Math.min(v.v, 6);
+    }
   }
 
   // ¿está libre TODA la huella? (edificios, fuentes, tapias y muros, coches aparcados, otros vehículos, peatones)
@@ -1944,6 +1991,12 @@ export async function init(ctx) {
     if (!blocked) for (const j of pend) { const W = waiters.get(j.node); if (W) W.delete(j); }
     // ---- fin de la ruta (sin salida): parar
     if (rem < 40) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
+    // ---- autobús de línea: la siguiente parada de la cola es su plan (la puerta delantera a la altura del poste)
+    if (v.line && !v.plan) {
+      while (v.bus.queue.length && v.bus.queue[0].s - (v.halfL - 2.2) < v.s - 2) v.bus.queue.shift();
+      const q = v.bus.queue[0];
+      if (q) v.plan = { s: q.s - (v.halfL - 2.2), off: -clamp(q.st.rc - v.halfW - 0.35, 0, 2.2), mode: 'bus', dur: 9 + rand() * 5, st: q.st };
+    }
     // ---- planes: aparcar, repartir, parada de autobús
     if (v.plan) {
       const ds = v.plan.s - v.s;
@@ -1951,8 +2004,10 @@ export async function init(ctx) {
       else if (ds < 32) {
         v.offT = v.plan.off; v.passS = v.plan.s + 1e5; v.blink = v.plan.off < -0.2 ? 1 : v.blink;
         const ac = idm(v, v0, ds + 0.3, 0, 0.2, 0.6); if (ac < a) { a = ac; v.limit = 'plan'; }
-        if (ds < 1.2 && v.v < 0.25 && Math.abs(v.off - v.offT) < 0.15) {
-          v.mode = v.plan.mode; v.modeT = 0; v.parkT = v.plan.dur; v.v = 0; v.plan = null;
+        if (ds < 1.2 && v.v < 0.25 && Math.abs(v.off - v.offT) < 0.25) {
+          v.mode = v.plan.mode; v.modeT = 0; v.parkT = v.plan.dur; v.v = 0;
+          if (v.plan.st) { v.bus.queue.shift(); busArrive(v, v.plan.st); }
+          v.plan = null;
           return;
         }
       }
@@ -2042,6 +2097,7 @@ export async function init(ctx) {
   function relane(v) {
     const fx = Math.sin(v.h), fz = -Math.cos(v.h); let best = null, bc = 1e9;
     for (const q of laneG.near(v.x, v.z, 14, _nn)) {
+      if (v.line && !v.line.liOf.has(q.l)) continue;      // el autobús, solo a su recorrido
       const nx = q.l.pts[q.i + 1], dx = nx.x - q.x, dz = nx.z - q.z, L = Math.hypot(dx, dz) || 1;
       const c = Math.hypot(q.x - v.x, q.z - v.z) + (1 - (dx * fx + dz * fz) / L) * 6;
       if (c < bc) { bc = c; best = q; }
@@ -2050,6 +2106,7 @@ export async function init(ctx) {
     releaseAll(v);
     v.P = []; v.J = []; v.CR = []; v.last = null; v.k = 0; v.plan = null; v.route = null;
     v.P.push({ x: v.x, z: v.z, s: 0, rc: 1.5, lc: 1.5, lane: best.l });
+    if (v.line) { v.lsegs = []; v.bus.queue = []; const js = v.line.liOf.get(best.l), cur = v.liApp; v.liApp = js.reduce((a, b) => (((b - cur + 9999) % v.line.loop.length) < ((a - cur + 9999) % v.line.loop.length) ? b : a), js[0]); }
     pathAppend(v, best.l, Math.min(best.i + 1, best.l.pts.length - 1));
     v.s = 0; v.k = 0; v.off = v.offT = 0; v.mode = 'drive';
     pathExtend(v);
