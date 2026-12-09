@@ -16,7 +16,7 @@ import * as THREE from 'three';
 //
 // Toda la geometría se agrupa por material: ~28 draw calls en total.
 
-export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N']);
+export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N']);
 
 const FLOOR_H = 3.1;
 const COL = {
@@ -169,6 +169,15 @@ function brickTex() {
     }
   }, 1);
 }
+function stoneTex() {
+  // paramento de mortero envejecido (relieve): manchas suaves y grietas finas
+  return canvasTex(128, 128, (g, w, h) => {
+    g.fillStyle = '#bdbdbd'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 260; i++) { const v = 150 + rnd() * 100 | 0; g.fillStyle = `rgba(${v},${v},${v},0.25)`; g.beginPath(); g.arc(rnd() * w, rnd() * h, 2 + rnd() * 9, 0, 7); g.fill(); }
+    g.strokeStyle = 'rgba(60,60,60,0.35)'; g.lineWidth = 1;
+    for (let i = 0; i < 8; i++) { let x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 14; y += rnd() * 9; g.lineTo(x, y); } g.stroke(); }
+  }, 2);
+}
 function stuccoTex() {
   return canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
@@ -180,22 +189,22 @@ function stuccoTex() {
 class Mesher {
   constructor() { this.b = new Map(); }
   _g(k) { let B = this.b.get(k); if (!B) this.b.set(k, B = { p: [], n: [], u: [], c: [] }); return B; }
-  tri(k, A, B, C, ua = [0, 0], ub = [0, 0], uc = [0, 0], col = null) {
+  tri(k, A, B, C, ua = [0, 0], ub = [0, 0], uc = [0, 0], col = null, nrm = null) {
     const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
     let n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
-    const L = Math.hypot(...n); if (L < 1e-9) return; n = n.map(v => v / L);
+    const L = Math.hypot(...n); if (L < 1e-9) return; n = nrm || n.map(v => v / L);
     const G = this._g(k), cc = col || [1, 1, 1];
     for (const [P, U] of [[A, ua], [B, ub], [C, uc]]) { G.p.push(...P); G.n.push(...n); G.u.push(...U); G.c.push(...cc); }
   }
   // cuadrilátero A,B,C,D (en orden); si hay `hint`, se orienta para que la normal mire hacia él
-  quad(k, A, B, C, D, uvs = null, hint = null, col = null) {
+  quad(k, A, B, C, D, uvs = null, hint = null, col = null, nrm = null) {
     const U = uvs || [[0, 0], [1, 0], [1, 1], [0, 1]];
     if (hint) {
       const ab = [B[0] - A[0], B[1] - A[1], B[2] - A[2]], ac = [C[0] - A[0], C[1] - A[1], C[2] - A[2]];
       const n = [ab[1] * ac[2] - ab[2] * ac[1], ab[2] * ac[0] - ab[0] * ac[2], ab[0] * ac[1] - ab[1] * ac[0]];
       if (n[0] * hint[0] + n[1] * hint[1] + n[2] * hint[2] < 0) { [B, D] = [D, B]; U.splice(0, 4, U[0], U[3], U[2], U[1]); }
     }
-    this.tri(k, A, B, C, U[0], U[1], U[2], col); this.tri(k, A, C, D, U[0], U[2], U[3], col);
+    this.tri(k, A, B, C, U[0], U[1], U[2], col, nrm); this.tri(k, A, C, D, U[0], U[2], U[3], col, nrm);
   }
   geo(k, g, m, col = null) {
     let G = g.index ? g.toNonIndexed() : g;
@@ -1012,6 +1021,409 @@ function buildMoreras(ms, town, gh) {
   return [ox, oz];
 }
 
+// ───────────────────────── utilidades para los hitos nuevos ─────────────────────────
+// viga/caja entre dos puntos 3D (sección w × h; h en la dirección `up` proyectada)
+function beam(ms, k, A, B, w, h, up = [0, 1, 0]) {
+  const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), L = d.length(); if (L < 1e-4) return;
+  const z = d.clone().divideScalar(L), u = new THREE.Vector3(...up), x = new THREE.Vector3().crossVectors(u, z);
+  if (x.lengthSq() < 1e-6) x.set(1, 0, 0); x.normalize();
+  const y = new THREE.Vector3().crossVectors(z, x);
+  const m = new THREE.Matrix4().makeBasis(x, y, z).setPosition((A[0] + B[0]) / 2, (A[1] + B[1]) / 2, (A[2] + B[2]) / 2);
+  ms.geo(k, boxGeo(w, h, L), m);
+}
+// prisma de cubierta plana sobre un anillo: muros, azotea y pretil con albardilla
+function flatBlock(ms, ring, gh, top, o = {}) {
+  const r = cleanRing(ring, 0.1); if (r.length < 3 || Math.abs(areaOf(r)) < 0.5) return null;
+  pitchedRoof(ms, r, [{ a: 0, b: 0, c: top }], gh, { over: 0, fascia: 0, roof: o.roof || 'azotea', wall: o.wall || 'cal', tiles: false });
+  if (o.parapet !== false) {
+    const ph = o.parapet ?? 0.45;
+    for (let i = 0; i < r.length; i++) {
+      const em = edgeM(r[i], r[(i + 1) % r.length], outN(r, i), top);
+      box(ms, o.wall || 'cal', em.m, em.L / 2, ph / 2, -0.09, em.L, ph, 0.18);
+      box(ms, o.coping || 'albardilla', em.m, em.L / 2, ph + 0.03, -0.08, em.L + 0.04, 0.06, 0.26);
+    }
+  }
+  if (o.plinth) band(ms, o.plinth, r, 0.02, (x, z) => gh(x, z) - 0.4, (x, z) => gh(x, z) + 0.35);
+  return r;
+}
+// rótulo: textura de lienzo con texto (cada rótulo es un material propio)
+function signTex(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+const extraMats = {};   // materiales que crean los hitos (rótulos, hojas…)
+// recorre una polilínea de fachada: fn(em, x0, x1) para el tramo [s0, s1] (s en metros desde el inicio)
+function alongFront(pts, out, y0, s0, s1, fn) {
+  let acc = 0;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const a = pts[i], c = pts[i + 1], L = len2(sub(c, a));
+    const x0 = Math.max(0, s0 - acc), x1 = Math.min(L, s1 - acc);
+    if (x1 - x0 > 0.02) {
+      const em = edgeM(a, c, out(i), y0);
+      fn(em, em.flipped ? L - x1 : x0, em.flipped ? L - x0 : x1, i);
+    }
+    acc += L;
+  }
+}
+
+// ───────────────────────── 7. TORRE-MIRADOR DE LA HACIENDA SAN RAFAEL ─────────────────────────
+// Manzana Iglesia/Cortinales/Murillo, detrás del Ayuntamiento (atribuida a Aníbal González).
+// Ortofoto: cubierta de pabellón con 8 limas en (27.6–35.3, −25.7…−19.4) (desplazada por la
+// perspectiva); LiDAR: pico de 15–16 m en celdas de 2.5 m centrado en (31.2, −24.6) una vez corregido
+// el desfase global LiDAR↔Catastro (~1.75 m en x). Cuerpo ~5.5 m; mirador sobre la nave de la hacienda
+// (LiDAR 8–9 m); alero ~13.6 m, cumbrera ~16.6 m.
+function buildSanRafael(ms, town, gh) {
+  const th = findPoi(town, 'townhall', null);
+  const X = 31.2, Z = -24.6;
+  const host = findBuilding(town, X, Z, null, 6);
+  if (!th || !host || Math.hypot(X - th.p[0], Z - th.p[1]) > 60) return;
+  // orientación: arista larga de la nave anexa (C/ Cortinales–Iglesia), la de la huella que la contiene
+  const P = mainPart(host), r = cleanRing(P.p, 0.3);
+  let best = null;
+  for (let i = 0; i < r.length; i++) { const a = r[i], c = r[(i + 1) % r.length], l = len2(sub(c, a)); if (distToPoly(X, Z, [a, c, a]) < 12 && (!best || l > best.l)) best = { l, d: sub(c, a) }; }
+  const ang = best ? Math.atan2(best.d[1], best.d[0]) : -1.76;
+  const e1 = [Math.cos(ang), Math.sin(ang)];
+  const F = finishFrame({ e1, e2: [-e1[1], e1[0]], u0: 0, u1: 0, v0: 0, v1: 0 });
+  const g0 = gh(X, Z), [tu0, tv0] = F.uv(X, Z), T = frameM(F, tu0, g0, tv0);
+  const W = 5.5, Hs = 9.5, Hm = 13.15;      // fuste hasta el mirador, alero del mirador
+  // fuste: paramento ocre-gris (sobresale de la nave de la hacienda)
+  box(ms, 'ocre', T, 0, (Hs - 1) / 2, 0, W, Hs + 1, W);
+  box(ms, 'ladrilloR', T, 0, Hs - 0.12, 0, W + 0.12, 0.24, W + 0.12);       // imposta de ladrillo
+  box(ms, 'ladrilloR', T, 0, Hs + 0.07, 0, W + 0.22, 0.14, W + 0.22);
+  // mirador: tres arcos de medio punto por cara recercados de ladrillo rojo
+  const y0 = Hs + 0.14, n = 3, pier = 0.55, op = (W - 0.3 - (n + 1) * pier) / n + 0.03, ra = op / 2, spring = y0 + 2.05;
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(ms, 'ocre', T, sx * (W / 2 - 0.35), (y0 + Hm) / 2, sz * (W / 2 - 0.35), 0.7, Hm - y0, 0.7);
+  for (let f = 0; f < 4; f++) {
+    const m = mul(T, rotY(f * Math.PI / 2)), zf = W / 2;
+    // antepecho y balaustrada de hierro en los vanos
+    box(ms, 'ocre', m, 0, y0 + 0.45, zf - 0.2, W - 0.2, 0.9, 0.4);
+    box(ms, 'ladrilloR', m, 0, y0 + 0.93, zf - 0.18, W - 0.3, 0.08, 0.46);
+    for (let i = 0; i < n; i++) {
+      const cx = -W / 2 + 0.15 + pier + ra + i * (op + pier) + (i ? 0 : 0);
+      // machón entre arcos con imposta de ladrillo
+      if (i) box(ms, 'ocre', m, cx - ra - pier / 2, (y0 + spring) / 2, zf - 0.2, pier, spring - y0, 0.4);
+      box(ms, 'ladrilloR', m, cx - ra - 0.06, spring - 0.06, zf - 0.17, 0.2, 0.12, 0.46);
+      box(ms, 'ladrilloR', m, cx + ra + 0.06, spring - 0.06, zf - 0.17, 0.2, 0.12, 0.46);
+      ms.geo('ocre', archFillGeo(ra, Hm - 0.75 - spring, 0.4), mul(m, tr(cx, spring, zf - 0.4)));
+      ms.geo('ladrilloR', archRingGeo(ra - 0.005, ra + 0.17, 0.07), mul(m, tr(cx, spring, zf - 0.02)));
+      // jambas de ladrillo
+      for (const s of [-1, 1]) box(ms, 'ladrilloR', m, cx + s * (ra + 0.06), (y0 + 0.97 + spring) / 2, zf - 0.02, 0.12, spring - y0 - 0.97, 0.06);
+      // reja de balcón dentro del vano
+      box(ms, 'hierro', m, cx, y0 + 1.95, zf - 0.32, op, 0.04, 0.04);
+      for (let j = 1; j < 8; j++) box(ms, 'hierro', m, cx - op / 2 + j * op / 8, y0 + 1.45, zf - 0.32, 0.018, 1.0, 0.018);
+    }
+    // friso y cornisa de ladrillo escalonada
+    box(ms, 'ocre', m, 0, Hm - 0.37, zf - 0.2, W, 0.75, 0.4);
+    box(ms, 'ladrilloR', m, 0, Hm - 0.62, zf + 0.0, W + 0.02, 0.07, 0.05);
+  }
+  box(ms, 'ocre', T, 0, (y0 + Hm) / 2, 0, W - 1.0, Hm - y0, W - 1.0);           // núcleo (escalera)
+  box(ms, 'vidrio', T, 0, (y0 + Hm) / 2, 0, W - 0.9, Hm - y0 - 0.1, W - 0.9);
+  box(ms, 'ladrilloR', T, 0, Hm + 0.08, 0, W + 0.2, 0.16, W + 0.2);
+  box(ms, 'ladrilloR', T, 0, Hm + 0.22, 0, W + 0.45, 0.12, W + 0.45);
+  box(ms, 'ladrilloR', T, 0, Hm + 0.34, 0, W + 0.7, 0.12, W + 0.7);
+  // cubierta de pabellón: teja ocre, limas y alero vidriados en azul y verde
+  const E = Hm + 0.4, half = (W + 0.7) / 2, rise = 2.9;
+  const corners = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => new THREE.Vector3(a * half, E, b * half).applyMatrix4(T));
+  const apex = new THREE.Vector3(0, E + rise, 0).applyMatrix4(T);
+  const ring = corners.map(v => [v.x, v.z]);
+  const kk = rise / half, planes = [];
+  for (let i = 0; i < 4; i++) {
+    const a = ring[i], c = ring[(i + 1) % 4], mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], ctr = [apex.x, apex.z];
+    const dn = sub(mid, ctr), L = len2(dn);
+    planes.push(planeFrom(-kk * dn[0] / L, -kk * dn[1] / L, ...ctr, apex.y));
+  }
+  pitchedRoof(ms, ring, planes, gh, { over: 0.0, roof: 'tejaSR', wallsFrom: E - 0.01, fascia: 0.12, fasciaK: 'vidriadoV' });
+  corners.forEach((v, i) => {
+    const A = [v.x, v.y + 0.05, v.z], B = [apex.x, apex.y + 0.05, apex.z];
+    beam(ms, i % 2 ? 'vidriadoA' : 'vidriadoV', A, B, 0.16, 0.12);
+    const c2 = corners[(i + 1) % 4], M = [(v.x + c2.x) / 2, v.y + 0.04, (v.z + c2.z) / 2];
+    beam(ms, i % 2 ? 'vidriadoV' : 'vidriadoA', M, B, 0.1, 0.07);                     // verdugada central
+    beam(ms, 'vidriadoA', [v.x, v.y + 0.02, v.z], [c2.x, c2.y + 0.02, c2.z], 0.14, 0.1);   // hilada vidriada del alero
+  });
+  // remates cerámicos de esquina sobre dados de ladrillo
+  const fin = (m, s) => {
+    box(ms, 'ladrilloR', m, 0, 0.3 * s, 0, 0.4 * s, 0.6 * s, 0.4 * s);
+    box(ms, 'ladrilloR', m, 0, 0.64 * s, 0, 0.5 * s, 0.08 * s, 0.5 * s);
+    ms.geo('ceramicaB', lathe([[0, 0], [0.16, 0], [0.2, 0.12], [0.12, 0.25], [0.2, 0.42], [0.16, 0.58], [0.06, 0.72], [0.09, 0.8], [0.03, 0.95], [0, 1.0]].map(([x, y]) => [x * s, y * s]), 12), mul(m, tr(0, 0.68 * s, 0)));
+  };
+  for (const v of corners) fin(new THREE.Matrix4().setPosition(v.x, v.y - 0.05, v.z), 0.9);
+  fin(new THREE.Matrix4().setPosition(apex.x, apex.y - 0.25, apex.z), 1.1);
+  const top = new THREE.Matrix4().setPosition(apex.x, apex.y + 1.0, apex.z);
+  ironCross(ms, top, 0.9, 0.04);
+  weatherVane(ms, mul(top, rotY(0.4)), 0.65);
+}
+
+// ───────────────────────── 8. HACIENDA DE SANTA MARÍA (C/ Cortinales) ─────────────────────────
+// Torre de contrapeso baja: ortofoto, tejadillo a cuatro aguas de ~3.4 m en (−5.4…−2.1, −47.8…−45.3),
+// en la crujía de 2 plantas de 0849406 a fachada de C/ Cortinales; LiDAR 10 m (mediana del entorno 5).
+// La tapia con el rótulo y el portón negro se pone en el único tramo del lindero a la calle sin
+// edificar (entre la nave y la esquina norte de la parcela; LiDAR ~4 m: tapia alta).
+function buildSantaMaria(ms, town, gh) {
+  const X = -3.6, Z = -46.5;
+  const b = findBuilding(town, X, Z, null, 3);
+  if (!b) return;
+  const part = b.parts.filter(p => p.f > 0 && p.p.length >= 3).find(p => pointInPoly(X, Z, p.p)) || mainPart(b);
+  const F = frameOf([cleanRing(part.p, 0.3)]);
+  const g0 = gh(X, Z), [tu, tv] = F.uv(X, Z), T = frameM(F, tu, g0, tv);
+  const S = 3.4, Hb = 9.3;
+  box(ms, 'cal', T, 0, (Hb - 1) / 2, 0, S, Hb + 1, S);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(ms, 'albero', T, sx * (S / 2 - 0.12), Hb / 2 + 2.2, sz * (S / 2 - 0.12), 0.3, Hb - 4.4, 0.3);   // filetes de esquina (planta alta)
+  for (const y of [6.8, Hb - 0.25]) box(ms, 'albero', T, 0, y, 0, S + 0.08, 0.18, S + 0.08);
+  box(ms, 'albero', T, 0, Hb + 0.06, 0, S + 0.4, 0.14, S + 0.4);
+  for (let f = 0; f < 4; f++) {
+    const m = mul(T, rotY(f * Math.PI / 2));
+    box(ms, 'vidrio', m, 0, 7.9, S / 2 + 0.01, 0.55, 0.9, 0.04);                        // ventanuco alto
+    box(ms, 'albero', m, 0, 8.4, S / 2 + 0.03, 0.85, 0.1, 0.08);
+  }
+  const ring = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, c]) => { const v = new THREE.Vector3(a * S / 2, 0, c * S / 2).applyMatrix4(T); return [v.x, v.z]; });
+  const C0 = new THREE.Vector3().applyMatrix4(T), E = g0 + Hb + 0.13, kk = 0.62, ctr = [C0.x, C0.z];
+  const planes = ring.map((a, i) => { const c = ring[(i + 1) % 4], mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2], dn = sub(mid, ctr), L = len2(dn); return planeFrom(-kk * dn[0] / L, -kk * dn[1] / L, ...ctr, E + kk * (S / 2)); });
+  pitchedRoof(ms, ring, planes, gh, { over: 0.35, wallsFrom: E - 0.01 });
+  ms.geo('ceramica', new THREE.SphereGeometry(0.13, 10, 8), tr(ctr[0], E + kk * S / 2 + 0.1, ctr[1]));
+
+  // tapia a la calle con portón negro y rótulo cerámico
+  const pr = (town.parcels || []).find(p => p.id === b.id);
+  if (!pr) return;
+  const road = (town.roads || []).find(r => /cortinales/i.test(r.n || ''));
+  const pp = cleanRing(pr.p, 0.2);
+  let seg = null;
+  for (let i = 0; i < pp.length; i++) {
+    const a = pp[i], c = pp[(i + 1) % pp.length], L = len2(sub(c, a)), mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
+    if (L < 4 || L > 12) continue;
+    // tramo del lindero sin edificar y a menos de 9 m del eje de C/ Cortinales
+    const built = b.parts.some(p => p.f > 0 && distToPoly(mid[0] + outN(pp, i)[0] * -1.0, mid[1] + outN(pp, i)[1] * -1.0, p.p) < 0.3);
+    const dRoad = road ? Math.min(...road.p.slice(1).map((q, k) => distToPoly(...mid, [road.p[k], q, road.p[k]]))) : 99;
+    if (!built && dRoad < 9 && (!seg || L > seg.L)) seg = { a, c, n: outN(pp, i), L };
+  }
+  if (!seg) return;
+  const em = edgeM(seg.a, seg.c, seg.n, 0), L = em.L, gy = x => gh(em.A[0] + (em.C[0] - em.A[0]) * x / L, em.A[1] + (em.C[1] - em.A[1]) * x / L);
+  const gmin = Math.min(gy(0), gy(L / 2), gy(L)), H = 3.6, m = mul(new THREE.Matrix4().makeTranslation(0, gmin, 0), em.m);
+  const dw = 3.0, dh = 3.0, xc = L / 2;
+  // muro (dos paños a los lados del portón y dintel)
+  for (const [x0, x1] of [[0, xc - dw / 2 - 0.3], [xc + dw / 2 + 0.3, L]]) box(ms, 'cal', m, (x0 + x1) / 2, (H - 0.6) / 2, -0.15, x1 - x0, H + 0.6, 0.3);
+  box(ms, 'cal', m, xc, (dh + 0.2 + H) / 2, -0.15, dw + 0.6, H - dh - 0.2, 0.3);
+  for (const s of [-1, 1]) box(ms, 'albero', m, xc + s * (dw / 2 + 0.15), (dh + 0.2) / 2 - 0.3, -0.13, 0.3, dh + 0.8, 0.34);   // jambas albero
+  box(ms, 'albero', m, xc, dh + 0.12, -0.13, dw + 0.6, 0.24, 0.36);
+  box(ms, 'albero', m, L / 2, H + 0.05, -0.15, L + 0.1, 0.1, 0.4);                        // albardilla
+  box(ms, 'albero', m, L / 2, -0.05, -0.12, L, 0.7, 0.32);                                // zócalo
+  // portón negro de dos hojas con clavazón
+  box(ms, 'portonN', m, xc, dh / 2 - 0.1, -0.22, dw, dh + 0.2, 0.08);
+  box(ms, 'hierro', m, xc, dh / 2, -0.17, 0.03, dh, 0.02);
+  for (let i = 0; i < 3; i++) box(ms, 'hierro', m, xc, 0.6 + i * 1.0, -0.17, dw - 0.1, 0.05, 0.02);
+  // rótulo de azulejo sobre el portón
+  extraMats.rotuloSM = new THREE.MeshStandardMaterial({ roughness: 0.25, map: signTex(512, 128, (g, w, h) => {
+    g.fillStyle = '#f3efe2'; g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#1f3f8a'; g.lineWidth = 10; g.strokeRect(8, 8, w - 16, h - 16);
+    g.strokeStyle = '#d9a426'; g.lineWidth = 4; g.strokeRect(20, 20, w - 40, h - 40);
+    g.fillStyle = '#1f3f8a'; g.font = 'bold 50px Georgia, serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText('HACIENDA DE SANTA MARÍA', w / 2, h / 2 + 2, w - 60);
+  }) });
+  ms.geo('rotuloSM', new THREE.PlaneGeometry(2.4, 0.6), mul(m, tr(xc, dh + 0.75, 0.035)));
+  box(ms, 'albero', m, xc, dh + 0.75, 0.0, 2.55, 0.75, 0.05);
+}
+
+// ───────────────────────── 9. CASA DE LAS LUCES «MANUEL CASADO MORENO» + TEATRO ─────────────────────────
+// Edificio contemporáneo (huella 0849704 completa). Volúmenes por LiDAR en el marco de la fachada al
+// Parque de las Moreras (origen en su esquina NO, u hacia el ESE, v hacia el SSO):
+//   sala del teatro u 16–37 · v −4–11.5 → 9.6 m;  vestíbulo/Casa de las Luces u < 16 · v 0–21 → 6.6 m;
+//   franja sur u 16–37 · v 11.5–21 → 6 m;  crujía de entrada v −4–0 → 4.6 m;  resto (patios de servicio) 4 m.
+function buildCasaLuces(ms, town, gh) {
+  const th = findPoi(town, 'theatre', /teatro|álvarez|alvarez/i) || findPoi(town, 'theatre', null, [92, 35]);
+  const cc = findPoi(town, 'community_centre', /luces/i);
+  if (!th || !cc) return null;
+  const b = findBuilding(town, th.p[0], th.p[1], null, 4);
+  if (!b || !pointInPoly(cc.p[0], cc.p[1], mainPart(b).p) && distToPoly(cc.p[0], cc.p[1], mainPart(b).p) > 12) return null;
+  const ring = cleanRing(mainPart(b).p, 0.15);
+  // esquina NO de la fachada al parque: vértice de la huella más al oeste en la mitad norte
+  const park = findArea(town, 'park', /morera/i, cc.p);
+  const ang = -21 * Math.PI / 180, e1 = [Math.cos(ang), Math.sin(ang)], e2 = [-e1[1], e1[0]];
+  let O = ring[0], bo = Infinity;
+  for (const q of ring) { const s = q[0] * e1[0] + q[1] * e1[1] + 0.25 * (q[0] * e2[0] + q[1] * e2[1]); if (s < bo) { bo = s; O = q; } }
+  const F = finishFrame({ e1, e2, u0: 0, u1: 0, v0: 0, v1: 0 });
+  const [Ou, Ov] = F.uv(...O), W = (u, v) => F.w(Ou + u, Ov + v);
+  const base = (b.g0 + b.g1) / 2;
+  const UB = [-99, 16, 37, 99], VB = [-99, -4, 0, 11.5, 21, 99];
+  const HT = [[4.6, 4.6, 6.6, 6.6, 4.0], [4.2, 9.6, 9.6, 6.0, 4.0], [4.0, 8.0, 8.0, 5.5, 4.0]];
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) {
+    let poly = ring.slice();
+    const cut = (u, v, s) => { const [x, z] = W(u, v); const nx = s[0], nz = s[1]; poly = clipHalf(poly, nx, nz, -(nx * x + nz * z)); };
+    cut(UB[i], 0, [-e1[0], -e1[1]]); cut(UB[i + 1], 0, e1); cut(0, VB[j], [-e2[0], -e2[1]]); cut(0, VB[j + 1], e2);
+    if (poly.length < 3 || Math.abs(areaOf(poly)) < 1.5) continue;
+    flatBlock(ms, poly, gh, base + HT[i][j], { parapet: HT[i][j] > 9 ? 0.6 : 0.4, plinth: 'gris' });
+  }
+  // lucernario corrido sobre el vestíbulo (LiDAR 8 m en u 9–14, v 9–14)
+  flatBlock(ms, [W(9.5, 8.5), W(13.5, 8.5), W(13.5, 14.5), W(9.5, 14.5)], gh, base + 7.7, { parapet: 0.15, wall: 'chapa', roof: 'chapa' });
+  // fachada al parque: aristas de la huella con normal hacia el parque (−u) y u < 6
+  const front = [];
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], c = ring[(i + 1) % ring.length], n = outN(ring, i);
+    const [ua, va] = F.uv(...a).map((q, k) => q - (k ? Ov : Ou)), [uc, vc] = F.uv(...c).map((q, k) => q - (k ? Ov : Ou));
+    if (n[0] * -e1[0] + n[1] * -e1[1] > 0.8 && ua < 7 && uc < 7 && va > -1 && vc > -1) front.push({ a, c, n, v: Math.min(va, vc) });
+  }
+  front.sort((p, q) => p.v - q.v);
+  if (!front.length) return b.id;
+  // polilínea de fachada de norte a sur (v creciente)
+  const vOf = q => F.uv(...q)[1];
+  const segs = front.map(f => vOf(f.a) <= vOf(f.c) ? [f.a, f.c, f.n] : [f.c, f.a, f.n]);
+  const pts = [segs[0][0], ...segs.map(sg => sg[1])];
+  const outs = i => segs[i]?.[2] || [-e1[0], -e1[1]];
+  const Ltot = pts.reduce((s, q, i) => i ? s + len2(sub(q, pts[i - 1])) : 0, 0);
+  const fy = gh(...pts[0]) * 0.5 + gh(...pts[pts.length - 1]) * 0.5, gF = fy;   // cota de la acera del parque
+  const sA = 0.0, sE = Math.min(4.6, Ltot), sP = Math.min(8.0, Ltot), sF = Math.min(11.5, Ltot);
+  // entrada retranqueada: jamba ocre, carpintería gris oscuro y vidrio
+  alongFront(pts, outs, gF, sA, sE, (em, x0, x1) => {
+    const m = em.m, w = x1 - x0, xc = (x0 + x1) / 2;
+    box(ms, 'grisOsc', m, xc, 1.6, -0.55, w, 3.2, 1.1);                    // fondo del retranqueo
+    box(ms, 'vidrio', m, xc, 1.5, 0.02, w - 0.5, 2.9, 0.06);
+    for (let k = 0; k <= Math.round(w / 1.1); k++) box(ms, 'grisOsc', m, x0 + 0.25 + k * (w - 0.5) / Math.round(w / 1.1), 1.5, 0.06, 0.08, 2.95, 0.1);
+    box(ms, 'grisOsc', m, xc, 2.4, 0.06, w - 0.5, 0.08, 0.1);
+    box(ms, 'grisOsc', m, xc, 3.0, 0.06, w - 0.4, 0.12, 0.12);
+  });
+  alongFront(pts, outs, gF, sA, sA + 0.55, (em, x0, x1) => box(ms, 'ocreLuces', em.m, (x0 + x1) / 2, 1.65, 0.12, 0.55, 3.3, 0.3));
+  alongFront(pts, outs, gF, sE - 0.35, sE, (em, x0, x1) => box(ms, 'cal', em.m, (x0 + x1) / 2, 1.65, 0.08, 0.35, 3.3, 0.2));
+  // gran paño gris oscuro (portón del montaje)
+  alongFront(pts, outs, gF, sE + 0.2, sP, (em, x0, x1) => {
+    box(ms, 'grisOsc', em.m, (x0 + x1) / 2, 1.6, 0.04, x1 - x0, 3.2, 0.08);
+    for (let k = 1; k < 4; k++) box(ms, 'chapa', em.m, (x0 + x1) / 2, k * 0.8, 0.09, x1 - x0 - 0.1, 0.03, 0.02);
+  });
+  // marquesina-friso blanca con el rótulo
+  extraMats.rotuloLuces = new THREE.MeshStandardMaterial({ roughness: 0.6, map: signTex(1024, 96, (g, w, h) => {
+    g.fillStyle = '#f7f7f4'; g.fillRect(0, 0, w, h);
+    g.fillStyle = '#151515'; g.textBaseline = 'middle';
+    g.font = '600 40px Helvetica, Arial, sans-serif'; g.fillText('Manuel Casado Moreno', 26, h / 2 + 2);
+    g.fillRect(476, 14, 4, h - 28);
+    g.font = 'bold 54px Helvetica, Arial, sans-serif'; g.fillText('Casa de las Luces', 510, h / 2 + 3);
+  }) });
+  alongFront(pts, outs, gF, sA, sF, (em, x0, x1) => {
+    const m = em.m, xc = (x0 + x1) / 2, w = x1 - x0;
+    box(ms, 'cal', m, xc, 3.75, 0.4, w, 0.95, 0.8);                         // friso volado
+    box(ms, 'grisOsc', m, xc, 3.25, 0.4, w, 0.04, 0.78);
+    // lamas grises verticales sobre el friso y paño marrón-anaranjado de remate
+    box(ms, 'vidrio', m, xc, 4.95, 0.02, w, 1.4, 0.04);
+    for (let k = 0; k < Math.round(w / 0.22); k++) box(ms, 'lama', m, x0 + 0.11 + k * w / Math.round(w / 0.22), 4.95, 0.09, 0.07, 1.4, 0.14);
+    box(ms, 'panoLuces', m, xc, 6.05, 0.05, w, 0.8, 0.1);
+  });
+  // rótulo (en el tramo más largo del friso)
+  {
+    let bestSeg = null;
+    alongFront(pts, outs, gF, sA, sF, (em, x0, x1) => { if (!bestSeg || x1 - x0 > bestSeg.x1 - bestSeg.x0) bestSeg = { em, x0, x1 }; });
+    const { em, x0, x1 } = bestSeg, wl = Math.min(x1 - x0 - 0.3, 9.6);
+    ms.geo('rotuloLuces', new THREE.PlaneGeometry(wl, wl * 96 / 1024), mul(em.m, tr((x0 + x1) / 2, 3.75, 0.81)));
+  }
+  // resto de la fachada: franja de ventanales con lamas grises
+  if (Ltot > sP + 1) alongFront(pts, outs, gF, sP + 0.8, Ltot - 0.8, (em, x0, x1) => {
+    const m = em.m, xc = (x0 + x1) / 2, w = x1 - x0;
+    box(ms, 'vidrio', m, xc, 2.55, 0.02, w, 1.3, 0.05);
+    for (let k = 0; k < 7; k++) box(ms, 'lama', m, xc, 2.0 + k * 0.19, 0.1, w, 0.04, 0.16);
+    box(ms, 'grisOsc', m, xc, 1.85, 0.08, w + 0.1, 0.06, 0.16);
+  });
+  return b.id;
+}
+
+// ───────────────────────── 10. OMBÚ ─────────────────────────
+// Phytolacca dioica: tronco muy grueso que se abre en raíces tabulares, pocas ramas maestras gruesas
+// y copa ancha y densa de hojas grandes (copa de ~13 m y ~9 m de alto en ortofoto/LiDAR).
+function buildOmbu(ms, x, y, z) {
+  const R = mulberry(9157);
+  const om = tr(x, y, z);
+  // tronco: lathe irregular, ensanchado en la base
+  const prof = [[0.0, -0.3], [1.55, -0.3], [1.45, 0.12], [1.12, 0.45], [0.95, 0.9], [0.86, 1.5], [0.88, 2.1], [0.95, 2.6], [0.6, 3.0], [0, 3.05]];
+  const tg = lathe(prof, 18), p = tg.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const X = p.getX(i), Y = p.getY(i), Z = p.getZ(i), a = Math.atan2(Z, X);
+    const k = 1 + 0.12 * Math.sin(a * 3 + 0.7) + 0.08 * Math.sin(a * 5 + Y * 1.3) + 0.25 * Math.max(0, 0.8 - Y) * Math.max(0, Math.cos(a * 4 + 0.4));
+    p.setXYZ(i, X * k, Y, Z * k);
+  }
+  tg.computeVertexNormals();
+  ms.geo('corteza', tg, om);
+  // raíces tabulares: aletas que bajan del tronco al suelo
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * Math.PI * 2 + R() * 0.4, len = 1.6 + R() * 1.4, hh = 0.9 + R() * 0.7;
+    const s = new THREE.Shape(); s.moveTo(0, 1.0 + hh * 0.6); s.quadraticCurveTo(0.6, 0.45, len, 0.0); s.lineTo(len, -0.25); s.lineTo(0, -0.25); s.lineTo(0, 1.0 + hh * 0.6);
+    const g = new THREE.ExtrudeGeometry(s, { depth: 0.32, bevelEnabled: true, bevelThickness: 0.08, bevelSize: 0.08, bevelSegments: 2, curveSegments: 6 });
+    g.translate(0.6, 0, -0.16);
+    ms.geo('corteza', g, mul(om, rotY(a)));
+  }
+  // ramas maestras
+  const tips = [];
+  for (let i = 0; i < 6; i++) {
+    const a = i / 6 * Math.PI * 2 + R() * 0.5, tilt = 0.75 + R() * 0.35, L = 3.4 + R() * 1.6;
+    const A = [Math.cos(a) * 0.4, 2.4 + R() * 0.4, Math.sin(a) * 0.4];
+    const B = [A[0] + Math.cos(a) * Math.sin(tilt) * L, A[1] + Math.cos(tilt) * L, A[2] + Math.sin(a) * Math.sin(tilt) * L];
+    const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize());
+    const g = new THREE.CylinderGeometry(0.22, 0.48, d.length(), 9, 1, true); g.translate(0, d.length() / 2, 0);
+    ms.geo('corteza', g, mul(om, tr(...A), new THREE.Matrix4().makeRotationFromQuaternion(q)));
+    tips.push(B);
+    // rama secundaria
+    const a2 = a + (R() - 0.5) * 1.6, L2 = 1.8 + R();
+    const C = [B[0] + Math.cos(a2) * L2 * 0.8, B[1] + L2 * 0.6, B[2] + Math.sin(a2) * L2 * 0.8];
+    const d2 = new THREE.Vector3(C[0] - B[0], C[1] - B[1], C[2] - B[2]), q2 = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d2.clone().normalize());
+    const g2 = new THREE.CylinderGeometry(0.1, 0.22, d2.length(), 7, 1, true); g2.translate(0, d2.length() / 2, 0);
+    ms.geo('corteza', g2, mul(om, tr(...B), new THREE.Matrix4().makeRotationFromQuaternion(q2)));
+    tips.push(C);
+  }
+  // copa: masas de follaje (núcleo opaco oscuro) + ramilletes de hojas con alpha-test
+  const masses = [[0, 7.0, 0, 4.4], ...tips.map(t => [t[0] * 0.95, t[1] + 0.9, t[2] * 0.95, 2.4 + R() * 0.7])];
+  for (let i = 0; i < 6; i++) { const a = R() * Math.PI * 2, rr = 3.5 + R() * 1.8; masses.push([Math.cos(a) * rr, 5.0 + R() * 1.2, Math.sin(a) * rr, 2.0 + R() * 0.6]); }
+  const dark = new THREE.Color(0x173a16), light = new THREE.Color(0x4f8a2e), tmp = new THREE.Color();
+  for (const [bx, by, bz, br] of masses) {
+    const g = new THREE.IcosahedronGeometry(br * 0.86, 2), P = g.attributes.position;
+    for (let i = 0; i < P.count; i++) {
+      const X = P.getX(i), Y = P.getY(i), Z = P.getZ(i), h = Math.sin(X * 3.1 + Y * 7.7 + Z * 5.3 + bx) * 43758.5, k = 0.88 + (h - Math.floor(h)) * 0.2;
+      P.setXYZ(i, X * k, Y * k * 0.78, Z * k);
+    }
+    g.computeVertexNormals();
+    const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, 0.04, 0.5);
+    const kc = THREE.MathUtils.clamp((by - 4) / 5, 0, 1);
+    ms.geo('hojas', g, mul(om, tr(bx, by, bz)), tmp.copy(dark).lerp(light, kc * 0.35).toArray());
+    // ramilletes
+    const n = Math.round(br * br * 9);
+    for (let i = 0; i < n; i++) {
+      const d = new THREE.Vector3(R() * 2 - 1, R() * 1.7 - 0.6, R() * 2 - 1).normalize();
+      const c = new THREE.Vector3(bx + d.x * br * (0.84 + R() * 0.25), by + d.y * br * 0.78 * (0.84 + R() * 0.25), bz + d.z * br * (0.84 + R() * 0.25));
+      const t1 = new THREE.Vector3().crossVectors(Math.abs(d.y) > 0.95 ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 1, 0), d).normalize(), t2 = new THREE.Vector3().crossVectors(d, t1);
+      const a = R() * Math.PI * 2, e1 = t1.clone().multiplyScalar(Math.cos(a)).addScaledVector(t2, Math.sin(a)), e2 = t1.clone().multiplyScalar(-Math.sin(a)).addScaledVector(t2, Math.cos(a)).addScaledVector(d, (R() - 0.5) * 1.2).normalize();
+      const hs = 0.55 + R() * 0.35, col = tmp.copy(dark).lerp(light, THREE.MathUtils.clamp(0.25 + d.y * 0.45 + (R() - 0.5) * 0.3 + kc * 0.2, 0, 1)).toArray();
+      const Q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sy]) => [x + c.x + (e1.x * sx + e2.x * sy) * hs, y + c.y + (e1.y * sx + e2.y * sy) * hs, z + c.z + (e1.z * sx + e2.z * sy) * hs]);
+      ms.quad('hojas', Q[0], Q[1], Q[2], Q[3], [[0.26, 0.02], [0.98, 0.02], [0.98, 0.98], [0.26, 0.98]], [d.x, d.y, d.z], col, [d.x, d.y, d.z]);
+    }
+  }
+}
+function mulberry(a) { return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
+// hojas grandes, lanceoladas y lustrosas; la franja izquierda es opaca para el núcleo de la copa
+function ombuLeafTex() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.clearRect(0, 0, S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, S * 0.2, S);
+  const R = mulberry(31);
+  for (let i = 0; i < 26; i++) {
+    const x = S * (0.36 + R() * 0.56), y = S * (0.1 + R() * 0.8), l = 46 + R() * 34, w = l * (0.42 + R() * 0.12), v = 175 + R() * 80 | 0;
+    g.save(); g.translate(x, y); g.rotate(R() * Math.PI * 2);
+    const gr = g.createLinearGradient(0, -w / 2, 0, w / 2); gr.addColorStop(0, `rgb(${v - 25},${v},${v - 40})`); gr.addColorStop(1, `rgb(${v - 70},${v - 40},${v - 85})`);
+    g.fillStyle = gr; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,255,230,.35)'; g.lineWidth = 1.5; g.beginPath(); g.moveTo(-l / 2, 0); g.lineTo(l / 2, 0); g.stroke(); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+// los árboles genéricos (props) que caen dentro de la copa del ombú se ocultan en el primer fotograma
+function hideTreesUnder(group, x, z, r) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+  const probe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  probe.frustumCulled = false; probe.name = 'landmark-ombu-limpieza';
+  let done = false; const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+  probe.onBeforeRender = (renderer, scene) => {
+    if (done) return; done = true;
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !/^trees-/.test(o.name)) return;
+      let ch = false;
+      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (Math.hypot(P.x - x, P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; } }
+      if (ch) o.instanceMatrix.needsUpdate = true;
+    });
+  };
+  group.add(probe);
+}
+
 // ───────────────────────── API ─────────────────────────
 export function buildLandmarks(town, groundHeight) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
@@ -1023,20 +1435,40 @@ export function buildLandmarks(town, groundHeight) {
   safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used));
   safe('hacienda Ulloa', () => buildHaciendaUlloa(ms, town, gh));
   safe('cruz de Colón', () => buildCruzColon(ms, town, gh));
-  safe('parque de las Moreras', () => buildMoreras(ms, town, gh));
+  let ombu = null;
+  safe('parque de las Moreras', () => { ombu = buildMoreras(ms, town, gh); });
+  safe('torre de San Rafael', () => buildSanRafael(ms, town, gh));
+  safe('hacienda de Santa María', () => buildSantaMaria(ms, town, gh));
+  safe('Casa de las Luces y teatro', () => buildCasaLuces(ms, town, gh));
   LANDMARK_IDS.clear(); for (const id of used) LANDMARK_IDS.add(id);
 
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...o });
-  const stucco = stuccoTex();
+  const stucco = stuccoTex(), tejaT = tejaTex(), brickT = brickTex();
+  const bumpOf = t => { const b = t.clone(); b.colorSpace = THREE.NoColorSpace; b.needsUpdate = true; return b; };
+  const stuccoB = bumpOf(stucco), tejaB = bumpOf(tejaT), brickB = bumpOf(brickT), stoneB = bumpOf(stoneTex());
   const mats = {
-    cal: std(COL.cal, { map: stucco }),
-    albero: std(COL.albero, { roughness: 0.8 }),
-    almagra: std(COL.almagra),
-    teja: std(0xffffff, { map: tejaTex(), roughness: 0.92, side: THREE.DoubleSide }),
+    cal: std(COL.cal, { map: stucco, bumpMap: stuccoB, bumpScale: 1.2 }),
+    albero: std(COL.albero, { roughness: 0.8, bumpMap: stuccoB, bumpScale: 0.8 }),
+    almagra: std(COL.almagra, { bumpMap: stuccoB, bumpScale: 0.8 }),
+    teja: std(0xffffff, { map: tejaT, bumpMap: tejaB, bumpScale: 3, roughness: 0.92, side: THREE.DoubleSide }),
+    tejaSR: std(0xf3dca6, { map: tejaT, bumpMap: tejaB, bumpScale: 3, roughness: 0.9, side: THREE.DoubleSide }),
+    ocre: std(0xcdbe9c, { map: stucco, bumpMap: stoneB, bumpScale: 1.5, roughness: 0.92 }),
+    ladrilloR: std(0xffffff, { map: brickT, bumpMap: brickB, bumpScale: 2, color: 0xd08a6c }),
+    vidriadoA: std(0x1f5aa0, { roughness: 0.25, metalness: 0.05 }),
+    vidriadoV: std(0x2f7d4a, { roughness: 0.25, metalness: 0.05 }),
+    ceramicaB: std(0xeae6da, { roughness: 0.3 }),
+    portonN: std(0x151516, { roughness: 0.6, metalness: 0.2 }),
+    grisOsc: std(0x3a3d41, { roughness: 0.5, metalness: 0.3 }),
+    chapa: std(0x8d9196, { roughness: 0.45, metalness: 0.5 }),
+    lama: std(0x6e7378, { roughness: 0.45, metalness: 0.45 }),
+    ocreLuces: std(0xd8a531, { roughness: 0.6 }),
+    panoLuces: std(0x9c5a34, { roughness: 0.8 }),
+    albardilla: std(0xd8d4ca, { roughness: 0.9 }),
+    hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
     azulejo: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.34), roughness: 0.3, metalness: 0.05 }),
     azulejoK: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.22), roughness: 0.3, side: THREE.DoubleSide }),
     azulejoP: std(0xffffff, { map: checkerTex('#2f4e8c', '#e9e3d0', 4, 0.6), roughness: 0.35 }),
-    ladrillo: std(0xffffff, { map: brickTex() }),
+    ladrillo: std(0xffffff, { map: brickT, bumpMap: brickB, bumpScale: 2 }),
     ladrilloK: std(0xffffff, { map: brickTex() }),
     azotea: std(0xb9b4aa, { roughness: 0.95 }),
     vidrio: std(0x1d2024, { roughness: 0.35, metalness: 0.2 }),
@@ -1057,8 +1489,10 @@ export function buildLandmarks(town, groundHeight) {
     pintura: std(0xffffff, { vertexColors: true, roughness: 0.5 }),
     tela: std(0xffffff, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
   };
+  Object.assign(mats, extraMats);
   const group = ms.build(mats);
   group.name = 'landmarks';
+  if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);
   // segmentos de colisión de las huellas sustituidas (por si se filtran de buildBuildings)
   const segs = [];
   for (const b of town.buildings) {

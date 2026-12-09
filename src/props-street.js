@@ -272,7 +272,7 @@ export function buildStreet(o) {
   roads.forEach((r, ri) => {
     const list = [];
     samples[ri] = list;
-    if (!DRIVE.has(r.k)) return;
+    if (!DRIVE.has(r.k) && r.k !== 'track') return;
     let acc = 0, next = STEP / 2;
     for (let i = 0; i + 1 < r.p.length; i++) {
       const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az);
@@ -473,7 +473,7 @@ export function buildStreet(o) {
   };
   const wallLamps = [];
   roads.forEach((r, ri) => {
-    const list = samples[ri]; if (!list?.length || r.k === 'service' || r.k === 'pedestrian') return;
+    const list = samples[ri]; if (!list?.length || r.k === 'service' || r.k === 'pedestrian' || r.k === 'track') return;
     const avenue = (r.k === 'secondary' || r.k === 'tertiary' || r.k === 'primary');
     let side = h2(r.p[0][0], r.p[0][1], 40) < 0.5 ? 1 : -1;
     let next = list[0].s + 8 * h2(r.p[0][0], r.p[0][1], 41);
@@ -828,11 +828,13 @@ export function buildStreet(o) {
     }
     flush(0); flush(1);
     // afueras: postes de madera con tendido a un lado de la calle
-    if (!['residential', 'tertiary', 'service', 'unclassified'].includes(r.k)) return;
+    // (en las urbanizaciones modernas el tendido va enterrado: solo caminos y algunas calles periféricas)
+    const rural = ['track', 'service', 'unclassified'].includes(r.k);
+    if (!rural && !(r.k === 'residential' && h2(r.p[0][0], r.p[0][1], 142) < 0.3)) return;
     const sd = h2(r.p[0][0], r.p[0][1], 140) < 0.5 ? 1 : -1;
     let next = list[0].s + 5, prev = null;
     for (const smp of list) {
-      if (core(smp.x, smp.z) || Math.hypot(smp.x - CORE[0], smp.z - CORE[1]) < CORE_R + 50) { prev = null; continue; }
+      if (Math.hypot(smp.x - CORE[0], smp.z - CORE[1]) < CORE_R + (rural ? 60 : 220)) { prev = null; continue; }
       if (smp.s < next) continue;
       const S = smp.side[sd === 1 ? 0 : 1];
       // solo donde no hay fachada a la calle (afueras con tapias/jardines o campo)
@@ -844,7 +846,7 @@ export function buildStreet(o) {
       const c = Math.cos(yaw), s = Math.sin(yaw);
       const tips = poleWires.map(([lx, ly]) => [P.x + lx * c, y + ly, P.z - lx * s]);
       if (prev && Math.hypot(prev[0][0] - P.x, prev[0][2] - P.z) < 48) for (let w = 0; w < tips.length; w++) catenary(prev[w], tips[w], 0.45, 8);
-      prev = tips; next = smp.s + 32 + h2(smp.x, smp.z, 141) * 8;
+      prev = tips; next = smp.s + 36 + h2(smp.x, smp.z, 141) * 8;
     }
   });
 
@@ -860,13 +862,19 @@ export function buildStreet(o) {
   }
   counts.ms = Math.round(performance.now() - t0);
 
-  let lx = 1e9, lz = 1e9;
+  let lx = 1e9, lz = 1e9, lfx = 1e9, lfz = 1e9;
   const update = (x, z, force = false) => {
-    if (!force && (x - lx) ** 2 + (z - lz) ** 2 < 36) return;
-    lx = x; lz = z;
-    for (const s of Object.values(sets)) s.update(x, z);
-    solid.update(x, z); flat.update(x, z);
+    if (force || (x - lx) ** 2 + (z - lz) ** 2 > 36) { lx = x; lz = z; for (const s of Object.values(sets)) s.update(x, z); }
+    if (force || (x - lfx) ** 2 + (z - lfz) ** 2 > 400) { lfx = x; lfz = z; solid.update(x, z); flat.update(x, z); }
   };
+  // la cámara que de verdad se usa para dibujar (cámara libre, cinemáticas…) manda: un objeto sin
+  // geometría que no se recorta nunca recibe onBeforeRender en cada fotograma sin coste de dibujo
+  const hook = new THREE.Mesh(new THREE.BufferGeometry(), matMetal);
+  hook.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+  hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
+  hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
+  group.add(hook);
+  group.userData.sets = sets;
   return { group, lampPositions, counts, update };
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)

@@ -368,8 +368,6 @@ function instanced(name, geo, mat, list, { cast = true, receive = false } = {}) 
   return mesh;
 }
 
-let streetState = null;
-
 /**
  * Enciende/apaga (0..1) el brillo de los faroles. Opcional.
  */
@@ -552,7 +550,6 @@ export function buildProps(town, groundHeight) {
     trees: TYPES.flatMap(t => trees[t].map(q => [q.x, q.z])),
   });
   group.add(street.group);
-  streetState = street;
   Object.assign(counts, street.counts);
   counts.farolas = street.lampPositions.length;
   group.userData.lampPositions = street.lampPositions;
@@ -562,9 +559,9 @@ export function buildProps(town, groundHeight) {
   return group;
 }
 
-/** Actualización por fotograma: niveles de detalle de árboles y mobiliario visible alrededor de la cámara. */
+/** Actualización por fotograma: niveles de detalle de los árboles. */
 export function updateProps(dt, camera) {
   const x = camera.position.x, z = camera.position.z;
   for (const c of treeLOD) { const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n; }
-  streetState?.update(x, z);
+  // el mobiliario se actualiza con la cámara de dibujo (onBeforeRender en props-street.js)
 }

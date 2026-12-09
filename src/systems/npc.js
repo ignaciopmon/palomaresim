@@ -1,6 +1,9 @@
 // Vida en el pueblo: vecinos que pasean por aceras y plazas, y tráfico por la red de calles.
 // Sistema enchufable: init(ctx) → { update(dt), pedestrians, vehicles, on(evento, fn) }
-// Eventos: 'honk' {x,z}, 'crash' {x,z,speed}, 'pedHit' {x,z,speed}, 'panic' {x,z}.
+// Eventos: 'honk' {x,z,vehicle}, 'crash' {x,z,speed,strength,vehicle}, 'pedHit' {x,z,speed,ped}, 'panic' {x,z}.
+// Escala con el mapa: la rejilla de usos y los grafos se precalculan una vez (≈0,3–0,5 s en 2,4 km), pero solo
+// se simulan y dibujan ~64 peatones y 16 vehículos alrededor del jugador (aparecen fuera de cámara).
+// De noche (ctx.ambience.night > 0.6) se recogen casi todos los peatones.
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Models from '../models.js';
@@ -693,34 +696,41 @@ export function init(ctx) {
       }
     });
   }
-  // bancos (posición desde la malla instanciada del mobiliario)
-  const benchMesh = scene.getObjectByName('benches');
-  if (benchMesh?.isInstancedMesh) {
-    const m = new THREE.Matrix4(), pos = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3(), e = new THREE.Euler();
-    const ref = plazaA ? plazaA.p.reduce((a, v) => [a[0] + v[0] / plazaA.p.length, a[1] + v[1] / plazaA.p.length], [0, 0]) : [ps.x, ps.z];
-    const list = [];
-    for (let i = 0; i < benchMesh.count; i++) {
-      benchMesh.getMatrixAt(i, m); m.decompose(pos, q, s); e.setFromQuaternion(q, 'YXZ');
-      list.push({ x: pos.x, z: pos.z, yaw: e.y, d: Math.hypot(pos.x - ref[0], pos.z - ref[1]) });
-    }
-    list.sort((a, b) => a.d - b.d);
-    let left = 9;
-    for (const b of list.slice(0, 14)) {
-      if (left <= 0) break;
-      if (rand() < 0.3) continue;
-      const n = rand() < 0.35 ? 2 : 1;
-      const h = Math.PI - b.yaw, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
-      const offs = n === 2 ? [-0.42, 0.42] : [(rand() - 0.5) * 0.8];
-      for (const o of offs) {
-        const p = newPed('sit', rand() < 0.55 ? 'elder' : 'adult');
-        p.home = { x: b.x + rx * o + fx * 0.02, z: b.z + rz * o + fz * 0.02, h };
-        statics.push(p); left--;
+  // gente sentada en bancos: los bancos se leen de las mallas instanciadas del mobiliario (que solo
+  // contienen los cercanos a la cámara), así que se van descubriendo según se recorre el pueblo
+  const benchSeen = new Map(), benchB = new Buckets(40);
+  const _m4 = new THREE.Matrix4(), _bp = new THREE.Vector3(), _bq = new THREE.Quaternion(), _bs = new THREE.Vector3(), _be = new THREE.Euler();
+  function scanBenches() {
+    for (const name of ['benches', 'street-banco']) {
+      const m = scene.getObjectByName(name); if (!m?.isInstancedMesh) continue;
+      for (let i = 0; i < m.count; i++) {
+        m.getMatrixAt(i, _m4); _m4.decompose(_bp, _bq, _bs);
+        const k = Math.round(_bp.x * 2) * 100003 + Math.round(_bp.z * 2);
+        if (benchSeen.has(k) || _bs.x < 0.5) continue;
+        _be.setFromQuaternion(_bq, 'YXZ');
+        const b = { x: _bp.x, z: _bp.z, yaw: _be.y, occ: 0 };
+        benchSeen.set(k, b); benchB.add(b.x, b.z, b);
       }
     }
   }
-  const NWALK = Math.max(36, Math.min(52, MAXP - statics.length));
-  for (let k = 0; k < NWALK && peds.length < MAXP; k++) newPed('walk', rand() < 0.12 ? 'teen' : 'adult');
+  function seat(p, initial) {
+    const cx = ps.mode === 'coche' ? ps.car.x : ps.x, cz = ps.mode === 'coche' ? ps.car.z : ps.z;
+    const b = benchB.sample(cx, cz, initial ? 0 : 25, 75, rand, q => q, (b, d, t) => b.occ < 2 && (initial || !visible(b.x, b.z, 0.15)), 25);
+    if (!b) return false;
+    // el banco mira a +z local: sentado con la cadera hacia el respaldo
+    const h = Math.PI - b.yaw, fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
+    const o = b.occ ? -Math.sign(b.side || 1) * 0.42 : (b.side = rand() < 0.5 ? 0.4 : -0.4) * (rand() < 0.5 ? 1 : 0.2);
+    b.occ++;
+    p.home = { x: b.x + rx * o - fx * 0.1, z: b.z + rz * o - fz * 0.1, h, b };
+    p.x = p.home.x; p.z = p.home.z; p.h = h; p.state = 'sit'; p.active = true; p.fall = null; p.pitch = p.roll = p.lift = p.spin = 0;
+    return true;
+  }
+  function unseat(p) { if (p.home?.b) p.home.b.occ = Math.max(0, p.home.b.occ - 1); p.home = null; if (p.active) hidePed(p); p.active = false; }
+  scanBenches();
+  for (let k = 0; k < 10; k++) newPed('sit', rand() < 0.55 ? 'elder' : 'adult');
+  while (peds.length < MAXP) newPed('walk', rand() < 0.12 ? 'teen' : 'adult');
   for (const p of statics) { p.x = p.home.x; p.z = p.home.z; p.h = p.home.h; p.state = p.role; p.active = true; }
+  for (const p of peds) if (p.role === 'sit') seat(p, true);
   nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
   for (const p of peds) if (p.role === 'walk') { if (!placeWalker(p, 0, 150, true)) p.active = false; nearPed.add(p); }
 
@@ -760,9 +770,10 @@ export function init(ctx) {
   // charco de luz de los faros (un solo draw call, aditivo, solo de noche)
   const beamTex = (() => {
     const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d');
-    const gr = g.createRadialGradient(32, 118, 4, 32, 90, 90);
-    gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.45, 'rgba(255,230,180,0.35)'); gr.addColorStop(1, 'rgba(255,230,180,0)');
-    g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+    g.setTransform(1, 0, 0, 2.3, 0, 0);                  // elipse alargada hacia delante
+    const gr = g.createRadialGradient(32, 50, 2, 32, 50, 31);
+    gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.5, 'rgba(255,232,185,0.4)'); gr.addColorStop(1, 'rgba(255,230,180,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 64);
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
   })();
   const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: true });
@@ -995,7 +1006,7 @@ export function init(ctx) {
         }
         // un coche viene rápido hacia mí: apartarse corriendo
         const ahead = sv >= 0 ? lo : -lo;                    // distancia por delante en el sentido de la marcha
-        if (Math.abs(sv) > 4.5 && ahead > 0 && ahead < Math.abs(sv) * 1.7 + 4 + m.halfL && Math.abs(la) < m.halfW + 1.6 && p.state !== 'flee' && (p.role === 'walk' || m.player)) {
+        if (Math.abs(sv) > 4.5 && ahead > 0 && ahead < Math.abs(sv) * 1.7 + 4 + m.halfL && Math.abs(la) < m.halfW + 1.6 && p.state !== 'flee' && (m.player || (p.role === 'walk' && R.at(p.x, p.z) === 2))) {
           const sg = Math.sign(la || (rand() - 0.5));
           p.fleeX = -fz * sg; p.fleeZ = fx * sg; p.state = 'flee'; p.timer = 1.2 + rand() * 0.6; p.v = Math.max(p.v, 2.5);
           if (m.player && rand() < 0.5) emit('panic', { x: p.x, z: p.z });
@@ -1041,7 +1052,21 @@ export function init(ctx) {
         }
         // progreso (atascos)
         p.stuckT += dt;
-        if (p.stuckT > 2.5) { if (d > p.lastD - 0.5) { const b = p.from; p.to = b && b !== p.to ? b : nearestNode(p.x, p.z, false); p.cross = false; } p.stuckT = 0; p.lastD = d; }
+        if (p.stuckT > 2.5) {
+          if (d > p.lastD - 0.5) {
+            p.stuckN = (p.stuckN || 0) + 1;
+            if (p.stuckN >= 3) {
+              // atascado de verdad (coche aparcado, esquina rara): reaparece en el nodo si nadie mira, si no se va
+              p.stuckN = 0;
+              if (!visible(p.x, p.z, 0.2)) { p.x = p.to.x; p.z = p.to.z; }
+              else if (p.role === 'walk' && !placeWalker(p, 70, 150, false)) { p.active = false; hidePed(p); }
+              break;
+            }
+            const b = p.from && p.from !== p.to ? p.from : nearestNode(p.x, p.z, true);
+            if (b) p.to = b; p.cross = false;
+          } else p.stuckN = 0;
+          p.stuckT = 0; p.lastD = d;
+        }
         const ux = dx / d, uz = dz / d, off = d > 2 ? p.lane : 0;
         const tx = p.to.x - uz * off * -1, tz = p.to.z + ux * off * -1;
         speed = L.speed * (p.cross ? 1.25 : 1);
@@ -1159,7 +1184,7 @@ export function init(ctx) {
     pathExtend(v);
     const tp = v.tp;
     // --- velocidad objetivo
-    let vt = v.vmax * v.drv * tp.vf;
+    let vt = clamp(v.vmax * v.drv * tp.vf, 5.6, 11.1);      // 20–40 km/h
     if (v.last && v.last.vmax !== v.vmax) v.vmax += (v.last.vmax - v.vmax) * Math.min(1, dt);
     // curvas por delante
     pointAt(v, v.s + 4, _pt); pointAt(v, v.s + 4 + Math.max(8, v.v * 1.6), _pt2);
@@ -1210,18 +1235,31 @@ export function init(ctx) {
     if (v.offT !== 0 && v.s > v.passS) v.offT = 0;
     v.off += clamp(v.offT - v.off, -dt * 1.3, dt * 1.3);
     if (v.offT !== 0 && Math.abs(v.off - v.offT) > 0.3) vt = Math.min(vt, 2.5);
-    // cruces: ceda el paso sencillo con reserva del nodo (con desbloqueo si dos se esperan mutuamente)
+    // cruces: ceda el paso sencillo con reserva de nodos. Se reservan a la vez todos los cruces próximos
+    // (así dos cruces seguidos no se bloquean mutuamente); quien ya está dentro de uno no se para en medio
+    const win = Math.max(16, 9 + v.v * v.v / 6.4);
+    let blocked = false, stopD = 1e9;
     for (const j of v.J) {
-      const d = j.s - v.s; if (d > 16) break;
+      const d = j.s - v.s; if (d > win) break;
       if (d < -6) continue;
+      if (d >= 4 && d < stopD) stopD = d;
+      if (d < 4) continue;
       const L = locks.get(j.node);
-      // ya metido en el cruce: no se para ahí en medio
-      const free = d < 4 || !L || L.v === v || !L.v.active || simT - L.t > 8 || (v.lockWait > 3 && L.v.v < 0.3 && L.v.limit === 'cruce');
-      if (free) { if (!L || L.v !== v) locks.set(j.node, { v, t: simT }); v.lockWait = 0; continue; }
+      const mine = !L || L.v === v || !L.v.active || simT - L.t > 12 || (v.lockWait > 4 && L.v.v < 0.3);
+      if (!mine) blocked = true;
+    }
+    if (blocked) {
       v.lockWait += dt;
-      const va = Math.sqrt(2 * 3.2 * Math.max(0, d - 7.5));
+      const va = Math.sqrt(2 * 3.2 * Math.max(0, stopD - 7.5));
       if (va < vt) { vt = va; limit = 'cruce'; }
-      break;
+    } else {
+      v.lockWait = 0;
+      for (const j of v.J) {
+        const d = j.s - v.s; if (d > win) break;
+        if (d < -6) continue;
+        const L = locks.get(j.node);
+        if (!L || L.v !== v) locks.set(j.node, { v, t: simT });
+      }
     }
     if (v.stun > 0) { v.stun -= dt; vt = 0; }
     // atascos (dos coches frente a frente en calle estrecha): uno pasa "de lado"
@@ -1361,23 +1399,27 @@ export function init(ctx) {
       else for (let o = -off; o <= off; o += 2 * off) addObs(v.x + fx * o, v.z + fz * o, v.h, v.v, v.halfW + 0.1, 'veh', true, false, false, v);
       addMov(v.x, v.z, v.h, v.v, v.halfL, v.halfW, v, false);
     }
-    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) addObs(p.x, p.z, p.h, p.v, p.state === 'down' ? 0.9 : 0.35, 'peaton', false, true, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat', null);
+    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200 && (p.cross || p.state === 'down' || R.at(p.x, p.z) !== 1)) addObs(p.x, p.z, p.h, p.v, p.state === 'down' ? 0.9 : 0.35, 'peaton', false, true, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat', null);
 
     const tB = performance.now();
     // --- peatones
     nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
+    if (frame % 60 === 1 || frame < 4) scanBenches();
     let na = 0;
     for (const p of peds) {
       const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
       // de noche se recogen casi todos (desaparecen cuando nadie los ve)
       if (fewer && !p.nightKeep) {
-        if (p.active && p.state !== 'down' && p.state !== 'getup' && (d2 > 45 * 45 || !visible(p.x, p.z, 0.25))) { p.active = false; hidePed(p); if (p.home) { p.x = p.home.x; p.z = p.home.z; p.state = p.role; } }
+        if (p.active && p.state !== 'down' && p.state !== 'getup' && (d2 > 45 * 45 || !visible(p.x, p.z, 0.25))) { if (p.role === 'sit') unseat(p); else { p.active = false; hidePed(p); if (p.home) { p.x = p.home.x; p.z = p.home.z; p.state = p.role; } } }
         if (!p.active) continue;
       }
       if (p.role === 'walk') {
         if (!p.active || (d2 > 165 * 165 && p.state !== 'down')) {
           if (!placeWalker(p, 70, 150, false)) { if (p.active) hidePed(p); p.active = false; continue; }
         }
+      } else if (p.role === 'sit') {
+        if (p.home && (p.x - px) ** 2 + (p.z - pz) ** 2 > 100 * 100 && (p.home.x - px) ** 2 + (p.home.z - pz) ** 2 > 100 * 100) unseat(p);
+        if (!p.home) { if ((frame + p.i) % 20 !== 0 || (fewer && !p.nightKeep) || !seat(p, frame < 120)) continue; }
       } else {
         const show = d2 < 160 * 160;
         if (!show) { if (p.active) { p.active = false; hidePed(p); p.state = p.role; p.x = p.home.x; p.z = p.home.z; } continue; }
@@ -1432,12 +1474,12 @@ export function init(ctx) {
   }
 
   stats.init = performance.now() - t0;
-  console.info(`npc: ${peds.length} peatones (${statics.length} fijos), ${vehicles.length} vehículos, grafo peatonal ${PG.good.length} nodos, ${RG.lanes.length} carriles, init ${stats.init.toFixed(0)} ms`);
+  console.info(`npc: ${peds.length} peatones (${statics.length} en corrillos, ${peds.filter(p => p.role === 'sit').length} para bancos, ${benchSeen.size} bancos vistos), ${vehicles.length} vehículos, grafo peatonal ${PG.good.length} nodos, ${RG.lanes.length} carriles, init ${stats.init.toFixed(0)} ms`);
   return {
     update, pedestrians: peds, vehicles, stats,
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },
-    graph: { ped: PG, road: RG, raster: R }, _locks: locks,
+    graph: { ped: PG, road: RG, raster: R },
   };
 }
