@@ -214,7 +214,7 @@ const STYLES = [
 ];
 const SI = Object.fromEntries(STYLES.map((S, i) => [S.name, i]));
 // portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
-STYLES.forEach((S, i) => {
+function finishStyle(S, i) {
   const R = rng(0x51f15e + i * 977);
   S.fan = [0, 1, 2, 3].map(() => S.door2 === 'wood' && S.fam === 'casco' && R() < 0.6);
   S.index = i;
@@ -224,7 +224,121 @@ STYLES.forEach((S, i) => {
   if (!S.trimSet) S.trimSet = [S.trim || S.wall];
   if (!S.carpSet) S.carpSet = [S.door || '#5a3a22'];
   if (!S.gateSet) S.gateSet = [S.garage || '#5a3a22'];
-});
+}
+STYLES.forEach(finishStyle);
+
+// ---------------------------------------------------------------- censo casa a casa (public/data/survey/*.json)
+// Fichas tomadas con Street View: { version, buildings: { id: { wall, wall2, wallMat, plinth, plinthMat, trim,
+// floors, door, doorColor, garage, garageColor, windows, shutters, shutterColor, grilles, balcony, roofEdge,
+// shop, shopKind, fence: {type, color, h, gate, gateColor}, side, faces: [{street, …}], conf, note, missing } } }.
+// Lo que trae la ficha manda; lo que falta sale de la regla por promoción. Se piden al importar el módulo
+// (mucho antes de levantar ningún edificio) y, si aún no han llegado cuando hacen falta, se leen en síncrono.
+const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
+const SURVEY_ZONES = ['lomas', 'casco'];          // las de detrás pisan a las de delante si repiten edificio
+const SURVEY = new Map();
+let surveyState = 0;                               // 0 sin pedir, 1 pidiendo, 2 listo
+function ingestSurvey(json) {
+  const B = json && json.buildings; if (!B || typeof B !== 'object') return;
+  for (const [id, f] of Object.entries(B)) { if (!f || typeof f !== 'object') continue; const o = SURVEY.get(id); SURVEY.set(id, o ? { ...o, ...f } : f); }
+}
+const surveyUrl = z => `${DATA_DIR}/survey/${z}.json`;
+const isJson = r => r.ok && /json/.test(r.headers.get('content-type') || 'json');
+const surveyReady = typeof fetch === 'undefined' ? Promise.resolve() : (surveyState = 1, Promise.all(SURVEY_ZONES.map(z =>
+  fetch(surveyUrl(z)).then(r => (isJson(r) ? r.json() : null)).catch(() => null)))
+  .then(L => { if (surveyState !== 2) { L.forEach(ingestSurvey); surveyState = 2; } }));
+function ensureSurvey() {
+  if (surveyState === 2 || typeof XMLHttpRequest === 'undefined') return;
+  for (const z of SURVEY_ZONES) {
+    try {
+      const x = new XMLHttpRequest(); x.open('GET', surveyUrl(z), false); x.send();
+      if (x.status === 200 && /^\s*\{/.test(x.responseText)) ingestSurvey(JSON.parse(x.responseText));
+    } catch (e) { /* zona sin censo */ }
+  }
+  surveyState = 2;
+}
+/** Promesa que se cumple cuando las fichas del censo están cargadas (o no hay). */
+export { surveyReady };
+/** Ficha del censo de un edificio (o null). Con `street`, mezclada con la de esa fachada si la ficha trae `faces`. */
+export function surveyOf(b, street) {
+  ensureSurvey();
+  const F = b && SURVEY.get(b.id); if (!F) return null;
+  if (!street || !Array.isArray(F.faces)) return F;
+  const k = normStreet(street), fc = F.faces.find(o => o && normStreet(o.street) === k);
+  return fc ? { ...F, ...fc } : F;
+}
+/** Número de fichas cargadas. */
+export function surveyCount() { ensureSurvey(); return SURVEY.size; }
+const normStreet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(calle|c\.|c\/|avenida|av\.|avda\.?|plaza|pl\.|callejon)\s+/, '').replace(/\s+/g, ' ').trim();
+const HEX = /^#?[0-9a-f]{6}$/i;
+const hexOk = v => typeof v === 'string' && HEX.test(v.trim());
+const hex = v => (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()).toLowerCase();
+const brickish = v => { const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h); return h.h < 0.12 && h.s > 0.3 && h.l > 0.25 && h.l < 0.6; };
+
+// ¿qué pide la ficha de la textura? (tipos de zócalo y recercado del pintor)
+const ZOC_OF = { azulejo: 'tile', granito: 'granite', piedra: 'stone', plaqueta: 'stone', ladrillo: 'brick', pintado: 'paint' };
+const hasK = (L, re) => L.some(k => re.test(k || ''));
+const hasGarage = S => hasK(S.ground || [], /^(garage|gardoor|doorgar)$/);
+const hasBalcony = S => hasK(S.upper || [], /^(balcony|balwin|winbal|glasswL)$/);
+function surveyScore(S, F, rule, fl) {
+  let s = S.index === rule.index ? 1.2 : S.fam === rule.fam ? 1 : 0;
+  const zw = F.plinth === null || F.plinthMat === null ? 'none' : ZOC_OF[F.plinthMat];
+  if (zw) s += zw === S.zoc ? 3 : (zw === 'none' && S.zoc === 'paint') || (zw === 'paint' && S.zoc === 'none') ? 1.5 : 0;
+  if (F.trim === null) s += S.trimT === 'relief' || S.trimT === 'none' ? 2 : S.trimT === 'band' ? 1 : 0;
+  else if (hexOk(F.trim)) s += S.trimT === 'band' ? 2 : S.patTrim ? 1.2 : 0;
+  const brick = /^ladrillo/.test(F.wallMat || ''), brickUp = /^ladrillo/.test(F.wall2Mat || '') || (hexOk(F.wall2) && /ladrillo/i.test(F.note || ''));
+  if (F.wallMat) s += brick === !!S.brick ? 1 : -5;
+  else if (hexOk(F.wall) && S.brick && !brickish(F.wall)) s -= 4;          // muro liso de color: nada de ladrillo visto
+  if (S.upBrick) s += brickUp || (brick && fl >= 2) ? 2 : -3;
+  if (typeof F.garage === 'boolean') s += F.garage === hasGarage(S) ? 2 : 0;
+  if (F.balcony) s += (F.balcony !== 'ninguno') === hasBalcony(S) ? 1 : 0;
+  if (F.windows === 'aluminio_oscuro') s += S.fam === 'moderno' ? 1.5 : 0;
+  else if (F.windows) s += S.fam === 'moderno' ? -1.5 : 0;
+  if (F.shutters === 'persiana') s += S.blind ? 0.5 : -1;
+  if (F.door === 'madera') s += S.door2 === 'wood' || S.door2 === 'stud' ? 0.6 : 0;
+  else if (F.door) s += S.door2 === 'panel' || S.door2 === 'modern' ? 0.6 : 0;
+  if (F.roofEdge === 'alero_teja') s += S.tejadillo || S.chalet ? 0.3 : 0;
+  return s;
+}
+// variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
+const derived = new Map();
+const MAX_DERIVED = 18;
+function deriveStyle(S, garage, balc) {
+  const key = S.index + '|' + garage + '|' + balc;
+  if (derived.has(key)) return derived.get(key);
+  if (derived.size >= MAX_DERIVED) return S.index;
+  const D = { ...S, name: S.name + (garage === 1 ? '+coch' : garage === 0 ? '-coch' : '') + (balc === 1 ? '+balc' : balc === 0 ? '-balc' : ''), ground: S.ground.slice(), upper: S.upper.slice() };
+  delete D.fan; delete D.zocSet; delete D.trimSet; delete D.carpSet; delete D.gateSet;
+  Object.assign(D, { zocSet: S.zocSet, trimSet: S.trimSet, carpSet: S.carpSet, gateSet: S.gateSet });
+  const G = D.ground, U = D.upper;
+  if (garage === 0) for (let i = 0; i < 4; i++) G[i] = { garage: 'win', gardoor: 'doorwin', doorgar: 'doorwin' }[G[i]] || G[i];
+  if (garage === 1 && !hasGarage(D)) {
+    const swap = { doorwin: 'doorgar', windoor: 'gardoor' };
+    let i = G.findIndex(k => swap[k]); if (i >= 0) G[i] = swap[G[i]];
+    else { i = [3, 0, 2, 1].find(j => G[j] === 'blank' || G[j] === 'win' || G[j] === 'wLwL'); if (i == null) i = 3; G[i] = 'garage'; }
+  }
+  if (balc === 0) for (let i = 0; i < 4; i++) U[i] = { balcony: 'win', balwin: 'win2', winbal: 'win2', glasswL: 'wLwL' }[U[i]] || U[i];
+  if (balc === 1 && !hasBalcony(D)) {
+    const swap = { win2: 'balwin', wLwL: 'glasswL', win: 'balcony' };
+    const i = [1, 2, 0, 3].find(j => swap[U[j]]); if (i != null) U[i] = swap[U[i]];
+  }
+  const idx = STYLES.length; STYLES.push(D); finishStyle(D, idx);
+  derived.set(key, idx);
+  return idx;
+}
+function surveyStyle(b, ruleIdx) {
+  const F = surveyOf(b); if (!F || F.missing) return ruleIdx;
+  const rule = STYLES[ruleIdx]; if (rule.kind === 'ind' || rule.kind === 'pub') return ruleIdx;
+  const fl = maxFloors(b);
+  let cands;
+  if (F.shop || F.shopKind) cands = fl >= 3 ? ['bloque-crema', 'bloque-ladrillo'] : ['comercio', 'bloque-crema', 'bloque-ladrillo'];
+  else cands = STYLES.slice(0, SI['nave-blanca']).filter(S => S.kind === 'res' && (S.fam !== 'bloque' || fl >= 3)).map(S => S.name);
+  let best = ruleIdx, bs = -1e9;
+  for (const n of cands) { const S = STYLES[SI[n]]; const s = surveyScore(S, F, rule, fl); if (s > bs + 1e-6) { bs = s; best = S.index; } }
+  const S = STYLES[best];
+  const g = typeof F.garage === 'boolean' && F.garage !== hasGarage(S) && !S.block ? +F.garage : -1;
+  const bl = F.balcony && (F.balcony !== 'ninguno') !== hasBalcony(S) && fl >= 2 ? +(F.balcony !== 'ninguno') : -1;
+  return g < 0 && bl < 0 ? best : deriveStyle(S, g, bl);
+}
 
 // ---------------------------------------------------------------- huecos
 /** Medidas de un hueco simple, en metros (y desde el suelo de la planta). */
@@ -341,6 +455,7 @@ function classify(b, grp) {
 export function prepareFacades(town, opt = {}) {
   if (prepared || !town?.buildings) return;
   prepared = true;
+  ensureSurvey();
   const B = town.buildings, n = B.length;
   const par = new Int32Array(n).map((_, i) => i);
   const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
@@ -400,8 +515,9 @@ export function prepareFacades(town, opt = {}) {
     const grp = { key: (isCat(first) ? first.id.slice(0, 5) + first.id.slice(7) : 'G') + ':' + first.id, n: m, area: g.area / m, fl: g.fl, c: [g.cx / m, g.cz / m], year, flat: g.nf ? g.flat / g.nf : 0 };
     // orden a lo largo de la hilera (para alternar colores de zócalo)
     const sorted = g.list.slice().sort((a, b) => (a.parts[0].p[0][0] + a.parts[0].p[0][1]) - (b.parts[0].p[0][0] + b.parts[0].p[0][1]));
-    sorted.forEach((b, i) => info.set(b, { s: classify(b, grp), g: grp.key, i, n: m }));
+    sorted.forEach((b, i) => info.set(b, { s: surveyStyle(b, classify(b, grp)), g: grp.key, i, n: m }));
   }
+  try { buildSurveyGrid(town); } catch (e) { console.warn('censo: sin rejilla de colores', e); }
 }
 
 function infoOf(building) {
@@ -411,7 +527,7 @@ function infoOf(building) {
     const P = b.parts?.[0]?.p || [[0, 0]];
     let A = 0; for (const p of b.parts || []) if (p.f > 0) A += polyArea(p.p);
     const grp = { key: b.id, n: 1, area: A, fl: maxFloors(b), c: P[0], year: b.year | 0, flat: 0 };
-    o = { s: classify(b, grp), g: String(b.id), i: 0, n: 1 };
+    o = { s: surveyStyle(b, classify(b, grp)), g: String(b.id), i: 0, n: 1 };
     if (building) info.set(b, o);
   }
   return o;
@@ -1109,6 +1225,139 @@ function paintStyle(G, S, R) {
   speckle(G, R);
 }
 
+// ---------------------------------------------------------------- máscara de recoloreado (censo)
+// En los canales R y B del roughnessMap (el shader solo lee G como rugosidad):
+//   R = 255 muro, 128 zócalo, 0 otra cosa;   B = 255 recercado/imposta, 128 hueco de ventana (carpintería y persiana)
+// Se dibuja con la misma geometría de huecos que usa el pintor (moduleHoles), en el mismo atlas de 4 módulos × 2 filas.
+function paintMask(S, rc) {
+  const W = rc.width, H = rc.height, cv = makeCanvas(W, H), g = cv.getContext('2d', { willReadFrequently: true });
+  const sx = W / (MODULE_W * FACADE_COLS), sy = H / (FLOOR_H * 2);
+  g.fillStyle = 'rgb(255,0,0)'; g.fillRect(0, 0, W, H);
+  const rect = (col, row, x0, y0, x1, y1, css) => {
+    x0 = Math.max(0, x0); x1 = Math.min(MODULE_W, x1); y0 = Math.max(0, y0); y1 = Math.min(FLOOR_H, y1);
+    if (x1 <= x0 || y1 <= y0) return;
+    const base = row === 0 ? H : H / 2;
+    g.fillStyle = css; g.fillRect((col * MODULE_W + x0) * sx, base - y1 * sy, (x1 - x0) * sx, (y1 - y0) * sy);
+  };
+  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)';
+  for (let col = 0; col < FACADE_COLS; col++) {
+    for (const row of [0, 1]) {
+      const ground = row === 0;
+      if (S.kind === 'ind') {
+        if (!ground) { rect(col, row, 0, 0.5, MODULE_W, FLOOR_H, NONE); continue; }   // chapa de la nave: no se tiñe
+        if (S.zocH) rect(col, row, 0, 0, MODULE_W, S.zocH, 'rgb(128,0,0)');
+        for (const h of moduleHoles(S, col, true)) rect(col, row, h.ext.x0, h.ext.y0, h.ext.x1, h.ext.y1, NONE);
+        continue;
+      }
+      if (ground && S.zoc !== 'none' && S.zocH) rect(col, row, 0, 0, MODULE_W, S.zocH, 'rgb(128,0,0)');
+      if (S.imposta) rect(col, row, 0, FLOOR_H - 0.2, MODULE_W, FLOOR_H - 0.02, TRIM);
+      for (const h of moduleHoles(S, ground ? S.ground[col] : S.upper[col], ground)) {
+        const { k, cx, d, ext } = h;
+        if (!d || /^(shop|shutter|portal)$/.test(k)) { rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE); continue; }
+        const x0 = cx - d.w / 2, x1 = cx + d.w / 2;
+        if (k === 'win' || k === 'balcony') {
+          const t = 0.13, sill = k === 'win' && S.patTrim;
+          if (S.trimT !== 'none') rect(col, row, x0 - t, d.y - (sill ? t : 0), x1 + t, d.y + d.h + t, TRIM);
+          rect(col, row, x0, d.y, x1, d.y + d.h, OPEN);
+        } else if (k === 'winL' || k === 'glass') {
+          rect(col, row, x0 - 0.05, d.y - 0.05, x1 + 0.05, d.y + d.h + 0.05, OPEN);
+        } else if (k === 'clad') {
+          rect(col, row, x0, d.y, x1, d.y + d.h, NONE);
+        } else {                                                  // puertas, porches y cocheras
+          const t = k === 'garage' ? 0.12 : 0.14;
+          if (S.trimT !== 'none') rect(col, row, x0 - t, 0, x1 + t, d.y + d.h + t, TRIM);
+          rect(col, row, x0, 0, x1, d.y + d.h, NONE);
+          if (k !== 'garage') rect(col, row, x0 - 0.18, 0, x1 + 0.18, 0.07, NONE);   // escalón
+        }
+      }
+    }
+  }
+  const ctx = rc.getContext('2d', { willReadFrequently: true });
+  const R = ctx.getImageData(0, 0, W, H), M = g.getImageData(0, 0, W, H), r = R.data, m = M.data;
+  for (let i = 0; i < r.length; i += 4) { r[i] = m[i]; r[i + 2] = m[i + 2]; }
+  ctx.putImageData(R, 0, 0);
+}
+
+// ---------------------------------------------------------------- rejilla de ids y paleta del censo
+// svId: rejilla (RG8, id de 16 bits) de los edificios con ficha; svPal: 8 colores por edificio (sRGB, alfa = hay dato):
+//   0 muro · 1 planta alta · 2 zócalo · 3 recercado · 4 carpintería de ventanas · 5 persianas · 6 altura del zócalo (R/255·4 m)
+const SV_UNI = { svId: { value: null }, svPal: { value: null }, svGrid: { value: new THREE.Vector4(0, 0, 1, 0) } };
+const WIN_COL = { aluminio_blanco: '#ecebe6', pvc: '#f0efea', aluminio_oscuro: '#3a3c3f', madera: '#6b4426' };
+/** Colores reales que el shader pondrá a un edificio (o null): para el relieve y el volumen lejano. */
+export function surveyColors(b) {
+  const F = surveyOf(b); if (!F || F.missing) return null;
+  const S = STYLES[styleIndex(b)];
+  const wall = hexOk(F.wall) ? hex(F.wall) : null, base = wall || S.wall;
+  const o = { wall, wall2: hexOk(F.wall2) ? hex(F.wall2) : null, plinth: null, trim: null, frame: null, blind: null };
+  if (hexOk(F.plinth)) o.plinth = hex(F.plinth);
+  else if (F.plinth === null || F.plinthMat === null) o.plinth = base;            // sin zócalo: el del muro
+  if (hexOk(F.trim)) o.trim = hex(F.trim);
+  else if (F.trim === null && S.trimT !== 'relief' && S.trimT !== 'none') o.trim = base;
+  else if (wall && (S.trimT === 'relief' || S.imposta)) o.trim = wall;
+  if (WIN_COL[F.windows]) o.frame = WIN_COL[F.windows];
+  if (F.plinth === null || F.plinthMat === null) o.plinthH = 0;
+  else if (+F.plinthH > 0) o.plinthH = Math.min(3.9, +F.plinthH);
+  if (F.shutters === 'persiana' && hexOk(F.shutterColor)) o.blind = hex(F.shutterColor);
+  return o;
+}
+function buildSurveyGrid(town) {
+  const L = [];
+  let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+  for (const b of town.buildings) {
+    const F = SURVEY.get(b.id); if (!F || F.missing) continue;
+    const parts = (b.parts || []).filter(p => p.f > 0 && p.p.length >= 3); if (!parts.length) continue;
+    L.push([b, parts]);
+    for (const p of parts) for (const q of p.p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+  }
+  if (!L.length || L.length > 65000) return;
+  x0 -= 2; z0 -= 2; x1 += 2; z1 += 2;
+  let cell = 0.5;
+  while (Math.ceil((x1 - x0) / cell) * Math.ceil((z1 - z0) / cell) > 6e6 || Math.max(x1 - x0, z1 - z0) / cell > 4096) cell *= 1.1;
+  const GW = Math.ceil((x1 - x0) / cell), GH = Math.ceil((z1 - z0) / cell), id = new Uint8Array(GW * GH * 2);
+  const PW = 256, PH = Math.ceil((L.length + 1) / 32), pal = new Uint8Array(PW * PH * 4), col = new THREE.Color();
+  L.forEach(([b, parts], k) => {
+    const e = k + 1, C = surveyColors(b) || {};
+    if (C.plinthH != null) { const o = (Math.floor(e / 32) * PW + (e % 32) * 8 + 6) * 4; pal[o] = Math.round(C.plinthH / 4 * 255); pal[o + 3] = 255; }
+    ['wall', 'wall2', 'plinth', 'trim', 'frame', 'blind'].forEach((key, s) => {
+      if (!C[key]) return;
+      col.setStyle(C[key], THREE.NoColorSpace);                  // bytes sRGB tal cual: el shader los pasa a lineal
+      const o = (Math.floor(e / 32) * PW + (e % 32) * 8 + s) * 4;
+      pal[o] = Math.round(col.r * 255); pal[o + 1] = Math.round(col.g * 255); pal[o + 2] = Math.round(col.b * 255); pal[o + 3] = 255;
+    });
+    for (const p of parts) {                                     // relleno por barrido de filas
+      const P = p.p, n = P.length; let c0 = 1e9, c1 = -1e9;
+      for (const q of P) { if (q[1] < c0) c0 = q[1]; if (q[1] > c1) c1 = q[1]; }
+      const X = [];
+      for (let j = Math.max(0, Math.floor((c0 - z0) / cell)); j <= Math.min(GH - 1, Math.floor((c1 - z0) / cell)); j++) {
+        const z = z0 + (j + 0.5) * cell; X.length = 0;
+        for (let a = 0, b = n - 1; a < n; b = a++) {
+          const A = P[a], B = P[b];
+          if ((A[1] > z) !== (B[1] > z)) X.push(A[0] + (z - A[1]) * (B[0] - A[0]) / (B[1] - A[1]));
+        }
+        X.sort((u, v) => u - v);
+        for (let k = 0; k + 1 < X.length; k += 2) {
+          const i0 = Math.max(0, Math.ceil((X[k] - x0) / cell - 0.5)), i1 = Math.min(GW - 1, Math.floor((X[k + 1] - x0) / cell - 0.5));
+          for (let i = i0, o = (j * GW + i0) * 2; i <= i1; i++, o += 2) { id[o] = e & 255; id[o + 1] = e >> 8; }
+        }
+      }
+    }
+  });
+  const tex = (data, w, h, fmt) => {
+    const t = new THREE.DataTexture(data, w, h, fmt, THREE.UnsignedByteType);
+    t.minFilter = t.magFilter = THREE.NearestFilter; t.generateMipmaps = false; t.unpackAlignment = 1; t.needsUpdate = true;
+    t.onUpdate = () => { t.image.data = null; };                  // ya en la GPU: fuera la copia
+    return t;
+  };
+  SV_UNI.svId.value = tex(id, GW, GH, THREE.RGFormat);
+  SV_UNI.svPal.value = tex(pal, PW, PH, THREE.RGBAFormat);
+  SV_UNI.svGrid.value.set(x0, z0, 1 / cell, 1);
+  surveyGridInfo = { n: L.length, w: GW, h: GH, cell: +cell.toFixed(3), MB: +((GW * GH * 2 + PW * PH * 4) / 1048576).toFixed(1) };
+}
+let surveyGridInfo = null;
+/** Estado del censo en el juego (para depurar): fichas, rejilla, estilos derivados. */
+export function surveyStats() { return { fichas: SURVEY.size, grid: surveyGridInfo, derived: [...derived.keys()], materials: cache.size }; }
+if (typeof window !== 'undefined') window.__survey = surveyStats;
+
 // ---------------------------------------------------------------- material
 const SHADER_MAP = /* glsl */ `
 #ifdef USE_MAP
@@ -1121,8 +1370,54 @@ const SHADER_MAP = /* glsl */ `
 	facRow = clamp( facRow, 0.006, 0.994 );
 	facUv.y = ( facFloor < 1.0 ? 0.0 : 0.5 ) + facRow * 0.5;
 	vec4 sampledDiffuseColor = textureGrad( map, facUv, facDx, facDy );
+	#ifdef USE_ROUGHNESSMAP
+	// censo casa a casa: el edificio se busca en la rejilla de ids (un poco dentro del muro) y sus colores
+	// reales sustituyen a los de la textura compartida donde la máscara (canales R y B del roughnessMap) dice
+	// muro / zócalo / recercado / carpintería; se conserva el dibujo (luminancia) de la textura
+	if ( svGrid.w > 0.5 ) {
+		vec2 svN = vFacN.xz; float svL = length( svN );
+		vec2 gp = ( vFacW.xz - ( svL > 0.1 ? svN / svL : vec2( 0.0 ) ) * 0.35 - svGrid.xy ) * svGrid.z;
+		ivec2 gs = textureSize( svId, 0 ), gi = ivec2( floor( gp ) );
+		if ( svL > 0.1 && gi.x >= 0 && gi.y >= 0 && gi.x < gs.x && gi.y < gs.y ) {
+			vec2 idv = texelFetch( svId, gi, 0 ).rg;
+			int e = int( idv.r * 255.0 + 0.5 ) + 256 * int( idv.g * 255.0 + 0.5 );
+			if ( e > 0 ) {
+				vec4 mk = textureGrad( roughnessMap, facUv, facDx, facDy );
+				vec3 c = sampledDiffuseColor.rgb, o = c;
+				bool up = facFloor >= 1.0;
+				vec4 w1 = svTex( e, 0 ), w2 = svTex( e, 1 ), pl = svTex( e, 2 ), tr = svTex( e, 3 ), fr = svTex( e, 4 ), bl = svTex( e, 5 );
+				vec4 wt = ( up && w2.a > 0.5 ) ? w2 : w1;
+				vec4 zh = texelFetch( svPal, ivec2( ( e % 32 ) * 8 + 6, e / 32 ), 0 );     // r: altura del zócalo / 4 m
+				// región original de la textura (para la luminancia de referencia) y región que pide la ficha
+				float rW = smoothstep( 0.62, 0.9, mk.r ), rP = smoothstep( 0.2, 0.42, mk.r ) * ( 1.0 - smoothstep( 0.6, 0.85, mk.r ) );
+				float wT = smoothstep( 0.62, 0.9, mk.b ), wO = smoothstep( 0.2, 0.42, mk.b ) * ( 1.0 - smoothstep( 0.6, 0.85, mk.b ) );
+				vec3 wallB = up ? fbWall2 : fbWall, baseC = rW >= rP ? wallB : fbPlinth;
+				float tP = rP, has = zh.a > 0.5 && ! up ? 1.0 : 0.0;
+				if ( has > 0.5 ) { float zt = zh.r * 4.0, yl = facRow * 3.1; tP = ( rW + rP ) * ( 1.0 - smoothstep( zt - 0.03, zt + 0.03, yl ) ); }
+				float tW = rW + rP - tP;
+				if ( wt.a > 0.5 || has > 0.5 ) o = mix( o, facRe( c, baseC, wt.a > 0.5 ? wt.rgb : wallB ), tW );
+				if ( pl.a > 0.5 || has > 0.5 ) o = mix( o, facRe( c, baseC, pl.a > 0.5 ? pl.rgb : fbPlinth ), tP );
+				if ( tr.a > 0.5 ) o = mix( o, facRe( c, fbTrim, tr.rgb ), wT );
+				if ( bl.a > 0.5 ) o = mix( o, facRe( c, fbBlind, bl.rgb ), wO * ( 1.0 - smoothstep( 0.04, 0.1, distance( c, fbBlind ) ) ) );
+				if ( fr.a > 0.5 ) o = mix( o, facRe( c, fbFrame, fr.rgb ), wO * ( 1.0 - smoothstep( 0.04, 0.1, distance( c, fbFrame ) ) ) );
+				sampledDiffuseColor.rgb = o;
+			}
+		}
+	}
+	#endif
 	diffuseColor *= sampledDiffuseColor;
 #endif
+`;
+const SHADER_PARS_F = /* glsl */ `
+varying vec3 vFacW;
+varying vec3 vFacN;
+uniform sampler2D svId;
+uniform sampler2D svPal;
+uniform vec4 svGrid;
+uniform vec3 fbWall, fbWall2, fbPlinth, fbTrim, fbFrame, fbBlind;
+float facL( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
+vec3 facRe( vec3 c, vec3 base, vec3 tgt ) { return tgt * clamp( facL( c ) / max( facL( base ), 0.02 ), 0.0, 1.6 ); }
+vec4 svTex( int e, int s ) { vec4 t = texelFetch( svPal, ivec2( ( e % 32 ) * 8 + s, e / 32 ), 0 ); return vec4( pow( t.rgb, vec3( 2.2 ) ), t.a ); }
 `;
 
 const SHADER_ROUGH = /* glsl */ `
@@ -1142,8 +1437,13 @@ const SHADER_BUMP = THREE.ShaderChunk.bumpmap_pars_fragment.replace(
   'return vec2( dBx, dBy );',
   'float facBumpFade = 1.0 - smoothstep( 0.003, 0.012, max( length( dSTdx ), length( dSTdy ) ) );\n\t\treturn vec2( dBx, dBy ) * facBumpFade;');
 
-function patchShader(shader) {
+function patchShader(shader, mat) {
+  Object.assign(shader.uniforms, SV_UNI, mat.userData.fb);
+  shader.vertexShader = shader.vertexShader
+    .replace('#include <common>', '#include <common>\nvarying vec3 vFacW;\nvarying vec3 vFacN;')
+    .replace('#include <project_vertex>', '#include <project_vertex>\n\tvFacW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvFacN = mat3( modelMatrix ) * objectNormal;');
   shader.fragmentShader = shader.fragmentShader
+    .replace('#include <common>', '#include <common>\n' + SHADER_PARS_F)
     .replace('#include <bumpmap_pars_fragment>', SHADER_BUMP)
     .replace('#include <map_fragment>', SHADER_MAP)
     .replace('#include <roughnessmap_fragment>', SHADER_ROUGH);
@@ -1191,6 +1491,7 @@ function buildMaterial(idx) {
   const rc = makeCanvas(TW / 2, TH / 2);
   const G = { c: cc.getContext('2d', { willReadFrequently: true }), r: rc.getContext('2d') };
   paintStyle(G, S, rng(0x9e3779b9 ^ (idx * 7919)));
+  paintMask(S, rc);
 
   const map = setupTexture(new THREE.CanvasTexture(cc), true);
   const roughnessMap = setupTexture(new THREE.CanvasTexture(rc), false);
@@ -1198,8 +1499,14 @@ function buildMaterial(idx) {
   const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: flatWall ? 0.25 : 0.6 });
   mat.name = `facade-${idx}-${S.name}`;
   mat.userData.facadeStyle = idx;
-  mat.onBeforeCompile = patchShader;
-  mat.customProgramCacheKey = () => 'palomares-facade-v3';
+  const lin = c => new THREE.Color(c || '#ffffff');      // THREE.Color guarda el color en lineal
+  const trimBase = S.trimT === 'relief' || S.trimT === 'none' || !S.trim ? S.wall : S.trim;
+  mat.userData.fb = {
+    fbWall: { value: lin(S.wall) }, fbWall2: { value: lin(S.upBrick || S.wall) }, fbPlinth: { value: lin(S.zoc === 'none' ? S.wall : S.zocColor) },
+    fbTrim: { value: lin(trimBase) }, fbFrame: { value: lin(S.frame) }, fbBlind: { value: lin(S.blind || '#000000') },
+  };
+  mat.onBeforeCompile = sh => patchShader(sh, mat);
+  mat.customProgramCacheKey = () => 'palomares-facade-v4';
   return mat;
 }
 
@@ -1221,6 +1528,7 @@ export function facadeVariant(building) {
  * UV esperadas en metros: u = recorrido a lo largo del muro, v = altura sobre la base.
  */
 export function wallMaterial(building) {
+  if (building && surveyOf(building)?.missing) return null;     // en la realidad no hay edificio: muro liso
   const idx = styleIndex(building);
   let m = cache.get(idx);
   if (!m) {

@@ -188,6 +188,14 @@ def fill_unknown(cls, unknown, zone):
     out = cls.copy(); out[unknown & zone] = cls[idx[0], idx[1]][unknown & zone]
     return out
 
+def big_only(m, min_m2):
+    """Solo las manchas de al menos min_m2 m²."""
+    lab, n = ndi.label(m)
+    if not n: return m
+    a = ndi.sum(m, lab, index=np.arange(1, n + 1)) / (K * K)
+    k = np.zeros(n + 1, bool); k[1:] = a >= min_m2
+    return k[lab]
+
 def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
@@ -273,7 +281,10 @@ def classify(ij, win, cob, XS, STOPS):
     for k in ('grass', 'garden'):
         cls[A[k]] = np.where(veg[A[k]], C['cesped'], C['matorral'] if k == 'grass' else C['jardin'])
     park = A['park']
-    pk = np.where(opening(veg, 2), C['cesped'], C['albero']).astype(np.uint8)
+    Lp = img.mean(2); stdp = np.sqrt(np.maximum(ndi.gaussian_filter(Lp * Lp, 3) - ndi.gaussian_filter(Lp, 3) ** 2, 0))
+    lawn = big_only(opening(veg & ~canopy & (lum > 0.26) & (stdp < 0.06), int(1.5 * K)), 35)
+    pav = np.zeros_like(lawn)       # (el pavimento de los parques viene de OSM: plaza/peatonal; por color confunde sombras)
+    pk = np.where(lawn, C['cesped'], np.where(pav, C['losas'], C['albero'])).astype(np.uint8)
     cls[park] = pk[park]
     # parcelas privadas: jardín / patio pavimentado / tierra según el color
     # textura local (σ ≈ 0,5 m): lo pavimentado es liso y de color neutro; la tierra y la hierba seca, rugosas
@@ -297,7 +308,7 @@ def classify(ij, win, cob, XS, STOPS):
     cls[parcel] = pc[parcel]
     # espacio público no rodado: acera salvo zonas grandes claramente verdes o de tierra
     wc = np.full((H, W), C['acera'], np.uint8)
-    bigveg = opening(veg & ~trees, int(0.9 * K)); bigsoil = opening(brown & (sat > 0.1) & ~trees, int(1.6 * K))
+    bigveg = big_only(opening(veg & ~canopy & (lum > 0.24), int(1.2 * K)), 25); bigsoil = opening(brown & (sat > 0.1) & ~trees, int(1.6 * K))
     wc[bigsoil] = C['tierra']; wc[bigveg] = C['cesped']
     wc = majority(wc, walk, [C['acera'], C['cesped'], C['tierra']], 5)
     cls[walk] = wc[walk]
@@ -506,6 +517,9 @@ def classify(ij, win, cob, XS, STOPS):
         d_ = d_.reshape(d_.shape[0] // SS, SS, d_.shape[1] // SS, SS).mean((1, 3))
         psd[r0_ // SS:r0_ // SS + d_.shape[0], c0_ // SS:c0_ // SS + d_.shape[1]] = np.clip(d_, -0.5, 0.5)
     paintsd = np.full((H, W), 0.5, np.float32); paintsd[ra0:ra1, cb0:cb1] = psd
+    # en el adoquinado del casco no hay marcas pintadas (salvo los pasos y líneas de OSM y lo amarillo)
+    nosyn = np.asarray(syn.resize((W, H), Image.BOX)) < 60
+    paintsd[(cls == C['adoquin']) & nosyn & ~yflag] = 0.5
     paint = (paintsd < 0).astype(np.float32)
 
     # ---------------------------------------------------------- tinte (a 1 m)

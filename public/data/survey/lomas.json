@@ -1,0 +1,6655 @@
+{
+ "version": 1,
+ "buildings": {
+  "OV008626": {
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1,
+   "note": "casi oculta tras la valla; tejado de teja"
+  },
+  "OV008619": {
+   "roof": "#8e5a44",
+   "floors": 1,
+   "conf": 1
+  },
+  "OV008621": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV008620": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV008624": {
+   "wall": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008625": {
+   "wall": "#ece3cc",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008592": {
+   "wall": "#f1efe8",
+   "trim": "#b5532f",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 2,
+   "note": "impostas/aleros en terracota"
+  },
+  "OV008591": {
+   "wall": "#f1efe8",
+   "trim": "#c8713f",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008590": {
+   "wall": "#eadcbc",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2
+  },
+  "OV008589": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet blanco moderno tras cipreses"
+  },
+  "OV008641": {
+   "shop": "BP",
+   "shopKind": "otro",
+   "note": "gasolinera BP (marquesina verde/blanca); landmark ya modelado aparte",
+   "conf": 3
+  },
+  "OV008642": {
+   "shop": "BP",
+   "shopKind": "otro",
+   "note": "gasolinera BP (marquesina verde/blanca); landmark ya modelado aparte",
+   "conf": 3
+  },
+  "OV008322": {
+   "conf": 1,
+   "note": "s4; pequeño quiosco/caseta tras malla verde; no se distingue bien"
+  },
+  "OV008331": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "grilles": "plana",
+   "conf": 2,
+   "note": "colegio público (naves blancas de 1 planta)"
+  },
+  "OV008332": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "grilles": "plana",
+   "conf": 2,
+   "note": "colegio público (naves blancas de 1 planta)"
+  },
+  "OV008583": {
+   "wall": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008584": {
+   "wall": "#e9b34f",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2
+  },
+  "OV008569": {
+   "wall": "#e9b34f",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008566": {
+   "wall": "#e2b45a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV008565": {
+   "wall": "#e2b45a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008559": {
+   "wall": "#e2b45a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008557": {
+   "wall": "#e2b45a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008556": {
+   "wall": "#e9c063",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2
+  },
+  "OV008554": {
+   "wall": "#e2b45a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008553": {
+   "wall": "#ece3cc",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008551": {
+   "wall": "#e9c063",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008552": {
+   "wall": "#e9c063",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008195": {
+   "wall": "#d9a38f",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "adosados de 2 plantas en ladrillo rosado con recercados blancos; tejaroces de teja sobre las entradas"
+  },
+  "OV008194": {
+   "wall": "#d9a38f",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "adosados de 2 plantas en ladrillo rosado con recercados blancos; tejaroces de teja sobre las entradas"
+  },
+  "OV007532": {
+   "wall": "#b8644a",
+   "wallMat": "ladrillo",
+   "wall2": "#b8644a",
+   "trim": "#d8c39a",
+   "floors": 4,
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "shop": "Papelería Librería Alas de Color",
+   "shopKind": "tienda",
+   "plinth": "#d0c6b5",
+   "plinthMat": "plaqueta",
+   "conf": 3,
+   "note": "bloque de ladrillo rojo con bandas de ladrillo amarillo; bajos: academia (toldo azul), guardería con mural y papelería «Alas de Color»"
+  },
+  "OV008323": {
+   "wall": "#d99a86",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "adosados de ladrillo rosado, frontón triangular blanco en cada casa, tejaroz blanco sobre ventanas de planta baja, placas solares"
+  },
+  "OV008156": {
+   "wall": "#d99a86",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "adosados de ladrillo rosado, frontón triangular blanco en cada casa, tejaroz blanco sobre ventanas de planta baja, placas solares"
+  },
+  "OV008157": {
+   "wall": "#d99a86",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "adosados de ladrillo rosado, frontón triangular blanco en cada casa, tejaroz blanco sobre ventanas de planta baja, placas solares"
+  },
+  "OV008324": {
+   "wall": "#d99a86",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "adosados de ladrillo rosado, frontón triangular blanco en cada casa, tejaroz blanco sobre ventanas de planta baja, placas solares"
+  },
+  "OV008155": {
+   "wall": "#d99a86",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "adosados de ladrillo rosado, frontón triangular blanco en cada casa, tejaroz blanco sobre ventanas de planta baja, placas solares"
+  },
+  "OV008159": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "hilera de adosados de ladrillo con frontones blancos y tejaroces blancos sobre miradores"
+  },
+  "OV008160": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#22352b",
+   "conf": 3,
+   "note": "hilera de adosados de ladrillo con frontones blancos y tejaroces blancos sobre miradores"
+  },
+  "OV008193": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "s8/s171; Jefatura de la Policía Local: edificio blanco de 1 planta (cuerpo alto acristalado hacia Av. Aljarafe), rótulo en letras negras, puertas y rejas verde azulado; plaza con olivos delante",
+   "plinth": "#d9d6cf",
+   "plinthMat": "pintado",
+   "plinthH": 0.3,
+   "door": "aluminio",
+   "doorColor": "#4a7a80",
+   "grilles": "plana",
+   "shop": "Jefatura de Policía Local",
+   "shopKind": "otro"
+  },
+  "OV008190": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "s8/s171; Jefatura de la Policía Local: edificio blanco de 1 planta (cuerpo alto acristalado hacia Av. Aljarafe), rótulo en letras negras, puertas y rejas verde azulado; plaza con olivos delante",
+   "plinth": "#d9d6cf",
+   "plinthMat": "pintado",
+   "plinthH": 0.3,
+   "door": "aluminio",
+   "doorColor": "#4a7a80",
+   "grilles": "plana",
+   "shop": "Jefatura de Policía Local",
+   "shopKind": "otro"
+  },
+  "OV008189": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "s8/s171; Jefatura de la Policía Local: edificio blanco de 1 planta (cuerpo alto acristalado hacia Av. Aljarafe), rótulo en letras negras, puertas y rejas verde azulado; plaza con olivos delante",
+   "plinth": "#d9d6cf",
+   "plinthMat": "pintado",
+   "plinthH": 0.3,
+   "door": "aluminio",
+   "doorColor": "#4a7a80",
+   "grilles": "plana",
+   "shop": "Jefatura de Policía Local",
+   "shopKind": "otro"
+  },
+  "OV010100": {
+   "wall": "#f1efe8",
+   "trim": "#e3d2a6",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b9bbbb",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "nave blanca con banda crema; s118"
+  },
+  "OV010092": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010093": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010094": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "LIDAR00037": {
+   "conf": 1,
+   "note": "s118; quiosco/terraza tras malla verde («River Events»)"
+  },
+  "OV010101": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV010102": {
+   "wall": "#efe6cf",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV010110": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "casa blanca de 1 planta, apenas asoma tras la tapia"
+  },
+  "OV010113": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2
+  },
+  "OV010114": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2
+  },
+  "OV008581": {
+   "wall": "#f1efe8",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#a9b3bb",
+   "shop": "Tecniclima Aljarafe",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "nave blanca con portón gris azulado y rótulo; s124"
+  },
+  "OV008578": {
+   "wall": "#3d3f42",
+   "wall2": "#ece9df",
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_oscuro",
+   "conf": 2,
+   "note": "nave/oficina con fachada gris oscuro y vidrio, cuerpo superior crema; s124"
+  },
+  "OV008582": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008587": {
+   "wall": "#e9b34f",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 1,
+   "note": "asoma a la derecha en s125"
+  },
+  "OV008308": {
+   "wall": "#e6e4de",
+   "plinth": "#d9a55c",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+  },
+  "OV008326": {
+   "wall": "#e6e4de",
+   "plinth": "#d9a55c",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+  },
+  "LIDAR00036": {
+   "wall": "#e6e4de",
+   "plinth": "#d9a55c",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+  },
+  "OV008327": {
+   "wall": "#e6e4de",
+   "plinth": "#d9a55c",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+  },
+  "OV008330": {
+   "wall": "#e6e4de",
+   "plinth": "#d9a55c",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+  },
+  "OV008154": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa blanca de teja con chimeneas de ladrillo blanco; Urb. La Escobana 13"
+  },
+  "OV008325": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa blanca de teja con chimeneas de ladrillo blanco; Urb. La Escobana 13"
+  },
+  "OV010103": {
+   "wall": "#e8c46a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "chimenea ocre; tapada por un ficus"
+  },
+  "OV010154": {
+   "wall": "#efdcae",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "forja",
+   "conf": 2
+  },
+  "OV010150": {
+   "wall": "#efdcae",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 2,
+   "note": "ventana en arco en planta alta, faroles de pared"
+  },
+  "OV010158": {
+   "wall": "#efd9a4",
+   "trim": "#efd9a4",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "ventana en arco planta alta"
+  },
+  "OV010159": {
+   "wall": "#efd9a4",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008628": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "caseta blanca (centro de transformación) dentro del parque"
+  },
+  "OV008627": {
+   "wall": "#f1efe8",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "roof": "#a8573a",
+   "windows": "aluminio_oscuro",
+   "conf": 2,
+   "note": "chalet blanco moderno, esquina rotonda Olivares"
+  },
+  "OV008588": {
+   "wall": "#ecc477",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "porche con arco, tejaroz de teja, chimenea, canasta en la fachada lateral",
+   "porch": true
+  },
+  "OV008585": {
+   "wall": "#e3a33c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV008586": {
+   "wall": "#ecc060",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 3,
+   "wall2": "#f1efe8",
+   "trim": "#f1efe8",
+   "windows": "aluminio_blanco",
+   "grilles": "forja"
+  },
+  "OV008462": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 2,
+   "note": "ventana en arco en planta alta; toldo en planta baja"
+  },
+  "OV010177": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 2,
+   "note": "s136; casa blanca con hastial a la calle; murete de mampostería de piedra con pilares y seto de ciprés recortado",
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#b9a98e",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   }
+  },
+  "OV008464": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV010164": {
+   "wall": "#ecd29a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 2
+  },
+  "OV010166": {
+   "wall": "#e6ad3c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "ventana en arco con reja, ojo de buey"
+  },
+  "OV010149": {
+   "wall": "#ecd9a0",
+   "trim": "#c4553f",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "alero con friso almagra, discos cerámicos decorativos, esquinas de piedra"
+  },
+  "OV010151": {
+   "wall": "#ecd9a0",
+   "trim": "#c4553f",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "alero con friso almagra, discos cerámicos decorativos, esquinas de piedra"
+  },
+  "OV010148": {
+   "wall": "#c64a35",
+   "wall2": "#ecd9a0",
+   "trim": "#c4553f",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "planta baja almagra, alta crema"
+  },
+  "OV008521": {
+   "wall": "#5f8f4a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "porch": true,
+   "conf": 3,
+   "note": "pareado pintado verde con impostas blancas; cochera con cubierta de chapa verde"
+  },
+  "OV008525": {
+   "wall": "#5f8f4a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "porch": true,
+   "conf": 3,
+   "note": "pareado pintado verde con impostas blancas; cochera con cubierta de chapa verde"
+  },
+  "OV008519": {
+   "wall": "#e3b23c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado amarillo con la pintura desconchada"
+  },
+  "OV008538": {
+   "wall": "#e9c35c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008534": {
+   "wall": "#b8383a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "porch": true,
+   "conf": 3,
+   "note": "pareado rojo almagra, balaustrada blanca en el balcón, tejaroz de teja sobre la entrada"
+  },
+  "OV008524": {
+   "wall": "#b8383a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "pérgola blanca y toldo en la entrada"
+  },
+  "OV008496": {
+   "wall": "#f0d2b4",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "door": "madera",
+   "doorColor": "#6a3a24",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet salmón claro con aleros terracota, porche de teja y ventanal de pavés"
+  },
+  "OV008498": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008520": {
+   "wall": "#efe0b8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3
+  },
+  "OV008494": {
+   "wall": "#d9a24a",
+   "wall2": "#6f9a6a",
+   "trim": "#f1efe8",
+   "floors": 2,
+   "roofEdge": "peto",
+   "conf": 1,
+   "note": "solo hay foto de 2008: cuerpo ocre y cuerpo verde, cubierta plana"
+  },
+  "OV010106": {
+   "wall": "#eab960",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 3
+  },
+  "OV008479": {
+   "wall": "#e9c35c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008475": {
+   "wall": "#e9c35c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "toldo granate, termosolar en cubierta"
+  },
+  "OV008476": {
+   "wall": "#f1efe8",
+   "trim": "#8a4a32",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "aleros y vierteaguas marrón rojizo"
+  },
+  "OV008477": {
+   "wall": "#e7b04a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 2
+  },
+  "OV008550": {
+   "wall": "#e9a945",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareados naranja-mostaza con impostas blancas"
+  },
+  "OV008549": {
+   "wall": "#e9a945",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareados naranja-mostaza con impostas blancas"
+  },
+  "OV008547": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3,
+   "note": "limonero delante"
+  },
+  "OV010162": {
+   "wall": "#ecd9a0",
+   "trim": "#b8463a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#8a4a32",
+   "conf": 3,
+   "note": "cornisa con friso rojo, ventana en arco"
+  },
+  "OV010157": {
+   "wall": "#efdcae",
+   "trim": "#efdcae",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3,
+   "note": "ventana en arco en planta alta"
+  },
+  "OV010187": {
+   "wall": "#efdcae",
+   "trim": "#efdcae",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3,
+   "note": "ventana en arco en planta alta"
+  },
+  "OV010175": {
+   "wall": "#efe2c8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "ventana en arco; canasta de baloncesto en la fachada"
+  },
+  "OV010185": {
+   "wall": "#ecd0b8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "porch": true,
+   "conf": 2,
+   "note": "pérgola de madera con teja en la entrada"
+  },
+  "OV010173": {
+   "wall": "#d27a5e",
+   "wall2": "#d27a5e",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "parte de la fachada chapada en piedra irregular; ventana en arco y ojo de buey; pérgola con toldo blanco"
+  },
+  "OV008460": {
+   "wall": "#ecdcb8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "ventana en arco en planta alta"
+  },
+  "OV008459": {
+   "wall": "#ecdcb8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "ventana en arco en planta alta"
+  },
+  "OV008555": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "pérgola metálica blanca sobre la entrada, placas solares"
+  },
+  "OV008541": {
+   "wall": "#ecc878",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 2
+  },
+  "OV008540": {
+   "wall": "#eec35c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3
+  },
+  "OV008539": {
+   "wall": "#f1ead6",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 2
+  },
+  "OV008543": {
+   "wall": "#ecd28e",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2
+  },
+  "OV008542": {
+   "wall": "#ecd28e",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "palmera canaria delante"
+  },
+  "OV008346": {
+   "wall": "#c8463c",
+   "trim": "#e6e2d6",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo almagra con impostas blancas, tejaroz de teja con toldo granate en planta baja",
+   "porch": true
+  },
+  "OV008345": {
+   "wall": "#c8463c",
+   "trim": "#e6e2d6",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo almagra con impostas blancas, tejaroz de teja con toldo granate en planta baja",
+   "porch": true
+  },
+  "OV008344": {
+   "wall": "#f1efe8",
+   "trim": "#d9a24a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "solo foto 2008: blanca con imposta ocre"
+  },
+  "OV008355": {
+   "wall": "#f1efe8",
+   "trim": "#d9a24a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "solo foto 2008: blanca con imposta ocre"
+  },
+  "OV008504": {
+   "wall": "#f1efe8",
+   "trim": "#a0674a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "bandas verticales de ladrillo visto junto a las ventanas; naranjo/bignonia sobre la valla"
+  },
+  "OV008500": {
+   "wall": "#efe2c0",
+   "plinth": "#9a2f35",
+   "plinthMat": "pintado",
+   "plinthH": 0.5,
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 1,
+   "note": "solo foto 2008: crema con zócalo granate, esquina ocre"
+  },
+  "OV008499": {
+   "wall": "#e6e2d6",
+   "trim": "#d98a90",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 1,
+   "note": "s86; solo foto 2008: blanco roto con impostas y planta baja en rosa",
+   "plinth": "#d98a90",
+   "plinthMat": "pintado",
+   "plinthH": 1.2
+  },
+  "OV008501": {
+   "wall": "#e6e2d6",
+   "trim": "#d98a90",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 1,
+   "note": "s86; solo foto 2008: blanco roto con impostas y planta baja en rosa",
+   "plinth": "#d98a90",
+   "plinthMat": "pintado",
+   "plinthH": 1.2
+  },
+  "OV008545": {
+   "wall": "#f1efe8",
+   "trim": "#e6bd62",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado blanco con impostas ocre en un lado"
+  },
+  "OV008506": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008507": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008546": {
+   "wall": "#ecd08a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chimenea ocre; casi oculta"
+  },
+  "OV008544": {
+   "wall": "#efe0b8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008561": {
+   "wall": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2
+  },
+  "OV008562": {
+   "wall": "#f1efe8",
+   "wall2": "#efd9a8",
+   "trim": "#8a4a32",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "pareado blanco con aleros y vierteaguas marrón rojizo; toldo beis"
+  },
+  "OV010163": {
+   "wall": "#ecd9a0",
+   "trim": "#b8463a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "cornisa con friso rojo"
+  },
+  "OV010165": {
+   "wall": "#efdcae",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV010167": {
+   "wall": "#d9906a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008605": {
+   "wall": "#ebc363",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008606": {
+   "wall": "#ebc363",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008466": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008463": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008467": {
+   "wall": "#e7c070",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "casa de 1 planta con porche de pérgola y toldo; esquina Villamanrique"
+  },
+  "LIDAR00034": {
+   "wall": "#cfcdc6",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "s143; nave/almacén de materiales de construcción: muro gris con zócalo de bloque, portón de reja negro"
+  },
+  "OV008568": {
+   "wall": "#f1efe8",
+   "trim": "#7f8c84",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado blanco con aleros e impostas gris verdoso"
+  },
+  "OV008567": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008601": {
+   "wall": "#ecc060",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3
+  },
+  "OV008600": {
+   "wall": "#ecc060",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "cochera con cubierta de teja; placas solares"
+  },
+  "OV008599": {
+   "wall": "#f1efe8",
+   "trim": "#9fa3a3",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3
+  },
+  "OV010107": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "chimenea blanca, placas solares"
+  },
+  "OV008478": {
+   "wall": "#e8aa3c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "pareados mostaza con recercados blancos, tejaroz de teja en planta baja, termosolar"
+  },
+  "OV008480": {
+   "wall": "#e8aa3c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "pareados mostaza con recercados blancos, tejaroz de teja en planta baja, termosolar"
+  },
+  "OV008481": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "door": "metal",
+   "doorColor": "#6a3328",
+   "conf": 3,
+   "note": "s84; centro de transformación: caseta blanca con tejado de teja y puertas metálicas granate, con pintadas; junto a un parque infantil vallado"
+  },
+  "OV008505": {
+   "wall": "#f1efe8",
+   "trim": "#a0674a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "bandas verticales de ladrillo visto junto a ventanas; toldo blanco"
+  },
+  "OV008513": {
+   "wall": "#f1efe8",
+   "trim": "#a0674a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "bandas verticales de ladrillo visto junto a ventanas; toldo blanco"
+  },
+  "OV008503": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_oscuro",
+   "grilles": "forja",
+   "porch": true,
+   "conf": 2,
+   "note": "tejaroz de teja en planta baja"
+  },
+  "OV008515": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_oscuro",
+   "grilles": "forja",
+   "porch": true,
+   "conf": 2,
+   "note": "tejaroz de teja en planta baja"
+  },
+  "OV008502": {
+   "wall": "#e6e2d6",
+   "trim": "#d9878c",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 1,
+   "note": "solo foto 2008: blanco roto con planta baja/impostas rosa"
+  },
+  "OV008490": {
+   "wall": "#e6e2d6",
+   "trim": "#d9878c",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: casa de 1 planta rosa con óculos y porche con toldo"
+  },
+  "OV008483": {
+   "wall": "#d9a33a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "madera",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: chalet mostaza con porche de frontón, ventanal de pavés"
+  },
+  "OV008484": {
+   "wall": "#d9a33a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "madera",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: chalet mostaza con porche de frontón, ventanal de pavés"
+  },
+  "OV008482": {
+   "wall": "#d9a33a",
+   "wall2": "#cfe0c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1,
+   "note": "solo foto 2008"
+  },
+  "OV008485": {
+   "wall": "#d9a33a",
+   "wall2": "#cfe0c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1,
+   "note": "solo foto 2008"
+  },
+  "OV008489": {
+   "wall": "#e0b04a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1,
+   "note": "solo foto 2008"
+  },
+  "OV008487": {
+   "wall": "#9a2a2a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: chalet granate con cornisa blanca y ventanas de pavés"
+  },
+  "OV008319": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2d4a38",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto rojizo: frontón blanco en cada vivienda, tejaroz blanco sobre los miradores de planta baja, rejas de forja; placas solares"
+  },
+  "OV008320": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2d4a38",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto rojizo: frontón blanco en cada vivienda, tejaroz blanco sobre los miradores de planta baja, rejas de forja; placas solares"
+  },
+  "OV008310": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2d4a38",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto rojizo: frontón blanco en cada vivienda, tejaroz blanco sobre los miradores de planta baja, rejas de forja; placas solares"
+  },
+  "OV008311": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2d4a38",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto rojizo: frontón blanco en cada vivienda, tejaroz blanco sobre los miradores de planta baja, rejas de forja; placas solares"
+  },
+  "OV008299": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2d4a38",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto rojizo: frontón blanco en cada vivienda, tejaroz blanco sobre los miradores de planta baja, rejas de forja; placas solares"
+  },
+  "OV008309": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "s148; nave/vivienda blanca de 1 planta con puerta blanca, tapia blanca; Hnos. Machado 12"
+  },
+  "OV008356": {
+   "wall": "#3f9a3a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "solo foto 2008: casa pintada verde intenso con detalles rojos"
+  },
+  "OV008357": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "door": "madera",
+   "doorColor": "#7a4426",
+   "conf": 1,
+   "note": "solo foto 2008: chalet blanco con porche de teja y ventanal de pavés"
+  },
+  "OV008358": {
+   "wall": "#e0b04a",
+   "wall2": "#d9dcc0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1,
+   "note": "solo foto 2008"
+  },
+  "OV008488": {
+   "wall": "#e0b04a",
+   "wall2": "#d9dcc0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1,
+   "note": "solo foto 2008"
+  },
+  "OV008354": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: casa blanca de 1 planta con porche"
+  },
+  "OV008353": {
+   "wall": "#9a2a2a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "conf": 1,
+   "note": "solo foto 2008: chalet granate (esquina)"
+  },
+  "OV008469": {
+   "wall": "#c84c3c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "chalet rojo con cornisa blanca"
+  },
+  "OV008468": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "peto",
+   "grilles": "forja",
+   "porch": true,
+   "conf": 2
+  },
+  "OV008349": {
+   "wall": "#f1efe8",
+   "trim": "#9fa3a3",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 2,
+   "note": "chalet blanco moderno con cornisas grises"
+  },
+  "OV008348": {
+   "wall": "#f1efe8",
+   "trim": "#9a2a2a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "frontón y aleros con friso granate, ventanal de pavés, franja granate entre plantas"
+  },
+  "OV008333": {
+   "wall": "#f1efe8",
+   "trim": "#6f7373",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet blanco con cornisas gris oscuro, ventanal de pavés, porche de teja"
+  },
+  "OV008334": {
+   "wall": "#f1efe8",
+   "trim": "#6f7373",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet blanco con cornisas gris oscuro, ventanal de pavés, porche de teja"
+  },
+  "OV008604": {
+   "wall": "#ecc463",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "ojo de buey en planta alta"
+  },
+  "OV008597": {
+   "wall": "#ecc463",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008598": {
+   "wall": "#ecc463",
+   "wall2": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "pareado mitad amarillo mitad blanco"
+  },
+  "OV008615": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3
+  },
+  "OV008617": {
+   "wall": "#d9705a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo teja claro, ventanal de pavés"
+  },
+  "OV008616": {
+   "wall": "#d9705a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo teja claro, ventanal de pavés"
+  },
+  "OV008529": {
+   "wall": "#f1efe8",
+   "wall2": "#c03a2c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado bicolor: mitad blanca, mitad rojo almagra (pintura desconchada)"
+  },
+  "OV008528": {
+   "wall": "#f1efe8",
+   "trim": "#55595d",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "impostas gris oscuro"
+  },
+  "OV008198": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2a2d2b",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto con rejas de barrotes; pérgolas blancas con toldos de rayas; muchos aparatos de aire acondicionado en fachada; testeros ciegos de ladrillo"
+  },
+  "OV008199": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2a2d2b",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto con rejas de barrotes; pérgolas blancas con toldos de rayas; muchos aparatos de aire acondicionado en fachada; testeros ciegos de ladrillo"
+  },
+  "OV008197": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2a2d2b",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto con rejas de barrotes; pérgolas blancas con toldos de rayas; muchos aparatos de aire acondicionado en fachada; testeros ciegos de ladrillo"
+  },
+  "OV008206": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#2a2d2b",
+   "conf": 3,
+   "note": "hileras de adosados de ladrillo visto con rejas de barrotes; pérgolas blancas con toldos de rayas; muchos aparatos de aire acondicionado en fachada; testeros ciegos de ladrillo"
+  },
+  "OV008338": {
+   "wall": "#e3a53a",
+   "wall2": "#f1efe8",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "porch": true,
+   "conf": 3,
+   "note": "pareado mostaza con cuerpo blanco; porche con toldo y balaustrada blanca"
+  },
+  "OV008339": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008596": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s43: fachada lateral a C/ Aznalcázar con tapia de bloque crema y puerta de madera con tejadillo"
+  },
+  "OV008602": {
+   "wall": "#b8302c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "balcony": "obra",
+   "conf": 3
+  },
+  "OV008595": {
+   "wall": "#e0a080",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008610": {
+   "wall": "#ecd08a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3
+  },
+  "OV008607": {
+   "wall": "#f1efe8",
+   "trim": "#3a5fb0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "alero con franja azul cobalto y un tramo rojo; placas solares"
+  },
+  "OV008593": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3
+  },
+  "OV008612": {
+   "wall": "#c9cfd2",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008471": {
+   "wall": "#f1efe8",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet blanco con aleros/frontón terracota, ventanal de pavés y cenador de teja de 4 aguas en el jardín"
+  },
+  "OV008470": {
+   "wall": "#f1efe8",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet blanco con aleros/frontón terracota, ventanal de pavés y cenador de teja de 4 aguas en el jardín"
+  },
+  "OV008426": {
+   "wall": "#f1efe8",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "chalet blanco con aleros terracota y franja de piedra"
+  },
+  "OV008492": {
+   "wall": "#9a2a2a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "solo foto 2008: chalet granate con ventanal de pavés"
+  },
+  "OV008347": {
+   "wall": "#ecd6c8",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_oscuro",
+   "porch": true,
+   "conf": 1,
+   "note": "solo foto 2008: rosa palo con impostas terracota, porche de teja"
+  },
+  "OV008335": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chimenea blanca; tras olivo"
+  },
+  "OV008336": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "casa blanca de 1 planta con pérgola blanca; Olivares 4"
+  },
+  "OV008530": {
+   "wall": "#f1efe8",
+   "trim": "#4a4f55",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "impostas/cornisa gris oscuro"
+  },
+  "OV008609": {
+   "wall": "#b02c2c",
+   "trim": "#e0b850",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo con impostas amarillas"
+  },
+  "OV008608": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "garage": true,
+   "garageColor": "#b9bcbc",
+   "conf": 3
+  },
+  "OV008611": {
+   "wall": "#f1efe8",
+   "trim": "#9aa3a8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "blanco con impostas gris azulado"
+  },
+  "OV008613": {
+   "wall": "#e9a08a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "salmón con impostas blancas"
+  },
+  "OV008340": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008527": {
+   "wall": "#f1efe8",
+   "trim": "#4a4d50",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "cornisa gris oscuro, cañizo en la terraza"
+  },
+  "OV008526": {
+   "wall": "#f1efe8",
+   "trim": "#4a4d50",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "cornisa gris oscuro, cañizo en la terraza"
+  },
+  "OV008618": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 2
+  },
+  "OV008343": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008341": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "porch": true,
+   "conf": 3
+  },
+  "OV010169": {
+   "wall": "#ecc98a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 3,
+   "note": "casa de 1 planta ocre claro con pérgola de vigas grises y toldo naranja; chimenea con sombrerete de teja"
+  },
+  "OV010168": {
+   "wall": "#ecc98a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 3,
+   "note": "casa de 1 planta ocre claro con pérgola de vigas grises y toldo naranja; chimenea con sombrerete de teja"
+  },
+  "OV010170": {
+   "wall": "#ecd29a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV010108": {
+   "wall": "#ecd29a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008472": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "tejaroz de teja sobre la entrada"
+  },
+  "OV008465": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "tejaroz de teja sobre la entrada"
+  },
+  "OV008473": {
+   "wall": "#ecd29a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 3,
+   "note": "casa de 1 planta ocre con pérgola y toldo granate"
+  },
+  "OV010109": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "oculta tras el seto"
+  },
+  "OV010111": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2
+  },
+  "OV010112": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2
+  },
+  "OV010171": {
+   "wall": "#ecd29a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1
+  },
+  "OV008474": {
+   "wall": "#efe0b8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008205": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s156; testero de la hilera de adosados de ladrillo, caseta de ladrillo con puerta en la esquina"
+  },
+  "OV008204": {
+   "wall": "#efe9dc",
+   "wallMat": "encalado",
+   "plinth": "#e0d2b0",
+   "plinthMat": "pintado",
+   "plinthH": 0.4,
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "plana",
+   "conf": 3,
+   "note": "s157; edificación antigua encalada de 1 planta con teja árabe, chimenea/torre de ladrillo visto con remate rojizo y placas solares; delante, terreno de tierra sin valla"
+  },
+  "OV008247": {
+   "wall": "#efe9dc",
+   "wallMat": "encalado",
+   "plinth": "#e0d2b0",
+   "plinthMat": "pintado",
+   "plinthH": 0.4,
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "plana",
+   "conf": 3,
+   "note": "s157; edificación antigua encalada de 1 planta con teja árabe, chimenea/torre de ladrillo visto con remate rojizo y placas solares; delante, terreno de tierra sin valla"
+  },
+  "OV008163": {
+   "wall": "#efdfc0",
+   "trim": "#b88a6a",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "chalet crema de 1 planta con frontón decorado y rejas de forja"
+  },
+  "OV008342": {
+   "wall": "#f1efe8",
+   "trim": "#3e5a80",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "chalet blanco con cornisas y franja vertical azul marino"
+  },
+  "OV008580": {
+   "wall": "#e8e6e0",
+   "trim": "#2f6fc0",
+   "garageColor": "#4f86c6",
+   "shop": "RioCars — Chapa Pintura Mecánica",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "nave blanca con rótulo azul grande y portones azules",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV008579": {
+   "wall": "#e2e0da",
+   "conf": 1,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV008576": {
+   "wall": "#e2e0da",
+   "conf": 1,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010082": {
+   "wall": "#d8d8d4",
+   "garageColor": "#5a6066",
+   "shop": "Talleres Rubio & Niño",
+   "shopKind": "taller",
+   "conf": 3,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010083": {
+   "wall": "#8f9db0",
+   "garageColor": "#7f8b96",
+   "conf": 2,
+   "note": "nave gris azulado",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010081": {
+   "wall": "#8a9a6a",
+   "shop": "RR",
+   "shopKind": "taller",
+   "conf": 1,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010089": {
+   "wall": "#ecebe6",
+   "garageColor": "#3a3d40",
+   "shop": "GEPYSA Integral S.L.",
+   "shopKind": "otro",
+   "conf": 3,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010088": {
+   "wall": "#1e1e1e",
+   "trim": "#c03030",
+   "shop": "Spartan Classic Training Center",
+   "shopKind": "otro",
+   "conf": 3,
+   "note": "nave negra con rótulo rojo, gimnasio",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010096": {
+   "wall": "#7fcf6a",
+   "shop": "Talleres Ilde",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "nave verde claro",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV008575": {
+   "wall": "#ecebe6",
+   "trim": "#1f4fa0",
+   "shop": "Neumáticos Luque — Mecánica Rápida",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "fachada blanca y azul con carteles de marcas de neumáticos",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV008574": {
+   "wall": "#2a2c30",
+   "trim": "#c8e04a",
+   "shop": "Safari Club",
+   "shopKind": "bar",
+   "conf": 3,
+   "note": "nave pintada negra con rótulo verde lima",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010104": {
+   "wall": "#f1efe8",
+   "trim": "#55595d",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_oscuro",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet blanco con tejaroces de teja y marcos gris oscuro; pérgola de chapa"
+  },
+  "OV010095": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010090": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010091": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010084": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV010085": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008558": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008570": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008571": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008572": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008573": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008577": {
+   "wall": "#efebe0",
+   "trim": "#e2cfa0",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "garageColor": "#b83a32",
+   "windows": "aluminio_blanco",
+   "conf": 2,
+   "note": "s110-s113; naves de 2 alturas blancas con pilastras y cornisa crema, portones rojo/granate y algunos grises; locales con toldos rojos; aparcamiento delante"
+  },
+  "OV008162": {
+   "conf": 1,
+   "note": "s165; cocheras con tejadillo de teja árabe y pilares de ladrillo visto, portón gris de lamas y cancela verde oscuro de forja; C/ Judío 3"
+  },
+  "OV008158": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "hilera de adosados de ladrillo con frontones blancos y tejaroces blancos sobre miradores"
+  },
+  "OV008168": {
+   "conf": 1,
+   "note": "s168; tras portón de chapa gris de 3 m con setos; casa no visible"
+  },
+  "OV008075": {
+   "wall": "#f1efe8",
+   "trim": "#e0b040",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa blanca de 1 planta con alero amarillo y ojo de buey"
+  },
+  "OV008074": {
+   "wall": "#f1efe8",
+   "trim": "#e0b040",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa blanca de 1 planta con alero amarillo y ojo de buey"
+  },
+  "OV008092": {
+   "wall": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "conf": 1
+  },
+  "0446809QB6304N": {
+   "wall": "#d7a46b",
+   "wallMat": "ladrillo_amarillo",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "chalet de ladrillo visto amarillento con rejas de forja"
+  },
+  "OV008094": {
+   "wall": "#f1efe8",
+   "trim": "#8a3a2a",
+   "floors": 1,
+   "roofEdge": "peto",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "casa de azotea: pretil blanco con barandilla de volutas negras e imposta granate"
+  },
+  "OV007557": {
+   "wall": "#efe2c8",
+   "trim": "#e09a7a",
+   "plinth": "#e09a7a",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roof": "#a8573a",
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "forja",
+   "door": "madera",
+   "doorColor": "#4a2a20",
+   "conf": 3,
+   "note": "s179; adosados alineados a la calle (sin valla), crema con recercados, impostas y zócalo salmón; tejaroces salmón sobre ventanas bajas; balcones de forja negra; C/ Salteras 27-29"
+  },
+  "OV007556": {
+   "wall": "#efe2c8",
+   "trim": "#e09a7a",
+   "plinth": "#e09a7a",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roof": "#a8573a",
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "forja",
+   "door": "madera",
+   "doorColor": "#4a2a20",
+   "conf": 3,
+   "note": "s179; adosados alineados a la calle (sin valla), crema con recercados, impostas y zócalo salmón; tejaroces salmón sobre ventanas bajas; balcones de forja negra; C/ Salteras 27-29"
+  },
+  "OV007555": {
+   "wall": "#efe2c8",
+   "trim": "#e09a7a",
+   "plinth": "#e09a7a",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roof": "#a8573a",
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "forja",
+   "door": "madera",
+   "doorColor": "#4a2a20",
+   "conf": 3,
+   "note": "s179; adosados alineados a la calle (sin valla), crema con recercados, impostas y zócalo salmón; tejaroces salmón sobre ventanas bajas; balcones de forja negra; C/ Salteras 27-29"
+  },
+  "OV010086": {
+   "wall": "#3a3f48",
+   "garageColor": "#b8463c",
+   "conf": 2,
+   "note": "nave gris oscuro con portón rojo",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010087": {
+   "wall": "#e6e4de",
+   "trim": "#1f3f8a",
+   "garageColor": "#2a3f8a",
+   "shop": "Toldos Ramírez",
+   "shopKind": "taller",
+   "conf": 3,
+   "note": "nave blanca con franja azul y rótulo rojo/azul",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010097": {
+   "wall": "#e0dfda",
+   "shop": "T&D Tuners and Drifters",
+   "shopKind": "taller",
+   "conf": 3,
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV010099": {
+   "wall": "#c9c2a0",
+   "shop": "Antonio Rufo",
+   "shopKind": "otro",
+   "conf": 2,
+   "note": "nave de chapa ondulada beige-verdoso con rótulo azul en lo alto",
+   "floors": 2,
+   "roofEdge": "peto",
+   "garage": true,
+   "windows": "aluminio_blanco",
+   "grilles": "plana"
+  },
+  "OV008536": {
+   "wall": "#b8302c",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado rojo con impostas blancas"
+  },
+  "OV008495": {
+   "wall": "#f0d2b4",
+   "trim": "#c0704a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "door": "madera",
+   "doorColor": "#6a3a24",
+   "porch": true,
+   "conf": 3,
+   "note": "chalet salmón claro con aleros terracota, porche de teja y ventanal de pavés"
+  },
+  "OV008518": {
+   "wall": "#efe0b8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008512": {
+   "wall": "#d9734f",
+   "wall2": "#c9c6c0",
+   "trim": "#e6e2d6",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "pareado: una mitad naranja teja, la otra gris claro"
+  },
+  "OV008511": {
+   "wall": "#c9c6c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008514": {
+   "wall": "#c9c6c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 2
+  },
+  "OV008522": {
+   "wall": "#efe6d2",
+   "trim": "#b0603a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "crema con impostas marrón rojizo, ventanal de pavés"
+  },
+  "OV008523": {
+   "wall": "#efe6d2",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 1
+  },
+  "OV008531": {
+   "wall": "#e8a640",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado mostaza con impostas blancas"
+  },
+  "OV008532": {
+   "wall": "#e8a640",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008510": {
+   "wall": "#efd2b0",
+   "wall2": "#f1efe8",
+   "trim": "#d07a50",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "pareado: mitad salmón con imposta naranja, mitad blanca con imposta verde"
+  },
+  "OV008509": {
+   "wall": "#f1efe8",
+   "trim": "#6f9a7a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008533": {
+   "wall": "#b8383a",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "balcony": "obra",
+   "porch": true,
+   "conf": 3,
+   "note": "pareado rojo con balaustradas blancas y tejaroces de teja sobre ventanas bajas"
+  },
+  "OV008517": {
+   "wall": "#f1efe8",
+   "trim": "#2a3fb0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "porch": true,
+   "conf": 3,
+   "note": "blanca con aleros, impostas y toldos azul cobalto"
+  },
+  "OV008516": {
+   "wall": "#efe6d2",
+   "trim": "#2a3fb0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "conf": 2
+  },
+  "0543374QB6304S": {
+   "wall": "#f0c070",
+   "wall2": "#efc8a8",
+   "trim": "#f1efe8",
+   "plinth": "#e8b090",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "forja",
+   "door": "madera",
+   "doorColor": "#4a2a20",
+   "conf": 3,
+   "note": "s180; adosados alineados a la acera, cada vivienda en un tono (amarillo, melocotón), recercados blancos, tejaroces blancos sobre ventanas bajas, balcones de forja; porche de entrada con cancela de celosía marrón"
+  },
+  "OV007563": {
+   "wall": "#f1efe8",
+   "trim": "#b8402e",
+   "plinth": "#b8402e",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "s182; adosados blancos con recercados y zócalo almagra, puerta en arco; al lado solar en talud con muro de ladrillo visto antiguo"
+  },
+  "OV007565": {
+   "wall": "#f1efe8",
+   "trim": "#b8402e",
+   "plinth": "#b8402e",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "s182; adosados blancos con recercados y zócalo almagra, puerta en arco; al lado solar en talud con muro de ladrillo visto antiguo"
+  },
+  "OV007558": {
+   "wall": "#f1efe8",
+   "trim": "#c08870",
+   "plinth": "#c08870",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "forja",
+   "garage": true,
+   "garageColor": "#a0603a",
+   "conf": 3,
+   "note": "s183; adosados blancos con recercados y zócalo marrón rosado, cocheras con portones de lamas marrón en arco, tejaroces de teja; C/ Salteras 16-28"
+  },
+  "OV008242": {
+   "conf": 1,
+   "note": "s184; caseta/registro pequeño dentro del parque; apenas visible"
+  },
+  "OV008212": {
+   "wall": "#f1efe8",
+   "plinth": "#c0603e",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.5,
+   "floors": 1,
+   "roofEdge": "peto",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#1e1e1e",
+   "conf": 3,
+   "note": "s185; portal de ladrillo visto con visera de hormigón y puerta negra en la tapia"
+  },
+  "OV008211": {
+   "wall": "#e3a898",
+   "plinth": "#c0603e",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.5,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "door": "metal",
+   "doorColor": "#1e1e1e",
+   "conf": 3,
+   "note": "s190; hilera de adosados de ladrillo rosado con tejaroces blancos sobre ventanas bajas y porche blanco; pilares enfoscados blancos con buzones, cancelas gris verdoso; terraza de bar con sombrillas «Victoria»",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "windows": "aluminio_blanco"
+  },
+  "OV008208": {
+   "wall": "#f1efe8",
+   "plinth": "#c0603e",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.5,
+   "floors": 3,
+   "roofEdge": "peto",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "s185; bloque blanco con zócalo alto de ladrillo visto rojo, toldo granate arriba"
+  },
+  "OV008210": {
+   "wall": "#d9825e",
+   "wallMat": "ladrillo",
+   "plinth": "#efe6d8",
+   "plinthMat": "pintado",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "door": "madera",
+   "doorColor": "#f1efe8",
+   "conf": 3,
+   "note": "s191; adosados de ladrillo naranja a la acera; porches de entrada enfoscados en beige con puertas blancas y buzones verdes; muchos aparatos de aire"
+  },
+  "OV008213": {
+   "wall": "#d9825e",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s197; adosados de ladrillo naranja con portales enfoscados blancos y visera de hormigón; aparatos de aire en fachada; C/ Pilas 17-19",
+   "plinth": "#f1efe8",
+   "plinthMat": "pintado",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "door": "madera",
+   "doorColor": "#f1efe8"
+  },
+  "OV008216": {
+   "wall": "#9a9488",
+   "wallMat": "piedra",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "s187; casa de 1 planta con muros de mampostería de piedra gris y tejado de teja roja, chimenea de piedra"
+  },
+  "OV007528": {
+   "conf": 1,
+   "note": "s188/s189; tapados por vegetación"
+  },
+  "OV007529": {
+   "conf": 1,
+   "note": "s188/s189; tapados por vegetación"
+  },
+  "OV008209": {
+   "wall": "#e3a898",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s192; hilera de adosados de ladrillo rosado con miradores bajos rematados en blanco; porches blancos; pilares blancos con buzones; cancelas verdes; vallas de cañizo y lona marrón"
+  },
+  "OV007531": {
+   "wall": "#c8704e",
+   "wallMat": "ladrillo",
+   "wall2": "#c8704e",
+   "trim": "#e0cfa8",
+   "plinth": "#f1efe8",
+   "plinthMat": "pintado",
+   "plinthH": 2.5,
+   "floors": 4,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "conf": 3,
+   "note": "s194; bloque de pisos de ladrillo rojo con bandas de ladrillo amarillo; bajos con paños blancos y portal; Av. del Aljarafe 1"
+  },
+  "OV007554": {
+   "wall": "#f1efe8",
+   "wall2": "#efe2c8",
+   "trim": "#b0302a",
+   "plinth": "#b0302a",
+   "plinthMat": "pintado",
+   "plinthH": 0.8,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "s195; adosados a la acera, blanco o crema con recercados y zócalo almagra, tejaroces, balcones de forja; porches con cancela de forja"
+  },
+  "OV008192": {
+   "wall": "#efdcb0",
+   "trim": "#e07a4a",
+   "plinth": "#e07a4a",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "balcony": "forja",
+   "garage": true,
+   "garageColor": "#5a3a2c",
+   "conf": 3,
+   "note": "s196; adosados crema con recercados y zócalo naranja, balcones de forja; cochera con portón de lamas marrón en arco"
+  },
+  "OV007530": {
+   "wall": "#d9825e",
+   "wallMat": "ladrillo",
+   "plinth": "#f1efe8",
+   "plinthMat": "pintado",
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "door": "madera",
+   "doorColor": "#f1efe8",
+   "conf": 3,
+   "note": "s197; adosados de ladrillo naranja con portales enfoscados blancos y visera de hormigón; aparatos de aire en fachada; C/ Pilas 17-19"
+  },
+  "OV008917": {
+   "wall": "#ece6d6",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "s198; centro de transformación: caseta blanca con tejadillo y torre de ladrillo visto; carteles pegados; junto a contenedores de reciclaje"
+  },
+  "OV008643": {
+   "conf": 1,
+   "note": "s199; oculta tras olivos y tapia"
+  },
+  "OV008649": {
+   "conf": 1,
+   "note": "s200; no visible"
+  },
+  "OV008635": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 1
+  },
+  "OV008632": {
+   "conf": 1,
+   "note": "s202; no visible"
+  },
+  "OV008913": {
+   "wall": "#efe9dc",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "nave/vivienda blanca de 1 planta con teja y un cuerpo de ladrillo"
+  },
+  "LIDAR00025": {
+   "wall": "#f1efe8",
+   "wall2": "#f1efe8",
+   "trim": "#c87a5a",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "windows": "aluminio_oscuro",
+   "shop": "Santomás / Cash Fresh",
+   "shopKind": "tienda",
+   "conf": 3,
+   "note": "s204; edificio comercial: planta baja con pérgola de lamas oscuras (cafetería «Santomás») y supermercado «Cash Fresh» con fachada azul; planta alta blanca con ventanas y cornisa terracota. En el mapa figura de 1 planta pero tiene 2"
+  },
+  "OV008636": {
+   "wall": "#efe9dc",
+   "roof": "#b86a4a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "s205; caseta de transformación blanca con tejado de teja plana, rejillas marrones y carteles; en la esquina Carrión de los Céspedes / Av. Aljarafe 44"
+  },
+  "OV008638": {
+   "wall": "#2f9a3a",
+   "trim": "#9ccf3a",
+   "floors": 1,
+   "roofEdge": "cornisa",
+   "shop": "BP Lavado a presión",
+   "shopKind": "otro",
+   "conf": 3,
+   "note": "s206; boxes de lavado de la gasolinera BP: marquesinas verdes con paneles verdes"
+  },
+  "OV008640": {
+   "wall": "#2f9a3a",
+   "trim": "#9ccf3a",
+   "floors": 1,
+   "roofEdge": "cornisa",
+   "shop": "BP Lavado a presión",
+   "shopKind": "otro",
+   "conf": 3,
+   "note": "s206; boxes de lavado de la gasolinera BP: marquesinas verdes con paneles verdes"
+  },
+  "OV008629": {
+   "conf": 1,
+   "note": "s207; parque con malla verde y cipreses; edificio no visible"
+  },
+  "OV008152": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet de 1 planta con tejado de teja y chimenea de ladrillo; tras naranjo"
+  },
+  "OV008151": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet de 1 planta con tejado de teja y chimenea de ladrillo; tras naranjo"
+  },
+  "OV008153": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "chalet de 1 planta con tejado de teja y chimenea de ladrillo; tras naranjo"
+  },
+  "OV008148": {
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1
+  },
+  "OV008141": {
+   "wall": "#efe6d2",
+   "plinth": "#8a3a2a",
+   "plinthMat": "pintado",
+   "plinthH": 0.5,
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "chalet de 1 planta crema con faroles, rejas de forja y zócalo granate"
+  },
+  "OV008140": {
+   "wall": "#efe6d2",
+   "plinth": "#8a3a2a",
+   "plinthMat": "pintado",
+   "plinthH": 0.5,
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "chalet de 1 planta crema con faroles, rejas de forja y zócalo granate"
+  },
+  "OV008111": {
+   "conf": 1,
+   "note": "s211; oculta por el seto"
+  },
+  "OV008107": {
+   "roof": "#8e5a44",
+   "floors": 1,
+   "conf": 1,
+   "note": "tejado bajo de teja tras la valla"
+  },
+  "OV008146": {
+   "wall": "#efe6d2",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "chalet de 1 planta crema con teja, faroles y rejas"
+  },
+  "OV008144": {
+   "wall": "#f1efe8",
+   "trim": "#d9b060",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "casa blanca regionalista de 2 plantas con azotea de barandilla de forja y pináculos; imposta amarilla"
+  },
+  "OV008114": {
+   "conf": 1,
+   "note": "s215; oculta por el seto"
+  },
+  "OV008113": {
+   "wall": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa encalada de 1 planta, teja vieja"
+  },
+  "OV008109": {
+   "wall": "#f1efe8",
+   "floors": 1,
+   "porch": true,
+   "conf": 2,
+   "note": "pérgola blanca con toldo granate"
+  },
+  "OV008919": {
+   "wall": "#e0b040",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "s221; edificio bajo ocre con porche de madera y teja vieja tras la tapia (rústico; probablemente el «Asador El Huerto del Portugués» que marca el mapa)"
+  },
+  "OV008921": {
+   "wall": "#e0b040",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "s221; edificio bajo ocre con porche de madera y teja vieja tras la tapia (rústico; probablemente el «Asador El Huerto del Portugués» que marca el mapa)"
+  },
+  "OV008106": {
+   "wall": "#e0b040",
+   "roof": "#8e5a44",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "s221; edificio bajo ocre con porche de madera y teja vieja tras la tapia (rústico; probablemente el «Asador El Huerto del Portugués» que marca el mapa)"
+  },
+  "OV008675": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "casa blanca de 1 planta con hastial a la calle"
+  },
+  "0543359QB6304S": {
+   "wall": "#f0c070",
+   "wall2": "#f1efe8",
+   "trim": "#d0703a",
+   "plinth": "#e0a080",
+   "plinthMat": "pintado",
+   "plinthH": 0.9,
+   "floors": 2,
+   "roofEdge": "peto",
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#f1efe8",
+   "grilles": "forja",
+   "balcony": "forja",
+   "door": "madera",
+   "doorColor": "#2a1a14",
+   "conf": 3,
+   "note": "s227; adosados a la acera de pretil recto, amarillo con recercados e impostas naranja; uno blanco con recercados granate y portón en arco granate; balcones de forja, tejaroces"
+  },
+  "OV008224": {
+   "conf": 1,
+   "note": "s252; dentro del parque (pistas/juegos); no hay vivienda"
+  },
+  "OV008225": {
+   "conf": 1,
+   "note": "s252; dentro del parque (pistas/juegos); no hay vivienda"
+  },
+  "OV008300": {
+   "wall": "#e3a898",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "testero de adosados de ladrillo rosado; Hnos. Machado 6-8"
+  },
+  "OV008301": {
+   "wall": "#e3a898",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "testero de adosados de ladrillo rosado; Hnos. Machado 6-8"
+  },
+  "OV008307": {
+   "wall": "#e3a898",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 2,
+   "note": "testero de adosados de ladrillo rosado; Hnos. Machado 6-8"
+  },
+  "OV008312": {
+   "wall": "#c97b5e",
+   "wallMat": "ladrillo",
+   "trim": "#f1efe8",
+   "roof": "#8e5a44",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "adosados de ladrillo con frontones blancos y miradores bajos; placas solares y termosifones en cubierta"
+  },
+  "OV008337": {
+   "conf": 1,
+   "note": "s257; oculta por el seto"
+  },
+  "OV008594": {
+   "wall": "#e9a08a",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "balcony": "obra",
+   "conf": 3,
+   "note": "pareado salmón con la pintura del balcón desconchada"
+  },
+  "OV008603": {
+   "wall": "#efe2c8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 2,
+   "note": "crema con ventana de pavés y placas solares"
+  },
+  "OV008614": {
+   "wall": "#f1efe8",
+   "trim": "#9fc0b0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "pareado blanco con impostas verde agua muy pálido"
+  },
+  "OV008623": {
+   "wall": "#f1efe8",
+   "trim": "#9fc0b0",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "conf": 3,
+   "note": "pareado blanco con impostas verde agua muy pálido"
+  },
+  "OV008328": {
+   "wall": "#e6e4de",
+   "floors": 1,
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "s256; nave del colegio tras valla de lamas verticales blancas sobre muro de hormigón; al lado parque de césped"
+  },
+  "OV008108": {
+   "conf": 1,
+   "note": "s218; tapada por arbolado"
+  },
+  "OV008105": {
+   "wall": "#efe2c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s219/s233; casa regionalista crema de 2 alturas con torreón con pináculo, recercados blancos, óculo y balaustrada"
+  },
+  "OV008104": {
+   "wall": "#efe2c0",
+   "trim": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "windows": "aluminio_blanco",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "s219/s233; casa regionalista crema de 2 alturas con torreón con pináculo, recercados blancos, óculo y balaustrada"
+  },
+  "OV008110": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "porch": true,
+   "conf": 2,
+   "note": "cortijo blanco de 2 plantas con porche de arcos al fondo de la parcela"
+  },
+  "OV008115": {
+   "conf": 1,
+   "note": "s236; oculta por seto"
+  },
+  "OV008116": {
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1,
+   "note": "s237; solo se ve el tejado tras el seto"
+  },
+  "OV008142": {
+   "conf": 1,
+   "note": "s239/s240; quedan detrás del parque arbolado vallado con malla de C/ Gelves; no visibles"
+  },
+  "OV008143": {
+   "conf": 1,
+   "note": "s239/s240; quedan detrás del parque arbolado vallado con malla de C/ Gelves; no visibles"
+  },
+  "OV008112": {
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1,
+   "note": "s235; caseta tras el portón; detrás casa de teja con pináculos blancos"
+  },
+  "OV008121": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "conf": 1,
+   "note": "s238; casa blanca de teja al fondo"
+  },
+  "OV008145": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 2,
+   "roofEdge": "peto",
+   "balcony": "forja",
+   "grilles": "forja",
+   "conf": 3,
+   "note": "casa blanca de 2 plantas con azotea de barandilla y pináculos, rejas; palmera"
+  },
+  "OV008147": {
+   "conf": 1,
+   "note": "s242: desde C/ Camas solo se ve un solar con olivos; la caseta de 26 m² que marca el mapa no se distingue (posible inexistente)"
+  },
+  "OV008150": {
+   "wall": "#f1efe8",
+   "roof": "#a8573a",
+   "floors": 1,
+   "roofEdge": "alero_teja",
+   "conf": 2
+  },
+  "OV008161": {
+   "wall": "#e0b860",
+   "roof": "#a8573a",
+   "floors": 1,
+   "conf": 1,
+   "note": "solo asoma un alero amarillo"
+  }
+ },
+ "parcels": {
+  "9845809QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e6e6e2",
+    "baseColor": "#bfbfbb",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#e6e6e2"
+   },
+   "note": "s0; tapia blanca con paños de chapa/celosía"
+  },
+  "9845808QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#ece3cc",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#ece3cc"
+   },
+   "garden": "arbolado",
+   "note": "s0"
+  },
+  "9845807QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "note": "s0/s1"
+  },
+  "9845806QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#dcc38a",
+    "baseColor": "#dcc38a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s1; cochera blanca en la valla"
+  },
+  "9845805QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dcc38a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a3f2c"
+   },
+   "note": "s1; dos cancelas marrón oscuro"
+  },
+  "9845804QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "baseColor": "#dcc38a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s1; puerta de cochera blanca en la valla"
+  },
+  "9845803QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#b9bcbc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s2"
+  },
+  "9845802QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d9c79c",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s2; tapia beis con paños blancos"
+  },
+  "9845801QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d6a840",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s2; tapia larga mostaza con cipreses detrás (esquina Bollullos 1)"
+  },
+  "0344803QB6304S": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a34",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s4; recinto con malla verde, contenedores y quiosco de anuncios"
+  },
+  "9843519QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#c9c6bc",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s5/s256; colegio: muro bajo de hormigón gris con valla de lamas/barrotes verticales blancos ~1,5 m encima"
+  },
+  "9644542QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dcc38a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s114"
+  },
+  "9644541QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dca64a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s114"
+  },
+  "9644540QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#dca64a",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s114"
+  },
+  "9644539QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5a3f2c",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a3f2c"
+   },
+   "note": "s115; pilares ocre y paños de chapa marrón"
+  },
+  "9644538QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s115"
+  },
+  "9644537QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s115"
+  },
+  "9644536QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#dca64a",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s116; pilares ocre, paños blancos"
+  },
+  "9644535QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dca64a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s116; cochera blanca en la valla"
+  },
+  "9644534QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s116"
+  },
+  "9644533QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4a4d50",
+    "baseColor": "#dca64a",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "note": "s117"
+  },
+  "9644532QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dca64a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "note": "s117"
+  },
+  "9644531QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#d9c592",
+    "h": 3.0,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s117/s123; murete y pilares de bloque de hormigón color albero (~0,9 m / 1,6 m) con seto de ciprés recortado hasta ~3 m"
+  },
+  "0245705QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2d4a38",
+    "baseColor": "#c97b5e",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2d4a38"
+   },
+   "note": "s6/s164; murete de ladrillo visto con remate de chapa/reja verde oscuro; pilares enfoscados blancos con buzones; cancelas verde oscuro",
+   "garden": "pavimento"
+  },
+  "0245704QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f4a3a",
+    "baseColor": "#b8664c",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#22352b"
+   },
+   "garden": "pavimento",
+   "note": "s10/s11/s162; testero de ladrillo con seto de ciprés y verja de barrotes en el lateral de C/ Camas"
+  },
+  "0446824QB6304N": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "garden": "pavimento",
+   "note": "plaza de baldosa gris con olivos, bancos y bolardos ante la Jefatura"
+  },
+  "9645122QB5394N": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a34",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   }
+  },
+  "9644530QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#dca64a",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s119"
+  },
+  "9644529QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dca64a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s119"
+  },
+  "9543701QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s120; tapia blanca encalada con pilastras y cipreses detrás"
+  },
+  "9543722QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a4a32",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#8a4a32"
+   },
+   "note": "s121"
+  },
+  "9644501QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dcc386",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s125; tapia de bloque de hormigón albero con malla de simple torsión encima (+1 m) y enredadera; puerta blanca"
+  },
+  "0144101QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#eceae4",
+    "baseColor": "#a9a9a5",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#eceae4"
+   },
+   "note": "s12/s14; verja de barrotes blancos sobre murete gris del CEIP La Regüela"
+  },
+  "0247141QB6304N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#f1efe8",
+    "h": 2.5,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s161; seto de ciprés alto sobre murete; balaustrada blanca en la terraza de la casa"
+  },
+  "9644528QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e8e8e2",
+    "baseColor": "#dcc386",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s126; murete y pilares de bloque albero, paños de malla con marco blanco tapados con lona verde"
+  },
+  "9542405QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#efdfb8",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s127; nº 33 en el pilar; cancela blanca de lamas verticales"
+  },
+  "9542403QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#efdfb8",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "madera",
+    "gateColor": "#7a6258"
+   },
+   "note": "s127; cancela de lamas color madera"
+  },
+  "9542407QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#d9bf98",
+    "baseColor": "#efd9a4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s128; nº 29; pilares y murete crema, paños tapados con malla de ocultación beige"
+  },
+  "9542406QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#b88a5a",
+    "baseColor": "#f1efe8",
+    "h": 1.7,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s128; murete blanco con valla de palés de madera; buganvilla/plumbago desbordando"
+  },
+  "0046611QB6304N": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a3a",
+    "baseColor": "#e0ddd4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s15/s239/s240; parque arbolado (acacias, moreras, pinos) con malla electrosoldada verde sobre bordillo blanco"
+  },
+  "9845810QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c9cccc",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#c9cccc"
+   },
+   "note": "s16; murete blanco con paños de lamas horizontales de aluminio gris claro, seto de ciprés"
+  },
+  "9644503QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s17/s39; tapia de bloque crema"
+  },
+  "9644504QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5a3a2c",
+    "baseColor": "#dca64a",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a3a2c"
+   },
+   "note": "s17; pilares ocre, paños de chapa marrón"
+  },
+  "9644502QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dca64a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "note": "s17"
+  },
+  "9845828QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#e6a838",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3f4447"
+   },
+   "note": "s38; nº 3; murete y pilares mostaza intenso, paños y cancela de chapa gris oscuro rematados en arco"
+  },
+  "9543711QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#55595d",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#55595d"
+   },
+   "note": "s129; murete blanco con paños de chapa gris antracita, pilar chapado en piedra"
+  },
+  "9543710QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s129; murete blanco con cañizo/brezo y seto, higuera grande"
+  },
+  "9543718QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#cdb592",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#a3a6a6"
+   },
+   "note": "s130; nº 22; tapia chapada en plaqueta de piedra beige, cancela de lamas gris claro"
+  },
+  "9543717QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#cdb592",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s130/s140; nº 20; murete y pilares de plaqueta de piedra, paños de lamas blancas rematados en arco, cancela blanca"
+  },
+  "9542402QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e6dcc0",
+    "baseColor": "#c4553f",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#e6dcc0"
+   },
+   "note": "s131; nº 39; murete y pilares almagra con paño de lamas crema; cancela crema de lamas (oxidada)"
+  },
+  "9542401QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#c4553f",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "note": "s131; pilares almagra, cancela negra de lamas onduladas"
+  },
+  "9844321QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#e6e2d6"
+   },
+   "note": "s67; nº 10; portón blanco oxidado con pérgola de madera oscura"
+  },
+  "9844320QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9a5a3a",
+    "baseColor": "#e4d8b2",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#b8643a"
+   },
+   "note": "s72/s76; nº 8"
+  },
+  "9744701QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e2b856",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#3a3d40"
+   },
+   "note": "s63; murete ocre con hiedra/bignonia"
+  },
+  "9844325QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e2bc5a",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a6066"
+   },
+   "note": "s70; nº 18; bloque ocre, puerta gris"
+  },
+  "9844324QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e2bc5a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f3133"
+   },
+   "note": "s74"
+  },
+  "9744710QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e3134",
+    "baseColor": "#e9c6a3",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2e3134"
+   },
+   "note": "s64/s75; murete salmón con albardilla terracota, paños de chapa negra con remate de volutas de forja"
+  },
+  "9844319QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e4d8b2",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s76; nº 6; murete de bloque crema, paños de chapa perforada blanca con marco blanco"
+  },
+  "9744711QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#d9cfb0",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s77; FOTO ANTIGUA jul 2008: murete de bloque con malla y celosía blanca encima"
+  },
+  "9644525QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s19; tapia de bloque crema con visera sobre la cancela blanca (malla en la parte alta)"
+  },
+  "9643508QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e2b856",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s20; murete ocre con hiedra/seto encima"
+  },
+  "9643507QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e2b856",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s20; cancela blanca de lamas"
+  },
+  "9644523QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6e4a35"
+   },
+   "note": "s21; nº 40; cancela de lamas marrón con la pintura blanca saltada"
+  },
+  "9644522QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s21; nº 38; cancela de malla blanca, gran mata de lantana"
+  },
+  "9644521QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s22; murete enfoscado blanco, pilares de bloque crema, cancelas blancas de malla"
+  },
+  "9644520QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s22; murete enfoscado blanco, pilares de bloque crema, cancelas blancas de malla"
+  },
+  "9644519QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4f5357",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4f5357"
+   },
+   "note": "s23; nº 32; murete blanco, paños de malla con marco gris antracita, puerta gris"
+  },
+  "9644518QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s23; seto de ciprés sobre murete de bloque crema"
+  },
+  "9543721QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8d8f8c",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#8d8f8c"
+   },
+   "note": "s132; nº 28; murete blanco, paños de chapa gris con greca calada y remate de lanzas; cancela a juego; olivo"
+  },
+  "9543720QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#9a5a40",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#8a6a50"
+   },
+   "note": "s132/s139; nº 26; murete de plaqueta de ladrillo con seto de ciprés y cancela de lamas marrón claro"
+  },
+  "9542408QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#ecd9a6",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s133; nº 27; tapia crema con paño de lamas blancas, cancela blanca de lamas; jazmín y campanillas"
+  },
+  "9542410QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#ecd0b8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2e3134"
+   },
+   "note": "s134; nº 23; tapia rosa palo con zócalo de baldosa de barro y estrellas cerámicas; cancela negra de lamas onduladas"
+  },
+  "9543715QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d8c0a0",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s135; nº 16; tapia chapada en plaqueta de piedra beige-rosada; la cancela marrón de la izquierda es del 18"
+  },
+  "9543714QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d8c0a0",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a8d8f"
+   },
+   "note": "s135; nº 14; pilares de plaqueta con tejadillo, cancela de lamas gris"
+  },
+  "9542419QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#d9b48a",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s137; nº 5 y 3; murete beige-ocre con paños de chapa blanca de franjas, puerta de cochera blanca"
+  },
+  "9542420QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#d9b48a",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s137; nº 5 y 3; murete beige-ocre con paños de chapa blanca de franjas, puerta de cochera blanca"
+  },
+  "9644517QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s24; nº 28; tapia de bloque enfoscado blanco, puerta blanca"
+  },
+  "9644516QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s24; nº 26; bloque crema con paños y cancela de malla blanca"
+  },
+  "9644515QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s25; nº 24"
+  },
+  "9644514QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5a3d2e",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a3d2e"
+   },
+   "note": "s25; nº 22; paños de malla con marco marrón, puerta marrón"
+  },
+  "9744724QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#a3a7a8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#a3a7a8"
+   },
+   "note": "s26; paños de malla gris, plumbago"
+  },
+  "9744723QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#a3a7a8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#8f9396"
+   },
+   "note": "s26; cancela de malla gris con cañizo"
+  },
+  "9844317QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a2e28",
+    "baseColor": "#e2b23c",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a2e28"
+   },
+   "note": "s65 (feb 2025); murete y pilares de bloque mostaza, paños de malla marrón oscuro y puertas marrón muy oscuro"
+  },
+  "9844316QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s78; FOTO 2008; tapia blanca"
+  },
+  "9744719QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5d6266",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5d6266"
+   },
+   "note": "s79; nº 14; bloque crema, paño y puerta de chapa gris con medallón oval"
+  },
+  "9744720QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2e3134"
+   },
+   "note": "s81; nº 16; puerta negra de barrotes con chapa"
+  },
+  "9744716QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s80; FOTO jul 2008; nº 8; murete blanco con paños de malla blanca"
+  },
+  "9744715QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3c6e7a",
+    "baseColor": "#f1efe8",
+    "h": 1.7,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#3a3d40"
+   },
+   "note": "s86; FOTO 2008; murete blanco con paños de malla y lona verde-azulada"
+  },
+  "9744721QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s81; nº 18; bloque crema con paño de chapa blanca con rosetas, puerta blanca"
+  },
+  "9643501QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dcbc72",
+    "h": 2.1,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s82; tapia ciega larga de bloque ocre en la esquina Santiponce/Bollullos 25"
+  },
+  "9744722QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s83; tapia ciega de bloque crema con olivo y naranjos asomando; Bollullos 23"
+  },
+  "9644513QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#7d8487",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#7d8487"
+   },
+   "note": "s27; pilares de bloque crema, cancela gris azulado con malla"
+  },
+  "9644512QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#7d8487"
+   },
+   "note": "s27; bloque crema cubierto de hiedra/bignonia, araucaria"
+  },
+  "9644511QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#7a4e34"
+   },
+   "note": "s28; tapia de bloque pintado blanco con albardilla rojiza, cancela de lamas marrón"
+  },
+  "9543719QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#2f4f3a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f4f3a"
+   },
+   "note": "s139; valla de chapa verde oscuro"
+  },
+  "9543716QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#c58a6a",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s140; plaqueta de ladrillo con paño blanco"
+  },
+  "9844330QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#6b6f72",
+    "baseColor": "#e0b860",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#8c9092"
+   },
+   "note": "s29; murete y pilares de bloque ocre, paños de malla con marco gris, cancelas grises; Bollullos 13 y 15"
+  },
+  "9844329QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#6b6f72",
+    "baseColor": "#e0b860",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#8c9092"
+   },
+   "note": "s29; murete y pilares de bloque ocre, paños de malla con marco gris, cancelas grises; Bollullos 13 y 15"
+  },
+  "9543709QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.7,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s141; tapia de bloque pintado blanco, cancela blanca de lamas, cipreses altos"
+  },
+  "9542421QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e3b04f",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s142; murete y pilares mostaza con travesaños blancos y jazmín/plumbago"
+  },
+  "9545921QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#cfcdc6",
+    "h": 3.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "note": "s143; patio de materiales con palés"
+  },
+  "9644508QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#7f8c84",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#7f8c84"
+   },
+   "note": "s30/s31; nº 10; bloque pintado blanco con paños y puerta de lamas verde grisáceo"
+  },
+  "9644509QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s30; nº 12; bloque pintado blanco con paños de malla blanca"
+  },
+  "9644507QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s31; bloque crema, cancela doble y puerta blancas de malla"
+  },
+  "9644506QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#6a4030",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a4e34"
+   },
+   "note": "s32; cancela marrón rojizo de lamas"
+  },
+  "9644505QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#c9c9c4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s32; bloque de hormigón gris, paños y cancelas de malla blanca; buganvilla"
+  },
+  "9644526QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "garden": "arbolado",
+   "note": "s108; Villamanrique 2: tapia de bloque crema, puerta blanca de lamas"
+  },
+  "9643509QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e2a234",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s34/s35; nº 29 y 27; murete y pilares de bloque pintado mostaza, paños y cancelas de lamas blancas"
+  },
+  "9643510QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e2a234",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s34/s35; nº 29 y 27; murete y pilares de bloque pintado mostaza, paños y cancelas de lamas blancas"
+  },
+  "9744718QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5d6266",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5d6266"
+   },
+   "note": "s85; nº 12; bloque crema, paño y cancela de chapa gris con medallón oval y rosetas"
+  },
+  "9744717QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5d6266",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#5d6266"
+   },
+   "note": "s85; nº 10; cancela gris de malla"
+  },
+  "9744714QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#f1efe8",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3f4447"
+   },
+   "note": "s87; FOTO 2008; murete blanco, paños y cancela de malla gris oscuro con cañizo"
+  },
+  "9843505QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2a2a2a",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "garden": "cesped",
+   "note": "s88; FOTO 2008; nº 25; bloque crema con paños de malla negra, cancela negra"
+  },
+  "9843506QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s88; FOTO 2008; puerta de lamas blanca"
+  },
+  "9843509QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s89; FOTO 2008; bloque crema con paños de malla de marco blanco"
+  },
+  "9843508QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s89; FOTO 2008; bloque crema con paños de malla de marco blanco"
+  },
+  "0143501QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2d4a38",
+    "baseColor": "#c97b5e",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2d4a38"
+   },
+   "garden": "pavimento",
+   "note": "s144-s148; murete de ladrillo visto con pilastras y remate de reja/chapa verde oscuro; pilares enfoscados blancos con buzones; cancelas verde oscuro o negras en arco"
+  },
+  "9843110QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   }
+  },
+  "9843513QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c9ccc9",
+    "baseColor": "#e6d6b4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s90; FOTO 2008; bloque crema con paños de malla, cancela blanca de malla"
+  },
+  "9843512QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#6a4632",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6a4632"
+   },
+   "note": "s90; FOTO 2008; paños y cancela de lamas marrón"
+  },
+  "9843511QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#e6d6b4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3f4447"
+   },
+   "note": "s91; FOTO 2008; bloque crema y paños de malla oscura"
+  },
+  "9843510QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#e6d6b4",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3f4447"
+   },
+   "note": "s91; FOTO 2008; bloque crema y paños de malla oscura"
+  },
+  "9843515QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#f1efe8",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2e4a38"
+   },
+   "note": "s92; FOTO 2008; murete blanco, paños de malla y cañizo, cancela verde oscuro"
+  },
+  "9843514QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e4a38",
+    "baseColor": "#f1efe8",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2e4a38"
+   },
+   "note": "s92; FOTO 2008; paños de malla verde oscuro con cañizo"
+  },
+  "9843502QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c58a5a",
+    "baseColor": "#e6cf86",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s93/s96; nº 31; murete amarillo claro con paños de malla rellenos de lamas naranja/madera; puerta blanca"
+  },
+  "9843501QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4a3a32",
+    "baseColor": "#e0c070",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#5d6266"
+   },
+   "note": "s93; nº 33; paños de malla marrón oscuro, cancela de forja gris"
+  },
+  "9843517QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#7a7e80"
+   },
+   "note": "s94; murete blanco con seto de ciprés; puerta gris; cancela de malla turquesa en el centro"
+  },
+  "9843516QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e3134",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#2e3134"
+   },
+   "note": "s94; bloque crema con barandilla negra y vegetación; olivo"
+  },
+  "9845813QB5394N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s95; nº 8; bloque crema bajo con seto de ciprés alto, puerta blanca"
+  },
+  "9844331QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e2c070",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s36; nº 11; tapia de bloque ocre claro con puerta blanca y cancela blanca de lamas"
+  },
+  "9845827QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e2bc5a",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s37; nº 5; murete ocre con paño de malla blanca"
+  },
+  "9845826QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e2bc5a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a5a3c"
+   },
+   "note": "s37; nº 7; puerta de malla marrón oxidada y portón de chapa marrón"
+  },
+  "9845818QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#a6a9a9"
+   },
+   "note": "s40; nº 10; bloque pintado blanco, cancela de lamas gris claro"
+  },
+  "9845817QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#45484b",
+    "baseColor": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#45484b"
+   },
+   "note": "s51; nº 8; bloque crema, paño y puerta de lamas gris oscuro; naranjo"
+  },
+  "9844309QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#7a4a2c",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "madera",
+    "gateColor": "#7a4a2c"
+   },
+   "note": "s41; nº 9; murete blanco con paños y puerta imitación madera"
+  },
+  "9844308QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a3d40"
+   },
+   "note": "s41; nº 11; cancela de lamas gris oscuro"
+  },
+  "0343501QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2a2d2b",
+    "baseColor": "#c97b5e",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2a2d2b"
+   },
+   "garden": "pavimento",
+   "note": "s152-s155; murete de ladrillo visto con remate de chapa negra/verde muy oscuro en arco; pilares enfoscados blancos con buzones"
+  },
+  "9845814QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e4a38",
+    "baseColor": "#e0a83a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2e4a38"
+   },
+   "note": "s42; nº 2; murete y pilares de bloque mostaza, paños de malla con cañizo en marco verde oscuro, puerta verde oscuro"
+  },
+  "9844302QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e2bc5a",
+    "h": 1.7,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s44; nº 23; murete y pilares ocre, paños y cancela de malla blanca"
+  },
+  "9845825QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s45; nº 24; bloque crema, paños y puerta de malla blanca; limonero"
+  },
+  "9844304QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e4a38",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2e4a38"
+   },
+   "note": "s46; nº 19; bloque crema, paño, puerta y portón de chapa verde oscuro"
+  },
+  "9844303QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a2e28",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a2e28"
+   },
+   "note": "s46; nº 21; portón de chapa marrón muy oscuro con apliques de forja"
+  },
+  "9845823QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4f5a55",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4f5a55"
+   },
+   "note": "s47; nº 20; bloque pintado blanco, paño y puerta de lamas gris verdoso"
+  },
+  "9845822QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s47; nº 18; cancela de malla blanca"
+  },
+  "9843503QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5a4a3e",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5a4a3e"
+   },
+   "note": "s96/s97; nº 29; murete de bloque crema con paños de lamas marrón; portón marrón"
+  },
+  "9843504QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6a4a36"
+   },
+   "note": "s97; nº 27; tapia de bloque crema con portón marrón; detrás chalet blanco con aleros terracota"
+  },
+  "9744712QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#2e3134"
+   },
+   "note": "s99; FOTO 2008; bloque crema con malla oscura; cipreses"
+  },
+  "9844315QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3f4447",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#2e3134"
+   },
+   "note": "s100; FOTO 2008; bloque crema con barandilla gris oscuro y seto de ciprés"
+  },
+  "9845812QB5394N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.4,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#2e4a38"
+   },
+   "garden": "cesped",
+   "note": "s257/s101; Olivares 6 lateral a Aznalcázar: murete de bloque crema con seto de ciprés de ~2,4 m; frente a Olivares murete blanco con malla marrón"
+  },
+  "9845811QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c9c4b8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s101; murete blanco con malla"
+  },
+  "9844307QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "note": "s53; nº 13; tapia blanca con remate de teja en parte; puerta y portón gris oscuro"
+  },
+  "9844306QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e8c070",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f3a35"
+   },
+   "note": "s48/s53; nº 15; tapia ocre con albardilla roja, puerta y portón gris verdoso oscuro"
+  },
+  "9844305QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#b9bcbc"
+   },
+   "note": "s48; nº 17; tapia blanca con puerta seccional gris de cochera"
+  },
+  "9845821QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#cfd0cc",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s49; nº 16; tapia de bloque de hormigón gris, puerta blanca de lamas"
+  },
+  "9845820QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s49; nº 14"
+  },
+  "9844311QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#7a5a44",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#5a3d2e"
+   },
+   "note": "s50; nº 5; bloque crema, paños de malla oxidada con lona marrón"
+  },
+  "9844310QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#45484b",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#45484b"
+   },
+   "note": "s50; nº 7; murete blanco con tejadillo, paño y puerta de lamas gris antracita"
+  },
+  "9845816QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s51; nº 6"
+  },
+  "9844313QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#8a6a50"
+   },
+   "note": "s52; nº 1; bloque crema con albardilla rojiza, puerta de malla oxidada; naranjos"
+  },
+  "9844312QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s52; nº 3; murete blanco con paños y cancelas de malla blanca"
+  },
+  "9543704QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e8c98a",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#9a9c98"
+   },
+   "note": "s103; nº 7; zócalo de plaqueta de ladrillo, pilares ocre con bolas blancas, travesaños blancos con celosía; portón de lamas gris; pérgola sobre la entrada"
+  },
+  "9543705QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e8c98a",
+    "h": 1.9,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#9a9c98"
+   },
+   "note": "s103; nº 5; murete ocre con travesaños blancos, seto de ciprés"
+  },
+  "9543708QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#a3a7a8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s104; esquina Castilleja de Guzmán 2: murete blanco con valla de chapa gris"
+  },
+  "9543707QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e8c98a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#b9bcbc"
+   },
+   "note": "s104/s106; nº 1; murete ocre con travesaños blancos y celosía, cancela de lamas gris claro, pérgola gris con toldo granate"
+  },
+  "9543703QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s105; nº 9; murete bajo con travesaños blancos y pilares crema, seto alto de ciprés"
+  },
+  "9543702QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2e3134",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2e3134"
+   },
+   "note": "s105; nº 11 («Villa Pino»); murete blanco, cancela negra de barrotes con remate de forja, pérgola negra, valla de lamas negra"
+  },
+  "9543706QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s107; nº 3; murete de bloque crema con seto de ciprés"
+  },
+  "9643506QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s107; Bollullos 35 (lateral a Villamanrique): bloque crema con seto; a continuación solar vallado con malla (sin edificio, coincide con el mapa)"
+  },
+  "0244512QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "garden": "tierra",
+   "note": "s157; sin valla hacia C/ Tomares, explanada de tierra"
+  },
+  "0247133QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f2ecdf",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#45484b"
+   },
+   "note": "s160; C/ Camas 6; tapia encalada con pilares de ladrillo visto rematados con bolas blancas, albardilla de ladrillo; portón de lamas horizontales gris oscuro"
+  },
+  "9844314QB5394S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#e6d6b4",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s54; Olivares 10 (lateral a Aznalcázar): murete bajo de bloque crema con seto de ciprés recortado ~2 m; palmeras"
+  },
+  "9645137QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s56; murete y pilares de bloque de hormigón gris claro con malla/verja azul"
+  },
+  "9645136QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s56; murete y pilares de bloque de hormigón gris claro con malla/verja azul"
+  },
+  "9645138QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s56; murete y pilares de bloque de hormigón gris claro con malla/verja azul"
+  },
+  "9645133QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s57"
+  },
+  "9645132QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s57"
+  },
+  "9645131QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s57"
+  },
+  "9645128QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s58"
+  },
+  "9645127QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s58"
+  },
+  "9645126QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s58"
+  },
+  "9645135QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s59; valla con cañizo"
+  },
+  "9645134QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s59; valla con cañizo"
+  },
+  "9644527QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s108; Villamanrique 4: tapia de bloque blanco (pintado), cancela y puerta blancas de lamas, pilares de bloque crema"
+  },
+  "0247132QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2f4a3a"
+   },
+   "note": "s165; pilares de ladrillo visto, cubierta de teja sobre las cocheras, portón gris y cancela verde oscuro con volutas"
+  },
+  "0446806QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#eeebe3",
+    "h": 2.4,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "note": "s169; FOTO feb 2025; tapia encalada vieja y desconchada; cancela negra en arco con pilares de mortero gris y tejaroz de teja"
+  },
+  "0247112QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#d8d3c6",
+    "baseColor": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#7fa59a"
+   },
+   "note": "s170; FOTO feb 2025; murete de bloque crema con valla de palos blancos; portón verde agua con tejadillo de teja vidriada verde y blanca"
+  },
+  "0446809QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4a2e28",
+    "baseColor": "#d7a46b",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "madera",
+    "gateColor": "#5a3328"
+   },
+   "note": "s173; murete de ladrillo amarillo con lona marrón oscuro, puerta de madera con tejadillo de teja; tapia encalada al lado"
+  },
+  "0446808QB6304N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "h": 3.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s174; seto de ciprés de ~3 m, sin muro visible"
+  },
+  "0446807QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d6d6d0",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s175; tapia de bloque de hormigón gris sin enfoscar con olivo y adelfas asomando"
+  },
+  "0446805QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#a9a8a2",
+    "h": 2.6,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s176; FOTO feb 2025; tapia alta de hormigón/mortero gris con pintadas"
+  },
+  "0446804QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#b9b8b0",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s177; FOTO feb 2025; tapia de mortero gris sobre zócalo de china; detrás azotea con barandilla de forja negra y pilares blancos"
+  },
+  "0446801QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#a9a8a2",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2e3a4a"
+   },
+   "note": "s178; FOTO feb 2025, borrosa; tapia de mortero gris rugoso, puerta azul oscuro"
+  },
+  "0543320QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "fachada directamente a la acera"
+  },
+  "0543321QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "fachada directamente a la acera"
+  },
+  "9645130QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c8463c",
+    "baseColor": "#8a8a86",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#c8463c"
+   },
+   "garden": "pavimento",
+   "note": "s60; murete gris con verja y portón rojos"
+  },
+  "9645129QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c8463c",
+    "baseColor": "#8a8a86",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#c8463c"
+   },
+   "garden": "pavimento",
+   "note": "s60; murete gris con verja y portón rojos"
+  },
+  "9645125QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s61; bloque gris con malla verde agua y lona"
+  },
+  "9645124QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#9aa0a3",
+    "baseColor": "#c9c6bc",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#9aa0a3"
+   },
+   "garden": "pavimento",
+   "note": "s61; bloque gris con malla verde agua y lona"
+  },
+  "9744702QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s63; nº 15/17; murete de bloque pintado blanco con paños y puerta de malla blanca"
+  },
+  "9744707QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4f55"
+   },
+   "note": "s66; nº 7; tapia de bloque crema, puerta gris oscuro con clavos"
+  },
+  "9744706QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6a6e72"
+   },
+   "note": "s66; nº 9"
+  },
+  "9844322QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#4a4f55",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#4a4f55"
+   },
+   "note": "s67; nº 12; bloque pintado blanco, paños y portón gris oscuro"
+  },
+  "9844323QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a3d40",
+    "baseColor": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a3d40"
+   },
+   "note": "s67; nº 14"
+  },
+  "9844328QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#7a5a44",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#7a5a44"
+   },
+   "note": "s68; nº 24; murete de bloque pintado blanco con paños y portón de malla con marco marrón"
+  },
+  "9844327QB5394S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#e6d6b4",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s68; nº 22; bloque crema con paños y puerta de malla blanca"
+  },
+  "9744705QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e8cf8a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3a4a5a"
+   },
+   "note": "s69; nº 11; tapia amarilla pálida, puerta en arco de lamas azul pizarra; plumbago desbordando"
+  },
+  "9844326QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a8d8f"
+   },
+   "note": "s70; nº 20; tapia de bloque pintado blanco, puerta gris en arco"
+  },
+  "9744708QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2a3fb0"
+   },
+   "note": "s71; nº 5; tapia de bloque pintado blanco, portón y puerta azul cobalto; pérgola blanca"
+  },
+  "9744709QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2a3fb0"
+   },
+   "note": "s71; nº 3; puerta azul cobalto"
+  },
+  "0543374QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "fachada a la acera"
+  },
+  "0545101QB6304N": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "fachadas a la acera"
+  },
+  "0543354QB6304S": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a3a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2f5a3a"
+   },
+   "garden": "tierra",
+   "note": "s184; parque de tierra con olivos vallado con malla electrosoldada verde; contenedores azules"
+  },
+  "0443901QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a3d40",
+    "baseColor": "#f1efe8",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5d6a6a"
+   },
+   "note": "s185/s190; frente a S. Juan de Aznalfarache: pilares blancos con buzones, cancelas gris verdoso y verja de barrotes ondulados con cañizo; hacia C/ Gines tapia blanca con zócalo de ladrillo",
+   "garden": "pavimento"
+  },
+  "0543201QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "s191; adosados alineados a la acera"
+  },
+  "0543337QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#6a5a48",
+    "baseColor": "#d8b070",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s187; murete de bloque albero con malla y cañizo encima; malla verde con pilares en el lateral"
+  },
+  "0543324QB6304S": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "h": 2.5,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s188; vegetación densa (cipreses y seto seco), verja de forja tapada; casa casi invisible"
+  },
+  "0543401QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "bloque alineado a la acera"
+  },
+  "9646401QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d9c08a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "arbolado",
+   "note": "s199; tapia de bloque albero detrás de una franja de olivos grandes; casa no visible"
+  },
+  "9747906QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#d9883a",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s200; tapia naranja con celosía de bloque blanco encima, setos; casa no visible"
+  },
+  "9747905QB5394N": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a34",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s201/s202; malla con cipreses; casa blanca de teja al fondo"
+  },
+  "9747904QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a5a3a",
+    "baseColor": "#e6e2d6",
+    "h": 1.8,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s202; murete y pilares de bloque blanco con malla verde y enredadera; delante solar con malla vieja"
+  },
+  "9848415QB5394N": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f6a5a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#2f6a5a"
+   },
+   "note": "s203; malla electrosoldada con lona verde"
+  },
+  "9547606QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a5a40",
+    "h": 0.9,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "pavimento",
+   "note": "s204; aparcamiento con barandilla baja de tubo oxidado en aspa"
+  },
+  "9646602QB5394N": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "garden": "pavimento"
+  },
+  "0046610QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5f7468",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5f7468"
+   },
+   "note": "s208; Escobana 20; pilares y murete de bloque blanco desconchado, remate y portones de chapa troquelada verde grisáceo con medallones y puntas de lanza"
+  },
+  "0046612QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a4048",
+    "baseColor": "#e6d6b4",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6f7f74"
+   },
+   "note": "s209; tapia de bloque crema con remate de chapa troquelada oscura con medallones y lanzas; puerta verde grisáceo"
+  },
+  "0247143QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2a2a2a",
+    "baseColor": "#b8704e",
+    "h": 1.6,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#2a2a2a"
+   },
+   "garden": "cesped",
+   "note": "s237; hacia C/ Triana: seto recortado ~2 m sobre bordillo blanco; tejado de teja de una casa de 1 planta"
+  },
+  "0046604QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e8e6e0",
+    "baseColor": "#f1efe8",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "chapa",
+    "gateColor": "#2f5a3a"
+   },
+   "note": "s211/s235; Escobana 8: murete de ladrillo encalado con pilares; portón de madera/chapa verde con clavos y faroles de forja; verja blanca de lanzas a un lado; seto de ciprés de ~3 m"
+  },
+  "0046602QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a7a68",
+    "baseColor": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#6f7f84"
+   },
+   "note": "s220; tramo de valla de chapa blanca lisa de ~2,5 m"
+  },
+  "0046601QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a7a68",
+    "baseColor": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#8a4a2e"
+   },
+   "note": "s212; Escobana 2: portón de chapa marrón rojizo con pilares de ladrillo"
+  },
+  "0247142QB6304N": {
+   "fence": {
+    "type": "malla",
+    "color": "#7a7a70",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s242: frente a C/ Camas solar sin edificar con olivos y malla de simple torsión vieja",
+   "garden": "tierra"
+  },
+  "0046607QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#e8dfc0",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s214; Escobana 14: tapia de ladrillo pintado crema con celosía de bloque calado blanco encima; pintada"
+  },
+  "0247144QB6304N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#f1efe8",
+    "h": 3.0,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s238; hacia C/ Triana (nº 16): tapia baja blanca con lona gris; portón de chapa gris; vecino con murete de ladrillo amarillo y verja verde agua"
+  },
+  "0046605QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f1efe8",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": true,
+    "gate": "madera",
+    "gateColor": "#f1efe8"
+   },
+   "note": "s216; Escobana 10: murete encalado con valla de tablillas blancas sobre fondo marrón; portón de tablillas blancas con tejadillo de teja; plumbago"
+  },
+  "0247146QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#2f5a3a",
+    "baseColor": "#d8b878",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#2a1e24"
+   },
+   "note": "s217/s219/s233; Escobana 3: murete y pilares de ladrillo amarillo con malla y lona verde; cancela peatonal en arco marrón muy oscuro; portón negro de forja"
+  },
+  "0046603QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e8e6e0",
+    "baseColor": "#d8b878",
+    "h": 2.2,
+    "hedge": true,
+    "gate": "forja",
+    "gateColor": "#e8e6e0"
+   },
+   "note": "s218; Escobana 6: murete de ladrillo amarillo con pilares, verja blanca de barrotes; arbolado denso"
+  },
+  "0247147QB6304N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "madera",
+    "gateColor": "#5a2e20"
+   },
+   "note": "s221; Escobana 1: tapia encalada con piedras incrustadas, remate de piedras, cadena y rueda de madera; letras «Nº 1» de forja; puerta de celosía de madera oscura. Probable asador/venta"
+  },
+  "9747901QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#a8724a",
+    "baseColor": "#d9b890",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#7a6a54"
+   },
+   "note": "s225; C/ Guadalén 1: murete beige con valla de lamas imitación madera, pilar blanco; cochera con tejadillo de teja y pilares de piedra, portones de chapa marrón/caqui"
+  },
+  "0543359QB6304S": {
+   "fence": {
+    "type": "ninguna",
+    "hedge": false
+   },
+   "note": "fachadas a la acera"
+  },
+  "0543352QB6304S": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a3a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "tierra",
+   "note": "s252; parque con juegos infantiles y pista de patinaje (vallas azules y verdes), malla electrosoldada verde, faroles"
+  },
+  "0543353QB6304S": {
+   "fence": {
+    "type": "malla",
+    "color": "#2f5a3a",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "garden": "tierra",
+   "note": "s252; parque con juegos infantiles y pista de patinaje (vallas azules y verdes), malla electrosoldada verde, faroles"
+  },
+  "9843107QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#c0463a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a5a4a"
+   },
+   "note": "s253/s254; tapia enfoscada roja con caseta de telecomunicaciones (ICT) rosa y puerta verde; pérgola metálica"
+  },
+  "9843108QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#c0463a",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3a5a4a"
+   },
+   "note": "s253/s254; tapia enfoscada roja con caseta de telecomunicaciones (ICT) rosa y puerta verde; pérgola metálica"
+  },
+  "0243901QB6304S": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#1e2a24",
+    "baseColor": "#c97b5e",
+    "h": 1.6,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#1e2a24"
+   },
+   "garden": "pavimento",
+   "note": "s255; murete de ladrillo visto con remate de chapa negra en arco; pilares blancos con buzones; cancelas negras; verja de barrotes"
+  },
+  "9845824QB5394N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a9a9a",
+    "baseColor": "#e6d6b4",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#8a9a9a"
+   },
+   "note": "s281; nº 22; bloque crema, portón de malla gris verdoso oxidado; vecino con valla de lamas gris azulado"
+  },
+  "9844301QB5394S": {
+   "fence": {
+    "type": "tapia",
+    "color": "#dcc386",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "ninguna"
+   },
+   "note": "s282; Bollullos 9 (lateral a Aznalcázar): tapia ciega larga de bloque albero"
+  },
+  "9845819QB5394N": {
+   "fence": {
+    "type": "tapia",
+    "color": "#f1efe8",
+    "h": 1.9,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#3e4a46"
+   },
+   "note": "s283; nº 12; tapia de bloque pintado blanco, puerta de lamas gris verdoso oscuro"
+  },
+  "0247145QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#3a3d40",
+    "baseColor": "#f1efe8",
+    "h": 2.2,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#3a3d40"
+   },
+   "garden": "arbolado",
+   "note": "s234; Escobana 5: murete encalado con albardilla de ladrillo, pilares de ladrillo encalado; verja de lanzas con volutas gris oscuro; portón de chapa gris con medallones; camino al fondo"
+  },
+  "0046608QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#e0a040",
+    "baseColor": "#f1efe8",
+    "h": 1.8,
+    "hedge": false,
+    "gate": "forja",
+    "gateColor": "#1e1e1e"
+   },
+   "note": "s241; Escobana 9/16 «Villa Rabito»: murete de ladrillo amarillo visto con celosía de bloque calado ocre encima; pilares encalados con remates piramidales ocre y faroles; portón negro con medallones y lanzas"
+  },
+  "0046613QB6304N": {
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#5f7468",
+    "baseColor": "#f1efe8",
+    "h": 2.0,
+    "hedge": false,
+    "gate": "chapa",
+    "gateColor": "#5f7468"
+   },
+   "note": "s243; Escobana 18D: igual que el 20, murete de bloque blanco con portones de chapa troquelada verde grisáceo"
+  },
+  "0247131QB6304N": {
+   "fence": {
+    "type": "seto",
+    "color": "#2f5a34",
+    "baseColor": "#c87a5a",
+    "h": 2.8,
+    "hedge": true,
+    "gate": "ninguna"
+   },
+   "note": "s244; C/ Judío 1: murete bajo de ladrillo visto con albardilla, seto de ciprés de ~3 m"
+  }
+ },
+ "streets": {
+  "Calle Puebla del Río": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 3.0,
+   "trees": "ficus/olmos en alcorques de tierra",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "los nº impares dan a un bulevar ancho con franja de tierra y árboles entre la calzada y la acera de las casas; baldosa roja y gris"
+  },
+  "Avenida del Aljarafe": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 3.0,
+   "trees": "naranjos y ficus podados en bola",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "doble calzada con mediana de seto bajo; vías de servicio a los lados con aparcamiento en línea; casas tras tapias ocres/blancas"
+  },
+  "Calle Benacazón": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "pinos y moreras sueltos",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "acera de losa gris con bordillo; faroles negros tipo villa sobre báculo"
+  },
+  "Calle Bollullos de la Mitación": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno (árboles dentro de las parcelas)",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "acera de losa gris clara; faroles de estilo villa en báculo gris"
+  },
+  "Calle Castilleja de Guzmán": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "pareados de 2 plantas en tonos crema/ocre/almagra; cada casa con valla distinta"
+  },
+  "Calle Santiponce": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "el tramo este solo tiene Street View de 2008"
+  },
+  "Calle Espartinas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.5,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "acera de losa gris con franja de baldosa roja junto al bordillo; adosados de ladrillo a ambos lados; muro de hormigón con verja blanca del colegio al fondo"
+  },
+  "Calle Olivares": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.5,
+   "trees": "árboles jóvenes sueltos en alcorque",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "chalets aislados; el tramo central (nº 9-25) solo tiene Street View de 2008"
+  },
+  "Calle Aznalcazar": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "pareados de colores tras tapias de bloque"
+  },
+  "Calle Tomares": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "adosados de ladrillo; acera gris con franja roja"
+  },
+  "Calle Villamanrique de la Condesa": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "casas de una planta ocres con pérgolas; un solar vacío vallado con malla hacia el norte"
+  },
+  "Calle Camas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 3.0,
+   "trees": "alcorques con arbustos",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "hilera de adosados de ladrillo con frontones blancos al norte; chalets con seto al sur; acera ancha gris con franja roja"
+  },
+  "Calle Umbrete": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "batería",
+   "note": "calle del polígono industrial La Zarza: naves con talleres; coches aparcados en batería delante de las naves"
+  },
+  "Calle Villanueva del Ariscal": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 3.0,
+   "trees": "olivos y moreras",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "límite entre Las Lomas y el casco; tapias encaladas antiguas y setos altos; Jefatura de Policía Local en el extremo norte"
+  },
+  "Calle Salteras": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "batería",
+   "note": "adosados entre medianeras alineados a la acera (sin valla), estilo regionalista con tejaroces y balcones de forja; aparcamiento en batería"
+  },
+  "Calle Gines": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "olivos (en el parque)",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "parque con olivos vallado con malla verde; bloques blancos con zócalo de ladrillo"
+  },
+  "Calle San Juan de Aznalfarache": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farol_clasico",
+   "parking": "línea",
+   "note": "hileras de adosados de ladrillo (rosado/naranja)"
+  },
+  "Calle Castilleja de la Cuesta": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "adosados regionalistas a la acera con zócalo y recercados de color"
+  },
+  "Calle Pilas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 2.0,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "adosados de ladrillo visto"
+  },
+  "Calle Albaida": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.5,
+   "trees": "ninguno",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "trasera de bloques de ladrillo"
+  },
+  "Carretera de Almensilla": {
+   "pavement": "asfalto",
+   "sidewalk": "tierra",
+   "sidewalkW": 0,
+   "trees": "olivos y eucaliptos en el arcén",
+   "lamps": "farola_alta",
+   "parking": "ninguno",
+   "note": "carretera sin acera en este tramo: arcén de tierra con olivos; tapias y mallas con setos, casas apenas visibles; contenedores de reciclaje junto a la caseta de transformación"
+  },
+  "Calle Escobanas": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_gris",
+   "sidewalkW": 1.5,
+   "trees": "olivos y naranjos sueltos",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "urbanización antigua de chalets de 1 planta en parcelas grandes, vallas de bloque con chapa troquelada verde; asfalto agrietado"
+  },
+  "Calle Gelves": {
+   "pavement": "asfalto",
+   "sidewalk": "ninguna",
+   "sidewalkW": 0,
+   "trees": "cipreses y pinos del parque",
+   "lamps": "farola_alta",
+   "parking": "línea",
+   "note": "asfalto muy agrietado; parque vallado con malla verde"
+  }
+ }
+}

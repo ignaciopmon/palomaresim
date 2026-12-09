@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
+import { surveyOf } from './facades.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
 //
@@ -324,7 +325,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
         W.quad(P(k0, h2, ya), P(k1, h2, yb), P(k1, -h2, yb), P(k0, -h2, ya), [0, 1, 0], cal);
       }
       if (spec.low) {   // reja sobre el murete
-        const r0 = ya + (cp ? cH : 0), r1 = yb + (cp ? cH : 0), rh = 0.85;
+        const r0 = ya + (cp ? cH : 0), r1 = yb + (cp ? cH : 0), rh = spec.rh || 0.85;
         const nb = Math.max(1, Math.round(L));
         M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0, 0.52, nb, 0.52, nb, 0.98, 0, 0.98]);
       }
@@ -358,9 +359,9 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const ga = gh(a[0], a[1]), gb = gh(b[0], b[1]);
     const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(spec.H - 0.15, 2.15);
     const pa = [a[0] - n[0] * spec.d0, a[1] - n[1] * spec.d0], pb = [b[0] - n[0] * spec.d0, b[1] - n[1] * spec.d0];
-    const col = C(CHAPAS[hsh % CHAPAS.length]);
+    const col = spec.gateCol || C(CHAPAS[hsh % CHAPAS.length]);
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
-    const reja = rnd01(hsh, 3) < 0.35;
+    const reja = spec.gateReja ?? rnd01(hsh, 3) < 0.35;
     const rep = Math.max(1, Math.round(L)), v0 = reja ? 0.52 : 0.02, v1 = reja ? 0.98 : 0.48;
     if (sink) { sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]); return; }
     segs.push([pa[0], pa[1], pb[0], pb[1]]);
@@ -378,6 +379,27 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const unpack = (F, k) => { const o = []; for (let i = 0; i < F.length; i += k) o.push(k === 2 ? [F[i], F[i + 1]] : [F[i]]); return o; };
   const putGate = (a, b, n, spec, hsh) => { gate(a, b, n, spec, hsh, null); cellAt(a[0], a[1]).jobs.push([1, a, b, n, spec, hsh]); };
 
+  // ── censo: valla real de la parcela (ficha del edificio de la parcela o de los volúmenes que caen dentro) ──
+  const HEXV = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? C(v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
+  const fenceOf = q => {
+    let F = surveyOf({ id: q.id });
+    if (!F?.fence) for (const v of byId.get(q.id) || []) { const f2 = surveyOf(v.b); if (f2?.fence) { F = f2; break; } }
+    const f = F?.fence; if (!f || typeof f !== 'object' || !f.type) return null;
+    return { ...f, plinth: F.plinth };
+  };
+  const fenceSpec = (f, H, zoc, cope, calC, hsh) => {
+    const h = +f.h > 0 ? Math.min(4, +f.h) : null, col = HEXV(f.color);
+    const gateCol = HEXV(f.gateColor) || (f.gate === 'madera' ? C(0x6b4426) : null), gateReja = f.gate ? f.gate === 'forja' : undefined;
+    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true };
+    const pz = typeof f.plinth === 'string' && /^#?[0-9a-f]{6}$/i.test(f.plinth.trim()) ? f.plinth.trim().replace(/^#?/, '#') : null;
+    switch (f.type) {
+      case 'reja_sobre_murete': { const hh = h || 1.8, m = Math.max(0.4, Math.min(1.1, hh * 0.45)); return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: col || calC, iron: HEXV(f.gateColor) || C(0x1e1f21), target: false }; }
+      case 'malla': { const hh = h || 1.6; return { ...base, H: 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - 0.35), cal: calC, iron: col || C(0x5d6b5c), target: false }; }
+      case 'seto': return { ...base, t: 0.7, d0: 0.37, H: h || 1.5, zoc: null, cope: null, cal: col || C(0x3c5a2c), target: false };
+      default: return { ...base, H: h || H, zoc: pz, cal: col || calC };   // tapia
+    }
+  };
+
   // ── tapias por parcela ──
   const CLS_NONE = 0, CLS_STREET = 1, CLS_LOW = 2, CLS_MED = 3;
   parcels.forEach((q, pi) => {
@@ -387,6 +409,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const H = 2.2 + rnd01(hsh, 1) * 0.4;
     const zoc = ZOCALOS[hsh % ZOCALOS.length], cope = REMATES[(hsh >>> 3) % REMATES.length];
     const calC = C(CAL).multiplyScalar(0.97 + rnd01(hsh, 2) * 0.03);
+    const fence = fenceOf(q);              // censo casa a casa: tipo, color y cancela reales de la valla a la calle
     // piezas de ~1 m a lo largo del contorno
     const pcs = [];
     for (let i = 0; i < nE; i++) {
@@ -444,17 +467,21 @@ export function buildTapias(town, groundHeight, opt = {}) {
       const total = straights.reduce((a, st) => a + len(st), 0);
       if (total < 0.8) continue;
       const closed = allSame && runs.length === 1;
-      const street = run.cls === CLS_STREET;
+      if (fence && fence.type === 'ninguna' && run.cls !== CLS_MED) continue;
+      const street = run.cls === CLS_STREET || (fence && run.cls === CLS_LOW);
       const spec = run.cls === CLS_MED ? { t: T_MED, d0: 0, H: H_MED, zoc: null, cope: null, cal: calC.clone().multiplyScalar(0.97) }
+        : fence ? fenceSpec(fence, H, zoc, cope, calC, hsh)
         : run.cls === CLS_LOW ? { t: T_STREET, d0: T_STREET / 2 + 0.02, H: H_LOW, zoc, cope, low: true, cal: calC, iron: C(CHAPAS[hsh % CHAPAS.length]) }
           : { t: T_STREET, d0: T_STREET / 2 + 0.02, H, zoc, cope, cal: calC, target: true };
       stats[run.cls === CLS_MED ? 'med' : run.cls === CLS_LOW ? 'low' : 'street'] += total;
       // ¿cancela? en tramos largos a calle
       let gateAt = -1, gw = 0, gt = 0;
-      if (street && total >= 6.5) {
+      const wantGate = fence ? fence.gate && fence.gate !== 'ninguna' : true;
+      if (street && wantGate && total >= (fence?.gate ? 3 : 6.5)) {
         gw = rnd01(hsh, 5) < 0.45 ? 1.1 : 2.8;
         let best = -1, bl = 0;
         straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.4 && l > bl) { bl = l; best = i; } });
+        if (best < 0 && fence?.gate) { gw = 1.0; straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.0 && l > bl) { bl = l; best = i; } }); }
         if (best >= 0) { gateAt = best; gt = 0.3 + rnd01(hsh, 6) * 0.4; }
       }
       // polilíneas (se parten en la cancela)

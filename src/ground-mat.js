@@ -147,7 +147,7 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
         vec2 hs = vec2(.7 + 1.7 * gHash(cell + 9.1), .45 + 1.2 * gHash(cell + 2.9));
         vec2 d = abs(w - cc) - hs; float sd = max(d.x, d.y);
         float m = 1. - smoothstep(-aa, aa, sd), seam = 1. - smoothstep(.0, .03 + aa, abs(sd));
-        float tone = mix(1., h < .12 ? .72 : 1.22, m) * (1. - .25 * seam);
+        float tone = mix(1., h < .12 ? .86 : 1.12, m) * (1. - .18 * seam);
         if (cA == 1) { aA *= tone; rA -= .08 * m; } if (cB == 1) { aB *= tone; }
       }
     }

@@ -13,7 +13,7 @@
 // .count a media distancia) + 1 de forja + 1 de tejas + 1 de rótulos (si hay); la coronación lejana
 // va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
-import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, MODULE_W, FLOOR_H } from '../facades.js';
+import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H } from '../facades.js';
 import { pointInPoly, inPolygon } from '../collide.js';
 import { freeAfterUpload, disposeTree, slice } from '../stream.js';
 
@@ -53,7 +53,35 @@ const SIGN_COL = ['#1f6a4a', '#9a2f2a', '#2b5d8a', '#3a3a3a', '#b5892f', '#6a2c5
 const ANTR = '#33363a';
 const AWN = 4;      // franjas de toldo en el atlas: verde, almagra, azul, albero
 
-function palette(b, S) {
+const HEXC = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
+const DOOR_T = { madera: 'wood', metal: 'panel', aluminio: 'panel', forja: 'panel' };
+function palette(b, S, F) {
+  const P = rulePalette(b, S);
+  P.wall = S.wall; P.wall2 = S.upBrick || S.wall; P.doorType = S.door2; P.balc = null; P.edge = null; P.rejaPlain = S.reja === 'plana'; P.shutC = P.carp;
+  if (!F) return P;
+  // censo casa a casa: lo visto en la calle manda sobre la regla de la promoción
+  const wall = HEXC(F.wall), wall2 = HEXC(F.wall2);
+  if (wall) { P.wall = wall; P.wall2 = S.upBrick ? P.wall2 : wall; }
+  if (wall2) P.wall2 = wall2;
+  if (HEXC(F.trim)) { P.trim = HEXC(F.trim); P.colTrim = P.trim.toLowerCase() !== P.wall.toLowerCase(); }
+  else if (F.trim === null) { P.trim = P.wall; P.colTrim = false; }
+  else if (!P.colTrim) P.trim = P.wall;
+  if (HEXC(F.plinth)) P.zoc = HEXC(F.plinth); else if (F.plinth === null) P.zoc = P.wall;
+  P.zocSurvey = HEXC(F.plinth) || (F.plinth === null ? P.wall : null);
+  if (F.plinth === null || F.plinthMat === null) P.zocH = 0; else if (+F.plinthH > 0) P.zocH = Math.min(3.9, +F.plinthH);
+  if (HEXC(F.doorColor)) P.carp = HEXC(F.doorColor);
+  if (HEXC(F.garageColor)) P.gate = HEXC(F.garageColor);
+  if (DOOR_T[F.door]) P.doorType = S.door2 === 'stud' && F.door === 'madera' ? 'stud' : DOOR_T[F.door];
+  P.doorForja = F.door === 'forja';
+  if (F.grilles) { P.reja = F.grilles !== 'ninguna'; P.rejaPlain = F.grilles === 'plana'; if (!P.reja) P.rejaUp = false; }
+  if (F.shutters) P.shutters = F.shutters === 'contraventana';
+  P.shutC = HEXC(F.shutterColor) || P.carp;
+  if (F.balcony) P.balc = F.balcony;
+  if (F.roofEdge) P.edge = F.roofEdge;
+  if (F.windows === 'pvc' || F.windows === 'aluminio_blanco') P.pvc = '#e4e3de';
+  return P;
+}
+function rulePalette(b, S) {
   const gr = facadeGroup(b), R = rnd(strHash(b.id) ^ 0x2545f491);
   const casco = S.fam === 'casco' || S.fam === 'bloque' || gr.n === 1;
   const RG = casco ? R : rnd(strHash(gr.key) ^ 0x7f4a7c15);
@@ -209,6 +237,49 @@ export function init(ctx) {
     if (best) { const L = poiFace.get(best) || []; L.push({ poi, st }); poiFace.set(best, L); }
   }
 
+  // ---------------- censo casa a casa: calle de cada fachada (fichas por fachada) y rótulos reales de los locales
+  {
+    const RG = 40, rgrid = new Map();
+    for (const r of town.roads || []) {
+      if (!r.n || !r.p || /footway|path|cycleway|steps|track/.test(r.k || '')) continue;
+      for (let i = 0; i + 1 < r.p.length; i++) {
+        const a = r.p[i], c = r.p[i + 1];
+        for (let x = Math.floor(Math.min(a[0], c[0]) / RG); x <= Math.floor(Math.max(a[0], c[0]) / RG); x++) for (let z = Math.floor(Math.min(a[1], c[1]) / RG); z <= Math.floor(Math.max(a[1], c[1]) / RG); z++) {
+          const k = x * 100003 + z; let L = rgrid.get(k); if (!L) rgrid.set(k, L = []); L.push([a, c, r.n]);
+        }
+      }
+    }
+    const streetOf = f => {
+      const mx = (f.a[0] + f.c[0]) / 2 + f.nx * 3, mz = (f.a[1] + f.c[1]) / 2 + f.nz * 3, ex = (f.c[0] - f.a[0]) / f.len, ez = (f.c[1] - f.a[1]) / f.len;
+      let best = null, bs = 25;
+      for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, c, n] of rgrid.get((Math.floor(mx / RG) + i) * 100003 + Math.floor(mz / RG) + j) || []) {
+        const L = Math.hypot(c[0] - a[0], c[1] - a[1]) || 1, par = Math.abs(((c[0] - a[0]) * ex + (c[1] - a[1]) * ez) / L);
+        const sc = segDist(mx, mz, a[0], a[1], c[0], c[1]) + (1 - par) * 10;
+        if (sc < bs) { bs = sc; best = n; }
+      }
+      return best;
+    };
+    const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(calle|c\.|c\/|avenida|av\.|plaza)\s+/, '').trim();
+    const SHOP_ST = {
+      bar: SIGN_POI.bar, farmacia: SIGN_POI.pharmacy, tienda: SIGN_POI.convenience,
+      banco: { bg: '#123f73', fg: '#ffffff', text: n => n }, taller: { bg: '#2b2b2b', fg: '#f2c94c', text: n => n }, otro: { bg: '#3a3a3a', fg: '#ffffff', text: n => n },
+    };
+    const shopFaces = new Map();
+    for (const f of faces) {
+      const F = surveyOf(f.b); if (!F) continue;
+      f.street = streetOf(f);
+      if (!F.shop || F.missing) continue;
+      const cur = shopFaces.get(f.b.id), side = F.side && norm(F.side);
+      const sc = f.len + (side && norm(f.street) === side ? 100 : 0);
+      if (!cur || sc > cur.sc) shopFaces.set(f.b.id, { f, sc, F });
+    }
+    for (const { f, F } of shopFaces.values()) {
+      const kind = SHOP_ST[F.shopKind] ? F.shopKind : 'otro', text = String(F.shop).slice(0, 40);
+      const st = kind === 'farmacia' && /farmacia/i.test(text) ? { ...SIGN_POI.pharmacy, text: n => n, sub: undefined } : SHOP_ST[kind];
+      poiFace.set(f, [{ poi: { n: text, k: 'censo-' + kind, p: [(f.a[0] + f.c[0]) / 2, (f.a[1] + f.c[1]) / 2] }, st }]);
+    }
+  }
+
   // ---------------- cubiertas: un juego de remates por edificio, en su fachada más larga
   const roofFace = new Map();
   for (const f of faces) { const o = roofFace.get(f.b.id); if (!o || f.len > o.len) roofFace.set(f.b.id, f); }
@@ -217,7 +288,9 @@ export function init(ctx) {
   // relieve de una fachada: cell recibe lo cercano (cajas, forja, tejas, rótulos), T la coronación lejana;
   // cualquiera de los dos puede ser null (se hornean por separado)
   function emitFace(f, cell, T) {
-    const S = facadeStyle(f.b), Pl = palette(f.b, S);
+    const SF = surveyOf(f.b, f.street);
+    if (SF?.missing) return;                                // en la realidad ahí no hay casa: sin decorado
+    const S = facadeStyle(f.b), Pl = palette(f.b, S, SF);
     const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len, nx = f.nx, nz = f.nz;
     const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2;
     const yaw = Math.atan2(nx, nz), ys = 1 / f.vS, y1 = f.top, wallTop = f.top + (f.flat ? 0.8 : 0);
@@ -232,15 +305,21 @@ export function init(ctx) {
     // ¿una pieza saliente de la fachada (t0..t1, hasta `out` m) choca con otro edificio?
     const freeOut = (t0, t1, out) => { if (!cell) return true; for (const tt of [t0, (t0 + t1) / 2, t1]) { const [x, z] = W(tt, out); if (inBuilding(x, z) && !inOwn(f.b, x, z)) return false; } return true; };
     const rowY = (fl, ly) => f.base + (fl * FLOOR_H + ly) * ys;           // cota de un punto del módulo
-    const wallC = C(S.wall), trimC = C(Pl.trim), carpC = C(Pl.carp);
+    const wallC = C(Pl.wall), trimC = C(Pl.trim), carpC = C(Pl.carp);
     const rs = dx * nz - dz * nx < 0 ? -1 : 1;              // sentido de "derecha" visto desde la calle
 
     // ===== coronación (siempre visible, celdas lejanas)
     const e0 = -0.02, e1 = f.len + 0.02;
-    const corn = C(S.kind !== 'ind' && Pl.colTrim ? Pl.trim : S.wall);
+    const corn = C(S.kind !== 'ind' && Pl.colTrim ? Pl.trim : Pl.wall);
     if (f.len > 1.5) {
       quad(T, P(e0, 0.09, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e1, 0.09, y1), P(e0, 0.09, y1), corn);
       quad(T, P(e0, 0, y1 - 0.16), P(e1, 0, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e0, 0.09, y1 - 0.16), corn.map(v => v * 0.8));
+      if (Pl.edge === 'cornisa' && S.kind !== 'ind') {      // censo: cornisa moldurada volada
+        const cy = f.flat ? y1 + 0.05 : y1 - 0.2;
+        quad(T, P(e0, 0.24, cy), P(e1, 0.24, cy), P(e1, 0.24, cy + 0.14), P(e0, 0.24, cy + 0.14), corn);
+        quad(T, P(e0, 0, cy - 0.1), P(e1, 0, cy - 0.1), P(e1, 0.24, cy), P(e0, 0.24, cy), corn.map(v => v * 0.72));
+        quad(T, P(e0, 0.24, cy + 0.14), P(e1, 0.24, cy + 0.14), P(e1, 0, cy + 0.16), P(e0, 0, cy + 0.16), corn.map(v => v * 1.04));
+      }
       if (f.flat) {                                         // albardilla del pretil
         const yt = y1 + 0.8, wc = wallC.map(v => v * 0.97);
         quad(T, P(e0, 0.05, yt), P(e1, 0.05, yt), P(e1, 0.05, yt + 0.05), P(e0, 0.05, yt + 0.05), wc);
@@ -277,7 +356,7 @@ export function init(ctx) {
       }
       // remates cerámicos en las esquinas del pretil y bajante de azotea
       if (f.flat && Pl.remates && f.len > 2.4) {
-        const yt = y1 + 0.85, rc = C(hash(f.len * 31, 3) < 0.5 ? '#b5653f' : S.wall);
+        const yt = y1 + 0.85, rc = C(hash(f.len * 31, 3) < 0.5 ? '#b5653f' : Pl.wall);
         for (const t of [0.15, f.len - 0.15]) { box(t, -0.12, yt + 0.04, 0.34, 0.08, 0.34, rc); box(t, -0.12, yt + 0.24, 0.2, 0.32, 0.2, rc); box(t, -0.12, yt + 0.44, 0.1, 0.08, 0.1, rc, true); }
       }
       if (f.flat && hash(f.len * 77, 11) < 0.3 && f.len > 3) {
@@ -294,7 +373,7 @@ export function init(ctx) {
       if (R() < (old ? 0.55 : 0.3)) {                      // chimenea encalada con sombrerete
         const t = f.len * (0.2 + R() * 0.6), inw = f.flat ? 1.0 + R() * 1.5 : 0.9, hC = f.flat ? 1.5 + R() * 0.6 : 1.7 + R() * 0.5;
         if (inside(t, inw, 0.4)) {
-          box(t, -inw, y1 + hC / 2, 0.5, hC, 0.5, Cm(S.wall, 0.95));
+          box(t, -inw, y1 + hC / 2, 0.5, hC, 0.5, Cm(Pl.wall, 0.95));
           box(t, -inw, y1 + hC + 0.04, 0.68, 0.08, 0.68, C(old ? '#a8603f' : '#9a9a96'));
           box(t, -inw, y1 + hC + 0.2, 0.3, 0.24, 0.3, C(old ? '#a8603f' : '#9a9a96'), true);
         }
@@ -332,10 +411,10 @@ export function init(ctx) {
     const k0 = Math.floor(f.u0 / MODULE_W), k1 = Math.floor((f.u0 + f.len) / MODULE_W - 1e-6);
     const zocIntervals = [];                                // tramos del zócalo en relieve (se interrumpe en puertas)
     let zcur = 0;
-    const zocTop = f.base + (S.zocH || 0) * ys, zocC = C(S.zoc === 'paint' ? Pl.zoc : S.zocAvg), upC = S.upBrick ? Cm(S.upBrick, 0.92) : wallC;
+    const zocH = Pl.zocH ?? S.zocH, zocTop = f.base + (zocH || 0) * ys, zocC = C(S.zoc === 'paint' || Pl.zocSurvey ? Pl.zoc : S.zocAvg), upC = Pl.wall2 !== Pl.wall ? Cm(Pl.wall2, Pl.wall2 === S.upBrick ? 0.92 : 1) : wallC;
     const patch = (t0, t1, yb, yt, fl) => {               // parche de muro liso sobre un hueco cortado
       t0 = Math.max(0, t0); t1 = Math.min(f.len, t1); yt = Math.min(yt, wallTop); if (t1 - t0 < 0.02 || yt - yb < 0.02) return;
-      if (fl === 0 && S.zocH && yb < zocTop) {             // la parte baja, del color del zócalo
+      if (fl === 0 && zocH && yb < zocTop) {             // la parte baja, del color del zócalo
         const zt = Math.min(yt, zocTop);
         quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, zt), P(t0, 0.006, zt), zocC);
         yb = zt; if (yt - yb < 0.02) return;
@@ -362,11 +441,11 @@ export function init(ctx) {
         }
       }
     }
-    if (S.kind !== 'ind' && S.zoc !== 'none') { zocIntervals.push([zcur, f.len]); zocalo(); }
+    if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
     if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); }
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
     if (S.imposta && f.len > 1.5) {
-      const ic = Pl.colTrim ? trimC : Cm(S.wall, 1.02);
+      const ic = Pl.colTrim ? trimC : Cm(Pl.wall, 1.02);
       for (let fl = 1; rowY(fl, 0) < wallTop - 0.4; fl++) {
         const yb = rowY(fl - 1, FLOOR_H - 0.21), yt = rowY(fl - 1, FLOOR_H - 0.01), o = 0.07;
         quad(T, P(e0, o, yb), P(e1, o, yb), P(e1, o, yt), P(e0, o, yt), ic);
@@ -400,7 +479,7 @@ export function init(ctx) {
     }
     function hole(H, ground, t, fl, k, nH) {
       const kind = H.k, d = H.d, y0 = rowY(fl, 0), yb = rowY(fl, d.y), h = d.h * ys, pub = S.kind === 'pub';
-      const sillC = Cm(S.modern || S.chalet ? '#c9c8c2' : S.wall, 0.93);
+      const sillC = Cm(S.modern || S.chalet ? '#c9c8c2' : Pl.wall, 0.93);
       const tw = Pl.colTrim ? 0.13 : S.modern ? 0.07 : 0.11, prot = S.modern ? 0.03 : Pl.colTrim ? 0.05 : 0.045;
       if (kind === 'win') {
         if (Pl.frames) frame(t, yb, d.w, h, tw, prot, trimC, false);
@@ -411,14 +490,14 @@ export function init(ctx) {
         }
         if (ground) {
           if (pub) ironReja(t, yb - 0.1 * ys, d.w + 0.25, (d.h + 0.22) * ys, 0.13);
-          else if (Pl.reja) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, S.reja === 'plana' ? 0.08 : 0.13, S.reja === 'plana');
+          else if (Pl.reja) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, Pl.rejaPlain ? 0.08 : 0.13, Pl.rejaPlain);
           if (Pl.tejadillo) tejadillo(t, yb + h + 0.42, d.w + 0.55);
         } else {
-          if (Pl.rejaUp) ironReja(t, yb - 0.05 * ys, d.w + 0.12, (d.h + 0.1) * ys, 0.06, S.reja === 'plana');
+          if (Pl.rejaUp) ironReja(t, yb - 0.05 * ys, d.w + 0.12, (d.h + 0.1) * ys, 0.06, Pl.rejaPlain);
           if (Pl.shutters && hash(k * 5 + fl, f.len * 10) < 0.8) for (const s of [-1, 1]) {      // contraventanas abiertas
             const lw = d.w / 2 + 0.02, xs = t + s * (d.w / 2 + tw + lw / 2 + 0.02);
-            box(xs, 0.025, yb + h / 2, lw, h, 0.035, carpC);
-            for (let j = 1; j < 6; j++) box(xs, 0.045, yb + (j / 6) * h, lw - 0.06, 0.025, 0.012, Cm(Pl.carp, 0.7), true);
+            box(xs, 0.025, yb + h / 2, lw, h, 0.035, C(Pl.shutC));
+            for (let j = 1; j < 6; j++) box(xs, 0.045, yb + (j / 6) * h, lw - 0.06, 0.025, 0.012, Cm(Pl.shutC, 0.7), true);
           }
           if (!pub && nH === 1 && d.w < 1.6 && hash(k * 13 + fl * 5, f.len * 100) < Pl.ac) {    // aire acondicionado junto a la ventana
             const ta = t + (hash(k, fl * 3 + 1) < 0.5 ? -1.25 : 1.25);
@@ -438,11 +517,26 @@ export function init(ctx) {
         }
       } else if (kind === 'balcony') {
         if (Pl.frames) frame(t, yb, d.w, h, tw, prot, trimC, false);
-        const BW = d.w + 0.8, BD = S.fam === 'casco' || S.fam === 'bloque' ? 0.42 : 0.32, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
+        if (Pl.balc === 'ninguno') return;                     // censo: balconera sin balcón volado
+        const cierro = Pl.balc === 'cierro';
+        const BW = d.w + (cierro ? 0.5 : 0.8), BD = cierro ? 0.45 : S.fam === 'casco' || S.fam === 'bloque' ? 0.42 : 0.32, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
         if (!freeOut(t - BW / 2, t + BW / 2, BD + 0.05)) return;
         box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, S.fam === 'casco' ? C('#c8c5bb') : Pl.colTrim ? trimC : C('#e6e3da'));  // losa
         box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
-        if (S.glassRail) {
+        if (Pl.balc === 'obra') {                               // peto de obra encalado
+          box(t, BD - 0.06, top + 0.5, BW, 1.0, 0.12, Cm(Pl.wall, 0.97));
+          for (const sd of [-1, 1]) box(t + sd * (BW / 2 - 0.06), BD / 2, top + 0.5, 0.12, 1.0, BD - 0.1, Cm(Pl.wall, 0.95));
+          box(t, BD - 0.06, top + 1.03, BW + 0.04, 0.06, 0.18, Pl.colTrim ? trimC : Cm(Pl.wall, 0.9));
+          return;
+        }
+        if (cierro) {                                           // cierro: caja acristalada de forja hasta el dintel
+          const hc = (d.h + 0.15) * ys;
+          ironP(t, BD, top, BW, hc); ironP(t - BW / 2, BD / 2, top, BD, hc, true); ironP(t + BW / 2, BD / 2, top, BD, hc, true);
+          box(t, BD - 0.03, top + hc / 2 + 0.2, BW - 0.06, hc - 0.4, 0.02, C('#4d6470'));
+          box(t, BD / 2 + 0.02, top + hc + 0.05, BW + 0.06, 0.1, BD + 0.1, C('#1b1c1f'));
+          return;
+        }
+        if (S.glassRail || Pl.balc === 'vidrio') {
           box(t, BD, top + 0.5, BW, 0.95, 0.02, C('#8fa6b0'));
         } else {
           ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
@@ -457,8 +551,8 @@ export function init(ctx) {
       } else if (kind === 'door' || kind === 'bigdoor' || kind === 'porch') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.15]); zcur = t + d.w / 2 + 0.15;
         const fan = kind === 'bigdoor' || S.fan[((k % COLS) + COLS) % COLS] ? 0.42 : 0, dh = (d.h - fan) * ys, yl = rowY(fl, d.y);
-        const ft = 0.14, fp = S.modern ? 0.06 : 0.1, type = S.door2;
-        if (Pl.frames) frame(t, rowY(fl, 0), d.w, (d.h + d.y) * ys, ft, fp, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        const ft = 0.14, fp = S.modern ? 0.06 : 0.1, type = Pl.doorType;
+        if (Pl.frames) frame(t, rowY(fl, 0), d.w, (d.h + d.y) * ys, ft, fp, Pl.colTrim ? trimC : Cm(Pl.wall, 0.97), false);
         box(t, 0.02, yl + dh / 2, d.w, dh, 0.04, carpC);                                       // hoja
         const leaves = d.w > 1.3 ? 2 : 1, lw = d.w / leaves, pc = Cm(Pl.carp, 1.12);
         for (let i = 0; i < leaves; i++) {
@@ -477,6 +571,7 @@ export function init(ctx) {
         }
         const hx = leaves === 1 ? t + d.w / 2 - 0.16 : t - 0.08, brass = type === 'wood' || type === 'stud';
         if (type !== 'modern') box(hx, 0.07, yl + 1.05, 0.04, brass ? 0.16 : 0.3, 0.04, C(brass ? '#c9a24a' : '#c0c2c4'), true);   // tirador
+        if (Pl.doorForja) ironP(t, 0.075, yl + 0.05, d.w - 0.08, dh - 0.1);                      // cancela de forja delante de la puerta
         if (brass) box(t, 0.06, yl + 1.45, 0.24, 0.05, 0.03, C('#c9a24a'), true);                                       // buzón
         box(t, 0.16, y0 + 0.02, d.w + 0.5, 0.16, 0.36, C('#b9b6ad'));                                          // escalón
         box(t, 0.02, y0 + 0.08, d.w, 0.02, 0.06, C('#8f8b82'), true);                                           // umbral
@@ -486,7 +581,7 @@ export function init(ctx) {
       } else if (kind === 'garage') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.12]); zcur = t + d.w / 2 + 0.12;
         const gc = C(Pl.gate), hh = d.h * ys;
-        if (Pl.frames) frame(t, y0, d.w, hh, 0.12, 0.06, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        if (Pl.frames) frame(t, y0, d.w, hh, 0.12, 0.06, Pl.colTrim ? trimC : Cm(Pl.wall, 0.97), false);
         box(t, 0.015, y0 + hh / 2, d.w, hh, 0.03, gc);
         if (S.gar === 'leaves') {                                                             // portón de dos hojas
           box(t, 0.033, y0 + hh / 2, 0.03, hh - 0.04, 0.012, Cm(Pl.gate, 0.6), true);
@@ -532,12 +627,13 @@ export function init(ctx) {
       box(t, D / 2, yt, 2.9, 0.16, D, C(ok ? '#a8603f' : '#e8e6df'));
       box(t, D / 2, yt - 0.1, 2.8, 0.05, D - 0.1, C('#d8d4c8'), true);
       if (!ok) return;
-      for (const s of [-1, 1]) box(t + s * 1.25, D - 0.12, y0 + 1.36, 0.18, 2.72, 0.18, Cm(S.wall, 0.95));
+      for (const s of [-1, 1]) box(t + s * 1.25, D - 0.12, y0 + 1.36, 0.18, 2.72, 0.18, Cm(Pl.wall, 0.95));
       box(t, D / 2, y0 + 0.04, 2.9, 0.08, D, C('#b3735a'));                               // solería del porche
     }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
       if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43)); return; }
       const ys2 = rowY(fl, 2.43), sc = C(Pl.sign);
+      if (SF) { box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, Cm(Pl.wall, 0.97)); return; }   // censo: sin rótulos inventados
       box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, sc);                              // caja del rótulo
       const RL = rnd(strHash(f.b.id) + k * 31), lc = C(RL() < 0.7 ? '#f6f1e2' : '#f2c94c');   // letras en relieve
       let lx = -1.25; const lh = (0.2 + RL() * 0.06) * ys;
@@ -615,14 +711,14 @@ export function init(ctx) {
       }
     }
     function zocalo() {                                     // zócalo en relieve con el color de cada casa
-      const zt = f.base + (S.zocH || 0.9) * ys, zb = f.base - 0.4;
+      const zt = f.base + (zocH || 0.9) * ys, zb = f.base - 0.4;
       const zc = C(Pl.zoc), out = S.zoc === 'paint' ? 0.012 : 0.025;
       for (const [a, c] of zocIntervals) {
         if (c - a < 0.05) continue;
-        if (S.zoc === 'paint') {
+        if (S.zoc === 'paint' || (Pl.zocSurvey && zocH !== S.zocH)) {
           quad(T, P(a, out, zb), P(c, out, zb), P(c, out, zt), P(a, out, zt), zc);
         } else if (S.zoc !== 'brick') {                     // aplacado: solo el remate superior en relieve
-          const sc = Cm(S.zocColor, 1.2);
+          const sc = Pl.zocSurvey ? Cm(Pl.zocSurvey, 1.1) : Cm(S.zocColor, 1.2);
           quad(T, P(a, out, zt - 0.04), P(c, out, zt - 0.04), P(c, out, zt), P(a, out, zt), sc);
           quad(T, P(a, 0, zt), P(c, 0, zt), P(c, out, zt), P(a, out, zt), sc);
         }

@@ -187,9 +187,9 @@ def m_cultivo():
     ph = yy / per * 2 * np.pi + 0.6 * (fnoise(91, 2.5, 1) - 0.5) * 2
     furrow = 0.5 + 0.5 * np.sin(ph)
     clod = fnoise(92, 1.2, 12); base = fnoise(93, 2, 1)
-    hs, cs, ids = strokes(94, 1500, 7, 1, 0.8, 0.0, 0.0)            # rastrojo
-    h = 0.6 * furrow + 0.35 * clod + 0.3 * hs
-    c = lerp3(rgb('#8a6c4c'), rgb('#b0906a'), np.clip(0.3 + 0.5 * furrow + 0.4 * (clod - 0.5) + 0.3 * (base - 0.5), 0, 1))
+    hs, cs, ids = strokes(94, 3000, 7, 1, 0.8, 0.0, 0.0)            # rastrojo
+    h = 0.45 * furrow + 0.35 * clod + 0.3 * hs
+    c = lerp3(rgb('#8a6c4c'), rgb('#b0906a'), np.clip(0.4 + 0.22 * furrow + 0.4 * (clod - 0.5) + 0.3 * (base - 0.5), 0, 1))
     c = np.where((hs > 0.05)[..., None], lerp3(rgb('#b49a5e'), rgb('#d6c38a'), cs), c)
     return c, h * 0.02, (1 - furrow) * 0.5
 

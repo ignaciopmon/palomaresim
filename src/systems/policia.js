@@ -291,8 +291,13 @@ export function init(ctx) {
     const mesh = makePatrolCar(); mesh.visible = false; scene.add(mesh);
     patrols.push({ id: i, mesh, x: 0, z: 0, y: 0, h: 0, v: 0, steer: 0, yawRate: 0, pitch: 0, roll: 0, active: false, mode: 'patrulla',
       P: [], k: 0, s: 0, last: null, route: null, planT: 0, planX: 1e9, planZ: 1e9, off: 0, offT: 0, stuck: 0, rev: 0, sees: false, seeT: 0,
-      siren: false, multaT: 0, role: 0, hitCD: 0, lostLos: 0, blockT: 0, blockLa: 0, offS: 0, lim: '' });
+      siren: false, multaT: 0, role: 0, hitCD: 0, lostLos: 0, blockT: 0, blockLa: 0, offS: 0, lim: '',
+      wf: null, blockRef: null, yieldReq: 0, cors: new Set(), avoid: null });
   }
+  // de ronda (sin sirena), a la patrulla la conduce el motor de tráfico de npc.js como a un coche más (respeta
+  // cruces, glorietas y calles estrechas, y entra en la resolución de bloqueos); aquí solo se copia su posición
+  const TSx = npc.traffic;
+  if (TSx?.makeProxy) for (const v of patrols) v.drv = TSx.makeProxy(v);
   const agent = makeAgent();
   const pp = { x: 0, z: 0, vx: 0, vz: 0, speed: 0, car: false, fx: 0, fz: -1 };
   function readPlayer() {
@@ -335,12 +340,37 @@ export function init(ctx) {
     const P = v.P;
     while (P[P.length - 1].s - v.s < 70) {
       if (v.route) { if (!v.route.length) break; pathAppend(v, v.route.shift()); continue; }
-      const li = idx.get(v.last), nx = chase ? nextA[li] : nextF[li]; if (!nx.length) break;
+      const li = idx.get(v.last); let nx = chase ? nextA[li] : nextF[li]; if (!nx.length) break;
+      if (v.avoid) { const f = nx.filter(o => lanes[o] !== v.avoid); if (f.length) nx = f; v.avoid = null; }
       const straight = nx.filter(o => lanes[o].d0.x * v.last.d1.x + lanes[o].d0.z * v.last.d1.z > 0.7);
       pathAppend(v, lanes[straight.length && Math.random() < 0.5 ? pick(straight) : pick(nx)]);
     }
     let cut = 0; while (cut < v.k - 1 && P[cut + 1].s < v.s - 8) cut++;
     if (cut > 0) { P.splice(0, cut); v.k -= cut; }
+  }
+  // ceder y cambiar de camino (tras dejar pasar a alguien en un bloqueo): otra salida en el próximo cruce
+  function reroll(v) {
+    const cur = v.P[Math.min(v.k + 1, v.P.length - 1)]?.lane; if (!cur || cur.rev) return;
+    let end = v.P.length - 1; while (end > v.k + 1 && v.P[end].lane !== cur) end--;
+    v.avoid = v.P[end + 1]?.lane || null;
+    v.P.length = end + 1; v.last = cur; v.route = null;
+    pathExtend(v, false);
+  }
+  // pasillos estrechos (reserva por sentido, compartida con el tráfico de npc.js)
+  function corLeaveAll(v) { for (const c of [...v.cors]) npc.traffic?.corLeave?.(c, v); v.cors.clear(); }
+  const _cs = new Set();
+  function corridors(v) {
+    const TS = npc.traffic; if (!TS?.laneEnter) return Infinity;
+    _cs.clear(); let stopAt = Infinity;
+    for (let i = Math.max(0, v.k - 1); i < v.P.length; i++) {
+      const p = v.P[i], ds = p.s - v.s; if (ds > 35) break;
+      const l = p.lane; if (!l?.cl || l.rev) continue;
+      for (let q = 0; q < l.cl.length; q += 2) _cs.add(l.cl[q]);
+      if (stopAt < Infinity || TS.laneIn(l, v)) continue;
+      if (!TS.laneEnter(l, v, v.siren || ds < 3.5)) stopAt = ds;
+    }
+    for (const c of [...v.cors]) if (!_cs.has(c)) TS.corLeave(c, v);
+    return stopAt;
   }
   const _a = { x: 0, z: 0, dx: 0, dz: 0 }, _b = { x: 0, z: 0, dx: 0, dz: 0 };
   function pointAt(v, s, out) {
@@ -388,7 +418,8 @@ export function init(ctx) {
     if (!it) return false;
     const l = it.lane, p = l.pts[it.i], q = l.pts[it.i + 1];
     v.x = p.x; v.z = p.z; v.h = Math.atan2(q.x - p.x, -(q.z - p.z)); v.v = 5; v.y = terrain.height(v.x, v.z);
-    v.active = true; v.mode = 'patrulla'; v.stuck = 0; v.rev = 0; v.off = v.offT = 0; v.multaT = 0; v.sees = false;
+    corLeaveAll(v); TSx?.proxyOff?.(v.drv);
+    v.active = true; v.mode = 'patrulla'; v.stuck = 0; v.rev = 0; v.off = v.offT = 0; v.multaT = 0; v.sees = false; v.yieldReq = 0; v.wf = null;
     pathReset(v, l, it.i + 1); pathExtend(v, false);
     v.mesh.visible = true;
     return true;
@@ -429,7 +460,7 @@ export function init(ctx) {
     // otro coche). Con la sirena, los coches se arriman a la derecha y la patrulla pasa por el hueco que dejan.
     let blocker = 0;
     const look = 6 + Math.abs(v.v) * 1.3;
-    const check = (ox, oz, r, isCar, ov, down, onc) => {
+    const check = (ox, oz, r, isCar, ov, down, onc, ref) => {
       const dx = ox - v.x, dz = oz - v.z, lo = dx * fx + dz * fz; if (lo < 1 || lo > look + 3) return;
       // lateral respecto a la trayectoria prevista (con el desplazamiento que lleve)
       pointAt(v, v.s + lo, _b);
@@ -437,18 +468,40 @@ export function init(ctx) {
       if (Math.abs(lc - v.off) > 1.0 + r) return;
       const gap = lo - 2.1 - r - (isCar ? 1.2 : 1.8);
       const va = Math.sqrt(2 * 4 * Math.max(0, gap)) + (isCar ? Math.max(0, ov) * 0.4 : 0);
-      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = lc; v.blockR = r; v.blockLo = lo; v.blockOnc = !!onc; }
+      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = lc; v.blockR = r; v.blockLo = lo; v.blockOnc = !!onc; v.blockRef = ref || null; }
     };
     for (const o of npc.vehicles) {
       if (!o.active || (o.x - v.x) ** 2 + (o.z - v.z) ** 2 > 1600) continue;
       const ofx = Math.sin(o.h), ofz = -Math.cos(o.h), k = Math.max(0, o.halfL - o.halfW), al = ofx * fx + ofz * fz, ov = o.v * al, onc = al < -0.5;
-      check(o.x, o.z, o.halfW, true, ov, false, onc);
-      if (k > 0.3) { check(o.x + ofx * k, o.z + ofz * k, o.halfW, true, ov, false, onc); check(o.x - ofx * k, o.z - ofz * k, o.halfW, true, ov, false, onc); }
+      check(o.x, o.z, o.halfW, true, ov, false, onc, o);
+      if (k > 0.3) { check(o.x + ofx * k, o.z + ofz * k, o.halfW, true, ov, false, onc, o); check(o.x - ofx * k, o.z - ofz * k, o.halfW, true, ov, false, onc, o); }
     }
     for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0, p.state === 'down');
     if (!direct) check(pp.x, pp.z, pp.car ? 1 : 0.4, pp.car, pp.speed);
-    for (const o of patrols) if (o !== v && o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 400) check(o.x, o.z, 0.9, true, o.v);
+    for (const o of patrols) if (o !== v && o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 400) check(o.x, o.z, 0.9, true, o.v, false, false, o);
+    // calle estrecha (pasillo) ocupada en sentido contrario: esperar antes de la boca
+    if (!direct) { const cs = corridors(v); if (cs < Infinity) { const va = Math.sqrt(2 * 4 * Math.max(0, cs - 2.6)); if (va < vt) { vt = va; v.lim = 'estrecha'; } } }
+    // ronda tranquila (sin sirena): en los cruces cede a quien esté cruzando o a punto de llegar (el tráfico de
+    // npc.js no espera a una patrulla parada, así que nunca se esperan los dos)
+    if (!direct && !chase) {
+      const cur = v.P[Math.min(v.k + 1, v.P.length - 1)]?.lane; let sJ = -1, node = null;
+      for (let i = v.k + 1; i < v.P.length; i++) { const p = v.P[i]; if (p.s - v.s > 16) break; if (p.lane !== cur) { sJ = v.P[i - 1].s; node = p.lane?.from; break; } }
+      let busy = false;
+      if (node && (node.deg || node.edges?.length || 0) >= 3 && sJ - v.s > 0.5) {
+        for (const o of npc.vehicles) {
+          if (!o.active || o.mode === 'parked' || o.mode === 'deliver' || o.mode === 'bus') continue;
+          const dx = node.x - o.x, dz = node.z - o.z, d = Math.hypot(dx, dz);
+          if (d < 8.5 || (d < 32 && o.v > 1 && (dx * Math.sin(o.h) - dz * Math.cos(o.h)) / (d || 1) > 0.5 && d / o.v < 4)) { busy = true; break; }
+        }
+      }
+      v.jWait = busy ? (v.jWait || 0) + dt : 0;
+      if (busy && v.jWait < 10) { const va = Math.sqrt(2 * 4 * Math.max(0, sJ - v.s - 3.2)); if (va < vt) { vt = va; v.lim = 'cruce'; } }
+    }
     v.blockT = blocker && Math.abs(v.v) < 2 ? v.blockT + dt : blocker ? v.blockT : 0;
+    // para el grafo de esperas de npc.js (bloqueos mutuos): a quién espero
+    v.wf = blocker && Math.abs(v.v) < 0.5 ? v.blockRef : null;
+    // el autobús de línea de frente (o saliendo de la parada): la patrulla sin sirena le cede el paso
+    if (!chase && blocker && v.blockRef?.line && (v.blockOnc || v.blockRef.mode === 'unpark') && v.blockT > 1 && v.yieldReq <= 0) v.yieldReq = 5;
     // rodear: por el hueco que queda junto al obstáculo (el otro carril o, con la sirena, la acera),
     // nunca contra un muro; el veto de solapes de npc.js impide meterse en otro coche
     if (blocker && v.offT === 0 && !direct && (blocker === 2 || v.blockT > (chase ? 0.5 : 3))) {
@@ -468,8 +521,12 @@ export function init(ctx) {
     if (v.offT !== 0 && v.s > v.offS) v.offT = 0;
     v.off += clamp(v.offT - v.off, -dt * 2, dt * 2);
     if (blocker && v.offT !== 0 && Math.abs(v.off - v.offT) < 0.3) vt = Math.max(vt, chase ? 3.5 : 2.5);
-    // atascado: marcha atrás un momento
-    if (v.rev > 0) { v.rev -= dt; vt = -3; v.lim = 'atras'; }
+    // ceder (bloqueo mutuo detectado por npc.js, o un autobús de frente): recular un poco, esperar y cambiar de camino
+    if (v.yieldReq > 0 && !chase) {
+      v.yieldReq -= dt; v.offT = 0;
+      vt = v.yieldReq > 3 ? -2.2 : 0; v.lim = 'cede';
+      if (v.yieldReq <= 0) { v.yieldReq = 0; reroll(v); v.stuck = 0; v.blockT = 0; }
+    } else if (v.rev > 0) { v.rev -= dt; vt = -3; v.lim = 'atras'; }
     else {
       v.stuck = Math.abs(v.v) < 0.4 && vt > 1 ? v.stuck + dt : Math.max(0, v.stuck - dt);
       if (v.stuck > 2.5) { v.stuck = 0; v.rev = 1.4; v.planT = 0; }
@@ -939,14 +996,26 @@ export function init(ctx) {
   }
   function steerPatrol(v, dt) {
     if (v.mode === 'multa') {
+      if (v.drv?.active) TSx.proxyOff(v.drv);
       v.v = 0; v.multaT -= dt;
       if (v.multaT <= 0) { v.mode = 'patrulla'; const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); }
       return;
     }
     if (!v.siren) {
-      if (v.route || v.last?.rev) { const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.route = null; }
-      v.mode = 'patrulla'; drive(v, dt, false, null); return;
+      v.mode = 'patrulla';
+      const d = v.drv;
+      if (d && (d.active || (corLeaveAll(v), TSx.proxyOn(d, v.x, v.z, v.h, v.v)))) {
+        // (npc.js ya la ha movido en este fotograma)
+        v.x = d.x; v.z = d.z; v.h = d.h; v.v = d.v; v.yawRate = d.yawRate; v.steer = d.steer; v.braking = d.braking; v.lim = d.limit;
+        v.wf = null; v.yieldReq = 0; v.stuck = 0; v.rev = 0; v.blockT = 0; v.vetoT = 0;
+        v.needPath = true;
+        return;
+      }
+      if (v.route || v.last?.rev || v.needPath) { v.needPath = false; const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.route = null; }
+      drive(v, dt, false, null); return;
     }
+    if (v.drv?.active) TSx.proxyOff(v.drv);
+    if (v.needPath) { v.needPath = false; const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), true); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.route = null; v.planT = 0; }
     // con sirena: objetivo según el papel
     const fresh = now - lastKnown.t < 2.5;
     let tx = lastKnown.x, tz = lastKnown.z;
