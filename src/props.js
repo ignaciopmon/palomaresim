@@ -143,7 +143,8 @@ function box(w, h, d, color, o = {}) {
 
 // copa low-poly: icosaedro deformado con degradado vertical (oscuro abajo, claro arriba)
 let LEAF_CARDS = true;      // false → geometría ligera para árboles lejanos
-const treeLOD = [];         // {cx, cz, near: Mesh, far: Mesh}
+const treeLOD = [];         // {cx, cz, near: Mesh, far: Mesh, su}
+const treeSuper = [];       // bloques de 400 m para lo muy lejano
 // UV de las partes macizas (tronco, masa interior): texel opaco de la textura de hojas
 const SOLID_UV = [0.03, 0.5];
 function withSolidUv(g) {
@@ -534,13 +535,22 @@ export function buildProps(town, groundHeight) {
     // dos niveles de detalle por celdas de 100 m: completo cerca, masa simple lejos
     LEAF_CARDS = true; const gNear = treeGeo[type]();
     LEAF_CARDS = false; const gFar = treeGeo[type](); LEAF_CARDS = true;
-    const byCell = new Map();
-    for (const t of trees[type]) { const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(t); }
+    const byCell = new Map(), bySuper = new Map();
+    for (const t of trees[type]) {
+      const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = []); a.push(t);
+      const k2 = Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400); let b = bySuper.get(k2); if (!b) bySuper.set(k2, b = []); b.push(t);
+    }
+    // tercer nivel: lo muy lejano se dibuja en bloques de 400 m (una llamada por especie y bloque)
+    const supers = new Map();
+    for (const [k2, list] of bySuper) {
+      const mesh = instanced('trees-' + type + '-bloque', gFar, treeMat, list, { cast: false }); mesh.visible = false; group.add(mesh);
+      const su = { x0: Math.floor(list[0].x / 400) * 400, z0: Math.floor(list[0].z / 400) * 400, mesh, on: false }; supers.set(k2, su); treeSuper.push(su);
+    }
     for (const list of byCell.values()) {
       const cx = (Math.floor(list[0].x / 100) + 0.5) * 100, cz = (Math.floor(list[0].z / 100) + 0.5) * 100;
       const near = instanced('trees-' + type, gNear, treeMat, list), far = instanced('trees-' + type + '-lejos', gFar, treeMat, list);
       far.visible = false;
-      group.add(near, far); treeLOD.push({ cx, cz, near, far });
+      group.add(near, far); treeLOD.push({ cx, cz, near, far, su: supers.get(Math.floor(list[0].x / 400) * 4099 + Math.floor(list[0].z / 400)) });
     }
   }
 
@@ -562,6 +572,13 @@ export function buildProps(town, groundHeight) {
 /** Actualización por fotograma: niveles de detalle de los árboles. */
 export function updateProps(dt, camera) {
   const x = camera.position.x, z = camera.position.z;
-  for (const c of treeLOD) { const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n; }
+  for (const su of treeSuper) {
+    const d = Math.hypot(Math.max(su.x0 - x, 0, x - su.x0 - 400), Math.max(su.z0 - z, 0, z - su.z0 - 400));
+    su.on = d > 430; su.mesh.visible = su.on;
+  }
+  for (const c of treeLOD) {
+    if (c.su.on) { c.near.visible = c.far.visible = false; continue; }
+    const n = Math.hypot(x - c.cx, z - c.cz) < 190; c.near.visible = n; c.far.visible = !n;
+  }
   // el mobiliario se actualiza con la cámara de dibujo (onBeforeRender en props-street.js)
 }

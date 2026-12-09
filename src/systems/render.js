@@ -10,8 +10,8 @@ export function init(ctx) {
   const { scene, camera, renderer, sky, sunDir, hemi, sun } = ctx;
   if (ctx.query.get('render') === '0') return null;
   const LEVELS = ['alta', 'media', 'baja'];
-  let level = ctx.query.get('calidad') || localStorage.getItem('palomaresim.calidad') || 'alta';
-  if (!LEVELS.includes(level)) level = 'alta';
+  let level = ctx.query.get('calidad') || localStorage.getItem('palomaresim.calidad') || 'media';
+  if (!LEVELS.includes(level)) level = 'media';
 
   // --- luz ambiente del propio cielo (relleno y reflejos coherentes con la hora)
   const pmrem = new THREE.PMREMGenerator(renderer);
@@ -41,11 +41,13 @@ export function init(ctx) {
     composer = new EffectComposer(renderer, rt);
     composer.setPixelRatio(pr); composer.setSize(w, h);
     composer.addPass(new RenderPass(scene, camera));
+    if (level === 'alta') {              // la oclusión ambiental vuelve a dibujar toda la escena: solo en calidad alta
     gtao = new GTAOPass(scene, camera, w, h);
-    gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.6, thickness: 1.4, scale: 1.25, samples: level === 'alta' ? 16 : 8, screenSpaceRadius: false });
+    gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.6, thickness: 1.4, scale: 1.25, samples: 16, screenSpaceRadius: false });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
     gtao.blendIntensity = 0.9;
     composer.addPass(gtao);
+    }
     composer.addPass(new OutputPass());
   }
   build(); refreshEnv();

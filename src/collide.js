@@ -29,7 +29,24 @@ export function makeCollider(segs, cell = 12) {
     }
     return hit;
   }
-  return { resolve };
+  // distancia al muro más cercano (hasta maxR; devuelve maxR si no hay ninguno)
+  function clearance(x, z, maxR = 6, out = null) {
+    let best = maxR * maxR, bid = -1;
+    const i0 = Math.floor((x - maxR) / cell), i1 = Math.floor((x + maxR) / cell);
+    const j0 = Math.floor((z - maxR) / cell), j1 = Math.floor((z + maxR) / cell);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = grid.get(key(i, j)); if (!a) continue;
+      for (const id of a) {
+        const s = segs[id], dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
+        let t = ((x - s[0]) * dx + (z - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+        const ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, d2 = ex * ex + ez * ez;
+        if (d2 < best) { best = d2; bid = id; }
+      }
+    }
+    if (out) out.id = bid;
+    return Math.sqrt(best);
+  }
+  return { resolve, clearance, segs };
 }
 
 export function pointInPoly(x, z, p) {
