@@ -292,7 +292,7 @@ def _export(g):
         out.append(d)
     return out
 
-def build_public(parcels, roads):
+def build_public(parcels, roads, blds=()):
     """Espacio público = recorte − unión de parcelas. Calzada = buffer de los ejes de OSM
     (ancho por tipo) ∩ espacio público encogido SIDEWALK. Acera/plaza = resto."""
     crop = box(-HALF, -HALF, HALF, HALF)
@@ -329,6 +329,17 @@ def build_public(parcels, roads):
     road = road.buffer(-0.8, join_style=1, resolution=3).buffer(0.8, join_style=1, resolution=3).intersection(core)
     road = _clean(road.intersection(public), 12.0)
     walk = _clean(public.difference(road), 1.0, simplify=False)
+    # Fuera de la zona con parcelas (aún sin datos de Catastro): calzada = eje de OSM con su ancho,
+    # acera = franja de 1,6 m a cada lado; ambas recortadas contra los edificios.
+    if strips:
+        bp = [Polygon(pt['p']).buffer(0) for b in blds for pt in b['parts'] if pt['f'] > 0 and len(pt['p']) >= 3]
+        solid = unary_union([g for g in bp if not g.is_empty]).buffer(0.4) if bp else Polygon()
+        outside = crop.difference(zone.buffer(2))
+        road_o = unary_union(strips).buffer(-0.5).intersection(outside).difference(solid)
+        walk_o = unary_union(strips).buffer(1.6).intersection(outside).difference(road_o).difference(solid)
+        road_o = _clean(road_o, 12.0); walk_o = _clean(walk_o, 2.0)
+        road = _clean(unary_union([road, road_o]), 12.0, simplify=False)
+        walk = _clean(unary_union([walk, walk_o]), 1.0, simplify=False)
     return _export(road), _export(walk), public.area, road.area
 
 # ---------------------------------------------------------------- OpenStreetMap
@@ -411,7 +422,7 @@ def main():
     parcels = build_parcels()
     pools = build_pools()
     addresses = build_addresses([r['n'] for r in roads if r['n']] + [a['n'] for a in areas if a['n']])
-    roadway, sidewalks, a_pub, a_road = build_public(parcels, roads)
+    roadway, sidewalks, a_pub, a_road = build_public(parcels, roads, blds)
     town = {
         'meta': {'name': 'Palomares del Río', 'crs': 'EPSG:25829', 'origin': [OX, OY], 'half': HALF,
                  'cell': CELL, 'grid': n, 'tiles': N, 'tile': S, 'overview': N > 2,

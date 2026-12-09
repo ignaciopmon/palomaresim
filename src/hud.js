@@ -10,7 +10,7 @@
 // heading en radianes: 0 = mirando al norte (-z), positivo hacia el este.
 //
 // El mapa se pinta por teselas perezosas (pirámide de niveles a 0,25…16 px de dispositivo por metro,
-// teselas de 512 px cacheadas con un LRU). El minimapa y el mapa grande comparten la caché; mientras
+// teselas de 256 px cacheadas con un LRU). El minimapa y el mapa grande comparten la caché; mientras
 // una tesela no está lista se dibuja la del nivel más grueso disponible, así nunca hay huecos.
 import './hud.css';
 
@@ -99,9 +99,9 @@ const BUCKET = 100; // celda de la rejilla espacial de geometría para las tesel
 
 // Teselas: pirámide de niveles en px de dispositivo por metro; cada tesela mide TILE_PX (+ borde).
 const LEVELS = [0.25, 0.5, 1, 2, 4, 8, 16];
-const TILE_PX = 512;
+const TILE_PX = 256; // teselas pequeñas: cada una se pinta en ~1–2 ms, así caben en el presupuesto de un frame
 const TILE_PAD = 2;
-const TILE_MAX = 48; // LRU (sin contar el nivel 0, que se queda siempre): ~1 MB por tesela
+const TILE_MAX = 160; // LRU (sin contar el nivel 0, que se queda siempre): ~0,27 MB por tesela
 const BIG_MAX_S = 8; // zoom máximo del mapa grande (px CSS por metro)
 
 const HELP_ROWS = [
@@ -507,7 +507,7 @@ function createTileCache(D) {
   const gather = makeGatherer(D);
   const lru = new Map(); // key -> tile (orden = uso)
   const pinned = new Map(); // nivel 0: siempre en memoria
-  let rendered = 0, renderMs = 0;
+  let rendered = 0, renderMs = 0, detailMax = 0, detailN = 0, detailMs = 0;
 
   const worldOf = (li) => TILE_PX / LEVELS[li];
   const countOf = (li) => Math.ceil((2 * half) / worldOf(li));
@@ -524,8 +524,10 @@ function createTileCache(D) {
     c.setTransform(p, 0, 0, p, TILE_PAD - x0 * p, TILE_PAD - z0 * p);
     const m = TILE_PAD / p + 1;
     drawBase(c, D, gather(x0 - m, z0 - m, x0 + W + m, z0 + W + m), p / 1.3);
+    const dt = performance.now() - t0;
     rendered++;
-    renderMs += performance.now() - t0;
+    renderMs += dt;
+    if (li > 0) { detailN++; detailMs += dt; if (dt > detailMax) detailMax = dt; }
     return { cv, li, tx, tz, x0, z0, W };
   }
 
@@ -554,9 +556,10 @@ function createTileCache(D) {
     // 1 px de solape con las vecinas (su contenido es idéntico en el borde): sin costuras al rotar.
     const o = 1, p = LEVELS[t.li];
     if (clipTo) {
+      const e = 1 / clipTo[3]; // 1 px de dispositivo de solape para que no se vea la junta
       ctx.save();
       ctx.beginPath();
-      ctx.rect(clipTo[0], clipTo[1], clipTo[2], clipTo[2]);
+      ctx.rect(clipTo[0] - e, clipTo[1] - e, clipTo[2] + 2 * e, clipTo[2] + 2 * e);
       ctx.clip();
     }
     ctx.drawImage(t.cv, TILE_PAD - o, TILE_PAD - o, TILE_PX + 2 * o, TILE_PX + 2 * o, t.x0 - o / p, t.z0 - o / p, t.W + (2 * o) / p, t.W + (2 * o) / p);
@@ -590,7 +593,7 @@ function createTileCache(D) {
         const Wj = worldOf(j);
         const ptx = Math.floor((ox + W / 2 + half) / Wj), ptz = Math.floor((oz + W / 2 + half) / Wj);
         const pt = j === 0 ? get(0, ptx, ptz) : lru.get(j + ':' + ptx + ':' + ptz);
-        if (pt) { blit(ctx, pt, [ox, oz, W]); break; }
+        if (pt) { blit(ctx, pt, [ox, oz, W, LEVELS[li]]); break; }
       }
     }
     return missing;
@@ -602,12 +605,25 @@ function createTileCache(D) {
     return LEVELS.length - 1;
   }
 
-  function warm() {
-    const n = countOf(0);
-    for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) get(0, tx, tz);
+  // Pinta en segundo plano (una tesela por hueco libre) el nivel 0 y los niveles indicados
+  // (el del mapa grande a pantalla completa): al abrirlo con M ya está todo.
+  function warm(extra = []) {
+    const list = [];
+    for (const li of [0, ...extra]) {
+      const n = countOf(li);
+      for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) list.push([li, tx, tz]);
+    }
+    const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 30);
+    const step = () => {
+      const t = list.shift();
+      if (!t) return;
+      get(t[0], t[1], t[2], Infinity);
+      idle(step);
+    };
+    idle(step);
   }
 
-  return { draw, levelFor, warm, stats: () => ({ cached: lru.size + pinned.size, rendered, renderMs: +renderMs.toFixed(1) }) };
+  return { draw, levelFor, warm, stats: () => ({ cached: lru.size + pinned.size, rendered, renderMs: +renderMs.toFixed(1), tileAvgMs: +(detailMs / (detailN || 1)).toFixed(2), tileMaxMs: +detailMax.toFixed(2) }) };
 }
 
 /* --------------------------------------------------- texto a lo largo de vías */
@@ -802,7 +818,7 @@ export function createHud(town) {
   bigTitle.append(el('div', 'hud-plaque-type', 'Mapa'), el('div', 'hud-plaque-name', ((town && town.meta && town.meta.name) || 'Mapa').split(/\s+[—–-]\s+/)[0]));
   bigHead.append(bigTitle);
   const bigHint = el('div', 'hud-map-hint');
-  bigHint.innerHTML = '<kbd>M</kbd> cerrar · rueda o <kbd>+</kbd>/<kbd>−</kbd>: zoom · arrastrar: mover · <kbd>C</kbd> centrar';
+  bigHint.innerHTML = '<kbd>M</kbd> cerrar<span class="hud-map-hint-x"> · rueda o <kbd>+</kbd>/<kbd>−</kbd>: zoom · arrastrar: mover</span> · <kbd>C</kbd> centrar';
   const bigTools = el('div', 'hud-map-tools');
   const mkBtn = (txt, title, fn) => {
     const b = el('button', 'hud-map-btn', txt);
@@ -842,7 +858,11 @@ export function createHud(town) {
   }
   sizeMinimap();
   // nivel grueso (pueblo entero) en cuanto haya un hueco: es el respaldo de todas las teselas
-  setTimeout(() => { try { tiles.warm(); } catch (e) { console.warn('hud: teselas', e); } }, 0);
+  try {
+    const fit0 = Math.max(0.05, Math.min(window.innerWidth - 40, window.innerHeight - 124) / (2 * half));
+    const lf = tiles.levelFor(fit0 * dpr);
+    tiles.warm(lf > 0 && lf <= 2 ? [lf] : []);
+  } catch (e) { console.warn('hud: teselas', e); }
 
   /* ------------------------------------------------------------- ayuda (F1) */
   let helpOn = true;
@@ -1589,10 +1609,10 @@ export function createHud(town) {
   // En captura: mientras está la pantalla de inicio no llega ninguna tecla al juego.
   function onKeyCapture(e) {
     if (start && start.open) {
-      if (e.key === 'F1') e.preventDefault();
+      if (e.key === 'F1' || e.code === 'Space' || e.key === 'Enter') e.preventDefault();
       start.key(e);
-      if (e.code === 'Space' || e.key === 'Enter') e.preventDefault();
-      e.stopImmediatePropagation();
+      // la tecla que cierra la pantalla sí sigue (p. ej. para que el audio se active con ella)
+      if (start.open) e.stopImmediatePropagation();
     }
   }
   function onKey(e) {
