@@ -149,21 +149,80 @@ function box(w, h, d, color, o = {}) {
 }
 
 // copa low-poly: icosaedro deformado con degradado vertical (oscuro abajo, claro arriba)
+// UV de las partes macizas (tronco, masa interior): texel opaco de la textura de hojas
+const SOLID_UV = [0.03, 0.5];
+function withSolidUv(g) {
+  if (!g.attributes.uv) {
+    const n = g.attributes.position.count, uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { uv[i * 2] = SOLID_UV[0]; uv[i * 2 + 1] = SOLID_UV[1]; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  }
+  return g;
+}
+const mergeTree = parts => mergeGeometries(parts.map(withSolidUv));
+
+// textura de ramilletes de hojas (alpha-test); la franja izquierda es opaca para las partes macizas
+function leafTexture() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.clearRect(0, 0, S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, S * 0.22, S);
+  const R = rng(4242);
+  for (let i = 0; i < 70; i++) {
+    const x = S * (0.36 + R() * 0.58), y = S * (0.06 + R() * 0.88), l = 16 + R() * 20, w = l * (0.32 + R() * 0.2), v = 190 + R() * 65 | 0;
+    g.save(); g.translate(x, y); g.rotate(R() * Math.PI * 2);
+    g.fillStyle = `rgb(${v - 30},${v},${v - 45})`; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-l / 2, 0); g.lineTo(l / 2, 0); g.stroke(); g.restore();
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
+
+// masa de follaje: núcleo irregular de sombreado suave + ramilletes de hojas que rompen la silueta
 function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
-  const g = new THREE.IcosahedronGeometry(1, detail);
-  const pos = g.attributes.position;
+  const g0 = new THREE.IcosahedronGeometry(1, detail);
+  const pos = g0.attributes.position;
+  const leafy = !(detail === 0 && radius < 0.7);
+  const core = leafy ? 0.86 : 1;
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
     // mismo desplazamiento para vértices coincidentes -> sin grietas
-    const n = 1 + (h2(x * 7.3 + y * 3.1, z * 5.7 - y * 2.3, seed) - 0.5) * 2 * wobble;
+    const n = (1 + (h2(x * 7.3 + y * 3.1, z * 5.7 - y * 2.3, seed) - 0.5) * 2 * wobble) * core;
     pos.setXYZ(i, x * n * radius, y * n * radius * squash, z * n * radius);
   }
   const cd = new THREE.Color(dark), cl = new THREE.Color(light);
   const tmp = new THREE.Color();
-  return paint(g, null, (x, y, z) => {
-    const k = THREE.MathUtils.clamp(y / (radius * squash) * 0.5 + 0.5 + (h2(x * 9, z * 9, seed + 5) - 0.5) * 0.25, 0, 1);
+  const shadeAt = (x, y, z, k0 = 0) => {
+    const k = THREE.MathUtils.clamp(y / (radius * squash) * 0.5 + 0.5 + (h2(x * 9, z * 9, seed + 5) - 0.5) * 0.25 + k0, 0, 1);
     return tmp.copy(cd).lerp(cl, k);
-  });
+  };
+  const g = paint(g0, null, (x, y, z) => shadeAt(x, y, z, leafy ? -0.25 : 0));
+  // normales esféricas: luz suave, sin facetas
+  const P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i) / squash, P.getZ(i)).normalize(); Nn.setXYZ(i, v.x, v.y, v.z); }
+  withSolidUv(g);
+  if (!leafy) return g;
+  const R = rng(seed * 131 + 7), n = Math.max(14, Math.min(64, Math.round(radius * radius * 15)));
+  const sz = 0.5 + radius * 0.3, ps = [], ns = [], cs = [], us = [];
+  const d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
+  for (let i = 0; i < n; i++) {
+    d.set(R() * 2 - 1, R() * 2 - 0.75, R() * 2 - 1).normalize();
+    const rr = radius * (0.84 + R() * 0.2);
+    c.set(d.x * rr, d.y * rr * squash, d.z * rr);
+    t1.crossVectors(Math.abs(d.y) > 0.95 ? ax.set(1, 0, 0) : up, d).normalize(); t2.crossVectors(d, t1);
+    const a = R() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), tilt = (R() - 0.5) * 1.1;
+    const e1 = t1.clone().multiplyScalar(ca).addScaledVector(t2, sa), e2 = t1.clone().multiplyScalar(-sa).addScaledVector(t2, ca).addScaledVector(d, tilt).normalize();
+    const h = sz * (0.8 + R() * 0.5) / 2, col = shadeAt(c.x, c.y, c.z, (R() - 0.4) * 0.3).clone();
+    const q = [[-1, -1, 0.26, 0.02], [1, -1, 0.98, 0.02], [1, 1, 0.98, 0.98], [-1, 1, 0.26, 0.98]];
+    for (const k of [0, 1, 2, 0, 2, 3]) {
+      const [sx, sy, u, vv] = q[k];
+      ps.push(c.x + e1.x * sx * h + e2.x * sy * h, c.y + e1.y * sx * h + e2.y * sy * h, c.z + e1.z * sx * h + e2.z * sy * h);
+      ns.push(d.x, d.y, d.z); cs.push(col.r, col.g, col.b); us.push(u, vv);
+    }
+  }
+  const cards = new THREE.BufferGeometry();
+  cards.setAttribute('position', new THREE.Float32BufferAttribute(ps, 3));
+  cards.setAttribute('normal', new THREE.Float32BufferAttribute(ns, 3));
+  cards.setAttribute('color', new THREE.Float32BufferAttribute(cs, 3));
+  cards.setAttribute('uv', new THREE.Float32BufferAttribute(us, 2));
+  return mergeGeometries([g, cards]);
 }
 
 function trunk(r0, r1, h, color, sides = 6) {
@@ -183,11 +242,11 @@ function geoNaranjo() {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
     const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.3;
-    const o = new THREE.OctahedronGeometry(0.1, 0);
+    const o = new THREE.IcosahedronGeometry(0.065, 1);
     o.translate(Math.cos(th) * rr, 2.75 + y * 0.88, Math.sin(th) * rr);
     parts.push(paint(o, '#f08a1c'));
   }
-  return mergeGeometries(parts);
+  return mergeTree(parts);
 }
 
 function geoMorera() {
@@ -210,7 +269,7 @@ function geoMorera() {
     b.translate(x, y, z);
     parts.push(b);
   });
-  return mergeGeometries(parts);
+  return mergeTree(parts);
 }
 
 function geoOlivo() {
@@ -226,7 +285,7 @@ function geoOlivo() {
     b.translate(x, y, z);
     parts.push(b);
   });
-  return mergeGeometries(parts);
+  return mergeTree(parts);
 }
 
 function geoPino() {
@@ -239,7 +298,7 @@ function geoPino() {
       parts.push(b);
     },
   );
-  return mergeGeometries(parts);
+  return mergeTree(parts);
 }
 
 function geoPalmera() {
@@ -282,7 +341,7 @@ function geoPalmera() {
       parts.push(paint(frond, col));
     }
   }
-  return mergeGeometries(parts);
+  return mergeTree(parts);
 }
 
 function geoFarola() {
@@ -578,7 +637,7 @@ export function buildProps(town, groundHeight) {
     }
   }
 
-  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0, flatShading: true });
+  const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
   const treeGeo = { naranjo: geoNaranjo, morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera };
   const counts = {};
   for (const type of TYPES) {
