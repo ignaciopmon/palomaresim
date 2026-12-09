@@ -9,6 +9,7 @@
 // API (ctx.robo): estado, coches robados (lista), stats, on('robo', fn) {x,z,coche,tipo,testigos}.
 import './robo.css';
 import * as People from '../people.js';
+import { pedLibre } from './testigos.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const LINES = {
@@ -157,7 +158,7 @@ export function init(ctx) {
     // el conductor sale por su puerta (izquierda)
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx;
     const dx = v.x - rx * 1.6 - fx * 0.3, dz = v.z - rz * 1.6 - fz * 0.3;
-    const p = (ctx.npc?.pedestrians || []).find(o => !o.active && o.role === 'walk' && !o.lead && !o.follower);
+    const p = pedLibre(ctx.npc, ps.x, ps.z);
     if (p) {
       const spot = player.freeSpot(dx, dz, 0.35) || { x: dx, z: dz };
       p.active = true; p.x = spot.x; p.z = spot.z; p.y = terrain.height(p.x, p.z); p.h = Math.atan2(ps.x - p.x, -(ps.z - p.z));

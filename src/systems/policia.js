@@ -43,7 +43,7 @@ const INF = {
   sentido: { amt: 0.7, txt: 'Dirección prohibida' },
   claxon: { amt: 0.6, txt: 'Claxon a deshoras' },
   embestir: { amt: 1.3, txt: 'Embestir a la patrulla' },
-  robo: { amt: 2.2, txt: 'Robo de un coche' },
+  robo: { amt: 1.8, txt: 'Robo de un coche' },
   danos: { amt: 0.8, txt: 'Daños en una fachada' },
   obstruccion: { amt: 0.4, txt: 'Cortar la calle' },
   desobediencia: { amt: 1.2, txt: 'Desobedecer a un agente' },
@@ -956,7 +956,11 @@ export function init(ctx) {
         if (d < R0 && los(v.x, v.z, pp.x, pp.z)) {
           v.sees = true;
           // un coche denunciado por robo se reconoce al verlo (matrícula y color)
-          if (pp.car && ps.car.denunciado && !ps.car.reconocido && d < 45 && grace <= 0 && !sensitive()) { ps.car.reconocido = true; describe(ps.car, false, 1); infraction('robo', pp.x, pp.z, v); }
+          if (pp.car && ps.car.denunciado && !ps.car.reconocido && d < 45 && grace <= 0 && !sensitive()) {
+            ps.car.reconocido = true; describe(ps.car, false, 1);
+            if (!ps.car.denunciaContada) infraction('robo', pp.x, pp.z, v);
+            else { heat = Math.max(heat, 1.5); notify('<b>¡Es el coche robado!</b><small>La patrulla lo ha reconocido</small>', 'is-hunt'); }
+          }
           if (!hunting || recognizes(v, d)) any = true;
         }
       }
@@ -1112,6 +1116,10 @@ export function init(ctx) {
     stats.avisos = (stats.avisos || 0) + 1;
     if (a.coche !== undefined || a.pie !== undefined) describe(a.coche || null, !!a.pie, a.fiab ?? 0.7);
     const inf = INF[a.tipo] || INF.choque;
+    // el mismo suceso denunciado por varios (o el mismo coche robado): una sola vez el lío, el resto solo afina
+    const dup = avisos.slice(0, -1).find(o => o.tipo === a.tipo && now - o.t < 90 && (Math.hypot(o.x - a.x, o.z - a.z) < 70 || (a.coche && o.coche === a.coche)));
+    if (a.coche && a.tipo === 'robo') a.coche.denunciaContada = true;
+    if (dup && a.tipo !== 'obstruccion') { lastKnown.x = a.x; lastKnown.z = a.z; lastKnown.t = now - 3; heat = Math.max(heat, 1); return true; }
     if (a.tipo === 'obstruccion') {
       // no es para perseguir a nadie: una patrulla va a ver qué pasa
       dispatch(a, false);

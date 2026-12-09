@@ -3655,7 +3655,9 @@
    "shop": "TURKEY KEBAB",
    "shopKind": "bar",
    "conf": 3,
-   "note": "bajo blanco con locales; toldo rojo"
+   "note": "bajo blanco con locales; rótulo blanco con letras rojas; toldo rojo",
+   "signBg": "#ffffff",
+   "signColor": "#c8262a"
   },
   "0451414QB6305S": {
    "wall": "#e8b890",

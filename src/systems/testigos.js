@@ -15,6 +15,16 @@
 // API (ctx.testigos): avisar(aviso), llamadas (en curso), stats, on('llamada'|'reaccion', fn).
 import * as People from '../people.js';
 
+// un vecino para hacer de conductor: uno libre del grupo o, si no hay, uno lejano que nadie está mirando
+export function pedLibre(npc, x, z) {
+  const ps = npc?.pedestrians || [];
+  let p = ps.find(o => !o.active && o.role === 'walk' && !o.lead && !o.follower && !o.rag && !o.ext);
+  if (p) return p;
+  let best = null, bd = 80;
+  for (const o of ps) { if (!o.active || o.role !== 'walk' || o.rag || o.ext || o.lead || o.follower || o.state !== 'walk') continue; const d = Math.hypot(o.x - x, o.z - z); if (d > bd) { bd = d; best = o; } }
+  if (best) best.active = false;
+  return best;
+}
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const COLORES = { 0xb3261e: 'rojo', 0xe9ebec: 'blanco', 0x1f3f78: 'azul', 0x8d9296: 'gris', 0x1d1f22: 'negro', 0x2f5d3a: 'verde', 0xc9a15a: 'beige', 0xf1f3f5: 'blanco' };
@@ -259,7 +269,7 @@ export function init(ctx) {
     // golpe leve y culpa suya: a veces se da a la fuga
     if (v.culpa === 'suya' && E < 25000 && rnd() < 0.45) { v.fugaT = now; return; }
     if (E > 90000) return;                 // golpe fuerte: se queda dentro (atropello.js/ambulancia para heridos: Fase futura)
-    const p = peds().find(o => !o.active && o.role === 'walk' && !o.lead && !o.follower && !o.rag);
+    const p = pedLibre(ctx.npc, playerPos().x, playerPos().z);
     if (!p) return;
     pendingDrivers.push({ v, p, t: now + 1.5 + rnd() * 1.5, c });
   }
@@ -314,7 +324,7 @@ export function init(ctx) {
     if (first && par.gest <= 0 && par.t > 5) { par.gest = 6 + rnd() * 4; ctx.bocadillos?.decir(() => ({ x: first.x, y: terrain.height(first.x, first.z) + 1.8, z: first.z }), pick(L.bocina), 2.4, { cls: 'is-angry' }); }
     // alguien se baja a ver
     if (first && !par.bajo && par.t > 16 && cola >= 1 && !first.tp?.bus) {
-      const p = peds().find(o => !o.active && o.role === 'walk' && !o.lead && !o.follower && !o.rag);
+      const p = pedLibre(ctx.npc, playerPos().x, playerPos().z);
       if (p) {
         const fx = Math.sin(first.h), fz = -Math.cos(first.h), rx = -fz, rz = fx;
         const door = { x: first.x - rx * (first.halfW + 0.6), z: first.z - rz * (first.halfW + 0.6) };

@@ -452,6 +452,10 @@ export function init(ctx) {
     const urb = S.fam !== 'casco' && S.fam !== 'bloque' && S.kind === 'res';
     const styleBal = (S.upper || []).some(u => /^(balcony|balwin|winbal|glasswL)$/.test(u));
     const fakeObra = urb && Pl.balc === 'obra' && !styleBal;        // la textura no trae balconera: peto delante de la ventana
+    // balcón de forja / vidrio / cierro pedido por el censo en un estilo sin balconera: en chalets y pareados uno
+    // por fachada; en el casco y los bloques, más o menos la mitad de los huecos altos
+    const fakeBal = SF && !styleBal && S.kind === 'res' && /^(forja|vidrio|cierro|obra)$/.test(Pl.balc || '') && !fakeObra ? (urb ? 1 : 0.55) : 0;
+    let fakeBalN = 0;
     const RA = rnd(strHash(f.b.id) ^ 0x51ed27);
     const toldo = urb && (/toldo/i.test(note) ? 0.9 : SF?.synth || !SF ? 0.12 : 0.06);
     const pavesK = /pav[eé]s/i.test(note) ? 1 + Math.floor(RA() * 2) : 0;     // ventanas de pavés en la fachada
@@ -460,7 +464,7 @@ export function init(ctx) {
     let nPaves = 0, carDone = false;
     const balDone = new Set();
     const sign = poiFace.get(f);
-    let signDone = false, terraceDone = false;
+    let signDone = false, terraceDone = false, awnDone = false;
     for (let k = k0; k <= k1; k++) {
       const c4 = ((k % COLS) + COLS) % COLS, m0 = k * MODULE_W - f.u0;     // t del borde izquierdo del módulo
       for (let fl = 0; ; fl++) {
@@ -478,7 +482,7 @@ export function init(ctx) {
       }
     }
     if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
-    if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); }
+    if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); shopAwn(f.len / 2); }
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
     // la ficha con color de recercado/imposta en un pareado o chalet: imposta corrida entre plantas de ese color
     if ((S.imposta || (urb && SF && Pl.colTrim)) && f.len > 1.5) {
@@ -532,6 +536,15 @@ export function init(ctx) {
           if (pavesK && nPaves < pavesK && d.w < 1.6) { nPaves++; paves(t, yb, d.w, h); }
         } else {
           if (fakeObra && fl === 1 && !balDone.has(k)) { balDone.add(k); obraBalc(k * MODULE_W - f.u0 + MODULE_W / 2, fl); }
+          // balconera que la textura no trae (el censo pide balcón y el estilo no tiene): puerta acristalada hasta el
+          // suelo y balcón volado de forja / vidrio delante de la ventana; uno por módulo en la primera planta y,
+          // en el casco y los bloques, en todas
+          else if (fakeBal && (urb ? fl === 1 && fakeBalN < 1 && f.len >= 3 : true) && !balDone.has(k + '/' + fl) && d.w <= 1.7 && hash(k * 7 + 3, f.len * 5 + fl) < fakeBal) {
+            balDone.add(k + '/' + fl); fakeBalN++;
+            box(t, 0.012, (y0 + 0.08 + yb) / 2, d.w * 0.92, yb - y0 - 0.08, 0.02, Cm(Pl.pvc && !S.modern ? Pl.pvc : Pl.carp, 0.55), true);   // parte baja de la balconera
+            balconyBox(t, fl, k, { w: d.w, h: d.h }, y0);
+            return;
+          }
           if (toldo && hash(k * 3 + fl, f.len * 7 + 1) < toldo && freeOut(t - d.w / 2, t + d.w / 2, 0.9)) awning(t, yb + h + 0.3, d.w + 0.5, (strHash(f.b.id) >>> 3) % AWN);
           if (Pl.rejaUp) ironReja(t, yb - 0.05 * ys, d.w + 0.12, (d.h + 0.1) * ys, 0.06, Pl.rejaPlain);
           if (Pl.shutters && hash(k * 5 + fl, f.len * 10) < 0.8) for (const s of [-1, 1]) {      // contraventanas abiertas
@@ -558,37 +571,7 @@ export function init(ctx) {
       } else if (kind === 'balcony') {
         if (Pl.frames) frame(t, yb, d.w, h, tw, prot, trimC, false);
         if (Pl.balc === 'ninguno') return;                     // censo: balconera sin balcón volado
-        const cierro = Pl.balc === 'cierro';
-        const BW = d.w + (cierro ? 0.5 : 0.8), BD = cierro ? 0.45 : S.fam === 'casco' || S.fam === 'bloque' ? 0.42 : 0.32, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
-        if (!freeOut(t - BW / 2, t + BW / 2, BD + 0.05)) return;
-        box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, S.fam === 'casco' ? C('#c8c5bb') : Pl.colTrim ? trimC : C('#e6e3da'));  // losa
-        box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
-        if (Pl.balc === 'obra' && urb) { if (!balDone.has(k)) { balDone.add(k); obraBalc(k * MODULE_W - f.u0 + MODULE_W / 2, fl); } return; }
-        if (Pl.balc === 'obra') {                               // peto de obra encalado
-          box(t, BD - 0.06, top + 0.5, BW, 1.0, 0.12, Cm(Pl.wall, 0.97));
-          for (const sd of [-1, 1]) box(t + sd * (BW / 2 - 0.06), BD / 2, top + 0.5, 0.12, 1.0, BD - 0.1, Cm(Pl.wall, 0.95));
-          box(t, BD - 0.06, top + 1.03, BW + 0.04, 0.06, 0.18, Pl.colTrim ? trimC : Cm(Pl.wall, 0.9));
-          return;
-        }
-        if (cierro) {                                           // cierro: caja acristalada de forja hasta el dintel
-          const hc = (d.h + 0.15) * ys;
-          ironP(t, BD, top, BW, hc); ironP(t - BW / 2, BD / 2, top, BD, hc, true); ironP(t + BW / 2, BD / 2, top, BD, hc, true);
-          box(t, BD - 0.03, top + hc / 2 + 0.2, BW - 0.06, hc - 0.4, 0.02, C('#4d6470'));
-          box(t, BD / 2 + 0.02, top + hc + 0.05, BW + 0.06, 0.1, BD + 0.1, C('#1b1c1f'));
-          return;
-        }
-        if (S.glassRail || Pl.balc === 'vidrio') {
-          box(t, BD, top + 0.5, BW, 0.95, 0.02, C('#8fa6b0'));
-        } else {
-          ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
-        }
-        box(t, BD, top + 0.955, BW + 0.04, 0.04, 0.05, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'));                           // pasamanos
-        for (const s of [-1, 1]) box(t + s * BW / 2, BD / 2, top + 0.955, 0.04, 0.04, BD, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'), true);
-        if (S.fam === 'casco' && hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {             // macetas con geranios
-          box(t + lx, top + 0.085, BD - 0.15, 0.2, 0.17, 0.2, C('#a5552f'), true);
-          box(t + lx, top + 0.25, BD - 0.15, 0.3, 0.16, 0.26, C('#2f6e35'), true);
-          box(t + lx + 0.02, top + 0.36, BD - 0.15, 0.2, 0.07, 0.18, C(hash(k, fl) < 0.6 ? '#c7262b' : '#d9569a'), true);
-        }
+        balconyBox(t, fl, k, d, y0);
       } else if (kind === 'door' || kind === 'bigdoor' || kind === 'porch') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.15]); zcur = t + d.w / 2 + 0.15;
         const fan = kind === 'bigdoor' || S.fan[((k % COLS) + COLS) % COLS] ? 0.42 : 0, dh = (d.h - fan) * ys, yl = rowY(fl, d.y);
@@ -618,7 +601,7 @@ export function init(ctx) {
         box(t, 0.02, y0 + 0.08, d.w, 0.02, 0.06, C('#8f8b82'), true);                                           // umbral
         if (kind === 'porch') porch(t, y0);
         else if (Pl.tejadillo && ground) tejadillo(t, rowY(fl, d.y + d.h) + 0.42, d.w + 0.6);
-        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
+        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); shopAwn(t); }
       } else if (kind === 'garage') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.12]); zcur = t + d.w / 2 + 0.12;
         const gc = C(Pl.gate), hh = d.h * ys;
@@ -655,7 +638,42 @@ export function init(ctx) {
         frame(t, y0 + 0.05 * ys, 1.6, hh, 0.07, 0.06, alu, false);
         if (freeOut(t - 1.05, t + 1.05, 0.75)) box(t, 0.35, y0 + 2.78 * ys, 2.1, 0.1, 0.7, C('#e8e6df'));   // marquesina
         box(t, 0.16, y0 + 0.02, 2.2, 0.16, 0.36, C('#b9b6ad'));
-        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
+        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); shopAwn(t); }
+      }
+    }
+    function balconyBox(t, fl, k, d, y0) {                 // balcón volado: losa y baranda (forja, vidrio, obra o cierro)
+      {
+        const cierro = Pl.balc === 'cierro';
+        const BW = d.w + (cierro ? 0.5 : 0.8), BD = cierro ? 0.45 : S.fam === 'casco' || S.fam === 'bloque' ? 0.42 : 0.32, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
+        if (!freeOut(t - BW / 2, t + BW / 2, BD + 0.05)) return;
+        box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, S.fam === 'casco' ? C('#c8c5bb') : Pl.colTrim ? trimC : C('#e6e3da'));  // losa
+        box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
+        if (Pl.balc === 'obra' && urb) { if (!balDone.has(k)) { balDone.add(k); obraBalc(k * MODULE_W - f.u0 + MODULE_W / 2, fl); } return; }
+        if (Pl.balc === 'obra') {                               // peto de obra encalado
+          box(t, BD - 0.06, top + 0.5, BW, 1.0, 0.12, Cm(Pl.wall, 0.97));
+          for (const sd of [-1, 1]) box(t + sd * (BW / 2 - 0.06), BD / 2, top + 0.5, 0.12, 1.0, BD - 0.1, Cm(Pl.wall, 0.95));
+          box(t, BD - 0.06, top + 1.03, BW + 0.04, 0.06, 0.18, Pl.colTrim ? trimC : Cm(Pl.wall, 0.9));
+          return;
+        }
+        if (cierro) {                                           // cierro: caja acristalada de forja hasta el dintel
+          const hc = (d.h + 0.15) * ys;
+          ironP(t, BD, top, BW, hc); ironP(t - BW / 2, BD / 2, top, BD, hc, true); ironP(t + BW / 2, BD / 2, top, BD, hc, true);
+          box(t, BD - 0.03, top + hc / 2 + 0.2, BW - 0.06, hc - 0.4, 0.02, C('#4d6470'));
+          box(t, BD / 2 + 0.02, top + hc + 0.05, BW + 0.06, 0.1, BD + 0.1, C('#1b1c1f'));
+          return;
+        }
+        if (S.glassRail || Pl.balc === 'vidrio') {
+          box(t, BD, top + 0.5, BW, 0.95, 0.02, C('#8fa6b0'));
+        } else {
+          ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
+        }
+        box(t, BD, top + 0.955, BW + 0.04, 0.04, 0.05, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'));                           // pasamanos
+        for (const s of [-1, 1]) box(t + s * BW / 2, BD / 2, top + 0.955, 0.04, 0.04, BD, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'), true);
+        if (S.fam === 'casco' && hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {             // macetas con geranios
+          box(t + lx, top + 0.085, BD - 0.15, 0.2, 0.17, 0.2, C('#a5552f'), true);
+          box(t + lx, top + 0.25, BD - 0.15, 0.3, 0.16, 0.26, C('#2f6e35'), true);
+          box(t + lx + 0.02, top + 0.36, BD - 0.15, 0.2, 0.07, 0.18, C(hash(k, fl) < 0.6 ? '#c7262b' : '#d9569a'), true);
+        }
       }
     }
     function ironReja(t, yb, w, h, dd, plain = false) {
@@ -703,13 +721,17 @@ export function init(ctx) {
       for (const sd of [-1, 1]) box(t + sd * (W2 / 2 - 0.05), D - 0.05, y0 + (yl - y0) / 2, 0.08, yl - y0, 0.08, pc);          // pilares
       box(t, D - 0.05, yl - 0.06, W2, 0.1, 0.08, pc, true);                                    // viga
     }
+    function shopAwn(t) {                                   // toldo que cita la ficha del local, bajo su rótulo (una vez)
+      const ai = SF?.shop && !awnDone ? awnOf(note) : -1;
+      if (ai >= 0) { awnDone = true; awning(Math.max(1.7, Math.min(f.len - 1.7, t)), rowY(0, 2.33), 3.2, ai); }
+    }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
       if (sign && !signDone) {
         signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43));
-        const ai = awnOf(note); if (ai >= 0) awning(t, rowY(fl, 2.33), 3.2, ai);       // toldo que cita la ficha
+        shopAwn(t);
         return;
       }
-      if (SF && !SF.synth) { const ai = awnOf(note); if (ai >= 0 && !closed) awning(t, rowY(fl, 2.38), 3.2, ai); }
+      if (SF && !SF.synth) { const ai = awnOf(note); if (ai >= 0 && !closed && !(SF.shop && awnDone)) awning(t, rowY(fl, 2.38), 3.2, ai); }
       const ys2 = rowY(fl, 2.43), sc = C(Pl.sign);
       if (SF) { box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, Cm(Pl.wall, 0.97)); return; }   // censo: sin rótulos inventados
       box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, sc);                              // caja del rótulo

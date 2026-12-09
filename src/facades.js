@@ -309,9 +309,10 @@ function synthFrom(pr, key, blockP = 0) {
     const u = MODEL >= 0 && MODEL_F.has(f) ? Math.min(0.999, MODEL * 0.85 + h01(key, 'p' + f) * 0.15) : h01(key, 'p' + f);
     const v = scal(pr[f]) ?? pickD(pr[f], u); if (v !== undefined) F[f] = v;
   }
-  // distribuciones independientes (resto.json): que el sorteo no junte cosas que no van juntas
-  if (/^ladrillo/.test(F.wallMat || '') && hexOk(F.wall) && !brickish(F.wall) && !/amarillo/.test(F.wallMat)) F.wall = LADRILLO;
-  else if (F.wallMat === 'ladrillo_amarillo' && hexOk(F.wall) && lum(F.wall) > 0.88) F.wall = CARAVISTA;
+  // distribuciones independientes: que el sorteo no junte cosas que no van juntas. En los perfiles el material
+  // solo se anota en las casas de ladrillo (las pintadas casi nunca lo llevan), así que «ladrillo» sale casi
+  // siempre: es ladrillo visto solo si el color sorteado es de ladrillo; si no, fábrica enfoscada y pintada
+  if (/^ladrillo/.test(F.wallMat || '') && hexOk(F.wall) && !brickColor(F.wall, F.wallMat)) F.wallMat = 'pintura';
   if (hexOk(F.wall2) && hexOk(F.wall) && hex(F.wall2) === hex(F.wall)) F.wall2 = null;
   // en los perfiles de zona de viviendas, «wall2» es el color de acento (recercados, impostas, cornisa), no el de
   // la planta alta: las promociones son blancas o crema con los adornos de color
@@ -421,6 +422,20 @@ const HEX = /^#?[0-9a-f]{6}$/i;
 const hexOk = v => typeof v === 'string' && HEX.test(v.trim());
 const hex = v => (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()).toLowerCase();
 const brickish = v => { const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h); return h.h < 0.12 && h.s > 0.3 && h.l > 0.25 && h.l < 0.6; };
+// color de ladrillo visto: rojo / naranja / rosado (Las Lomas) o, para «ladrillo_amarillo», el amarillo-beige de la
+// cara vista (no el crema ni el albero claro de las casas pintadas)
+const brickColor = (v, mat) => {
+  if (!hexOk(v)) return false;
+  const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h);
+  if (brickish(v) || (h.h < 0.075 && h.s > 0.35 && h.l < 0.75)) return true;
+  return mat === 'ladrillo_amarillo' && h.h >= 0.07 && h.h < 0.15 && h.s > 0.28 && h.l > 0.42 && h.l < 0.74;
+};
+// ¿ladrillo visto? solo si la ficha lo dice con conf ≥ 2 (y no habla de ladrillo pintado / enfoscado) o el color es de ladrillo
+function isBrick(F) {
+  if (!/^ladrillo/.test(F.wallMat || '')) return false;
+  if (/pintad|enfoscad|encalad|vidriad/i.test(F.note || '')) return false;
+  return (!F.synth && (+F.conf || 1) >= 2) || brickColor(F.wall, F.wallMat);
+}
 
 // ¿qué pide la ficha de la textura? (tipos de zócalo y recercado del pintor)
 const ZOC_OF = { azulejo: 'tile', granito: 'granite', piedra: 'stone', plaqueta: 'stone', ladrillo: 'brick', pintado: 'paint' };
@@ -434,7 +449,7 @@ function surveyScore(S, F, rule, fl) {
   if (F.trim === null) s += S.trimT === 'relief' || S.trimT === 'none' ? 2 : S.trimT === 'band' ? 1 : 0;
   else if (hexOk(F.trim)) s += S.trimT === 'band' ? 2 : S.patTrim ? 1.2 : 0;
   // «ladrillo» con un color de muro pintado (amarillo, rosa, blanco…) es fábrica de ladrillo enfoscada y pintada
-  const brick = /^ladrillo/.test(F.wallMat || '') && (!hexOk(F.wall) || brickish(F.wall) || (F.wallMat === 'ladrillo_amarillo' && lum(F.wall) < 0.8)), brickUp = /^ladrillo/.test(F.wall2Mat || '') || (hexOk(F.wall2) && /ladrillo/i.test(F.note || ''));
+  const brick = isBrick(F), brickUp = /^ladrillo/.test(F.wall2Mat || '') || (hexOk(F.wall2) && /ladrillo/i.test(F.note || ''));
   if (F.wallMat) s += brick === !!S.brick ? 1 : -5;
   else if (hexOk(F.wall) && S.brick && !brickish(F.wall)) s -= 4;          // muro liso de color: nada de ladrillo visto
   if (S.upBrick) s += brickUp || (brick && fl >= 2) ? 2 : -3;
@@ -454,11 +469,11 @@ function surveyScore(S, F, rule, fl) {
 // variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
 const derived = new Map();
 const MAX_DERIVED = 18;
-function deriveStyle(S, garage, balc) {
-  const key = S.index + '|' + garage + '|' + balc;
+function deriveStyle(S, garage, balc, glass = false) {
+  const key = S.index + '|' + garage + '|' + balc + (glass ? '|esc' : '');
   if (derived.has(key)) return derived.get(key);
   if (derived.size >= MAX_DERIVED) return S.index;
-  const D = { ...S, name: S.name + (garage === 1 ? '+coch' : garage === 0 ? '-coch' : '') + (balc === 1 ? '+balc' : balc === 0 ? '-balc' : ''), ground: S.ground.slice(), upper: S.upper.slice() };
+  const D = { ...S, name: S.name + (garage === 1 ? '+coch' : garage === 0 ? '-coch' : '') + (balc === 1 ? '+balc' : balc === 0 ? '-balc' : '') + (glass ? '+esc' : ''), ground: S.ground.slice(), upper: S.upper.slice() };
   delete D.fan; delete D.zocSet; delete D.trimSet; delete D.carpSet; delete D.gateSet;
   Object.assign(D, { zocSet: S.zocSet, trimSet: S.trimSet, carpSet: S.carpSet, gateSet: S.gateSet });
   const G = D.ground, U = D.upper;
@@ -468,6 +483,7 @@ function deriveStyle(S, garage, balc) {
     let i = G.findIndex(k => swap[k]); if (i >= 0) G[i] = swap[G[i]];
     else { i = [3, 0, 2, 1].find(j => G[j] === 'blank' || G[j] === 'win' || G[j] === 'wLwL'); if (i == null) i = 3; G[i] = 'garage'; }
   }
+  if (glass) for (let i = 0; i < 4; i++) if (G[i] === 'shutter') G[i] = 'shop';      // escaparates acristalados, sin cierres de persiana
   if (balc === 0) for (let i = 0; i < 4; i++) U[i] = { balcony: 'win', balwin: 'win2', winbal: 'win2', glasswL: 'wLwL' }[U[i]] || U[i];
   if (balc === 1 && !hasBalcony(D)) {
     const swap = { win2: 'balwin', wLwL: 'glasswL', win: 'balcony' };
@@ -489,7 +505,9 @@ function surveyStyle(b, ruleIdx) {
   const S = STYLES[best];
   const g = typeof F.garage === 'boolean' && F.garage !== hasGarage(S) && !S.block ? +F.garage : -1;
   const bl = F.balcony && (F.balcony !== 'ninguno') !== hasBalcony(S) && fl >= 2 ? +(F.balcony !== 'ninguno') : -1;
-  return g < 0 && bl < 0 ? best : deriveStyle(S, g, bl);
+  // local con nombre y escaparate (la ficha no habla de persianas ni cierres): sin el cierre metálico de la textura
+  const glass = !!(F.shop || F.shopKind) && !/persiana|cierre met/i.test(F.note || '') && (S.ground || []).includes('shutter');
+  return g < 0 && bl < 0 && !glass ? best : deriveStyle(S, g, bl, glass);
 }
 
 // ---------------------------------------------------------------- huecos
