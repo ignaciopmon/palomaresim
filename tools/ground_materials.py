@@ -80,10 +80,10 @@ def m_tierra():
     base = fnoise(1, 2.2, 1); fine = fnoise(2, 1.0, 8)
     d1, d2, i, n = worley(3, 900, 1.0)
     peb = np.clip(1 - d1 / 3.2, 0, 1) * (piece_rand(i, 4) > 0.55)
-    crack = np.clip(1 - (d2 - d1) / 1.6, 0, 1) * (fnoise(5, 2, 1) > 0.55)
-    h = 0.6 * base + 0.25 * fine + 0.5 * peb - 0.35 * crack
+    crack = np.clip(1 - (d2 - d1) / 1.0, 0, 1) * np.clip((fnoise(5, 2, 1) - 0.68) * 6, 0, 1)   # grietas finas y solo a rodales
+    h = 0.6 * base + 0.25 * fine + 0.5 * peb - 0.15 * crack
     c = lerp3(rgb('#8f7558'), rgb('#b39572'), np.clip(base * 1.2 - 0.1 + 0.3 * (fine - 0.5), 0, 1))
-    c = c * (1 - 0.35 * crack[..., None]) + peb[..., None] * (rgb('#c8bba5') - c) * 0.6
+    c = c * (1 - 0.14 * crack[..., None]) + peb[..., None] * (rgb('#c8bba5') - c) * 0.6
     return c, h * 0.004, 0.25 * crack
 
 def m_asfalto():
