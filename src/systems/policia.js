@@ -193,13 +193,23 @@ export function init(ctx) {
     }
     return res;
   }
-  // stops: el sentido obligado es hacia el cruce más cercano
-  const junctions = [...RG.nodes.values()].filter(n => n.deg >= 3);
+  // stops: el sentido obligado sale de la calle donde está la señal (el de circulación si es de sentido único;
+  // si no, hacia el extremo más cercano, que es donde está el cruce)
   const stops = (town.pois || []).filter(p => p.k === 'stop').map(p => {
-    const [x, z] = p.p; let best = null, bd = 45;
-    for (const n of junctions) { const d = Math.hypot(n.x - x, n.z - z); if (d < bd && d > 1) { bd = d; best = n; } }
+    const [x, z] = p.p; let best = null, bd = 4;
+    for (const r of town.roads || []) {
+      if (!DRIVE.has(r.k) || r.p.length < 2) continue;
+      let acc = 0; const segs = [];
+      for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1]; segs.push(acc); acc += Math.hypot(bx - ax, bz - az); }
+      for (let i = 0; i + 1 < r.p.length; i++) {
+        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
+        const ux = (bx - ax) / len, uz = (bz - az) / len, t = clamp((x - ax) * ux + (z - az) * uz, 0, len);
+        const d = Math.hypot(x - ax - ux * t, z - az - uz * t);
+        if (d < bd) { bd = d; const sp = segs[i] + t, fwd = r.ow ? true : sp > acc - sp; best = { dx: fwd ? ux : -ux, dz: fwd ? uz : -uz }; }
+      }
+    }
     if (!best) return null;
-    return { x, z, dx: (best.x - x) / bd, dz: (best.z - z) / bd, track: false, minV: 99 };
+    return { x, z, dx: best.dx, dz: best.dz, track: false, minV: 99 };
   }).filter(Boolean);
 
   // Ayuntamiento: punto de pago (acera libre junto al POI)
@@ -628,11 +638,11 @@ export function init(ctx) {
     for (const s of stops) {
       const dx = pp.x - s.x, dz = pp.z - s.z; if (dx * dx + dz * dz > 900) { s.track = false; continue; }
       const a = dx * s.dx + dz * s.dz, lat = Math.abs(dx * -s.dz + dz * s.dx), al = pp.fx * s.dx + pp.fz * s.dz;
-      if (a > -14 && a < 1.5 && lat < 6 && al > 0.5 && sp > 0) { if (!s.track) { s.track = true; s.minV = 99; } s.minV = Math.min(s.minV, Math.abs(sp)); }
-      else if (s.track) {
-        s.track = false;
-        if (a >= 1.5 && a < 8 && lat < 7 && s.minV > 2.2) infraction('stop', pp.x, pp.z);
-      }
+      // se sigue la aproximación desde 14 m antes de la señal; al rebasarla sin haber bajado de ~8 km/h, infracción
+      if (!s.track) { if (a > -14 && a < 1.5 && lat < 6 && al > 0.5) { s.track = true; s.minV = Math.abs(sp); } }
+      else if (a < -16 || lat > 8 || al < 0) s.track = false;
+      else if (a >= 1.5) { s.track = false; if (s.minV > 2.2) infraction('stop', pp.x, pp.z); }
+      else s.minV = Math.min(s.minV, Math.abs(sp));
     }
   }
 
@@ -862,7 +872,7 @@ export function init(ctx) {
     });
     // ¿alcanzado? cerca de una patrulla y parado (o bloqueado 3 s)
     let close = null;
-    if (hunting && grace <= 0) for (const v of patrols) if (v.active && v.siren && Math.hypot(v.x - pp.x, v.z - pp.z) < 8.5 && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; }
+    if (hunting && grace <= 0) for (const v of patrols) { if (!v.active || !v.siren) continue; const d = Math.hypot(v.x - pp.x, v.z - pp.z); if ((d < 8.5 || (d < 12 && pp.speed < 1)) && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; } }
     if (close && pp.speed < 3.5) nearT += dt; else nearT = Math.max(0, nearT - dt * 2);
     if (close && ((pp.speed < 1 && nearT > 1.2) || nearT > 3)) { fineNow(lv, false, close); return; }
     // lío: sube un poco si huyes a la vista; baja si los despistas

@@ -1,13 +1,24 @@
-// Relieve real sobre las fachadas: balcones con losa y baranda de forja, rejas voladas, alféizares,
-// escalones, cornisas, aleros de teja y albardillas de pretil. Se coloca exactamente donde la textura
-// de src/facades.js dibuja cada hueco (misma disposición por módulos de 3.6 m × planta).
+// Relieve real sobre las fachadas, colocado exactamente donde la textura de src/facades.js pinta cada
+// hueco (módulos de 3.6 m × planta, centrados en cada paño):
+//  · huecos con grosor: recercados y jambas salientes, alféizares, puertas de madera con cuarterones y
+//    tirador, portones de cochera con lamas, cajones de persiana, contraventanas, umbrales
+//  · balcones con losa y baranda de forja, rejas voladas, macetas, aparatos de aire
+//  · coronación: cornisas, aleros con tejas en volumen, canalones y bajantes, albardillas y remates
+//    cerámicos de pretil, chimeneas, antenas, depósitos y placas solares en las azoteas
+//  · zócalo pintado en relieve con color propio de cada casa
+//  · comercios: rótulos con el nombre real del POI más cercano, cruz de farmacia, toldos y terrazas
+// Los huecos que quedan cortados por una esquina o por la coronación se tapan con un parche de muro.
+//
+// Coste: por celda cercana de 100 m, 1 malla instanciada de cajas (las piezas finas se recortan con
+// .count a media distancia) + 1 de forja + 1 de tejas + 1 de rótulos (si hay); la coronación lejana
+// va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { facadeStyle, MODULE_W, FLOOR_H, FACADE_COLS } from '../facades.js';
+import { facadeStyle, holeDims, holeExtent, MODULE_W, FLOOR_H } from '../facades.js';
+import { pointInPoly } from '../collide.js';
 
-const CELL = 100, NEAR = 170;
+const CELL = 100, FAR_CELL = 400, NEAR = 170, FINE = 70;
+const COLS = 4;
 
-function box(w, h, d, x, y, z) { const g = new THREE.BoxGeometry(w, h, d); g.translate(x, y, z); return g; }
 function ironTexture() {            // barrotes de forja con pletinas, sobre fondo transparente
   const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.clearRect(0, 0, W, H); g.fillStyle = '#16171a';
@@ -15,130 +26,556 @@ function ironTexture() {            // barrotes de forja con pletinas, sobre fon
   g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14); g.fillRect(0, H * 0.14, W, 9);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
-// panel vertical de barrotes: plano en XY (o ZY) con UV repetida cada 0.85 m
-function panel(w, h, x, y, z, rotY = 0) {
-  const g = new THREE.PlaneGeometry(w, h); const uv = g.attributes.uv;
-  for (let i = 0; i < uv.count; i++) uv.setX(i, uv.getX(i) * w / 0.85);
-  g.rotateY(rotY); g.translate(x, y + h / 2, z); return g;
+function strHash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; }
+function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+const pick = (R, a) => a[Math.floor(R() * a.length) % a.length];
+
+// paletas por edificio: la textura es compartida, el relieve da a cada casa sus colores
+const CARP_OLD = ['#2f5a3e', '#5a3a22', '#3d2a1c', '#6b2e26', '#24476a', '#4d2f1a', '#2d4f3a', '#6e4a2a'];
+const CARP_NEW = ['#3a3d40', '#e9e7df', '#6b4a30', '#4a4d50', '#8a5a36', '#2f3236'];
+const TRIM_COL = ['#dcaa4a', '#d9a441', '#c98f3a', '#b0513a', '#9a9c98', '#e3c27a', '#c46a3c'];
+const ZOC_PAINT = ['#8a8d8c', '#8e3b2c', '#d9a441', '#6f6f6a', '#3f5d7a', '#7a5a3a', '#5f6b5a', '#a3472f', '#545a5e'];
+const GATES = ['#6c4a2e', '#ecebe5', '#2f5a3e', '#5a3a22', '#7c8288', '#e4e1d8'];
+const SIGN_COL = ['#1f6a4a', '#9a2f2a', '#2b5d8a', '#3a3a3a', '#b5892f', '#6a2c5a'];
+const AWN = 4;      // franjas de toldo en el atlas: verde, almagra, azul, albero
+
+function palette(b, S) {
+  const R = rnd(strHash(b.id) ^ 0x2545f491), modern = S.modern || S.chalet;
+  const colTrim = S.trim && S.trim !== S.wall;
+  return {
+    R,
+    carp: R() < 0.35 ? S.door : pick(R, modern ? CARP_NEW : CARP_OLD),
+    trim: colTrim ? (S.brick || S.index === 6 || S.index === 13 ? S.trim : R() < 0.4 ? S.trim : pick(R, TRIM_COL)) : S.wall,
+    colTrim,
+    zoc: S.zoc === 'paint' ? (R() < 0.3 ? S.zocColor : pick(R, ZOC_PAINT)) : S.zocColor,
+    gate: R() < 0.4 ? S.garage || S.door : pick(R, GATES),
+    sign: S.sign ? (R() < 0.4 ? S.sign : pick(R, SIGN_COL)) : pick(R, SIGN_COL),
+    awn: Math.floor(R() * AWN),
+    shutters: !modern && !S.block && S.kind === 'res' && R() < 0.45,
+    gutter: (b.lidar || (b.year | 0) >= 1960) && R() < 0.75,
+    pvc: R() < 0.5 ? '#e4e3de' : R() < 0.5 ? '#8c8f92' : '#9a5a3c',
+    remates: !modern && !b.lidar && R() < 0.5,
+  };
 }
+
+// nombres reales de comercios (POIs) que se rotulan
+const SIGN_POI = {
+  pharmacy: { bg: '#0d7a3e', fg: '#ffffff', text: () => 'FARMACIA', sub: n => n, cross: true },
+  supermarket: { bg: '#d8232a', fg: '#ffffff', text: n => n },
+  cafe: { bg: '#5a2d17', fg: '#f3dfb6', text: n => n, terrace: true },
+  bar: { bg: '#3b2a1e', fg: '#f3dfb6', text: n => n, terrace: true },
+  restaurant: { bg: '#3b2a1e', fg: '#f3dfb6', text: n => n, terrace: true },
+  convenience: { bg: '#1f4f8a', fg: '#ffffff', text: n => n },
+  tobacco: { bg: '#7a1d1d', fg: '#f6e27a', text: () => 'ESTANCO', sub: n => n },
+  bakery: { bg: '#8a5a2a', fg: '#fff3dc', text: n => n || 'PANADERÍA' },
+  hairdresser: { bg: '#2a2a2a', fg: '#ffffff', text: n => n },
+};
 
 export function init(ctx) {
   const faces = ctx.blds?.faces; if (!faces?.length || ctx.query.get('relieve') === '0') return null;
+  const { town, terrain } = ctx;
+  const gh = (x, z) => terrain.height(x, z);
+
+  // ---------------- materiales
   const iron = new THREE.MeshStandardMaterial({ map: ironTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.5, color: 0xffffff });
-  const stone = new THREE.MeshStandardMaterial({ roughness: 0.9, color: 0xffffff });
-  const trimMat = new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true });
+  iron.onBeforeCompile = sh => {   // los barrotes mantienen su paso (0.85 m por repetición) con cualquier anchura de panel
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_INSTANCING\n\tvMapUv.x *= length( instanceMatrix[ 0 ].xyz ) / 0.85;\n#endif');
+  };
+  iron.customProgramCacheKey = () => 'facade3d-iron';
+  const stone = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0xffffff });
+  const trimMat = new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true, side: THREE.DoubleSide });
+  const tileMat = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true, side: THREE.DoubleSide });
 
-  // geometrías en espacio local del módulo: origen = centro del módulo a cota de suelo de la planta, x a lo largo del muro, z hacia fuera
-  const BW = 1.92, BD = 0.42;
-  const gBalcony = mergeGeometries([panel(BW, 0.95, 0, 0.42, BD), panel(BD, 0.95, -BW / 2, 0.42, BD / 2, Math.PI / 2), panel(BD, 0.95, BW / 2, 0.42, BD / 2, Math.PI / 2)]);
-  const rejaGeo = (w, h, y, d = 0.13) => mergeGeometries([panel(w, h, 0, y, d), panel(d, h, -w / 2, y, d / 2, Math.PI / 2), panel(d, h, w / 2, y, d / 2, Math.PI / 2)]);
-  const gReja = rejaGeo(1.3, 1.67, 0.98), gRejaPub = rejaGeo(1.35, 1.87, 1.02);
-  const gUnit = new THREE.BoxGeometry(1, 1, 1);
+  // ---------------- índices espaciales: volúmenes edificados y calzada (para porches y terrazas)
+  const G = 20, bgrid = new Map();
+  for (const b of town.buildings) for (const part of b.parts) {
+    if (part.p.length < 3) continue;
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const q of part.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+    for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
+      const k = i * 100003 + j; let a = bgrid.get(k); if (!a) bgrid.set(k, a = []); a.push(part.p);
+    }
+  }
+  const inBuilding = (x, z) => { const a = bgrid.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); return !!a && a.some(p => pointInPoly(x, z, p)); };
+  const inRoad = (x, z) => (town.roadway || []).some(r => pointInPoly(x, z, r.p) && !(r.h || []).some(h => pointInPoly(x, z, h)));
+  const inOwn = (b, x, z) => b.parts.some(p => p.f > 0 && pointInPoly(x, z, p.p));
+  const plazas = (town.areas || []).filter(a => a.k === 'plaza');
+  const nearPlaza = (x, z) => plazas.some(a => { if (pointInPoly(x, z, a.p)) return true; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length]; if (segDist(x, z, p[0], p[1], q[0], q[1]) < 10) return true; } return false; });
 
-  const cells = new Map();
-  const cellOf = (x, z) => { const k = Math.floor(x / CELL) * 4099 + Math.floor(z / CELL); let c = cells.get(k); if (!c) cells.set(k, c = { cx: (Math.floor(x / CELL) + .5) * CELL, cz: (Math.floor(z / CELL) + .5) * CELL, balc: [], reja: [], rejaP: [], boxes: [], trim: { pos: [], col: [], idx: [] } }); return c; };
-  const col = new THREE.Color(), m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
+  // ---------------- celdas
+  const cells = new Map(), far = new Map();
+  const cellOf = (x, z) => {
+    const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 4099 + j; let c = cells.get(k);
+    if (!c) cells.set(k, c = { cx: (i + .5) * CELL, cz: (j + .5) * CELL, coarse: [], fine: [], iron: [], tiles: { pos: [], col: [], idx: [] }, signs: { pos: [], uv: [], idx: [] } });
+    return c;
+  };
+  const farOf = (x, z) => { const k = Math.floor(x / FAR_CELL) * 4099 + Math.floor(z / FAR_CELL); let c = far.get(k); if (!c) far.set(k, c = { pos: [], col: [], idx: [] }); return c; };
+  const col = new THREE.Color();
+  const C = hex => { col.set(hex); return [col.r, col.g, col.b]; };
+  const Cm = (hex, k) => { col.set(hex).multiplyScalar(k); return [col.r, col.g, col.b]; };
   const hash = (a, b) => { let h = (Math.imul(a | 0, 73856093) ^ Math.imul(b | 0, 19349663)) >>> 0; h = Math.imul(h ^ (h >>> 13), 0x5bd1e995) >>> 0; return (h & 0xffff) / 0xffff; };
+  function quad(T, p0, p1, p2, p3, c) { const o = T.pos.length / 3; for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c[0], c[1], c[2]); } T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
 
-  function quad(T, p0, p1, p2, p3, c) { const o = T.pos.length / 3; for (const p of [p0, p1, p2, p3]) { T.pos.push(p[0], p[1], p[2]); T.col.push(c.r, c.g, c.b); } T.idx.push(o, o + 1, o + 2, o, o + 2, o + 3); }
+  // rótulos: se reúnen primero y luego se pinta el atlas
+  const signReqs = [];
+  let nBoxes = 0;
+
+  // ---------------- POIs comerciales → fachada más cercana (< 12 m)
+  const poiFace = new Map();
+  for (const poi of town.pois || []) {
+    const st = SIGN_POI[poi.k]; if (!st || !poi.n) continue;
+    let best = null, bd = 12;
+    for (const f of faces) {
+      if (f.len < 2.4 || Math.abs(f.a[0] - poi.p[0]) > 60 || Math.abs(f.a[1] - poi.p[1]) > 60) continue;
+      const d = segDist(poi.p[0], poi.p[1], f.a[0], f.a[1], f.c[0], f.c[1]);
+      // el POI debe quedar delante de la fachada (o dentro del edificio, si el punto está en el portal)
+      if (d < bd) { bd = d; best = f; }
+    }
+    if (best) { const L = poiFace.get(best) || []; L.push({ poi, st }); poiFace.set(best, L); }
+  }
+
+  // ---------------- cubiertas: un juego de remates por edificio, en su fachada más larga
+  const roofFace = new Map();
+  for (const f of faces) { const o = roofFace.get(f.b.id); if (!o || f.len > o.len) roofFace.set(f.b.id, f); }
 
   for (const f of faces) {
-    const S = facadeStyle(f.b); const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len;
-    const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2, cell = cellOf(mx, mz), yaw = Math.atan2(f.nx, f.nz);
-    q.setFromAxisAngle(up, yaw);
-    const ys = 1 / f.vS;                                    // las plantas se estiran a la altura real
-    const P = (t, out, y) => [f.a[0] + dx * t + f.nx * out, y, f.a[1] + dz * t + f.nz * out];
-    // --- coronación: cornisa, y alero de teja o albardilla de pretil
-    const wallC = col.set(S.wall).clone().multiplyScalar(0.97), trimC = col.set(S.trim && S.kind !== 'ind' ? S.trim : S.wall).clone();
-    const T = cell.trim, y1 = f.top, e0 = -0.02, e1 = f.len + 0.02;
+    const S = facadeStyle(f.b), Pl = palette(f.b, S);
+    const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len, nx = f.nx, nz = f.nz;
+    const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2, cell = cellOf(mx, mz), T = farOf(mx, mz);
+    const yaw = Math.atan2(nx, nz), ys = 1 / f.vS, y1 = f.top, wallTop = f.top + (f.flat ? 0.8 : 0);
+    const W = (t, out) => [f.a[0] + dx * t + nx * out, f.a[1] + dz * t + nz * out];
+    const P = (t, out, y) => [f.a[0] + dx * t + nx * out, y, f.a[1] + dz * t + nz * out];
+    // caja: t a lo largo del muro, out hacia fuera (centro), y centro; w a lo largo, h alto, d fondo
+    const box = (t, out, y, w, h, d, c, fine = false, tilt = 0, yw = yaw) => {
+      const [x, z] = W(t, out); (fine ? cell.fine : cell.coarse).push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++;
+    };
+    const ironP = (t, out, yb, w, h, side = false) => { const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h); };
+    const rowY = (fl, ly) => f.base + (fl * FLOOR_H + ly) * ys;           // cota de un punto del módulo
+    const wallC = C(S.wall), trimC = C(Pl.trim), carpC = C(Pl.carp);
+    const rs = dx * nz - dz * nx < 0 ? -1 : 1;              // sentido de "derecha" visto desde la calle
+
+    // ===== coronación (siempre visible, celdas lejanas)
+    const e0 = -0.02, e1 = f.len + 0.02;
+    const corn = C(S.trim && S.kind !== 'ind' ? (Pl.colTrim && !S.modern ? Pl.trim : S.trim) : S.wall);
     if (f.len > 1.5) {
-      quad(T, P(e0, 0.09, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e1, 0.09, y1), P(e0, 0.09, y1), trimC);                 // frente de cornisa
-      quad(T, P(e0, 0, y1 - 0.16), P(e1, 0, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e0, 0.09, y1 - 0.16), trimC.clone().multiplyScalar(0.8)); // sofito
-      quad(T, P(e0, 0.09, y1), P(e1, 0.09, y1), P(e1, 0, y1), P(e0, 0, y1), trimC);
+      quad(T, P(e0, 0.09, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e1, 0.09, y1), P(e0, 0.09, y1), corn);
+      quad(T, P(e0, 0, y1 - 0.16), P(e1, 0, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e0, 0.09, y1 - 0.16), corn.map(v => v * 0.8));
+      quad(T, P(e0, 0.09, y1), P(e1, 0.09, y1), P(e1, 0, y1), P(e0, 0, y1), corn);
       if (f.flat) {                                         // albardilla del pretil
-        const yt = y1 + 0.8;
-        quad(T, P(e0, 0.05, yt), P(e1, 0.05, yt), P(e1, 0.05, yt + 0.05), P(e0, 0.05, yt + 0.05), wallC);
-        quad(T, P(e0, 0.05, yt + 0.05), P(e1, 0.05, yt + 0.05), P(e1, -0.3, yt + 0.05), P(e0, -0.3, yt + 0.05), wallC);
-        quad(T, P(e0, -0.02, yt), P(e1, -0.02, yt), P(e1, 0.05, yt), P(e0, 0.05, yt), wallC.clone().multiplyScalar(0.8));
+        const yt = y1 + 0.8, wc = wallC.map(v => v * 0.97);
+        quad(T, P(e0, 0.05, yt), P(e1, 0.05, yt), P(e1, 0.05, yt + 0.05), P(e0, 0.05, yt + 0.05), wc);
+        quad(T, P(e0, 0.05, yt + 0.05), P(e1, 0.05, yt + 0.05), P(e1, -0.3, yt + 0.05), P(e0, -0.3, yt + 0.05), wc);
+        quad(T, P(e0, -0.02, yt), P(e1, -0.02, yt), P(e1, 0.05, yt), P(e0, 0.05, yt), wc.map(v => v * 0.8));
       } else {                                              // alero de teja volado
-        const tj = col.setRGB(0.62, 0.36, 0.24).clone();
-        quad(T, P(e0, 0.38, y1 - 0.04), P(e1, 0.38, y1 - 0.04), P(e1, -0.05, y1 + 0.14), P(e0, -0.05, y1 + 0.14), tj);
-        quad(T, P(e0, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.04), P(e0, 0.38, y1 - 0.04), tj.clone().multiplyScalar(0.7));
-        quad(T, P(e0, 0.09, y1 - 0.02), P(e1, 0.09, y1 - 0.02), P(e1, 0.38, y1 - 0.09), P(e0, 0.38, y1 - 0.09), tj.clone().multiplyScalar(0.5));
+        const tjC = C('#a8603f');
+        quad(T, P(e0, 0.38, y1 - 0.04), P(e1, 0.38, y1 - 0.04), P(e1, -0.05, y1 + 0.14), P(e0, -0.05, y1 + 0.14), tjC);
+        quad(T, P(e0, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.09), P(e1, 0.38, y1 - 0.04), P(e0, 0.38, y1 - 0.04), tjC.map(v => v * 0.7));
+        quad(T, P(e0, 0.09, y1 - 0.02), P(e1, 0.09, y1 - 0.02), P(e1, 0.38, y1 - 0.09), P(e0, 0.38, y1 - 0.09), tjC.map(v => v * 0.5));
+        // tejas árabes en volumen (solo cerca): cobijas y canales ondulando a lo largo del alero
+        const TT = cell.tiles, PER = 0.24, STEP = PER / 4, rnd2 = rnd(strHash(f.b.id) + Math.round(f.len * 100));
+        const n = Math.max(2, Math.round((e1 - e0) / STEP)), st = (e1 - e0) / n;
+        const o = TT.pos.length / 3;
+        for (let i = 0; i <= n; i++) {
+          const t = e0 + i * st, ph = Math.abs(Math.sin(Math.PI * t / PER)), off = 0.055 * ph + 0.012;
+          const k = 0.75 + 0.3 * ph + (i % 4 === 0 ? (rnd2() - 0.5) * 0.12 : 0);
+          const c1 = [0.55 * k, 0.24 * k, 0.13 * k];
+          for (const [out, y, dy] of [[0.42, y1 - 0.05, off], [-0.05, y1 + 0.15, off], [0.42, y1 - 0.05, off - 0.075]]) {
+            TT.pos.push(f.a[0] + dx * t + nx * out, y + dy, f.a[1] + dz * t + nz * out); TT.col.push(c1[0], c1[1], c1[2]);
+          }
+          if (i < n) { const a = o + i * 3, b = a + 3; TT.idx.push(a, b, b + 1, a, b + 1, a + 1, a + 2, b + 2, b, a + 2, b, a); }
+        }
+        if (Pl.gutter && f.len > 2) {                        // canalón y bajante
+          const pc = C(Pl.pvc);
+          box(f.len / 2, 0.47, y1 - 0.1, f.len + 0.04, 0.1, 0.11, pc);
+          const tb = hash(f.len * 100, 7) < 0.5 ? 0.18 : f.len - 0.18, hb = y1 - 0.12 - f.base;
+          box(tb, 0.27, y1 - 0.12, 0.08, 0.08, 0.42, pc);
+          box(tb, 0.07, f.base + hb / 2, 0.08, hb, 0.08, pc);
+          box(tb, 0.12, f.base + 0.1, 0.1, 0.2, 0.18, pc, true);
+        }
+      }
+      // remates cerámicos en las esquinas del pretil y bajante de azotea
+      if (f.flat && Pl.remates && f.len > 2.4) {
+        const yt = y1 + 0.85, rc = C(hash(f.len * 31, 3) < 0.5 ? '#b5653f' : S.wall);
+        for (const t of [0.15, f.len - 0.15]) { box(t, -0.12, yt + 0.04, 0.34, 0.08, 0.34, rc); box(t, -0.12, yt + 0.24, 0.2, 0.32, 0.2, rc); box(t, -0.12, yt + 0.44, 0.1, 0.08, 0.1, rc, true); }
+      }
+      if (f.flat && hash(f.len * 77, 11) < 0.3 && f.len > 3) {
+        const pc = C(Pl.pvc), tb = f.len - 0.25, hb = y1 + 0.5 - f.base;
+        box(tb, 0.06, f.base + hb / 2, 0.09, hb, 0.09, pc);
       }
     }
-    if (S.kind === 'ind' || !S.ground) continue;
-    // --- huecos por módulo y planta
-    const k0 = Math.ceil((f.u0 - 0.05) / MODULE_W), k1 = Math.floor((f.u0 + f.len + 0.05) / MODULE_W) - 1;
+
+    // ===== cubierta: chimeneas, antenas, depósitos y placas (un juego por edificio)
+    if (roofFace.get(f.b.id) === f && f.len > 3) {
+      const R = rnd(strHash(f.b.id) ^ 0x9e37);
+      const inside = (t, inw, r) => [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(([a, c]) => { const [x, z] = W(t + a, -inw + c); return inOwn(f.b, x, z); });
+      const old = !S.modern && !f.b.lidar;
+      if (R() < (old ? 0.55 : 0.3)) {                      // chimenea encalada con sombrerete
+        const t = f.len * (0.2 + R() * 0.6), inw = f.flat ? 1.0 + R() * 1.5 : 0.9, hC = f.flat ? 1.5 + R() * 0.6 : 1.7 + R() * 0.5;
+        if (inside(t, inw, 0.4)) {
+          box(t, -inw, y1 + hC / 2, 0.5, hC, 0.5, Cm(S.wall, 0.95));
+          box(t, -inw, y1 + hC + 0.04, 0.68, 0.08, 0.68, C(old ? '#a8603f' : '#9a9a96'));
+          box(t, -inw, y1 + hC + 0.2, 0.3, 0.24, 0.3, C(old ? '#a8603f' : '#9a9a96'), true);
+        }
+      }
+      if (R() < (old ? 0.45 : 0.3)) {                      // antena de televisión
+        const t = f.len * (0.2 + R() * 0.6), inw = 1.2 + R(), yb = y1 + (f.flat ? 0 : 0.5);
+        if (inside(t, inw, 0.2)) {
+          const ic = C('#8d9093');
+          box(t, -inw, yb + 1.3, 0.04, 2.6, 0.04, ic);
+          box(t, -inw, yb + 2.3, 1.0, 0.03, 0.03, ic, true); box(t, -inw, yb + 2.0, 0.8, 0.03, 0.03, ic, true); box(t, -inw, yb + 1.7, 0.6, 0.03, 0.03, ic, true);
+        }
+      }
+      if (f.flat) {
+        if (R() < 0.3) {                                   // depósito de agua
+          const t = f.len * (0.25 + R() * 0.5), inw = 2 + R() * 1.5;
+          if (inside(t, inw, 0.8)) { const tc = C(R() < 0.6 ? '#e8e6df' : '#3b3d3f'); box(t, -inw, y1 + 0.6, 1.0, 1.2, 1.0, tc); box(t, -inw, y1 + 1.25, 0.5, 0.1, 0.5, tc.map(v => v * 0.85)); }
+        }
+        if (R() < ((f.b.year | 0) >= 2000 || f.b.lidar ? 0.4 : 0.2)) {   // placas solares orientadas al sur
+          const t = f.len * (0.3 + R() * 0.4), inw = 2.5 + R() * 2, n = 2 + Math.floor(R() * 3);
+          for (let i = 0; i < n; i++) {
+            const tt = t + (i - (n - 1) / 2) * 1.08;
+            if (!inside(tt, inw, 0.9)) continue;
+            box(tt, -inw, y1 + 0.55, 1.0, 0.04, 1.65, C('#1d2a44'), false, 0.55, 0);
+            box(tt, -inw - 0.5, y1 + 0.3, 0.05, 0.6, 0.05, C('#9a9c9e'), true, 0, 0);
+          }
+        }
+        if (R() < 0.35) {                                  // condensadora de aire en la azotea
+          const t = f.len * (0.2 + R() * 0.6), inw = 1.2;
+          if (inside(t, inw, 0.5)) box(t, -inw, y1 + 0.35, 0.85, 0.65, 0.35, C('#e6e6e2'));
+        }
+      }
+    }
+
+    // ===== huecos: módulo a módulo (incluidos los cortados por las esquinas, que se parchean)
+    const k0 = Math.floor(f.u0 / MODULE_W), k1 = Math.floor((f.u0 + f.len) / MODULE_W - 1e-6);
+    const zocIntervals = [];                                // tramos del zócalo en relieve (se interrumpe en puertas)
+    let zcur = 0;
+    const patch = (t0, t1, yb, yt) => {                   // parche de muro liso sobre un hueco cortado
+      t0 = Math.max(0, t0); t1 = Math.min(f.len, t1); yt = Math.min(yt, wallTop); if (t1 - t0 < 0.02 || yt - yb < 0.02) return;
+      quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, yt), P(t0, 0.006, yt), wallC);
+    };
+    const shortFace = f.len < 2.5;
+    const sign = poiFace.get(f);
+    let signDone = false, terraceDone = false;
     for (let k = k0; k <= k1; k++) {
-      const c4 = ((k % FACADE_COLS) + FACADE_COLS) % FACADE_COLS, t = (k + 0.5) * MODULE_W - f.u0;
-      const wx = f.a[0] + dx * t, wz = f.a[1] + dz * t;
-      const inst = (arr, yBase, extra) => arr.push({ x: wx, y: yBase, z: wz, q: q.clone(), ys, ...extra });
-      const addBox = (w, h, d, lx, ly, lz, c) => cell.boxes.push({ x: wx + dx * lx + f.nx * lz, y: ly, z: wz + dz * lx + f.nz * lz, q: q.clone(), w, h, d, c });
-      for (let fl = 0; fl < f.floors; fl++) {
-        const y0 = f.base + fl * FLOOR_H * ys; if (y0 + 2.2 * ys > f.top + 0.3) break;
-        const kind = fl === 0 ? S.ground[c4] : S.upper[c4], pub = S.kind === 'pub';
-        const sill = col.set(S.modern ? '#c9c8c2' : S.wall).clone().multiplyScalar(0.93);
-        if (fl === 0) {
-          if (kind === 'win') {
-            const w = pub ? 1.15 : 1.1, y = pub ? 1.12 : 1.08;
-            addBox(w + 0.4, 0.09 * ys, 0.2, 0, y0 + (y - 0.045) * ys, 0.07, sill);
-            if (pub) inst(cell.rejaP, y0); else if (!S.modern) inst(cell.reja, y0);
-          } else if (kind === 'door' || kind === 'bigdoor') {
-            const w = kind === 'door' ? 1.1 : 1.7;
-            addBox(w + 0.5, 0.16, 0.36, 0, y0 + 0.02, 0.16, col.set('#b9b6ad').clone());                 // escalón de entrada
-          }
-        } else if (kind === 'balcony') {
-          inst(cell.balc, y0);
-          addBox(BW, 0.12 * ys, BD + 0.04, 0, y0 + 0.36 * ys, BD / 2 + 0.02, col.set('#c8c5bb').clone());   // losa
-          addBox(BW + 0.04, 0.04, 0.05, 0, y0 + 1.375 * ys, BD, col.set('#1b1c1f').clone());              // pasamanos
-          if (hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {                      // macetas con geranios
-            addBox(0.2, 0.17, 0.2, lx, y0 + 0.505 * ys, BD - 0.15, col.set('#a5552f').clone());
-            addBox(0.3, 0.16, 0.26, lx, y0 + 0.67 * ys, BD - 0.15, col.set('#2f6e35').clone());
-            addBox(0.2, 0.07, 0.18, lx + 0.02, y0 + 0.78 * ys, BD - 0.15, col.set(hash(k, fl) < 0.6 ? '#c7262b' : '#d9569a').clone());
-          }
+      const c4 = ((k % COLS) + COLS) % COLS, m0 = k * MODULE_W - f.u0;     // t del borde izquierdo del módulo
+      const tc = m0 + MODULE_W / 2;
+      for (let fl = 0; ; fl++) {
+        const ground = fl === 0;
+        if (rowY(fl, 0) > wallTop) break;
+        const kind = S.kind === 'ind' ? (ground ? c4 : null) : ground ? S.ground[c4] : S.upper[c4];
+        const ext = holeExtent(S, kind, ground); if (!ext) continue;
+        const X0 = m0 + ext.x0, X1 = m0 + ext.x1, Y0 = rowY(fl, ext.y0), Y1 = rowY(fl, ext.y1);
+        const full = !shortFace && X0 >= -1e-3 && X1 <= f.len + 1e-3 && Y1 <= f.top - 0.12;
+        if (!full) { patch(X0, X1, Math.max(Y0, f.base - 0.3), Y1); continue; }
+        if (S.kind === 'ind') { indGate(kind, tc, fl); continue; }
+        hole(kind, ground, tc, fl, k);
+      }
+    }
+    if (S.kind !== 'ind' && S.zoc !== 'tile') { zocIntervals.push([zcur, f.len]); zocalo(); }
+    if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); }
+
+    // ---------- piezas de cada hueco
+    function frame(t, yb, w, h, tw, prot, c, sill = true) {      // recercado/jambas con grosor
+      box(t - w / 2 - tw / 2, prot / 2, yb + h / 2, tw, h + (sill ? 0 : tw), prot, c);
+      box(t + w / 2 + tw / 2, prot / 2, yb + h / 2, tw, h + (sill ? 0 : tw), prot, c);
+      box(t, prot / 2, yb + h + tw / 2, w + 2 * tw, tw, prot, c);
+      if (!sill) return;
+      box(t, prot / 2, yb - tw / 2, w + 2 * tw, tw, prot, c);
+    }
+    function hole(kind, ground, t, fl, k) {
+      const d = holeDims(S, kind, ground), y0 = rowY(fl, 0), yb = rowY(fl, d.y), h = d.h * ys, pub = S.kind === 'pub';
+      const sillC = Cm(S.modern ? '#c9c8c2' : S.wall, 0.93);
+      const tw = Pl.colTrim ? 0.13 : S.modern ? 0.07 : 0.11, prot = S.modern ? 0.03 : Pl.colTrim ? 0.05 : 0.045;
+      if (kind === 'win') {
+        frame(t, yb, d.w, h, tw, prot, trimC, false);
+        box(t, 0.07, yb - 0.045 * ys, d.w + 0.4, 0.09 * ys, 0.2, sillC);                      // alféizar
+        if (S.modern || S.chalet) {                                                              // cajón de persiana enrollable y guías
+          box(t, 0.05, yb + h - 0.09, d.w + 0.02, 0.18, 0.1, Cm(S.blind || '#dcdad3', 0.95));
+          for (const s of [-1, 1]) box(t + s * (d.w / 2 - 0.02), 0.035, yb + h / 2, 0.035, h, 0.04, C('#b9bab6'), true);
+        }
+        if (ground) {
+          if (pub) ironReja(t, yb - 0.1 * ys, d.w + 0.25, (d.h + 0.22) * ys, 0.13);
+          else if (!S.modern && !S.chalet) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, 0.13);
         } else {
-          const w = pub ? 1.15 : 1.05, y = pub ? 0.85 : 0.95;
-          addBox(w + 0.4, 0.09 * ys, 0.2, 0, y0 + (y - 0.045) * ys, 0.07, sill);
-          if (!S.modern && !pub && hash(k * 13 + fl * 5, f.len * 100) < 0.12)                             // aire acondicionado
-            addBox(0.8, 0.55, 0.3, 1.2, y0 + 0.45 * ys, 0.17, col.set('#e6e6e2').clone());
+          if (Pl.shutters && hash(k * 5 + fl, f.len * 10) < 0.8) for (const s of [-1, 1]) {      // contraventanas abiertas
+            const lw = d.w / 2 + 0.02, xs = t + s * (d.w / 2 + tw + lw / 2 + 0.02);
+            box(xs, 0.025, yb + h / 2, lw, h, 0.035, carpC);
+            for (let j = 1; j < 6; j++) box(xs, 0.045, yb + (j / 6) * h, lw - 0.06, 0.025, 0.012, Cm(Pl.carp, 0.7), true);
+          }
+          if (!S.modern && !pub && hash(k * 13 + fl * 5, f.len * 100) < 0.12)                    // aire acondicionado
+            box(t + 1.2, 0.17, y0 + 0.45 * ys, 0.8, 0.55, 0.3, C('#e6e6e2'));
+          if (!S.modern && hash(k * 3 + fl, f.len * 7) < 0.25) for (const lx of [-0.3, 0.05, 0.35]) { // macetas en el alféizar
+            box(t + lx, 0.1, yb + 0.07, 0.16, 0.14, 0.14, C('#a5552f'), true);
+            box(t + lx, 0.1, yb + 0.2, 0.22, 0.14, 0.18, C(hash(k + lx * 10, fl) < 0.5 ? '#c7262b' : '#2f6e35'), true);
+          }
+        }
+      } else if (kind === 'balcony') {
+        frame(t, yb, d.w, h, tw, prot, trimC, false);
+        const BW = 1.92, BD = 0.42, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
+        box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, C('#c8c5bb'));                         // losa
+        box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
+        ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
+        box(t, BD, top + 0.955, BW + 0.04, 0.04, 0.05, C('#1b1c1f'));                           // pasamanos
+        for (const s of [-1, 1]) box(t + s * BW / 2, BD / 2, top + 0.955, 0.04, 0.04, BD, C('#1b1c1f'), true);
+        if (hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {             // macetas con geranios
+          box(t + lx, top + 0.085, BD - 0.15, 0.2, 0.17, 0.2, C('#a5552f'), true);
+          box(t + lx, top + 0.25, BD - 0.15, 0.3, 0.16, 0.26, C('#2f6e35'), true);
+          box(t + lx + 0.02, top + 0.36, BD - 0.15, 0.2, 0.07, 0.18, C(hash(k, fl) < 0.6 ? '#c7262b' : '#d9569a'), true);
+        }
+      } else if (kind === 'door' || kind === 'bigdoor' || kind === 'porch') {
+        zocIntervals.push([zcur, t - d.w / 2 - 0.15]); zcur = t + d.w / 2 + 0.15;
+        const fan = kind === 'bigdoor' || S.fan[((k % COLS) + COLS) % COLS] ? 0.42 : 0, dh = (d.h - fan) * ys, yl = rowY(fl, d.y);
+        const ft = 0.14, fp = S.modern ? 0.06 : 0.1;
+        frame(t, rowY(fl, 0), d.w, (d.h + d.y) * ys, ft, fp, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        box(t, 0.02, yl + dh / 2, d.w, dh, 0.04, carpC);                                       // hoja
+        const leaves = d.w > 1.3 ? 2 : 1, lw = d.w / leaves, pc = Cm(Pl.carp, 1.12);
+        for (let i = 0; i < leaves; i++) {
+          const lx = t - d.w / 2 + (i + 0.5) * lw;
+          if (S.modern) { box(lx, 0.045, yl + dh * 0.5, 0.05, dh * 0.8, 0.01, Cm(Pl.carp, 0.8), true); continue; }
+          for (let j = 0; j < 3; j++) box(lx, 0.05, yl + dh * (j + 0.5) / 3, lw - 0.22, dh / 3 - 0.18, 0.025, pc, true);   // cuarterones
+        }
+        const hx = leaves === 1 ? t + d.w / 2 - 0.16 : t - 0.08;
+        box(hx, 0.07, yl + 1.05, 0.04, S.modern ? 0.5 : 0.16, 0.04, C(S.modern ? '#c0c2c4' : '#c9a24a'), true);   // tirador
+        if (!S.modern) box(t, 0.06, yl + 1.45, 0.24, 0.05, 0.03, C('#c9a24a'), true);                           // buzón
+        box(t, 0.16, y0 + 0.02, d.w + 0.5, 0.16, 0.36, C('#b9b6ad'));                                          // escalón
+        box(t, 0.02, y0 + 0.08, d.w, 0.02, 0.06, C('#8f8b82'), true);                                           // umbral
+        if (kind === 'porch') porch(t, y0);
+        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
+      } else if (kind === 'garage') {
+        zocIntervals.push([zcur, t - d.w / 2 - 0.12]); zcur = t + d.w / 2 + 0.12;
+        const gc = C(Pl.gate), hh = d.h * ys;
+        frame(t, y0, d.w, hh, 0.12, 0.06, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        box(t, 0.015, y0 + hh / 2, d.w, hh, 0.03, gc);
+        for (let yy = 0.15; yy < d.h - 0.05; yy += 0.15) box(t, 0.033, y0 + yy * ys, d.w - 0.06, 0.022, 0.012, Cm(Pl.gate, 0.72), true);   // lamas
+        box(t, 0.05, y0 + 0.95 * ys, 0.18, 0.05, 0.04, C('#2a2a2a'), true);
+        box(t, 0.2, y0 + 0.02, d.w + 0.3, 0.04, 0.4, C('#a9a59b'));                            // rebaje de acera
+      } else if (kind === 'shop') {
+        zocIntervals.push([zcur, t - 1.55]); zcur = t + 1.55;
+        const alu = C('#8e9396'), xl = t - 1.5, yb2 = rowY(fl, 0.4), hh = 1.95 * ys;
+        frame(t, yb2, 3.0, hh, 0.06, 0.05, alu, true);
+        box(t + 1.5 - 0.95, 0.025, yb2 + hh / 2, 0.05, hh, 0.05, alu);                        // montante de la puerta
+        box(t, 0.025, yb2 + hh - 0.32 * ys, 3.0, 0.04, 0.05, alu, true);
+        void xl;
+        shopFront(t, fl, k);
+      } else if (kind === 'shutter') {
+        zocIntervals.push([zcur, t - 1.45]); zcur = t + 1.45;
+        const hh = 2.35 * ys, gc = C('#6f7375');
+        for (const s of [-1, 1]) box(t + s * 1.39, 0.035, y0 + hh / 2, 0.07, hh, 0.07, gc);   // guías
+        box(t, 0.08, y0 + hh + 0.06, 2.9, 0.14, 0.16, C('#8c8f8f'));                           // cajón
+        box(t, 0.02, y0 + 0.06, 2.7, 0.1, 0.04, C('#55585a'), true);
+        shopFront(t, fl, k, true);
+      } else if (kind === 'portal') {
+        zocIntervals.push([zcur, t - 0.95]); zcur = t + 0.95;
+        const alu = C('#7d8285'), hh = 2.5 * ys;
+        frame(t, y0 + 0.05 * ys, 1.6, hh, 0.07, 0.06, alu, false);
+        box(t, 0.35, y0 + 2.78 * ys, 2.1, 0.1, 0.7, C('#e8e6df'));                            // marquesina
+        box(t, 0.16, y0 + 0.02, 2.2, 0.16, 0.36, C('#b9b6ad'));
+        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
+      }
+    }
+    function ironReja(t, yb, w, h, dd) { ironP(t, dd, yb, w, h); ironP(t - w / 2, dd / 2, yb, dd, h, true); ironP(t + w / 2, dd / 2, yb, dd, h, true); }
+    function porch(t, y0) {                                 // porche del chalet: losa y dos pilares si hay sitio
+      const deep = 1.8, ok = [[-1.4, deep + 0.2], [1.4, deep + 0.2], [0, deep + 0.3]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
+      const yt = y0 + 2.75, D = ok ? deep : 0.8;
+      box(t, D / 2, yt, 2.9, 0.16, D, C(ok ? '#a8603f' : '#e8e6df'));
+      box(t, D / 2, yt - 0.1, 2.8, 0.05, D - 0.1, C('#d8d4c8'), true);
+      if (!ok) return;
+      for (const s of [-1, 1]) box(t + s * 1.25, D - 0.12, y0 + 1.36, 0.18, 2.72, 0.18, Cm(S.wall, 0.95));
+      box(t, D / 2, y0 + 0.04, 2.9, 0.08, D, C('#b3735a'));                               // solería del porche
+    }
+    function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
+      if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); return; }
+      const ys2 = rowY(fl, 2.43), sc = C(Pl.sign);
+      box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, sc);                              // caja del rótulo
+      box(t, 0.085, ys2 + 0.25 * ys, 2.4, 0.18 * ys, 0.01, C('#f3eee0'), true);            // letras (franja clara)
+      if (!closed && hash(k * 11, f.len * 13) < 0.6) awning(t, rowY(fl, 2.38), 3.2, Pl.awn);
+      if (!closed && fl === 0 && !terraceDone && nearPlaza(mx, mz) && hash(k * 17, f.len * 3) < 0.7) { terraceDone = true; terrace(t); }
+    }
+    function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
+      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 4) * 0.25, v0 = 0.75, o = SG.pos.length / 3;
+      const p = [P(t - w / 2, 0.02, y), P(t + w / 2, 0.02, y), P(t + w / 2, D, y - drop), P(t - w / 2, D, y - drop), P(t - w / 2, D, y - drop - 0.22), P(t + w / 2, D, y - drop - 0.22)];
+      for (const q of p) SG.pos.push(q[0], q[1], q[2]);
+      SG.uv.push(u0, v0 + 0.24, u0 + 0.245, v0 + 0.24, u0 + 0.245, v0 + 0.02, u0, v0 + 0.02, u0, v0, u0 + 0.245, v0);
+      SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 5, o + 3, o + 5, o + 4);
+    }
+    function poiSign(s, t) {                                // rótulo con el nombre real del comercio
+      const w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = 0.55, tt = Math.max(w / 2 + 0.1, Math.min(f.len - w / 2 - 0.1, t));
+      const y = f.base + 2.62 * ys, ffr = Math.min(1, f.len / 2);
+      box(tt, 0.04, y + h / 2, w + 0.06, h + 0.06, 0.08, C(s.st.bg));
+      const L = tt - rs * w / 2, Rr = tt + rs * w / 2;      // el texto se lee de izquierda a derecha desde la calle
+      signReqs.push({ cell, quad: [P(L, 0.085, y), P(Rr, 0.085, y), P(Rr, 0.085, y + h), P(L, 0.085, y + h)], w, h, s });
+      if (s.st.cross) {                                     // cruz verde en banderola
+        const tx = Math.min(f.len - 0.2, tt + w / 2 + 0.1), yc = y + 0.9, cw = 0.8;
+        box(tx, 0.2, yc, 0.06, 0.06, 0.4, C('#555'), true);
+        for (const e of [-0.016, 0.016]) signReqs.push({ cell, cross: true, quad: [P(tx + e, 0.4, yc - cw / 2), P(tx + e, 0.4 + cw, yc - cw / 2), P(tx + e, 0.4 + cw, yc + cw / 2), P(tx + e, 0.4, yc + cw / 2)] });
+        box(tx, 0.4 + cw / 2, yc, 0.025, cw, cw, C('#1e2a22'));
+      }
+      if (s.st.terrace) terrace(tt);
+      void ffr;
+    }
+    function terrace(t) {                                   // mesas y sillas en la acera o la plaza, si hay sitio
+      let n = 0;
+      for (const off of [0, -2.6, 2.6, -5.2, 5.2]) {
+        const tt = t + off; if (tt < 0.8 || tt > f.len - 0.8) continue;
+        for (const out of [2.4, 3.2]) {
+          const ok = [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].every(([a, c]) => { const [x, z] = W(tt + a, out + c); return !inBuilding(x, z) && !inRoad(x, z); });
+          if (!ok) continue;
+          table(tt, out); n++; break;
+        }
+        if (n >= 4) break;
+      }
+    }
+    function table(t, out) {
+      const [x, z] = W(t, out), g = gh(x, z), alu = C('#b9bcbf'), wh = C(hash(t * 10, out) < 0.5 ? '#f1efe8' : '#3b3d40');
+      box(t, out, g + 0.73, 0.7, 0.03, 0.7, alu); box(t, out, g + 0.36, 0.05, 0.72, 0.05, alu, true); box(t, out, g + 0.01, 0.45, 0.02, 0.45, alu, true);
+      for (const [a, c, r] of [[0.62, 0, 1], [-0.62, 0, 1], [0, 0.62, 0], [0, -0.62, 0]]) {   // cuatro sillas
+        const sx = t + a, so = out + c;
+        box(sx, so, g + 0.45, 0.42, 0.04, 0.42, wh);
+        const bx = r ? sx + Math.sign(a) * 0.2 : sx, bo = r ? so : so + Math.sign(c) * 0.2;
+        box(bx, bo, g + 0.68, r ? 0.04 : 0.42, 0.42, r ? 0.42 : 0.04, wh);
+        box(sx, so, g + 0.22, 0.36, 0.44, 0.36, Cm(hash(t, 3) < 0.5 ? '#f1efe8' : '#3b3d40', 0.85), true);
+      }
+      if (hash(t * 7, out * 3) < 0.6) {                    // sombrilla
+        box(t, out, g + 1.2, 0.04, 2.4, 0.04, C('#d8d6d0'), true);
+        box(t, out, g + 2.3, 2.0, 0.08, 2.0, C(hash(t, out) < 0.5 ? '#f1ecdc' : '#2e7d57'));
+      }
+    }
+    function indGate(kind, t, fl) {
+      const y0 = rowY(fl, 0);
+      if (kind === 1) {                                     // portón de nave con nervios verticales
+        const hh = 2.85 * ys, gc = C(S.gate);
+        frame(t, y0, 3.2, hh, 0.08, 0.06, Cm(S.gate, 0.6), false);
+        box(t, 0.015, y0 + hh / 2, 3.2, hh, 0.03, gc);
+        for (let x = -1.44; x <= 1.45; x += 0.32) box(t + x, 0.035, y0 + hh / 2, 0.03, hh, 0.012, Cm(S.gate, 0.75), true);
+        box(t, 0.035, y0 + hh * 0.5, 3.2, 0.06, 0.02, Cm(S.gate, 0.7), true);
+        zocIntervals.push([zcur, t - 1.7]); zcur = t + 1.7;
+      } else if (kind === 3) {
+        box(t, 0.07, rowY(fl, 1.88), 1.9, 0.05, 0.14, C('#9a9c98'));
+        ironP(t, 0.08, rowY(fl, 1.9), 1.8, 0.7 * ys);
+      }
+    }
+    function zocalo() {                                     // zócalo en relieve con el color de cada casa
+      const zt = f.base + (S.zoc === 'stone' ? 0.9 : 0.9) * ys, zb = f.base - 0.4;
+      const zc = C(Pl.zoc), out = S.zoc === 'stone' ? 0.03 : 0.012;
+      for (const [a, c] of zocIntervals) {
+        if (c - a < 0.05) continue;
+        if (S.zoc === 'paint') {
+          quad(T, P(a, out, zb), P(c, out, zb), P(c, out, zt), P(a, out, zt), zc);
+          quad(T, P(a, 0, zt), P(c, 0, zt), P(c, out, zt), P(a, out, zt), zc.map(v => v * 1.1));
+        } else {                                            // piedra: solo la albardilla del zócalo
+          const sc = Cm(S.zocColor, 1.25);
+          quad(T, P(a, out, zt - 0.05), P(c, out, zt - 0.05), P(c, out, zt), P(a, out, zt), sc);
+          quad(T, P(a, 0, zt), P(c, 0, zt), P(c, out, zt), P(a, out, zt), sc);
         }
       }
     }
   }
 
+  // ---------------- atlas de rótulos (nombres reales) y toldos
+  const AT = 1024, atlas = document.createElement('canvas'); atlas.width = atlas.height = AT;
+  const emis = document.createElement('canvas'); emis.width = emis.height = AT;
+  const g = atlas.getContext('2d'), ge = emis.getContext('2d');
+  g.fillStyle = '#777'; g.fillRect(0, 0, AT, AT); ge.fillStyle = '#000'; ge.fillRect(0, 0, AT, AT);
+  // toldos: 4 franjas en la fila inferior (v 0..0.25)
+  ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a'].forEach((c, i) => {
+    const x0 = i * 256, n = 14;
+    for (let s = 0; s < n; s++) { g.fillStyle = s % 2 ? '#f1ecdc' : c; g.fillRect(x0 + s * 256 / n, 768, 256 / n + 1, 256); }
+    g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(x0, 768, 256, 10);
+    for (let s = 0; s < n; s++) { g.fillStyle = s % 2 ? '#f1ecdc' : c; g.beginPath(); g.arc(x0 + (s + 0.5) * 256 / n, 1024 - 14, 256 / n / 2, 0, Math.PI); g.fill(); }
+  });
+  // cruz de farmacia (u 0.8..1, v 0.55..0.75)
+  {
+    const cx = 0.9 * AT, cy = AT - 0.65 * AT, s = 90;
+    for (const [ctx2, c1, c2] of [[g, '#ffffff', '#12b04a'], [ge, '#444', '#22ff66']]) {
+      ctx2.fillStyle = c1; ctx2.fillRect(cx - s, cy - s, 2 * s, 2 * s);
+      ctx2.fillStyle = c2; ctx2.fillRect(cx - s * 0.3, cy - s * 0.85, s * 0.6, s * 1.7); ctx2.fillRect(cx - s * 0.85, cy - s * 0.3, s * 1.7, s * 0.6);
+    }
+  }
+  const rowH = 96; let row = 0; const rows = new Map();
+  for (const r of signReqs) {
+    if (r.cross) { r.uv = [0.8, 0.55, 1.0, 0.55, 1.0, 0.75, 0.8, 0.75]; continue; }
+    const key = r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1);
+    let uv = rows.get(key);
+    if (!uv && row < 7) {
+      const y0 = row * rowH, pw = Math.min(AT, Math.round(rowH * r.w / r.h)); row++;
+      const main = r.s.st.text(r.s.poi.n), sub = r.s.st.sub?.(r.s.poi.n);
+      g.fillStyle = r.s.st.bg; g.fillRect(0, y0, pw, rowH);
+      g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(0, y0 + 3, pw, 3); g.fillStyle = 'rgba(0,0,0,0.25)'; g.fillRect(0, y0 + rowH - 5, pw, 5);
+      g.fillStyle = r.s.st.fg; g.textAlign = 'center'; g.textBaseline = 'middle';
+      const fit = (txt, size, wmax) => { let sz = size; do { g.font = `bold ${sz}px "Helvetica Neue", Arial, sans-serif`; sz -= 2; } while (g.measureText(txt).width > wmax && sz > 10); };
+      if (sub) { fit(main, 50, pw - 40); g.fillText(main, pw / 2, y0 + 36); fit(sub, 22, pw - 40); g.fillText(sub, pw / 2, y0 + 76); }
+      else { fit(main, 62, pw - 40); g.fillText(main, pw / 2, y0 + rowH / 2 + 2); }
+      ge.fillStyle = '#000'; ge.fillRect(0, y0, pw, rowH);
+      ge.drawImage(atlas, 0, y0, pw, rowH, 0, y0, pw, rowH); ge.fillStyle = 'rgba(0,0,0,0.55)'; ge.fillRect(0, y0, pw, rowH);
+      const v0 = 1 - (y0 + rowH - 2) / AT, v1 = 1 - (y0 + 2) / AT, u1 = (pw - 1) / AT;
+      uv = [0, v0, u1, v0, u1, v1, 0, v1]; rows.set(key, uv);
+    }
+    r.uv = uv;
+  }
+  for (const r of signReqs) {
+    if (!r.uv) continue;
+    const SG = r.cell.signs, o = SG.pos.length / 3;
+    for (const q of r.quad) SG.pos.push(q[0], q[1], q[2]);
+    SG.uv.push(...r.uv); SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+  }
+  const mkTex = (cv, srgb) => { const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t; };
+  const signMat = new THREE.MeshStandardMaterial({ map: mkTex(atlas, true), emissiveMap: mkTex(emis, true), emissive: 0xffffff, emissiveIntensity: 0.35, roughness: 0.6, side: THREE.DoubleSide });
+
+  // ---------------- mallas
   const root = new THREE.Group(); root.name = 'facade3d'; ctx.scene.add(root);
-  const mkInst = (geo, mat, list, shadow = true) => {
-    if (!list.length) return null;
-    const m = new THREE.InstancedMesh(geo, mat, list.length);
-    list.forEach((it, i) => { m4.compose(v3.set(it.x, it.y, it.z), it.q, sc.set(1, it.ys, 1)); m.setMatrixAt(i, m4); });
-    m.castShadow = shadow; m.receiveShadow = true; return m;
+  const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), qt = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3(1, 0, 0), v3 = new THREE.Vector3(), sc = new THREE.Vector3();
+  const gUnit = new THREE.BoxGeometry(1, 1, 1);
+  const gPanel = new THREE.PlaneGeometry(1, 1); gPanel.translate(0, 0.5, 0);
+  const merged = (T, mat, uv) => {
+    const bg = new THREE.BufferGeometry();
+    bg.setAttribute('position', new THREE.Float32BufferAttribute(T.pos, 3));
+    if (T.col) bg.setAttribute('color', new THREE.Float32BufferAttribute(T.col, 3));
+    if (uv) bg.setAttribute('uv', new THREE.Float32BufferAttribute(T.uv, 2));
+    bg.setIndex(T.idx); bg.computeVertexNormals();
+    const m = new THREE.Mesh(bg, mat); m.castShadow = m.receiveShadow = true; return m;
   };
-  let tris = 0, n = 0;
+  let tris = 0, farTris = 0;
+  for (const T of far.values()) { if (!T.idx.length) continue; root.add(merged(T, trimMat)); farTris += T.idx.length / 3; }
+  const near = new THREE.Group(); root.add(near);
   for (const c of cells.values()) {
-    const g = new THREE.Group(); c.group = g; root.add(g);
-    for (const m of [mkInst(gBalcony, iron, c.balc), mkInst(gReja, iron, c.reja), mkInst(gRejaPub, iron, c.rejaP)]) if (m) { g.add(m); tris += m.count * 6; }
-    if (c.boxes.length) {
-      const m = new THREE.InstancedMesh(gUnit, stone, c.boxes.length);
-      c.boxes.forEach((b, i) => { m4.compose(v3.set(b.x, b.y, b.z), b.q, sc.set(b.w, b.h, b.d)); m.setMatrixAt(i, m4); m.setColorAt(i, b.c); });
-      m.castShadow = m.receiveShadow = true; g.add(m); tris += m.count * 12; n += m.count;
+    const g2 = new THREE.Group(); c.group = g2; g2.visible = false; near.add(g2);
+    const nb = (c.coarse.length + c.fine.length) / 11;
+    if (nb) {
+      const m = new THREE.InstancedMesh(gUnit, stone, nb); let i = 0;
+      for (const L of [c.coarse, c.fine]) for (let j = 0; j < L.length; j += 11, i++) {
+        q.setFromAxisAngle(up, L[j + 3]); if (L[j + 4]) q.multiply(qt.setFromAxisAngle(ax, L[j + 4]));
+        m4.compose(v3.set(L[j], L[j + 1], L[j + 2]), q, sc.set(L[j + 5], L[j + 6], L[j + 7])); m.setMatrixAt(i, m4);
+        m.setColorAt(i, col.setRGB(L[j + 8], L[j + 9], L[j + 10]));
+      }
+      m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = c.coarse.length / 11; c.nAll = nb; g2.add(m); tris += nb * 12;
+      m.computeBoundingSphere();
     }
-    if (c.trim.idx.length) {
-      const bg = new THREE.BufferGeometry();
-      bg.setAttribute('position', new THREE.Float32BufferAttribute(c.trim.pos, 3));
-      bg.setAttribute('color', new THREE.Float32BufferAttribute(c.trim.col, 3));
-      bg.setIndex(c.trim.idx); bg.computeVertexNormals();
-      const m = new THREE.Mesh(bg, trimMat); m.material.side = THREE.DoubleSide; m.castShadow = m.receiveShadow = true; g.add(m); c.trimMesh = m; tris += c.trim.idx.length / 3;
+    const ni = c.iron.length / 6;
+    if (ni) {
+      const m = new THREE.InstancedMesh(gPanel, iron, ni);
+      for (let i = 0, j = 0; i < ni; i++, j += 6) { q.setFromAxisAngle(up, c.iron[j + 3]); m4.compose(v3.set(c.iron[j], c.iron[j + 1], c.iron[j + 2]), q, sc.set(c.iron[j + 4], c.iron[j + 5], 1)); m.setMatrixAt(i, m4); }
+      m.castShadow = true; m.receiveShadow = true; g2.add(m); tris += ni * 2; m.computeBoundingSphere();
     }
+    if (c.tiles.idx.length) { g2.add(merged(c.tiles, tileMat)); tris += c.tiles.idx.length / 3; }
+    if (c.signs.idx.length) { const m = merged(c.signs, signMat, true); m.castShadow = false; g2.add(m); tris += c.signs.idx.length / 3; }
+    c.coarse = c.fine = c.iron = c.tiles = c.signs = null;
   }
   const cam = ctx.camera;
   return {
-    stats: { cells: cells.size, tris, boxes: n },
-    update() {      // relieve fino solo cerca; cornisas y aleros siempre
+    stats: { cells: cells.size, farCells: far.size, tris, farTris, boxes: nBoxes, signs: signReqs.length, pois: poiFace.size },
+    update() {      // relieve cerca; piezas finas a media distancia; coronación siempre
       for (const c of cells.values()) {
-        const near = Math.hypot(cam.position.x - c.cx, cam.position.z - c.cz) < NEAR + CELL * 0.71;
-        for (const ch of c.group.children) if (ch !== c.trimMesh) ch.visible = near;
+        const d = Math.hypot(cam.position.x - c.cx, cam.position.z - c.cz), nearC = d < NEAR + CELL * 0.71;
+        c.group.visible = nearC;
+        if (nearC && c.boxes) c.boxes.count = d < FINE + CELL * 0.71 ? c.nAll : c.nCoarse;
       }
     },
   };
+}
+
+function segDist(px, pz, ax, az, bx, bz) {
+  const dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1e-9;
+  let t = ((px - ax) * dx + (pz - az) * dz) / l2; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - ax - dx * t, pz - az - dz * t);
 }

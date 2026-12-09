@@ -160,10 +160,26 @@ export async function loadTerrain(meta, renderer, town) {
   }
   if (!stream) update(0, 0);
 
+  // paisaje lejano real (6 × 6 km a baja resolución): el horizonte es el de verdad
+  try {
+    const fb = new Float32Array(await (await fetch(DATA + '/far.bin')).arrayBuffer()), fn = Math.round(Math.sqrt(fb.length));
+    if (fn > 2 && fn * fn === fb.length) {
+      const FH = 3000, ftex = prep(await loader.loadAsync(DATA + '/far.jpg'));
+      const fg = new THREE.PlaneGeometry(2 * FH, 2 * FH, fn - 1, fn - 1), fp = fg.attributes.position;
+      for (let k = 0; k < fp.count; k++) {
+        const x = fp.getX(k), z = -fp.getY(k), i = Math.round((x + FH) / (2 * FH) * (fn - 1)), j = Math.round((z + FH) / (2 * FH) * (fn - 1));
+        const inside = Math.abs(x) < half - 40 && Math.abs(z) < half - 40;      // bajo el terreno detallado, hundido
+        fp.setXYZ(k, x, fb[j * fn + i] - (inside ? 14 : 1.2), z);
+      }
+      fg.computeVertexNormals();
+      const fm = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: ftex, roughness: 1 })); fm.name = 'paisaje-lejano';
+      group.add(fm);
+    }
+  } catch (e) { /* sin paisaje lejano */ }
   // faldón exterior para que el borde del recorte no se vea cortado en seco
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x8f9a6c, roughness: 1 }));
   let hMin = Infinity; for (let k = 0; k < h.length; k += 7) if (h[k] < hMin) hMin = h[k];
-  skirt.rotation.x = -Math.PI / 2; skirt.position.y = hMin - 1.5;     // siempre por debajo del terreno real
+  skirt.rotation.x = -Math.PI / 2; skirt.position.y = hMin - 30;     // siempre por debajo del terreno real
   group.add(skirt);
 
   // tesela que cubre un punto (para texturizar tejados con su ortofoto)
