@@ -1,15 +1,27 @@
-// Fachadas procedurales para Palomares del Río (pueblo encalado del Aljarafe).
+// Fachadas procedurales para Palomares del Río (Aljarafe sevillano), calibradas con Street View:
+//  · casco (Catastro anterior a ~1978): cal blanca con zócalos altos de azulejo imitación ladrillo,
+//    granito pulido, plaqueta de piedra, azulejo vidriado o pintura; recercados de cenefa cerámica o
+//    granito; rejas de forja, puertas de madera de cuarterones o claveteadas, portones de dos hojas
+//  · adosados de promoción (80s–2000s): todos iguales en la misma hilera (blanco con recercados y
+//    pilastras de almagra o albero, albero con blanco, salmón con blanco, blanco "de aluminio")
+//  · pareados y chalets de urbanización (Las Lomas, La Virreina, Las Escobanas…): almagra, salmón,
+//    albero, blanco o ladrillo visto, con impostas y cornisas blancas y tejadillos
+//  · vivienda nueva (2010+): cubos blancos con carpintería antracita y ventanales
+//  · bloques con bajos comerciales, comercios, naves y edificios públicos
 //
 // Contrato de UV de los muros (en METROS):
 //   u = distancia recorrida a lo largo del muro
 //   v = altura sobre la base del edificio (cada planta = FLOOR_H)
 //
 // Cada textura es un atlas de COLS módulos de ancho × 2 filas de alto:
-//   fila inferior  -> planta baja (zócalo, puertas, ventanas con reja, cocheras, escaparates)
+//   fila inferior  -> planta baja (zócalo, puertas, ventanas, cocheras, escaparates)
 //   fila superior  -> planta tipo (balcones, ventanas con persiana)
-// Un shader (onBeforeCompile) muestrea la fila inferior cuando v < FLOOR_H y repite la
-// superior en el resto de plantas. Si el parche no se aplicase, map.repeat deja la
-// textura repitiéndose cada 2 plantas (6.2 m), que también es aceptable.
+// Un módulo puede llevar varios huecos (p. ej. cochera + puerta en un adosado estrecho).
+// Un shader (onBeforeCompile) muestrea la fila inferior cuando v < FLOOR_H y repite la superior.
+//
+// El estilo se elige por PROMOCIÓN, no casa a casa: prepareFacades(town) agrupa los edificios que se
+// tocan (hileras de adosados, pareados) y los de la misma manzana catastral y año; toda la hilera
+// comparte textura y colores de relieve (src/systems/facade3d.js).
 import * as THREE from 'three';
 
 export const FLOOR_H = 3.1; // altura de planta (m)
@@ -50,131 +62,364 @@ function shade(hex, k) {
   return '#' + c.getHexString();
 }
 
-// ---------------------------------------------------------------- estilos
+// ---------------------------------------------------------------- paleta (Street View, sept 2026)
 const BLACK_IRON = '#17181a';
-const RELIEF_3D = true; // src/systems/facade3d.js pone balcones y rejas de verdad
+const CAL = '#f6f4ee';
+const ALMAGRA = '#a8402f';
+const ALBERO = '#dba640';
+const BRICK_TILE = '#a85d38';       // azulejo imitación ladrillo de los zócalos del casco
+const GRANITO = '#b3a49b';          // granito rosa pulido
+const PLAQUETA = '#c9b08a';         // plaqueta de piedra beige
+const CARAVISTA = '#d6b47a';        // ladrillo visto amarillo-beige
+const LADRILLO = '#c27b55';         // ladrillo visto rojizo (chalets, torres)
+const ANTRACITA = '#33363a';
 
-// kind: 'res' | 'retail' | 'ind' | 'pub'
-// ground / upper: tipo de elemento en cada uno de los 4 módulos
+// Huecos compuestos: [tipo, centro x en el módulo, ancho]
+const COMPOSITE = {
+  gardoor: [['garage', 1.38, 2.05], ['door', 2.93, 0.84]],
+  doorgar: [['door', 0.67, 0.84], ['garage', 2.22, 2.05]],
+  doorwin: [['door', 1.05, 0.95], ['win', 2.62, 0.95]],
+  windoor: [['win', 0.98, 0.95], ['door', 2.55, 0.95]],
+  win2: [['win', 0.95, 0.95], ['win', 2.65, 0.95]],
+  balwin: [['balcony', 1.1, 1.0], ['win', 2.72, 0.85]],
+  winbal: [['win', 0.88, 0.85], ['balcony', 2.5, 1.0]],
+  wLdoor: [['winL', 1.3, 1.9], ['door', 3.0, 0.9]],
+  wLclad: [['winL', 1.25, 1.9], ['clad', 2.95, 0.9]],
+  wLwL: [['winL', 1.8, 2.4]],
+  glasswL: [['glass', 1.8, 2.5]],
+};
+
+// kind: 'res' | 'retail' | 'ind' | 'pub';  fam: familia tipológica (decide el relieve)
+// zoc: tipo de zócalo ('paint' | 'brick' | 'granite' | 'stone' | 'tile' | 'none'), zocH su altura
+// trimT: recercado ('band' color plano | 'relief' mismo color | 'cenefa' | 'granite' | 'stone' | 'brick' | 'none')
+// door: 'wood' | 'stud' | 'panel' | 'modern';  gar: 'leaves' | 'sectional' | 'slat'
+// reja: rejas de planta baja ('forja' | 'plana' | null);  rejaUp: también en planta alta
+// tejadillo / imposta / pilas: tejadillos de teja sobre huecos de planta baja, impostas y pilastras (relieve)
+// sets de relieve (por promoción): trimSet, zocSet, carpSet, gateSet
 const STYLES = [
-  // 0 — blanca, zócalo gris, persianas verdes
-  { kind: 'res', wall: '#f5f3ec', zoc: 'paint', zocColor: '#8a8d8c', trim: '#f5f3ec', blind: '#2f6b46', frame: '#f1efe8', door: '#5a3a22',
-    ground: ['win', 'door', 'win', 'garage'], upper: ['balcony', 'win', 'balcony', 'win'], garage: '#6c4a2e' },
-  // 1 — blanca, zócalo y recercados albero, persianas marrones
-  { kind: 'res', wall: '#f6f4ee', zoc: 'paint', zocColor: '#d9a441', trim: '#dcaa4a', blind: '#6b4428', frame: '#5d3b22', door: '#4d2f1a',
-    ground: ['win', 'door', 'win', 'win'], upper: ['balcony', 'win', 'win', 'balcony'], garage: '#5a3a22' },
-  // 2 — blanca, zócalo almagra
-  { kind: 'res', wall: '#f4f1ea', zoc: 'paint', zocColor: '#8e3b2c', trim: '#f4f1ea', blind: '#2d5f40', frame: '#efece4', door: '#2f5a3e',
-    ground: ['door', 'win', 'garage', 'win'], upper: ['win', 'balcony', 'win', 'balcony'], garage: '#2f5a3e' },
-  // 3 — blanca, zócalo de azulejo azul
-  { kind: 'res', wall: '#f6f5ef', zoc: 'tile', zocColor: '#2a5c9a', zocColor2: '#e9c85a', trim: '#f6f5ef', blind: '#2f6b46', frame: '#5d3b22', door: '#5a3a22',
-    ground: ['win', 'win', 'door', 'win'], upper: ['balcony', 'win', 'balcony', 'win'], garage: '#5a3a22' },
-  // 4 — crema, zócalo de piedra, persianas marrones
-  { kind: 'res', wall: '#f1e7cf', zoc: 'stone', zocColor: '#9c9a93', trim: '#fbf8ef', blind: '#74502f', frame: '#f4f1e8', door: '#5e3d24',
-    ground: ['garage', 'win', 'door', 'win'], upper: ['win', 'balcony', 'win', 'win'], garage: '#e6e2d6' },
-  // 5 — moderna (adosado años 2000): blanca, zócalo gris oscuro, aluminio blanco, sin rejas
-  { kind: 'res', modern: true, wall: '#f4f3ee', zoc: 'stone', zocColor: '#6f7173', trim: '#f4f3ee', blind: '#e9e7df', frame: '#e9e7df', door: '#3b3f44',
-    ground: ['garage', 'door', 'win', 'win'], upper: ['win', 'win', 'balcony', 'win'], garage: '#ecebe5' },
-  // 6 — albero suave con recercados blancos
-  { kind: 'res', wall: '#ecd9a4', zoc: 'paint', zocColor: '#f7f5ee', trim: '#fbf9f2', blind: '#2f6b46', frame: '#f4f1e8', door: '#2f5a3e',
-    ground: ['win', 'door', 'win', 'win'], upper: ['balcony', 'win', 'balcony', 'win'], garage: '#2f5a3e' },
-  // 7 — comercio: rótulo verde, piso encima
-  { kind: 'retail', wall: '#f5f3ec', zoc: 'stone', zocColor: '#8d8c88', trim: '#f5f3ec', blind: '#2f6b46', frame: '#f1efe8', door: '#5a3a22', sign: '#1f6a4a', awning: '#2e7d57',
-    ground: ['shop', 'shutter', 'door', 'shop'], upper: ['balcony', 'win', 'win', 'balcony'] },
-  // 8 — comercio: rótulo almagra
-  { kind: 'retail', wall: '#f3efe4', zoc: 'paint', zocColor: '#7d7f80', trim: '#f3efe4', blind: '#6b4428', frame: '#5d3b22', door: '#4d2f1a', sign: '#9a2f2a', awning: '#b5892f',
-    ground: ['shutter', 'shop', 'shop', 'door'], upper: ['win', 'balcony', 'win', 'win'] },
-  // 9 — nave: blanca con portón verde
-  { kind: 'ind', wall: '#e9e6dc', zoc: 'paint', zocColor: '#8f9290', gate: '#2f6048', sheet: '#c9ccc7' },
-  // 10 — nave: crema con portón azul
-  { kind: 'ind', wall: '#e4dcc6', zoc: 'paint', zocColor: '#7f7c72', gate: '#2f4f73', sheet: '#b9c0c4' },
-  // 11 — edificio público: blanco con recercados albero, zócalo de piedra
-  { kind: 'pub', wall: '#f7f5ef', zoc: 'stone', zocColor: '#a9a59a', trim: '#d8a640', blind: null, frame: '#4a3220', door: '#4a2f1c',
-    ground: ['win', 'win', 'bigdoor', 'win'], upper: ['balcony', 'win', 'balcony', 'win'] },
+  // ---- CASCO ----
+  // 0 — cal con zócalo de azulejo imitación ladrillo y recercados de cenefa cerámica (C. Murillo)
+  { name: 'casco-ladrillo', kind: 'res', fam: 'casco', wall: CAL, zoc: 'brick', zocH: 1.05, zocColor: BRICK_TILE, trim: BRICK_TILE, trimT: 'cenefa',
+    blind: '#a7a9a6', frame: '#8a5a36', door: '#6b4426', garage: '#5a3a22', door2: 'wood', gar: 'leaves', reja: 'forja', winW: 1.3,
+    ground: ['win', 'door', 'win', 'garage'], upper: ['balcony', 'win', 'win', 'balcony'],
+    carpSet: ['#6b4426', '#5a3a22', '#4d2f1a', '#7a4f2c'], gateSet: ['#5a3a22', '#6c4a2e', '#2f5a3e', '#7c8288'] },
+  // 1 — cal con zócalo y recercados de granito pulido (C. Cortinales)
+  { name: 'casco-granito', kind: 'res', fam: 'casco', wall: CAL, zoc: 'granite', zocH: 1.15, zocColor: GRANITO, trim: GRANITO, trimT: 'granite',
+    blind: '#cfd0cc', frame: '#e8e6e0', door: '#4a4d50', garage: '#6c6f72', door2: 'panel', gar: 'leaves', reja: 'forja', winW: 1.25,
+    ground: ['win', 'door', 'win', 'win'], upper: ['win', 'balcony', 'win', 'win'],
+    carpSet: ['#4a4d50', '#5a3a22', '#3d2a1c', '#6e6a62'], gateSet: ['#6c6f72', '#5a3a22', '#2f4f3a'] },
+  // 2 — cal con zócalo pintado (gris, almagra, albero, verde…) y recercado en relieve (C. Cervantes)
+  { name: 'casco-pintado', kind: 'res', fam: 'casco', wall: CAL, zoc: 'paint', zocH: 1.0, zocColor: '#8a8d8c', trim: CAL, trimT: 'relief',
+    blind: '#2f6b46', frame: '#f1efe8', door: '#5a3a22', garage: '#2f5a3e', door2: 'wood', gar: 'leaves', reja: 'forja',
+    ground: ['win', 'door', 'garage', 'win'], upper: ['win', 'balcony', 'win', 'balcony'],
+    zocSet: ['#8a8d8c', '#6f6f6a', '#8e3b2c', '#d9a441', '#3f5d7a', '#5f6b5a', '#545a5e', '#a3472f', '#7a7c7b'],
+    carpSet: ['#2f5a3e', '#5a3a22', '#3d2a1c', '#6b2e26', '#24476a', '#4d2f1a'], gateSet: ['#2f5a3e', '#5a3a22', '#6c4a2e', '#7c8288', '#24476a', '#3f8f7a'] },
+  // 3 — planta baja de cal con zócalo y portada de plaqueta de piedra; planta alta de ladrillo visto (C. Iglesia)
+  { name: 'casco-plaqueta', kind: 'res', fam: 'casco', wall: CAL, upBrick: CARAVISTA, zoc: 'stone', zocH: 1.0, zocColor: PLAQUETA, trim: PLAQUETA, trimT: 'stone',
+    blind: '#d8d6cf', frame: '#8a5a36', door: '#5a2e1c', garage: '#7a3b22', door2: 'stud', gar: 'leaves', reja: 'forja',
+    ground: ['win', 'door', 'garage', 'win'], upper: ['balcony', 'win', 'balcony', 'win'],
+    carpSet: ['#5a2e1c', '#4d2f1a', '#6b3a22'], gateSet: ['#7a3b22', '#6c4a2e', '#5a3a22'] },
+  // 4 — cal con zócalo y recercados de albero
+  { name: 'casco-albero', kind: 'res', fam: 'casco', wall: CAL, zoc: 'paint', zocH: 1.0, zocColor: ALBERO, trim: ALBERO, trimT: 'band',
+    blind: '#6b4428', frame: '#5d3b22', door: '#4d2f1a', garage: '#5a3a22', door2: 'wood', gar: 'leaves', reja: 'forja',
+    ground: ['win', 'door', 'win', 'win'], upper: ['balcony', 'win', 'win', 'balcony'],
+    trimSet: [ALBERO, '#d9a441', '#e3b45a'], zocSet: [ALBERO, '#d9a441', '#c98f3a'],
+    carpSet: ['#4d2f1a', '#5a3a22', '#2f5a3e'], gateSet: ['#5a3a22', '#2f5a3e', '#6c4a2e'] },
+  // 5 — cal con zócalo de azulejo vidriado (marrón, burdeos) — casas de los 70–80 del casco y su ensanche
+  { name: 'casco-azulejo', kind: 'res', fam: 'casco', wall: CAL, zoc: 'tile', zocH: 1.0, zocColor: '#7a3427', zocColor2: '#9a4a36', trim: CAL, trimT: 'relief',
+    blind: '#b9bab6', frame: '#e8e6e0', door: '#5a3a22', garage: '#3f8f7a', door2: 'panel', gar: 'leaves', reja: 'forja',
+    ground: ['win', 'door', 'garage', 'win'], upper: ['win', 'balcony', 'win', 'win'],
+    carpSet: ['#5a3a22', '#4a4d50', '#6e4a2a'], gateSet: ['#3f8f7a', '#2f5a3e', '#6c4a2e', '#7c8288', '#ecebe5'] },
 
-  // ---- estilos para lo que hay fuera del casco (adosados, chalets, bloques, naves) ----
-  // 12 — volumen LiDAR / vivienda reciente sencilla: blanca, pocos huecos y bien proporcionados
-  { kind: 'res', modern: true, wide: true, clean: true, wall: '#f6f5f0', zoc: 'paint', zocColor: '#77797a', trim: '#f6f5f0', blind: '#dcdad3', frame: '#4a4d50', door: '#3a3d40', garage: '#e4e3de',
-    ground: ['win', 'blank', 'door', 'blank'], upper: ['win', 'blank', 'win', 'blank'] },
-  // 13 — adosado de los 90/2000: crema con recercados blancos, cochera, balcón
-  { kind: 'res', modern: true, wide: true, wall: '#efe3c8', zoc: 'stone', zocColor: '#8f8a80', trim: '#f8f6ef', blind: '#efece4', frame: '#f2f0ea', door: '#6b4a30', garage: '#f0eee8',
-    ground: ['garage', 'door', 'win', 'blank'], upper: ['win', 'balcony', 'win', 'blank'] },
-  // 14 — chalet con porche: blanco, zócalo de piedra, carpintería de madera
-  { kind: 'res', chalet: true, wide: true, wall: '#f7f5ef', zoc: 'stone', zocColor: '#a49c8a', trim: '#f7f5ef', blind: '#7a5536', frame: '#7a5536', door: '#5b3a22', garage: '#7a5536',
-    ground: ['win', 'porch', 'win', 'blank'], upper: ['blank', 'win', 'blank', 'win'] },
-  // 15 — bloque de 3 plantas con bajos comerciales y portal
-  { kind: 'res', block: true, modern: true, wall: '#f2eee4', zoc: 'stone', zocColor: '#8c8b86', trim: '#f2eee4', blind: '#e8e5dc', frame: '#d9d7d0', door: '#55585b', sign: '#2b5d8a', awning: '#2b5d8a',
-    ground: ['shop', 'portal', 'shutter', 'shop'], upper: ['balcony', 'win', 'win', 'balcony'] },
-  // 16 — bloque de ladrillo visto con recercados blancos y bajos comerciales
-  { kind: 'res', block: true, modern: true, brick: true, wall: '#a95e40', zoc: 'stone', zocColor: '#7c7a74', trim: '#efe9dc', blind: '#eceae2', frame: '#e9e7df', door: '#4a3a2c', sign: '#8a2a24', awning: '#9a3a2a',
-    ground: ['shutter', 'portal', 'shop', 'win'], upper: ['win', 'balcony', 'win', 'win'] },
-  // 17 — nave moderna de panel sándwich gris claro con portón seccional
-  { kind: 'ind', wall: '#e3e5e6', zoc: 'paint', zocColor: '#6d7378', gate: '#7f8790', sheet: '#dfe3e6' },
+  // ---- ADOSADOS DE PROMOCIÓN (módulos iguales: toda la hilera se ve igual) ----
+  // 6 — blanco con recercados, pilastras y cornisa de almagra, zócalo de azulejo marrón (C. Andalucía)
+  { name: 'adosado-almagra', kind: 'res', fam: 'adosado', wall: CAL, zoc: 'tile', zocH: 0.9, zocColor: '#6e3a28', zocColor2: '#8a4c34', trim: ALMAGRA, trimT: 'band',
+    blind: '#d8d6cf', frame: '#f1efe8', door: '#6b4426', garage: '#6c4a2e', door2: 'wood', gar: 'leaves', reja: 'forja', pilas: true, imposta: true,
+    ground: ['doorwin', 'doorwin', 'doorwin', 'doorwin'], upper: ['balwin', 'balwin', 'balwin', 'balwin'],
+    trimSet: [ALMAGRA, ALMAGRA, '#9a3a2a', ALBERO], carpSet: ['#6b4426', '#5a3a22'], gateSet: ['#6c4a2e', '#5a3a22'] },
+  // 7 — albero con recercados, impostas y cocheras blancas (C. Juan Crisóstomo Arriaga, Pdte. F. González)
+  { name: 'adosado-albero', kind: 'res', fam: 'adosado', wall: '#e8c46c', zoc: 'paint', zocH: 0.6, zocColor: '#8a8d8c', trim: '#f6f4ee', trimT: 'band',
+    blind: '#e9e7df', frame: '#f1efe8', door: '#6b4426', garage: '#f1efe8', door2: 'panel', gar: 'sectional', reja: 'forja', imposta: true,
+    ground: ['gardoor', 'gardoor', 'gardoor', 'gardoor'], upper: ['win2', 'win2', 'win2', 'win2'],
+    trimSet: ['#f6f4ee', '#f6f4ee', ALMAGRA], zocSet: ['#8a8d8c', '#e8c46c', '#a3472f'], carpSet: ['#6b4426', '#f1efe8', '#5a3a22'], gateSet: ['#f1efe8', '#ecebe5', '#6c4a2e'] },
+  // 8 — salmón con recercados y cornisa blancos, balconcillo de forja (C. Juan Méndez Casado)
+  { name: 'adosado-salmon', kind: 'res', fam: 'adosado', wall: '#e3907c', zoc: 'paint', zocH: 0.6, zocColor: '#8f4a3c', trim: '#f6f4ee', trimT: 'band',
+    blind: '#e9e7df', frame: '#f1efe8', door: '#5a3a22', garage: '#ecebe5', door2: 'panel', gar: 'sectional', reja: 'forja', imposta: true, rejaUp: true,
+    ground: ['windoor', 'windoor', 'windoor', 'windoor'], upper: ['winbal', 'winbal', 'winbal', 'winbal'],
+    trimSet: ['#f6f4ee'], zocSet: ['#8f4a3c', '#6f6f6a', '#e3907c'], carpSet: ['#5a3a22', '#f1efe8'], gateSet: ['#ecebe5', '#6c4a2e'] },
+  // 9 — blanco "de aluminio": persianas y carpintería blancas, rejas planas, cochera seccional (C. Méndez Moreno, Manuel de Falla)
+  { name: 'adosado-blanco', kind: 'res', fam: 'adosado', modern: true, wall: '#f4f3ee', zoc: 'paint', zocH: 0.5, zocColor: '#b9b6ad', trim: '#f4f3ee', trimT: 'relief',
+    blind: '#ecebe5', frame: '#ecebe5', door: '#ecebe5', garage: '#f1f0ec', door2: 'panel', gar: 'sectional', reja: 'plana', imposta: false,
+    ground: ['doorgar', 'doorgar', 'doorgar', 'doorgar'], upper: ['win2', 'win2', 'win2', 'win2'],
+    zocSet: ['#b9b6ad', '#8c8f92', '#a9a59b'], carpSet: ['#ecebe5', '#6b4a30', '#ecebe5'], gateSet: ['#f1f0ec', '#ecebe5', '#e4e1d8'] },
+
+  // ---- PAREADOS Y CHALETS DE URBANIZACIÓN ----
+  // 10 — almagra con impostas, recercados y cornisa blancos (C. Joaquín Turina, Benacazón, Otoño)
+  { name: 'chalet-almagra', kind: 'res', fam: 'chalet', chalet: true, wide: true, wall: '#bb4a3c', zoc: 'paint', zocH: 0.5, zocColor: '#7f7c78', trim: '#f4f1e8', trimT: 'band',
+    blind: '#ece9de', frame: '#f1efe8', door: '#5b3a22', garage: '#5b3a22', door2: 'wood', gar: 'sectional', reja: 'forja', rejaUp: true, imposta: true, tejadillo: true,
+    ground: ['win', 'porch', 'win', 'blank'], upper: ['win', 'blank', 'win', 'win'],
+    trimSet: ['#f4f1e8', '#efe7d2'], zocSet: ['#7f7c78', '#d8cdb8', '#bb4a3c'], carpSet: ['#5b3a22', '#f1efe8', '#3a3d40'], gateSet: ['#5b3a22', '#3a3d40'] },
+  // 11 — salmón / melocotón con blanco (C. Castilleja de Guzmán)
+  { name: 'chalet-salmon', kind: 'res', fam: 'chalet', chalet: true, wide: true, wall: '#ecbc9a', zoc: 'paint', zocH: 0.5, zocColor: '#b07a5c', trim: '#f6f2ea', trimT: 'band',
+    blind: '#f1efe8', frame: '#f1efe8', door: '#6b4a30', garage: '#f1efe8', door2: 'panel', gar: 'sectional', reja: 'forja', imposta: true,
+    ground: ['win', 'porch', 'blank', 'win'], upper: ['win', 'balcony', 'win', 'blank'],
+    trimSet: ['#f6f2ea'], zocSet: ['#b07a5c', '#ecbc9a', '#8a8d8c'], carpSet: ['#6b4a30', '#f1efe8'], gateSet: ['#f1efe8', '#6b4a30'] },
+  // 12 — albero con blanco (C. Olivares, C. Primavera)
+  { name: 'chalet-albero', kind: 'res', fam: 'chalet', chalet: true, wide: true, wall: '#e4b956', zoc: 'paint', zocH: 0.5, zocColor: '#8f8a80', trim: '#f6f4ee', trimT: 'band',
+    blind: '#efece4', frame: '#f2f0ea', door: '#f2f0ea', garage: '#f0eee8', door2: 'panel', gar: 'sectional', reja: 'forja', rejaUp: true, imposta: true, tejadillo: true,
+    ground: ['win', 'blank', 'porch', 'win'], upper: ['blank', 'win', 'win', 'win'],
+    trimSet: ['#f6f4ee', ALMAGRA], zocSet: ['#8f8a80', '#e4b956', '#c27b55'], carpSet: ['#f2f0ea', '#6b4a30'], gateSet: ['#f0eee8', '#3a3d40'] },
+  // 13 — blanco con recercados de color y teja (C. Aznalcázar, Las Escobanas, Pensamientos)
+  { name: 'chalet-blanco', kind: 'res', fam: 'chalet', chalet: true, wide: true, wall: '#f7f5ef', zoc: 'paint', zocH: 0.6, zocColor: '#a49c8a', trim: '#f7f5ef', trimT: 'relief',
+    blind: '#7a5536', frame: '#7a5536', door: '#5b3a22', garage: '#7a5536', door2: 'wood', gar: 'leaves', reja: 'forja', imposta: true,
+    ground: ['win', 'porch', 'win', 'blank'], upper: ['blank', 'win', 'blank', 'win'],
+    trimSet: ['#f7f5ef', '#9fc7b4', '#dcaa4a', '#c27b55', '#b9bab6', '#f7f5ef'], zocSet: ['#a49c8a', '#c27b55', '#7f7c78', '#9fc7b4'],
+    carpSet: ['#7a5536', '#5b3a22', '#f1efe8', '#2f5a3e'], gateSet: ['#7a5536', '#2f5a3e', '#3a3d40'] },
+  // 14 — ladrillo visto con recercados de cal (C. Virgen del Rocío, C. Primavera)
+  { name: 'chalet-ladrillo', kind: 'res', fam: 'chalet', chalet: true, wide: true, brick: true, wall: LADRILLO, zoc: 'none', zocH: 0, zocColor: '#8a6a55', trim: '#efe9dc', trimT: 'band',
+    blind: '#e9e7df', frame: '#e9e7df', door: '#6b3a22', garage: '#6b4a30', door2: 'wood', gar: 'sectional', reja: 'forja', rejaUp: true,
+    ground: ['win', 'porch', 'win', 'blank'], upper: ['win', 'blank', 'win', 'win'],
+    trimSet: ['#efe9dc'], carpSet: ['#6b3a22', '#5a3a22'], gateSet: ['#6b4a30', '#3a3d40'] },
+  // 15 — vivienda nueva: cubo blanco, carpintería antracita, ventanales y chapado de lamas (C. Zafairón, C. Canela)
+  { name: 'moderna', kind: 'res', fam: 'moderno', modern: true, wide: true, wall: '#f5f5f2', zoc: 'paint', zocH: 0.3, zocColor: '#8c8f92', trim: '#f5f5f2', trimT: 'none',
+    blind: null, frame: ANTRACITA, door: ANTRACITA, garage: ANTRACITA, door2: 'modern', gar: 'slat', reja: null, glassRail: true,
+    ground: ['wLdoor', 'blank', 'wLclad', 'wLwL'], upper: ['glasswL', 'blank', 'wLwL', 'wLclad'],
+    zocSet: ['#8c8f92', '#5f6266', '#c9c6bd'], carpSet: [ANTRACITA, '#4a4d50'], gateSet: [ANTRACITA, '#4a4d50'] },
+
+  // ---- BLOQUES, COMERCIO, NAVES, PÚBLICOS ----
+  // 16 — bloque crema con bajos comerciales entre machones de ladrillo (C. Mairena, Av. Almensilla)
+  { name: 'bloque-crema', kind: 'res', fam: 'bloque', block: true, modern: true, wall: '#efe6d0', zoc: 'stone', zocH: 0.4, zocColor: '#8c8b86', trim: '#efe6d0', trimT: 'relief',
+    blind: '#e8e5dc', frame: '#d9d7d0', door: '#55585b', garage: '#8c8f8f', door2: 'panel', gar: 'sectional', reja: null, pierBrick: true, sign: '#2b5d8a', awning: '#2b5d8a',
+    ground: ['shop', 'portal', 'shutter', 'shop'], upper: ['balcony', 'win', 'win', 'balcony'],
+    carpSet: ['#55585b', '#6b4a30'], gateSet: ['#8c8f8f'] },
+  // 17 — bloque de ladrillo visto con recercados blancos y bajos comerciales
+  { name: 'bloque-ladrillo', kind: 'res', fam: 'bloque', block: true, modern: true, brick: true, wall: '#a95e40', zoc: 'stone', zocH: 0.6, zocColor: '#7c7a74', trim: '#efe9dc', trimT: 'band',
+    blind: '#eceae2', frame: '#e9e7df', door: '#4a3a2c', garage: '#8c8f8f', door2: 'panel', gar: 'sectional', reja: null, sign: '#8a2a24', awning: '#9a3a2a',
+    ground: ['shutter', 'portal', 'shop', 'win'], upper: ['win', 'balcony', 'win', 'win'],
+    trimSet: ['#efe9dc'], carpSet: ['#4a3a2c'], gateSet: ['#8c8f8f'] },
+  // 18 — comercio de una o dos plantas con rótulo
+  { name: 'comercio', kind: 'retail', fam: 'casco', wall: '#f5f3ec', zoc: 'granite', zocH: 0.5, zocColor: '#9a928b', trim: CAL, trimT: 'relief',
+    blind: '#a7a9a6', frame: '#e8e6e0', door: '#5a3a22', garage: '#8c8f8f', door2: 'panel', gar: 'sectional', reja: null, sign: '#1f6a4a', awning: '#2e7d57',
+    ground: ['shop', 'shutter', 'door', 'shop'], upper: ['balcony', 'win', 'win', 'balcony'],
+    carpSet: ['#5a3a22', '#4a4d50'], gateSet: ['#8c8f8f'] },
+  // 19 — nave: blanca con portón verde
+  { name: 'nave-blanca', kind: 'ind', wall: '#e9e6dc', zoc: 'paint', zocH: 1.0, zocColor: '#8f9290', gate: '#2f6048', sheet: '#c9ccc7' },
+  // 20 — nave moderna de panel sándwich gris claro con portón seccional
+  { name: 'nave-panel', kind: 'ind', wall: '#e3e5e6', zoc: 'paint', zocH: 1.0, zocColor: '#6d7378', gate: '#7f8790', sheet: '#dfe3e6' },
+  // 21 — edificio público: blanco con recercados albero, zócalo de piedra
+  { name: 'publico', kind: 'pub', fam: 'casco', wall: '#f7f5ef', zoc: 'granite', zocH: 1.0, zocColor: '#a9a59a', trim: '#d8a640', trimT: 'band', blind: null, frame: '#4a3220', door: '#4a2f1c',
+    door2: 'wood', gar: 'leaves', reja: 'forja',
+    ground: ['win', 'win', 'bigdoor', 'win'], upper: ['balcony', 'win', 'balcony', 'win'],
+    trimSet: ['#d8a640'], carpSet: ['#4a2f1c'], gateSet: ['#4a2f1c'] },
 ];
+const SI = Object.fromEntries(STYLES.map((S, i) => [S.name, i]));
 // portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
-STYLES.forEach((S, i) => { const R = rng(0x51f15e + i * 977); S.fan = [0, 1, 2, 3].map(() => !S.modern && !S.chalet && R() < 0.6); S.index = i; });
+STYLES.forEach((S, i) => {
+  const R = rng(0x51f15e + i * 977);
+  S.fan = [0, 1, 2, 3].map(() => S.door2 === 'wood' && S.fam === 'casco' && R() < 0.6);
+  S.index = i;
+  S.patTrim = ['cenefa', 'granite', 'stone'].includes(S.trimT);         // recercado con dibujo: el relieve no lo tapa
+  S.zocAvg = S.zoc === 'none' ? S.wall : S.zocColor;
+  if (!S.zocSet) S.zocSet = [S.zocColor];
+  if (!S.trimSet) S.trimSet = [S.trim || S.wall];
+  if (!S.carpSet) S.carpSet = [S.door || '#5a3a22'];
+  if (!S.gateSet) S.gateSet = [S.garage || '#5a3a22'];
+});
 
-const RES_OLD = [0, 1, 2, 3, 4, 6, 1, 2, 3, 0];
-const RES_NEW = [5, 13, 5, 14, 0, 4, 12, 1];
-
-function maxFloors(b) { let m = 0; for (const p of b.parts || []) m = Math.max(m, p.f | 0); return m; }
-
-function styleIndex(building) {
-  const b = building || {};
-  const h = hashStr(b.id);
-  // volúmenes provisionales (LiDAR) y huellas de fuera del Catastro (IGN/Overture): vivienda reciente sencilla
-  const year = b.year | 0, fl = maxFloors(b), vol = b.lidar || b.src === 'ign', recent = year >= 1990 || vol;
-  switch (b.use) {
-    case 'retail':
-      return fl >= 3 ? [15, 7, 8][h % 3] : 7 + (h % 2);
-    case 'industrial':
-    case 'agriculture':
-      return recent ? [17, 9, 17, 10][h % 4] : 9 + (h % 2);
-    case 'publicServices':
-    case 'office':
-      return 11;
-    default: {
-      if (vol) return fl >= 3 ? [15, 16][h % 2] : [12, 13, 14, 12, 13][h % 5];
-      if (fl >= 3) return year >= 1990 ? [15, 16, 5][h % 3] : [15, 4, 0][h % 3];
-      const list = year >= 1990 ? RES_NEW : RES_OLD;
-      return list[h % list.length];
-    }
-  }
-}
-
-/** Medidas del hueco de cada tipo de módulo, en metros dentro del módulo (x centrado en 1.8, y desde el suelo de la planta). */
-export function holeDims(S, kind, ground) {
+// ---------------------------------------------------------------- huecos
+/** Medidas de un hueco simple, en metros (y desde el suelo de la planta). */
+export function holeDims(S, k, ground, w) {
   const pub = S.kind === 'pub';
-  switch (kind) {
-    case 'win':
-      if (ground) return pub ? { w: 1.15, h: 1.65, y: 1.12 } : S.wide ? { w: 1.5, h: 1.25, y: 1.0 } : { w: 1.1, h: 1.45, y: 1.08 };
-      return pub ? { w: 1.15, h: 1.65, y: 0.85 } : S.wide ? { w: 1.45, h: 1.3, y: 0.95 } : { w: 1.05, h: 1.3, y: 0.95 };
-    case 'balcony': return { w: 1.12, h: 2.2, y: 0.44 };
-    case 'door': case 'porch': return { w: 1.1, h: 2.3, y: 0.07 };
+  switch (k) {
+    case 'win': {
+      const W = w ?? S.winW ?? (pub ? 1.15 : S.wide ? 1.4 : 1.1);
+      const zy = (S.zocH || 0) + 0.07;
+      if (ground) return pub ? { w: W, h: 1.65, y: Math.max(1.12, zy) } : S.wide ? { w: W, h: 1.25, y: Math.max(1.0, zy) } : { w: W, h: 1.4, y: Math.max(1.05, zy) };
+      return pub ? { w: W, h: 1.65, y: 0.85 } : S.wide ? { w: W, h: 1.3, y: 0.95 } : { w: W, h: 1.3, y: 0.95 };
+    }
+    case 'winL': return { w: w ?? 2.0, h: ground ? 1.55 : 1.5, y: ground ? 0.85 : 0.75 };
+    case 'glass': return { w: w ?? 2.4, h: 2.25, y: 0.3 };
+    case 'clad': return { w: w ?? 0.9, h: 2.75, y: 0.05 };
+    case 'balcony': return { w: w ?? 1.12, h: 2.2, y: 0.44 };
+    case 'door': case 'porch': return { w: w ?? 1.1, h: 2.3, y: 0.07 };
     case 'bigdoor': return { w: 1.7, h: 2.6, y: 0.07 };
-    case 'garage': return { w: 2.55, h: 2.25, y: 0 };
+    case 'garage': return { w: w ?? 2.55, h: 2.25, y: 0 };
     case 'shop': return { w: 3.0, h: 1.95, y: 0.4 };
     case 'shutter': return { w: 2.7, h: 2.35, y: 0 };
     case 'portal': return { w: 1.6, h: 2.5, y: 0.05 };
     default: return null;
   }
 }
-/** Rectángulo que ocupa todo lo pintado del hueco (recercado, alféizar, rótulo…): {x0,x1,y0,y1} en el módulo. */
-export function holeExtent(S, kind, ground) {
-  const c = MODULE_W / 2;
-  if (S.kind === 'ind') {
-    if (!ground) return null;
-    return kind === 1 ? { x0: 0.12, x1: 3.48, y0: 0, y1: 2.95 } : kind === 3 ? { x0: 0.85, x1: 2.75, y0: 1.2, y1: 2.65 } : null;
-  }
-  const d = holeDims(S, kind, ground); if (!d) return null;
-  switch (kind) {
-    case 'win': { const hw = Math.max(d.w / 2 + 0.2, d.w / 2 + 0.13) + 0.04; return { x0: c - hw, x1: c + hw, y0: d.y - 0.2, y1: d.y + d.h + 0.17 }; }
-    case 'balcony': return { x0: c - 1.0, x1: c + 1.0, y0: 0.3, y1: d.y + d.h + 0.17 };
+function holeExt(S, k, cx, d, ground) {
+  switch (k) {
+    case 'win': { const hw = d.w / 2 + 0.24; return { x0: cx - hw, x1: cx + hw, y0: d.y - 0.2, y1: d.y + d.h + (ground && S.tejadillo ? 0.5 : 0.17) }; }
+    case 'winL': case 'glass': case 'clad': return { x0: cx - d.w / 2 - 0.1, x1: cx + d.w / 2 + 0.1, y0: Math.max(0, d.y - 0.12), y1: d.y + d.h + 0.1 };
+    case 'balcony': { const bw = Math.max(d.w + 0.8, 1.3) / 2 + 0.04; return { x0: cx - bw, x1: cx + bw, y0: 0.3, y1: d.y + d.h + 0.17 }; }
     case 'shop': case 'shutter': return { x0: 0.2, x1: 3.4, y0: 0, y1: 2.98 };
-    case 'portal': return { x0: c - 0.95, x1: c + 0.95, y0: 0, y1: 2.8 };
-    default: return { x0: c - d.w / 2 - 0.22, x1: c + d.w / 2 + 0.22, y0: 0, y1: d.y + d.h + 0.18 };
+    case 'portal': return { x0: cx - 1.07, x1: cx + 1.07, y0: 0, y1: 2.9 };
+    default: return { x0: cx - d.w / 2 - 0.25, x1: cx + d.w / 2 + 0.25, y0: 0, y1: d.y + d.h + (ground && S.tejadillo && k !== 'garage' ? 0.5 : 0.18) };
   }
 }
+const holeCache = new Map();
+/**
+ * Huecos de un módulo: [{ k, cx, d: {w,h,y}, ext: {x0,x1,y0,y1} }] en metros dentro del módulo
+ * (x desde su borde izquierdo, y desde el suelo de la planta). Lista vacía si el módulo es ciego.
+ */
+export function moduleHoles(S, kind, ground) {
+  const key = S.index + '|' + kind + '|' + (ground ? 1 : 0);
+  let L = holeCache.get(key);
+  if (L) return L;
+  L = [];
+  if (S.kind === 'ind') {
+    if (ground && (kind === 1 || kind === 3)) {
+      const e = kind === 1 ? { x0: 0.12, x1: 3.48, y0: 0, y1: 2.95 } : { x0: 0.85, x1: 2.75, y0: 1.2, y1: 2.65 };
+      L.push({ k: kind, cx: MODULE_W / 2, d: null, ext: e });
+    }
+  } else if (kind) {
+    for (const [k, cx, w] of COMPOSITE[kind] || [[kind, MODULE_W / 2]]) {
+      const d = holeDims(S, k, ground, w); if (!d) continue;
+      L.push({ k, cx, d, ext: holeExt(S, k, cx, d, ground) });
+    }
+  }
+  holeCache.set(key, L);
+  return L;
+}
+
+// ---------------------------------------------------------------- promociones y elección de estilo
+// Se agrupan los edificios que se tocan (hileras, pareados) y, en el Catastro, los de la misma manzana y
+// año que además se tocan. La elección es determinista (hash del grupo) y respeta el lenguaje de cada zona.
+const info = new WeakMap();          // edificio -> { s: estilo, g: clave de grupo, i: índice en el grupo, n: tamaño }
+let prepared = false;
+const isCat = b => /^\d/.test(b.id);
+function maxFloors(b) { let m = 0; for (const p of b.parts || []) m = Math.max(m, p.f | 0); return m; }
+function polyArea(P) { let s = 0; for (let i = 0; i < P.length; i++) { const a = P[i], c = P[(i + 1) % P.length]; s += a[0] * c[1] - c[0] * a[1]; } return Math.abs(s / 2); }
+const h01 = (s, k) => (hashStr(s + '#' + k) % 100000) / 100000;
+function pickW(u, list) {           // list: [[valor, peso], ...]
+  let t = 0; for (const [, w] of list) t += w;
+  let a = u * t; for (const [v, w] of list) { a -= w; if (a < 0) return v; }
+  return list[list.length - 1][0];
+}
+// barrios de vivienda nueva (2005+): Hacienda Santa María / Canela / Laurel, Zafairón y Guadalquivir
+const NEW_ZONES = [[-1720, -1240, 760, 1460], [-1290, -900, -430, -90]];
+const inNew = (x, z) => NEW_ZONES.some(([x0, x1, z0, z1]) => x >= x0 && x <= x1 && z >= z0 && z <= z1);
+const CORE = [40, 0];
+
+function classify(b, grp) {
+  const h = h01(grp.key, 'st'), fl = maxFloors(b), year = b.year | 0;
+  switch (b.use) {
+    case 'retail': return fl >= 3 ? SI['bloque-crema'] : SI.comercio;
+    case 'industrial': case 'agriculture': return year >= 1990 || !isCat(b) ? (h < 0.6 ? SI['nave-panel'] : SI['nave-blanca']) : SI['nave-blanca'];
+    case 'publicServices': case 'office': return SI.publico;
+  }
+  let A = 0; for (const p of b.parts) if (p.f > 0) A += polyArea(p.p);
+  if (fl >= 4 || (fl >= 3 && A >= 250)) return h01(b.id, 'bl') < 0.6 ? SI['bloque-crema'] : SI['bloque-ladrillo'];
+  const [cx, cz] = grp.c, rCore = Math.hypot(cx - CORE[0], cz - CORE[1]);
+  const casco = isCat(b) && ((year > 0 && year < 1978) || (rCore < 210 && year < 1995));
+  if (casco) {                                     // en el casco cada casa es distinta: se elige por edificio
+    const u = h01(b.id, 'casco');
+    return pickW(u, [[SI['casco-ladrillo'], 22], [SI['casco-granito'], 17], [SI['casco-pintado'], 26], [SI['casco-plaqueta'], fl >= 2 ? 14 : 3],
+      [SI['casco-albero'], 12], [SI['casco-azulejo'], 12]]);
+  }
+  const row = grp.n >= 3 && grp.area < 230;
+  if (row || (isCat(b) && year >= 1978)) {        // adosados: un diseño por promoción
+    if (grp.year && grp.year < 1998) return pickW(h, [[SI['adosado-almagra'], 30], [SI['casco-azulejo'], 15], [SI['adosado-albero'], 20], [SI['casco-pintado'], 15], [SI['adosado-salmon'], 10], [SI['adosado-blanco'], 10]]);
+    return pickW(h, [[SI['adosado-almagra'], 28], [SI['adosado-albero'], 25], [SI['adosado-blanco'], 22], [SI['adosado-salmon'], 18], [SI['chalet-ladrillo'], 4], [SI['casco-azulejo'], 3]]);
+  }
+  // pareados y chalets: un diseño por pareja, colores variados dentro del lenguaje de la urbanización
+  if (b.lidar || (year >= 2008) || (inNew(cx, cz) && (grp.flat > 0.5 || h01(grp.key, 'nw') < 0.55))) {
+    return h01(grp.key, 'md') < 0.8 ? SI.moderna : pickW(h, [[SI['chalet-blanco'], 1], [SI['chalet-ladrillo'], 1]]);
+  }
+  if (grp.fl <= 1) return pickW(h, [[SI['chalet-blanco'], 66], [SI['chalet-albero'], 13], [SI['chalet-ladrillo'], 8], [SI['chalet-salmon'], 8], [SI['chalet-almagra'], 5]]);
+  return pickW(h, [[SI['chalet-almagra'], 25], [SI['chalet-salmon'], 21], [SI['chalet-albero'], 19], [SI['chalet-blanco'], 28], [SI['chalet-ladrillo'], 7]]);
+}
+
+/**
+ * Agrupa los edificios del pueblo por promoción. Llamar una vez con town.json antes de pedir materiales
+ * (facade3d lo hace al iniciarse); `flat` opcional: Map id -> fracción de fachadas con azotea.
+ * Sin llamarla, cada edificio forma su propio grupo (sigue siendo determinista).
+ */
+export function prepareFacades(town, opt = {}) {
+  if (prepared || !town?.buildings) return;
+  prepared = true;
+  const B = town.buildings, n = B.length;
+  const par = new Int32Array(n).map((_, i) => i);
+  const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
+  const bb = [];
+  B.forEach((b, bi) => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const p of b.parts) if (p.f > 0) for (const q of p.p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+    bb[bi] = [x0, x1, z0, z1];
+  });
+  const segd = (px, pz, a, c) => { const dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1e-9; let f = ((px - a[0]) * dx + (pz - a[1]) * dz) / l2; f = f < 0 ? 0 : f > 1 ? 1 : f; return Math.hypot(px - a[0] - dx * f, pz - a[1] - dz * f); };
+  // dos edificios se tocan si el punto medio de una arista larga de uno cae sobre una arista del otro
+  // (solo se prueban los pares cuyas cajas se solapan: los chalets aislados no cuestan nada)
+  const touch = (bi, bj) => {
+    const s = bb[bj];
+    for (const p of B[bi].parts) {
+      if (p.f <= 0) continue;
+      const P = p.p;
+      for (let e = 0; e < P.length; e++) {
+        const a = P[e], c = P[(e + 1) % P.length];
+        if (Math.abs(c[0] - a[0]) + Math.abs(c[1] - a[1]) < 1.5) continue;
+        const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+        if (mx < s[0] - 0.5 || mx > s[1] + 0.5 || mz < s[2] - 0.5 || mz > s[3] + 0.5) continue;
+        for (const q of B[bj].parts) { if (q.f <= 0) continue; const Q = q.p; for (let k = 0; k < Q.length; k++) if (segd(mx, mz, Q[k], Q[(k + 1) % Q.length]) < 0.5) return true; }
+      }
+    }
+    return false;
+  };
+  // barrido por x de las cajas: solo los pares que se solapan
+  const ord = [];
+  for (let i = 0; i < n; i++) if (bb[i][0] <= bb[i][1]) ord.push(i);
+  ord.sort((i, j) => bb[i][0] - bb[j][0]);
+  for (let x = 0; x < ord.length; x++) {
+    const bi = ord[x], r = bb[bi];
+    for (let y = x + 1; y < ord.length; y++) {
+      const bj = ord[y], s = bb[bj];
+      if (s[0] > r[1] + 0.5) break;
+      if (r[2] > s[3] + 0.5 || s[2] > r[3] + 0.5 || find(bi) === find(bj)) continue;
+      if (touch(bi, bj) || touch(bj, bi)) par[find(bi)] = find(bj);
+    }
+  }
+  // en el Catastro, misma manzana + mismo año + contiguos ya están unidos; se añade la manzana a la clave
+  const groups = new Map();
+  B.forEach((b, bi) => {
+    const r = find(bi); let g = groups.get(r);
+    if (!g) groups.set(r, g = { list: [], area: 0, fl: 0, cx: 0, cz: 0, years: new Map(), flat: 0, nf: 0 });
+    g.list.push(b);
+    let A = 0; for (const p of b.parts) if (p.f > 0) A += polyArea(p.p);
+    g.area += A; g.fl = Math.max(g.fl, maxFloors(b));
+    const r0 = bb[bi]; if (r0[0] <= r0[1]) { g.cx += (r0[0] + r0[1]) / 2; g.cz += (r0[2] + r0[3]) / 2; }
+    if (b.year) g.years.set(b.year, (g.years.get(b.year) || 0) + 1);
+    const fv = opt.flat?.get(b.id); if (fv != null) { g.flat += fv; g.nf++; }
+  });
+  for (const g of groups.values()) {
+    const m = g.list.length;
+    let year = 0, best = 0; for (const [y, c] of g.years) if (c > best) { best = c; year = y; }
+    const first = g.list.reduce((a, b) => (a.id < b.id ? a : b));
+    const grp = { key: (isCat(first) ? first.id.slice(0, 5) + first.id.slice(7) : 'G') + ':' + first.id, n: m, area: g.area / m, fl: g.fl, c: [g.cx / m, g.cz / m], year, flat: g.nf ? g.flat / g.nf : 0 };
+    // orden a lo largo de la hilera (para alternar colores de zócalo)
+    const sorted = g.list.slice().sort((a, b) => (a.parts[0].p[0][0] + a.parts[0].p[0][1]) - (b.parts[0].p[0][0] + b.parts[0].p[0][1]));
+    sorted.forEach((b, i) => info.set(b, { s: classify(b, grp), g: grp.key, i, n: m }));
+  }
+}
+
+function infoOf(building) {
+  const b = building || {};
+  let o = info.get(b);
+  if (!o) {
+    const P = b.parts?.[0]?.p || [[0, 0]];
+    let A = 0; for (const p of b.parts || []) if (p.f > 0) A += polyArea(p.p);
+    const grp = { key: b.id, n: 1, area: A, fl: maxFloors(b), c: P[0], year: b.year | 0, flat: 0 };
+    o = { s: classify(b, grp), g: String(b.id), i: 0, n: 1 };
+    if (building) info.set(b, o);
+  }
+  return o;
+}
+function styleIndex(building) { return infoOf(building).s; }
+
+/** Grupo (promoción / pareja / casa) del edificio: { key, i (posición en la hilera), n }. */
+export function facadeGroup(building) { const o = infoOf(building); return { key: o.g, i: o.i, n: o.n }; }
 
 // ---------------------------------------------------------------- pintor
 // G = { c: ctx color, r: ctx rugosidad }. Dentro de cell() las coordenadas son metros,
@@ -224,52 +469,98 @@ function vlines(G, color, x, y, w, h, step, lw) {
   for (let xx = x + step; xx < x + w - 1e-3; xx += step) G.c.fillRect(xx - lw / 2, y, lw, h);
 }
 
+// ---------------------------------------------------------------- materiales pintados
+// ladrillo (a soga) dentro de un rectángulo: piezas de bw×bh con llaga
+function bricks(G, R, base, x, y, w, h, bw = 0.24, bh = 0.07, joint = '#d8ccb8', k = 0.18) {
+  fill(G, joint, x, y, w, h);
+  for (let r = 0, yy = y; yy < y + h - 1e-3; r++, yy += bh) {
+    for (let xx = x - ((r % 2) * bw) / 2; xx < x + w; xx += bw) {
+      G.c.fillStyle = shade(base, (R() - 0.5) * k);
+      G.c.fillRect(Math.max(x, xx + 0.008), yy + 0.008, Math.min(bw - 0.016, x + w - xx - 0.008), Math.min(bh - 0.016, y + h - yy - 0.008));
+    }
+  }
+}
+// granito pulido moteado
+function granite(G, R, base, x, y, w, h, slabW = 0.6, slabH = 0.4) {
+  fill(G, shade(base, -0.25), x, y, w, h);
+  for (let yy = y; yy < y + h - 1e-3; yy += slabH) {
+    for (let xx = x; xx < x + w - 1e-3; xx += slabW) {
+      const sw = Math.min(slabW, x + w - xx) - 0.006, sh = Math.min(slabH, y + h - yy) - 0.006;
+      fill(G, shade(base, (R() - 0.5) * 0.08), xx + 0.003, yy + 0.003, sw, sh);
+      for (let s = 0; s < 120 * sw * sh / 0.24; s++) {
+        const u = R();
+        G.c.fillStyle = u < 0.45 ? 'rgba(60,52,50,0.55)' : u < 0.75 ? 'rgba(250,245,240,0.55)' : 'rgba(190,140,125,0.5)';
+        G.c.fillRect(xx + R() * sw, yy + R() * sh, 0.012 + R() * 0.02, 0.01 + R() * 0.015);
+      }
+    }
+  }
+  rough(G, 0.28, x, y, w, h);
+}
+// plaqueta de piedra: tiras horizontales de largo y tono variables
+function plaqueta(G, R, base, x, y, w, h) {
+  fill(G, shade(base, -0.4), x, y, w, h);
+  for (let yy = y; yy < y + h - 1e-3;) {
+    const bh = 0.045 + R() * 0.05;
+    for (let xx = x - R() * 0.3; xx < x + w;) {
+      const bw = 0.12 + R() * 0.38;
+      G.c.fillStyle = shade(base, (R() - 0.5) * 0.35);
+      G.c.fillRect(Math.max(x, xx + 0.006), yy + 0.006, Math.min(bw - 0.012, x + w - xx), Math.min(bh - 0.012, y + h - yy - 0.006));
+      xx += bw;
+    }
+    yy += bh;
+  }
+  rough(G, 0.8, x, y, w, h);
+}
+// cenefa cerámica: banda terracota con zigzag crema (recercados y remate del zócalo de "ladrillo")
+function cenefaH(G, x, y, w, t, col) {
+  fill(G, col, x, y, w, t);
+  const c = G.c, n = Math.max(2, Math.round(w / (t * 0.9)));
+  c.fillStyle = '#efe2c8';
+  for (let i = 0; i < n; i++) {
+    const x0 = x + (i * w) / n, x1 = x + ((i + 1) * w) / n, xm = (x0 + x1) / 2;
+    c.beginPath(); c.moveTo(x0, y + t * 0.3); c.lineTo(xm, y + t * 0.72); c.lineTo(x1, y + t * 0.3); c.lineTo(x1, y + t * 0.45); c.lineTo(xm, y + t * 0.87); c.lineTo(x0, y + t * 0.45); c.fill();
+  }
+  fill(G, shade(col, -0.3), x, y, w, t * 0.12);
+  fill(G, shade(col, -0.3), x, y + t * 0.88, w, t * 0.12);
+  rough(G, 0.3, x, y, w, t);
+}
+function cenefaV(G, x, y, h, t, col) {
+  const c = G.c;
+  c.save(); c.translate(x + t, y); c.rotate(Math.PI / 2); cenefaH(G, 0, 0, h, t, col); c.restore();
+}
+
 // ---------------------------------------------------------------- elementos
-function drawZocalo(G, S, R, hgt = 0.9) {
+function drawZocalo(G, S, R, hgt) {
   const W = MODULE_W;
-  if (S.zoc === 'tile') {
-    const t = 0.15;
-    fill(G, '#f1efe6', 0, 0, W, hgt);
-    const n = Math.round(W / t);
-    const tw = W / n;
-    for (let j = 0; j < Math.floor((hgt - 0.12) / t); j++) {
-      for (let i = 0; i < n; i++) {
-        const x = i * tw;
-        const y = 0.06 + j * t;
-        const cx = x + tw / 2;
-        const cy = y + t / 2;
-        const c = G.c;
-        c.fillStyle = S.zocColor;
-        c.beginPath();
-        c.moveTo(cx, cy + t * 0.44);
-        c.lineTo(cx + tw * 0.44, cy);
-        c.lineTo(cx, cy - t * 0.44);
-        c.lineTo(cx - tw * 0.44, cy);
-        c.closePath();
-        c.fill();
-        c.fillStyle = S.zocColor2;
-        c.fillRect(cx - tw * 0.12, cy - t * 0.12, tw * 0.24, t * 0.24);
-        c.fillStyle = shade(S.zocColor, -0.25);
-        c.fillRect(x - 0.006, y, 0.012, t);
-      }
-    }
-    fill(G, S.zocColor, 0, hgt - 0.09, W, 0.09);
-    fill(G, S.zocColor, 0, 0, W, 0.06);
-    fill(G, shade(S.zocColor, 0.35), 0, hgt - 0.03, W, 0.03);
+  if (!hgt || S.zoc === 'none') return;
+  if (S.zoc === 'brick') {                                   // azulejo imitación ladrillo + cenefa
+    bricks(G, R, S.zocColor, 0, 0, W, hgt - 0.08, 0.25, 0.065, '#d6c6ae', 0.22);
+    G.c.fillStyle = 'rgba(255,255,255,0.08)'; G.c.fillRect(0, 0, W, hgt - 0.08);
     rough(G, 0.35, 0, 0, W, hgt);
-  } else if (S.zoc === 'stone') {
-    fill(G, S.zocColor, 0, 0, W, hgt);
-    const slab = W / 6;
-    for (let i = 0; i < 6; i++) {
-      const k = (R() - 0.5) * 0.16;
-      fill(G, shade(S.zocColor, k), i * slab + 0.01, 0, slab - 0.02, hgt - 0.05);
-      for (let s = 0; s < 40; s++) {
-        fill(G, shade(S.zocColor, (R() - 0.5) * 0.5), i * slab + R() * slab, R() * (hgt - 0.06), 0.02, 0.015);
+    cenefaH(G, 0, hgt - 0.09, W, 0.09, S.trim || S.zocColor);
+  } else if (S.zoc === 'granite') {
+    granite(G, R, S.zocColor, 0, 0, W, hgt - 0.03, 0.6, hgt > 0.8 ? hgt / 2 : hgt);
+    fill(G, shade(S.zocColor, 0.2), 0, hgt - 0.03, W, 0.03);
+    fill(G, 'rgba(0,0,0,0.25)', 0, hgt - 0.04, W, 0.012);
+  } else if (S.zoc === 'tile') {                             // azulejo vidriado 20×20 con rombo
+    const t = 0.2, n = Math.round(W / t), tw = W / n, c = G.c;
+    fill(G, '#d9d2c4', 0, 0, W, hgt);
+    for (let j = 0; j * t < hgt - 0.06; j++) for (let i = 0; i < n; i++) {
+      const x = i * tw, y = j * t, th = Math.min(t, hgt - 0.06 - y);
+      c.fillStyle = shade(S.zocColor, (R() - 0.5) * 0.14); c.fillRect(x + 0.005, y + 0.005, tw - 0.01, th - 0.01);
+      if (th > t * 0.8) {
+        c.fillStyle = S.zocColor2 || shade(S.zocColor, 0.2);
+        c.beginPath(); c.moveTo(x + tw / 2, y + 0.03); c.lineTo(x + tw - 0.03, y + t / 2); c.lineTo(x + tw / 2, y + t - 0.03); c.lineTo(x + 0.03, y + t / 2); c.fill();
+        c.fillStyle = 'rgba(255,255,255,0.18)'; c.fillRect(x + 0.02, y + t - 0.05, tw * 0.5, 0.02);
       }
     }
-    fill(G, shade(S.zocColor, 0.25), 0, hgt - 0.05, W, 0.05);
-    fill(G, 'rgba(0,0,0,0.22)', 0, hgt - 0.065, W, 0.015);
-    rough(G, 0.6, 0, 0, W, hgt);
+    fill(G, shade(S.zocColor, -0.25), 0, hgt - 0.06, W, 0.06);
+    fill(G, 'rgba(255,255,255,0.25)', 0, hgt - 0.015, W, 0.015);
+    rough(G, 0.22, 0, 0, W, hgt);
+  } else if (S.zoc === 'stone') {
+    plaqueta(G, R, S.zocColor, 0, 0, W, hgt - 0.04);
+    fill(G, shade(S.zocColor, 0.15), 0, hgt - 0.04, W, 0.04);
+    fill(G, 'rgba(0,0,0,0.22)', 0, hgt - 0.05, W, 0.012);
   } else {
     fill(G, S.zocColor, 0, 0, W, hgt);
     for (let s = 0; s < 30; s++) {
@@ -277,35 +568,57 @@ function drawZocalo(G, S, R, hgt = 0.9) {
     }
     fill(G, shade(S.zocColor, -0.18), 0, hgt - 0.025, W, 0.025);
   }
-  // sombra del zócalo sobre sí mismo y suciedad junto al suelo
+  // suciedad junto al suelo
   const g = G.c.createLinearGradient(0, 0, 0, 0.35);
   g.addColorStop(0, 'rgba(60,50,40,0.30)');
   g.addColorStop(1, 'rgba(60,50,40,0)');
   fill(G, g, 0, 0, W, 0.35);
 }
 
-function drawTrim(G, S, x, y, w, h, t = 0.13) {
-  if (S.trim && S.trim !== S.wall) {
-    fill(G, S.trim, x - t, y - t, w + 2 * t, h + 2 * t);
-    fill(G, 'rgba(0,0,0,0.16)', x - t, y - t - 0.015, w + 2 * t, 0.015);
-    fill(G, 'rgba(0,0,0,0.10)', x + w + t, y - t, 0.012, h + 2 * t);
-  } else {
-    // recercado en relieve del mismo color: solo sombra y luz
-    fill(G, 'rgba(0,0,0,0.13)', x - t, y - t - 0.018, w + 2 * t, 0.018);
-    fill(G, 'rgba(0,0,0,0.09)', x + w + t, y - t, 0.014, h + 2 * t);
-    fill(G, 'rgba(255,255,255,0.55)', x - t, y + h + t - 0.014, w + 2 * t, 0.014);
-    fill(G, 'rgba(0,0,0,0.05)', x - t - 0.012, y - t, 0.012, h + 2 * t);
+function drawTrim(G, S, R, x, y, w, h, t = 0.13, sill = true) {
+  const y0 = sill ? y - t : y;
+  const hh = h + t + (sill ? t : 0);
+  switch (S.trimT) {
+    case 'cenefa':
+      cenefaH(G, x - t, y + h, w + 2 * t, t, S.trim);
+      cenefaV(G, x - t, y0, hh - t, t, S.trim);
+      cenefaV(G, x + w, y0, hh - t, t, S.trim);
+      if (sill) cenefaH(G, x - t, y - t, w + 2 * t, t, S.trim);
+      break;
+    case 'granite':
+      granite(G, R, S.trim, x - t, y0, w + 2 * t, hh, 0.5, 0.5);
+      fill(G, 'rgba(0,0,0,0.18)', x - t, y0 - 0.015, w + 2 * t, 0.015);
+      break;
+    case 'stone':
+      plaqueta(G, R, S.trim, x - t, y0, w + 2 * t, hh);
+      fill(G, 'rgba(0,0,0,0.2)', x - t, y0 - 0.015, w + 2 * t, 0.015);
+      break;
+    case 'none': break;
+    case 'band':
+      if (S.trim && S.trim !== S.wall) {
+        fill(G, S.trim, x - t, y0, w + 2 * t, hh);
+        fill(G, 'rgba(0,0,0,0.16)', x - t, y0 - 0.015, w + 2 * t, 0.015);
+        fill(G, 'rgba(0,0,0,0.10)', x + w + t, y0, 0.012, hh);
+        break;
+      }
+    // falls through
+    default:
+      // recercado en relieve del mismo color: solo sombra y luz
+      fill(G, 'rgba(0,0,0,0.13)', x - t, y0 - 0.018, w + 2 * t, 0.018);
+      fill(G, 'rgba(0,0,0,0.09)', x + w + t, y0, 0.014, hh);
+      fill(G, 'rgba(255,255,255,0.55)', x - t, y0 + hh - 0.014, w + 2 * t, 0.014);
+      fill(G, 'rgba(0,0,0,0.05)', x - t - 0.012, y0, 0.012, hh);
   }
 }
 
-function drawGlass(G, x, y, w, h, R) {
+function drawGlass(G, x, y, w, h, R, curtain = 0.6) {
   const g = G.c.createLinearGradient(x, y + h, x + w, y);
   g.addColorStop(0, '#3a4c5c');
   g.addColorStop(0.45, '#1c2731');
   g.addColorStop(1, '#10171e');
   fill(G, g, x, y, w, h);
   // visillo
-  if (R() < 0.6) fill(G, 'rgba(235,232,220,0.30)', x, y, w, h * (0.5 + R() * 0.5));
+  if (R() < curtain) fill(G, 'rgba(235,232,220,0.30)', x, y, w, h * (0.5 + R() * 0.5));
   // reflejo
   const c = G.c;
   c.save();
@@ -328,10 +641,9 @@ function drawPersiana(G, S, x, y, w, h, frac) {
   const ph = h * frac;
   const py = y + h - ph;
   fill(G, S.blind, x, py, w, ph);
-  hlines(G, shade(S.blind, -0.28), x, py, w, ph, 0.055, 0.014);
+  hlines(G, shade(S.blind, -0.22), x, py, w, ph, 0.05, 0.012);
   fill(G, shade(S.blind, -0.4), x, py, w, 0.03);
-  fill(G, shade(S.blind, 0.15), x, y + h - 0.12, w, 0.12); // cajón
-  rough(G, 0.7, x, py, w, ph);
+  rough(G, 0.6, x, py, w, ph);
 }
 
 function drawRecess(G, x, y, w, h) {
@@ -339,37 +651,7 @@ function drawRecess(G, x, y, w, h) {
   fill(G, 'rgba(0,0,0,0.22)', x, y, 0.04, h);
 }
 
-function drawBars(G, x, y, w, h, o = {}) {
-  const step = o.step ?? 0.115;
-  const lw = o.lw ?? 0.024;
-  const n = Math.max(2, Math.round(w / step));
-  const st = w / n;
-  for (let pass = 0; pass < 2; pass++) {
-    const ox = pass === 0 ? 0.035 : 0;
-    const oy = pass === 0 ? -0.04 : 0;
-    const col = pass === 0 ? 'rgba(0,0,0,0.20)' : BLACK_IRON;
-    G.c.fillStyle = col;
-    for (let i = 0; i <= n; i++) G.c.fillRect(x + ox + i * st - lw / 2, y + oy, lw, h);
-    for (const fy of o.rails ?? [0, 0.14, 0.86, 1]) {
-      G.c.fillRect(x + ox - lw / 2, y + oy + fy * (h - lw * 1.4), w + lw, lw * 1.4);
-    }
-  }
-  // adorno de forja: fila de anillas entre los dos travesaños superiores
-  if (o.rings !== false) {
-    const c = G.c;
-    c.strokeStyle = BLACK_IRON;
-    c.lineWidth = 0.016;
-    const ry = y + h * 0.93;
-    for (let i = 0; i < n; i++) {
-      c.beginPath();
-      c.ellipse(x + (i + 0.5) * st, ry, st * 0.3, Math.min(st * 0.3, h * 0.05), 0, 0, Math.PI * 2);
-      c.stroke();
-    }
-  }
-}
-
-function drawSashes(G, S, x, y, w, h, leaves = 2, cross = true) {
-  const f = 0.055;
+function drawSashes(G, S, x, y, w, h, leaves = 2, cross = true, f = 0.055) {
   const col = S.frame;
   fill(G, col, x, y, w, f);
   fill(G, col, x, y + h - f, w, f);
@@ -393,18 +675,40 @@ function drawWindow(G, S, R, o = {}) {
   const cx = o.cx ?? MODULE_W / 2;
   const y = o.y ?? 1.08;
   const x = cx - w / 2;
-  drawTrim(G, S, x, y, w, h);
+  drawTrim(G, S, R, x, y, w, h, S.patTrim ? 0.12 : 0.13, S.trimT === 'cenefa' || S.trimT === 'granite' || S.trimT === 'stone');
   // alféizar
   grime(G, x - 0.12, y - 0.2, 0.05, 0.5);
   grime(G, x + w + 0.07, y - 0.2, 0.05, 0.6);
-  fill(G, 'rgba(0,0,0,0.22)', x - 0.2, y - 0.125, w + 0.4, 0.035);
-  fill(G, S.modern ? '#c9c8c2' : shade(S.wall, -0.06), x - 0.2, y - 0.09, w + 0.4, 0.09);
-  fill(G, 'rgba(255,255,255,0.5)', x - 0.2, y - 0.012, w + 0.4, 0.012);
+  if (!S.patTrim) {
+    fill(G, 'rgba(0,0,0,0.22)', x - 0.2, y - 0.125, w + 0.4, 0.035);
+    fill(G, S.modern || S.chalet ? '#c9c8c2' : shade(S.wall, -0.06), x - 0.2, y - 0.09, w + 0.4, 0.09);
+    fill(G, 'rgba(255,255,255,0.5)', x - 0.2, y - 0.012, w + 0.4, 0.012);
+  }
   drawGlass(G, x, y, w, h, R);
-  drawSashes(G, S, x, y, w, h, 2, !S.modern);
+  drawSashes(G, S, x, y, w, h, 2, S.fam === 'casco' && S.frame !== '#e8e6e0');
+  if (S.fam !== 'casco' && S.blind) fill(G, shade(S.blind, -0.05), x, y + h - 0.16, w, 0.16);   // cajón de persiana
   drawPersiana(G, S, x + 0.03, y + 0.03, w - 0.06, h - 0.06, o.blind ?? 0);
   drawRecess(G, x, y, w, h);
-  if (o.reja && !RELIEF_3D) drawBars(G, x - 0.1, y - 0.1, w + 0.2, h + 0.22);
+}
+
+function drawWinL(G, S, R, o) {                                // ventanal de carpintería antracita
+  const { w, h, y, cx } = o, x = cx - w / 2;
+  fill(G, 'rgba(0,0,0,0.25)', x - 0.03, y - 0.05, w + 0.06, 0.05);
+  fill(G, '#d9d8d3', x - 0.04, y - 0.04, w + 0.08, 0.04);
+  drawGlass(G, x, y, w, h, R, 0.4);
+  const f = 0.05, col = S.frame;
+  fill(G, col, x, y, w, f); fill(G, col, x, y + h - f, w, f); fill(G, col, x, y, f, h); fill(G, col, x + w - f, y, f, h);
+  const n = w > 2 ? 3 : 2;
+  for (let i = 1; i < n; i++) fill(G, col, x + (w * i) / n - 0.025, y, 0.05, h);
+  drawRecess(G, x, y, w, h);
+  rough(G, 0.15, x, y, w, h);
+}
+
+function drawClad(G, S, R, o) {                                // chapado de lamas horizontales (madera / antracita)
+  const { w, h, y, cx } = o, x = cx - w / 2, col = R() < 0.5 ? '#8a6446' : '#4a4d50';
+  fill(G, shade(col, -0.4), x, y, w, h);
+  for (let yy = y; yy < y + h - 0.01; yy += 0.075) fill(G, shade(col, (R() - 0.5) * 0.15), x, yy + 0.012, w, 0.058);
+  rough(G, 0.7, x, y, w, h);
 }
 
 function drawGeraniums(G, R, x, y, n) {
@@ -428,32 +732,22 @@ function drawBalcony(G, S, R, o = {}) {
   const B0 = 0.3;
   const w = o.w ?? 1.12;
   const h = o.h ?? 2.2;
-  const cx = MODULE_W / 2;
+  const cx = o.cx ?? MODULE_W / 2;
   const y = B0 + 0.14;
   const x = cx - w / 2;
-  const bw = w + 0.8;
-  const bx = cx - bw / 2;
-  drawTrim(G, S, x, y, w, h);
+  drawTrim(G, S, R, x, y, w, h, 0.12, false);
   drawGlass(G, x, y, w, h, R);
   drawSashes(G, S, x, y, w, h, 2, false);
-  fill(G, S.frame, x + 0.055, y, w - 0.11, 0.5); // paño bajo ciego de la puerta balconera
-  fill(G, shade(S.frame, -0.15), x + 0.12, y + 0.08, w / 2 - 0.2, 0.34);
-  fill(G, shade(S.frame, -0.15), cx + 0.08, y + 0.08, w / 2 - 0.2, 0.34);
-  rough(G, 0.7, x, y, w, 0.5);
+  if (S.fam === 'casco' || S.fam === 'bloque') {
+    fill(G, S.frame, x + 0.055, y, w - 0.11, 0.5); // paño bajo ciego de la puerta balconera
+    fill(G, shade(S.frame, -0.15), x + 0.12, y + 0.08, w / 2 - 0.2, 0.34);
+    fill(G, shade(S.frame, -0.15), cx + 0.08, y + 0.08, w / 2 - 0.2, 0.34);
+    rough(G, 0.7, x, y, w, 0.5);
+  }
+  if (S.blind) fill(G, shade(S.blind, -0.05), x, y + h - 0.16, w, 0.16);
   drawPersiana(G, S, x + 0.03, y + 0.03, w - 0.06, h - 0.06, o.blind ?? 0.3);
   drawRecess(G, x, y, w, h);
-  if (o.flowers) drawGeraniums(G, R, bx + 0.25, y, 2 + Math.floor(R() * 3));
-  if (RELIEF_3D) return;
-  // sombra arrojada por la losa y la baranda
-  fill(G, 'rgba(0,0,0,0.10)', bx + 0.06, y, bw, 0.9);
-  // losa
-  fill(G, '#b9b6ad', bx, B0 + 0.02, bw, 0.12);
-  fill(G, '#d9d6cd', bx, B0 + 0.115, bw, 0.025);
-  fill(G, 'rgba(0,0,0,0.3)', bx, B0, bw, 0.03);
-  if (o.flowers) drawGeraniums(G, R, bx + 0.25, y, 2 + Math.floor(R() * 3));
-  // baranda de forja
-  drawBars(G, bx + 0.03, y, bw - 0.06, 0.95, { step: 0.105, lw: 0.022, rails: [0, 0.1, 1], rings: false });
-  fill(G, BLACK_IRON, bx, y + 0.93, bw, 0.035);
+  if (o.flowers) drawGeraniums(G, R, cx - w / 2 - 0.15, y, 2 + Math.floor(R() * 2));
 }
 
 function drawPanels(G, color, x, y, w, h, rows) {
@@ -470,26 +764,41 @@ function drawPanels(G, color, x, y, w, h, rows) {
 function drawDoor(G, S, R, o = {}) {
   const w = o.w ?? 1.1;
   const h = o.h ?? 2.3;
-  const cx = MODULE_W / 2;
+  const cx = o.cx ?? MODULE_W / 2;
   const x = cx - w / 2;
   const y = 0.07;
-  drawTrim(G, S, x, 0, w, h + y, 0.14);
+  if (S.trimT !== 'none') drawTrim(G, S, R, x, 0, w, h + y, 0.14, false);
   fill(G, shade(S.door, -0.45), x, y, w, h);
   const fan = o.fan ? 0.42 : 0;
   const dh = h - fan;
   const leaves = o.leaves ?? (w > 1.3 ? 2 : 1);
   const lw = w / leaves;
+  const type = S.door2;
   for (let i = 0; i < leaves; i++) {
-    fill(G, S.door, x + i * lw + 0.02, y, lw - 0.04, dh - 0.02);
-    drawPanels(G, S.door, x + i * lw + 0.02, y + 0.05, lw - 0.04, dh - 0.1, 3);
+    const lx = x + i * lw + 0.02;
+    fill(G, S.door, lx, y, lw - 0.04, dh - 0.02);
+    if (type === 'wood') drawPanels(G, S.door, lx, y + 0.05, lw - 0.04, dh - 0.1, 3);
+    else if (type === 'stud') {                               // tablas verticales con clavos
+      vlines(G, shade(S.door, -0.35), lx, y, lw - 0.04, dh - 0.02, 0.12, 0.012);
+      for (let yy = y + 0.25; yy < y + dh - 0.1; yy += 0.45) for (let xx = lx + 0.06; xx < lx + lw - 0.06; xx += 0.12) fill(G, '#2a2218', xx - 0.012, yy, 0.024, 0.024);
+    } else if (type === 'panel') {                            // aluminio / PVC con dos paneles
+      fill(G, shade(S.door, -0.18), lx + 0.1, y + 0.15, lw - 0.24, dh * 0.42);
+      fill(G, shade(S.door, -0.18), lx + 0.1, y + dh * 0.55, lw - 0.24, dh * 0.38);
+      fill(G, shade(S.door, 0.08), lx + 0.12, y + 0.17, lw - 0.28, dh * 0.42 - 0.04);
+      fill(G, shade(S.door, 0.08), lx + 0.12, y + dh * 0.55 + 0.02, lw - 0.28, dh * 0.38 - 0.04);
+    } else if (type === 'modern') {                           // lisa con tirador de barra y franja de vidrio
+      fill(G, '#22313a', lx + lw - 0.3, y + 0.25, 0.12, dh - 0.5);
+      fill(G, '#c0c2c4', lx + 0.12, y + 0.6, 0.03, 1.0);
+    }
   }
-  // tirador y buzón de latón
-  fill(G, '#c9a24a', leaves === 1 ? x + w - 0.2 : cx - 0.1, y + 1.02, 0.05, 0.16);
-  if (leaves === 2) fill(G, '#c9a24a', cx + 0.05, y + 1.02, 0.05, 0.16);
+  if (type === 'wood' || type === 'stud') {                   // tirador y buzón de latón
+    fill(G, '#c9a24a', leaves === 1 ? x + w - 0.2 : cx - 0.1, y + 1.02, 0.05, 0.16);
+    if (leaves === 2) fill(G, '#c9a24a', cx + 0.05, y + 1.02, 0.05, 0.16);
+  }
   rough(G, 0.55, x, y, w, dh);
   if (fan) {
     drawGlass(G, x + 0.05, y + dh + 0.03, w - 0.1, fan - 0.08, R);
-    drawBars(G, x + 0.05, y + dh + 0.03, w - 0.1, fan - 0.08, { step: 0.12, lw: 0.02, rails: [0, 1], rings: false });
+    vlines(G, BLACK_IRON, x + 0.05, y + dh + 0.03, w - 0.1, fan - 0.08, 0.12, 0.02);
   }
   drawRecess(G, x, y, w, h);
   // escalón
@@ -498,25 +807,33 @@ function drawDoor(G, S, R, o = {}) {
   rough(G, 0.6, x - 0.18, 0, w + 0.36, 0.07);
 }
 
-function drawGarage(G, S, R) {
-  const w = 2.55;
+function drawGarage(G, S, R, o = {}) {
+  const w = o.w ?? 2.55;
   const h = 2.25;
-  const x = (MODULE_W - w) / 2;
+  const cx = o.cx ?? MODULE_W / 2;
+  const x = cx - w / 2;
   const col = S.garage || S.door;
-  drawTrim(G, S, x, 0, w, h, 0.12);
+  if (S.trimT !== 'none') drawTrim(G, S, R, x, 0, w, h, 0.12, false);
   fill(G, col, x, 0.02, w, h - 0.02);
-  hlines(G, shade(col, -0.3), x, 0.02, w, h, h / 5, 0.022);
-  hlines(G, shade(col, 0.18), x, 0.0, w, h, h / 5, 0.012);
-  // cuarterones
-  for (let j = 0; j < 5; j++) {
-    for (let i = 0; i < 4; i++) {
-      const px = x + 0.1 + i * ((w - 0.2) / 4);
-      const py = 0.09 + j * (h / 5);
-      fill(G, shade(col, -0.12), px + 0.04, py, (w - 0.2) / 4 - 0.08, h / 5 - 0.14);
-      fill(G, shade(col, 0.06), px + 0.055, py, (w - 0.2) / 4 - 0.11, h / 5 - 0.155);
+  if (S.gar === 'leaves') {                                   // portón metálico de dos hojas con cuarterones verticales
+    fill(G, shade(col, -0.4), cx - 0.015, 0.02, 0.03, h);
+    for (const lx of [x, cx]) {
+      for (let i = 0; i < 2; i++) {
+        const px = lx + 0.1 + i * (w / 4 - 0.05), pw = w / 4 - 0.2;
+        fill(G, shade(col, -0.18), px, 0.15, pw, h * 0.55); fill(G, shade(col, 0.07), px + 0.02, 0.17, pw - 0.04, h * 0.55 - 0.04);
+        fill(G, shade(col, -0.18), px, h * 0.62 + 0.1, pw, h * 0.3); fill(G, shade(col, 0.07), px + 0.02, h * 0.62 + 0.12, pw - 0.04, h * 0.3 - 0.04);
+      }
     }
+    fill(G, '#2a2a2a', cx + 0.05, 1.0, 0.05, 0.16);
+    fill(G, 'rgba(110,60,30,0.12)', x, 0.02, w, 0.2);
+  } else if (S.gar === 'slat') {
+    hlines(G, shade(col, -0.35), x, 0.02, w, h, 0.1, 0.014);
+    hlines(G, shade(col, 0.2), x, 0.03, w, h, 0.1, 0.008);
+  } else {                                                    // seccional de paneles horizontales
+    hlines(G, shade(col, -0.25), x, 0.02, w, h, h / 5, 0.02);
+    hlines(G, shade(col, 0.15), x, 0.0, w, h, h / 5, 0.01);
+    fill(G, '#2a2a2a', cx - 0.08, 0.95, 0.16, 0.05);
   }
-  fill(G, '#2a2a2a', x + w / 2 - 0.08, 0.95, 0.16, 0.05);
   rough(G, 0.5, x, 0, w, h);
   drawRecess(G, x, 0, w, h);
   fill(G, 'rgba(40,35,30,0.35)', x, 0, w, 0.05);
@@ -538,12 +855,18 @@ function drawSign(G, S, R, x, w) {
   rough(G, 0.4, x, 2.43, w, 0.5);
 }
 
+function drawPier(G, R, x, w) {                                 // machón de ladrillo entre locales
+  bricks(G, R, '#b0603e', x, 0, w, 2.98, 0.24, 0.07, '#d2c2aa', 0.2);
+  rough(G, 0.85, x, 0, w, 2.98);
+}
+
 function drawShop(G, S, R) {
   const x = 0.3;
   const w = MODULE_W - 0.6;
   const y = 0.4;
   const h = 1.95;
   const alu = '#8e9396';
+  if (S.pierBrick) { drawPier(G, R, 0, 0.25); drawPier(G, R, MODULE_W - 0.25, 0.25); }
   fill(G, alu, x - 0.05, y - 0.05, w + 0.1, h + 0.1);
   // interior tenue
   const g = G.c.createLinearGradient(0, y, 0, y + h);
@@ -582,17 +905,6 @@ function drawShop(G, S, R) {
   fill(G, alu, dx, 0.03, 1.0, 0.05);
   rough(G, 0.1, dx, 0.07, 0.95, y);
   drawRecess(G, x, y, w, h);
-  if (S.awning && R() < 0.6 && !RELIEF_3D) {   // con relieve, el toldo es 3D
-    // toldo de rayas
-    const ay = 2.05;
-    const ah = 0.42;
-    fill(G, 'rgba(0,0,0,0.25)', x - 0.1, ay - 0.1, w + 0.3, 0.1);
-    for (let i = 0; i < 14; i++) {
-      fill(G, i % 2 ? '#f1ecdc' : S.awning, x - 0.1 + (i * (w + 0.2)) / 14, ay, (w + 0.2) / 14 + 0.005, ah);
-    }
-    fill(G, 'rgba(0,0,0,0.18)', x - 0.1, ay, w + 0.2, 0.05);
-    rough(G, 0.85, x - 0.1, ay, w + 0.2, ah);
-  }
   drawSign(G, S, R, 0.25, MODULE_W - 0.5);
 }
 
@@ -601,6 +913,7 @@ function drawShutter(G, S, R) {
   const w = MODULE_W - 0.9;
   const h = 2.35;
   const col = '#9a9d9c';
+  if (S.pierBrick) { drawPier(G, R, 0, 0.4); drawPier(G, R, MODULE_W - 0.4, 0.4); }
   fill(G, '#6f7375', x - 0.06, 0, w + 0.12, h + 0.06);
   fill(G, col, x, 0.03, w, h - 0.03);
   hlines(G, shade(col, -0.3), x, 0.03, w, h, 0.09, 0.02);
@@ -617,6 +930,7 @@ function drawShutter(G, S, R) {
 function drawPortal(G, S, R) {
   // portal de bloque: puerta de aluminio y vidrio con montante
   const w = 1.6, h = 2.5, x = (MODULE_W - w) / 2, y = 0.05, alu = '#7d8285';
+  if (S.pierBrick) { drawPier(G, R, 0, 0.5); drawPier(G, R, MODULE_W - 0.5, 0.5); }
   fill(G, alu, x - 0.06, 0, w + 0.12, h + y + 0.06);
   drawGlass(G, x, y, w, h, R);
   fill(G, 'rgba(20,24,28,0.45)', x, y, w, h * 0.78);
@@ -630,23 +944,29 @@ function drawPortal(G, S, R) {
   fill(G, '#2a2c2e', MODULE_W / 2 - 0.12, y + h + 0.12, 0.24, 0.18);
 }
 
-function paintBrick(G, S, R) {
-  // ladrillo visto a soga: hiladas de 7.5 cm, piezas de 24 cm con llaga de 1 cm
+function paintBrickAll(G, S, R, y0px = 0, y1px = TH) {
+  // ladrillo visto a soga en una banda de la textura: hiladas de 7.5 cm, piezas de 25 cm con llaga de 1 cm
   const c = G.c, sx = TW / (MODULE_W * FACADE_COLS), sy = TH / (FLOOR_H * 2);
   const bh = 0.075 * sy, bw = 0.25 * sx;
-  c.fillStyle = '#cfc6b6'; c.fillRect(0, 0, TW, TH);
-  for (let r = 0, y = 0; y < TH; r++, y += bh) {
+  c.fillStyle = '#d6cbb8'; c.fillRect(0, y0px, TW, y1px - y0px);
+  for (let r = 0, y = y0px; y < y1px; r++, y += bh) {
     for (let x = (r % 2) * bw / 2 - bw; x < TW; x += bw) {
-      c.fillStyle = shade(S.wall, (R() - 0.5) * 0.22);
-      c.fillRect(x + 0.6, y + 0.6, bw - 1.2, bh - 1.2);
+      c.fillStyle = shade(S.upBrick && y0px === 0 ? S.upBrick : S.wall, (R() - 0.5) * 0.22);
+      c.fillRect(x + 0.6, y + 0.6, bw - 1.2, Math.min(bh - 1.2, y1px - y - 0.6));
     }
   }
+  const rs = G.r.canvas.width / TW;
   G.r.fillStyle = 'rgb(225,225,225)';
-  G.r.fillRect(0, 0, G.r.canvas.width, G.r.canvas.height);
+  G.r.fillRect(0, y0px * rs, G.r.canvas.width, (y1px - y0px) * rs);
 }
 
-function floorBand(G, top) {
+function floorBand(G, S, top) {
   // línea de imposta / cornisa en lo alto de cada planta
+  if (S.imposta) {                                            // imposta pintada (el relieve pone la moldura)
+    fill(G, S.trim || '#f6f4ee', 0, FLOOR_H - 0.2, MODULE_W, 0.18);
+    fill(G, 'rgba(0,0,0,0.12)', 0, FLOOR_H - 0.22, MODULE_W, 0.02);
+    return;
+  }
   fill(G, 'rgba(0,0,0,0.07)', 0, FLOOR_H - 0.16, MODULE_W, 0.02);
   fill(G, 'rgba(255,255,255,0.35)', 0, FLOOR_H - 0.14, MODULE_W, 0.14);
   fill(G, 'rgba(0,0,0,0.05)', 0, FLOOR_H - 0.03, MODULE_W, 0.03);
@@ -660,13 +980,14 @@ function paintWallBase(G, S, R) {
   c.fillRect(0, 0, TW, TH);
   G.r.fillStyle = 'rgb(235,235,235)';
   G.r.fillRect(0, 0, G.r.canvas.width, G.r.canvas.height);
-  // manos de cal irregulares
+  // manos de cal irregulares (más marcadas en las paredes pintadas de color)
+  const tint = S.wall !== CAL && S.wall !== '#f4f3ee' && S.wall !== '#f7f5ef' && S.wall !== '#f5f5f2';
   for (let i = 0; i < 260; i++) {
     const x = R() * TW;
     const y = R() * TH;
     const rx = 20 + R() * 70;
     const ry = 10 + R() * 40;
-    c.fillStyle = R() < 0.5 ? 'rgba(255,255,255,0.05)' : 'rgba(120,110,90,0.022)';
+    c.fillStyle = R() < 0.5 ? `rgba(255,255,255,${tint ? 0.035 : 0.05})` : `rgba(120,110,90,${tint ? 0.04 : 0.022})`;
     for (const ox of [-TW, 0, TW]) {
       c.beginPath();
       c.ellipse(x + ox, y, rx, ry, 0, 0, Math.PI * 2);
@@ -715,7 +1036,7 @@ function paintIndustrial(G, S, R) {
         rough(G, 0.45, x, 0, w, h);
         drawRecess(G, x, 0, w, h);
       } else if (col === 3) {
-        // ventana alta apaisada con reja
+        // ventana alta apaisada
         const x = 0.9;
         const w = 1.8;
         const y = 1.9;
@@ -724,7 +1045,6 @@ function paintIndustrial(G, S, R) {
         fill(G, '#6f7375', x, y, w, 0.04);
         fill(G, '#6f7375', x + w / 2 - 0.02, y, 0.04, h);
         drawRecess(G, x, y, w, h);
-        drawBars(G, x, y, w, h, { step: 0.14, lw: 0.022, rails: [0, 1], rings: false });
         grime(G, x, y, 0.06, 0.7);
         grime(G, x + w - 0.06, y, 0.06, 0.8);
       }
@@ -748,47 +1068,42 @@ function paintIndustrial(G, S, R) {
   }
 }
 
+function paintHole(G, S, R, hole, ground, col) {
+  const { k, cx, d } = hole, pub = S.kind === 'pub';
+  switch (k) {
+    case 'win':
+      drawWindow(G, S, R, { ...d, cx, blind: S.fam === 'moderno' ? 0 : ground ? (R() < 0.75 ? 0.25 + R() * 0.6 : 0) : (R() < 0.85 ? 0.2 + R() * 0.7 : 0) });
+      break;
+    case 'winL': drawWinL(G, S, R, { ...d, cx }); break;
+    case 'glass': drawWinL(G, S, R, { ...d, cx }); break;
+    case 'clad': drawClad(G, S, R, { ...d, cx }); break;
+    case 'balcony': drawBalcony(G, S, R, pub ? { ...d, cx, blind: 0 } : { ...d, cx, blind: 0.15 + R() * 0.55, flowers: S.fam === 'casco' && R() < 0.5 }); break;
+    case 'door': case 'porch': drawDoor(G, S, R, { w: d.w, h: d.h, cx, fan: S.fan[col] }); break;
+    case 'bigdoor': drawDoor(G, S, R, { w: 1.7, h: 2.6, leaves: 2, fan: true, cx }); break;
+    case 'garage': drawGarage(G, S, R, { w: d.w, cx }); break;
+    case 'shop': drawShop(G, S, R); break;
+    case 'shutter': drawShutter(G, S, R); break;
+    case 'portal': drawPortal(G, S, R); break;
+  }
+}
+
 function paintStyle(G, S, R) {
-  if (S.brick) paintBrick(G, S, R); else paintWallBase(G, S, R);
+  if (S.brick) paintBrickAll(G, S, R); else paintWallBase(G, S, R);
   if (S.kind === 'ind') {
     paintIndustrial(G, S, R);
     speckle(G, R);
     return;
   }
-  const pub = S.kind === 'pub';
+  if (S.upBrick) paintBrickAll(G, S, R, 0, TH / 2 - Math.round(0.3 * TH / (2 * FLOOR_H)));   // fila alta de ladrillo (salvo el peto)
   for (let col = 0; col < FACADE_COLS; col++) {
     cell(G, col, 0, () => {
-      floorBand(G, false);
-      drawZocalo(G, S, R, pub ? 1.0 : 0.9);
-      const kind = S.ground[col];
-      const d = holeDims(S, kind, true);
-      if (kind === 'win') {
-        drawWindow(G, S, R, pub
-          ? { ...d, reja: true }
-          : { ...d, reja: !S.modern, blind: R() < 0.75 ? 0.25 + R() * 0.75 : 0 });
-      } else if (kind === 'door' || kind === 'porch') {
-        drawDoor(G, S, R, { fan: S.fan[col] });
-      } else if (kind === 'bigdoor') {
-        drawDoor(G, S, R, { w: 1.7, h: 2.6, leaves: 2, fan: true });
-      } else if (kind === 'garage') {
-        drawGarage(G, S, R);
-      } else if (kind === 'shop') {
-        drawShop(G, S, R);
-      } else if (kind === 'shutter') {
-        drawShutter(G, S, R);
-      } else if (kind === 'portal') {
-        drawPortal(G, S, R);
-      }
+      floorBand(G, S, false);
+      drawZocalo(G, S, R, S.zocH);
+      for (const h of moduleHoles(S, S.ground[col], true)) paintHole(G, S, R, h, true, col);
     });
     cell(G, col, 1, () => {
-      floorBand(G, true);
-      const kind = S.upper[col];
-      const d = holeDims(S, kind, false);
-      if (kind === 'balcony') {
-        drawBalcony(G, S, R, pub ? { blind: 0 } : { blind: 0.15 + R() * 0.6, flowers: R() < 0.6 });
-      } else if (kind === 'win') {
-        drawWindow(G, S, R, pub ? d : { ...d, blind: R() < 0.85 ? 0.2 + R() * 0.8 : 0 });
-      }
+      floorBand(G, S, true);
+      for (const h of moduleHoles(S, S.upper[col], false)) paintHole(G, S, R, h, false, col);
     });
   }
   speckle(G, R);
@@ -845,6 +1160,8 @@ function setupTexture(tex, srgb) {
   tex.magFilter = THREE.LinearFilter;
   tex.anisotropy = 8;
   if (srgb) tex.colorSpace = THREE.SRGBColorSpace;
+  // una vez subida a la GPU, el lienzo (2 MB) ya no hace falta en memoria
+  tex.onUpdate = () => { const im = tex.image; if (im && im.width > 1) { im.width = 1; im.height = 1; } };
   tex.needsUpdate = true;
   return tex;
 }
@@ -877,8 +1194,9 @@ function buildMaterial(idx) {
 
   const map = setupTexture(new THREE.CanvasTexture(cc), true);
   const roughnessMap = setupTexture(new THREE.CanvasTexture(rc), false);
-  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: 0.6 });
-  mat.name = `facade-${idx}-${S.kind}`;
+  const flatWall = S.brick || S.fam === 'moderno';
+  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: flatWall ? 0.25 : 0.6 });
+  mat.name = `facade-${idx}-${S.name}`;
   mat.userData.facadeStyle = idx;
   mat.onBeforeCompile = patchShader;
   mat.customProgramCacheKey = () => 'palomares-facade-v3';
@@ -893,7 +1211,7 @@ export function facadeStyle(building) {
   return STYLES[styleIndex(building)];
 }
 
-/** Índice de variante (0..FACADE_VARIANTS-1), determinista por id/use/year. */
+/** Índice de variante (0..FACADE_VARIANTS-1), determinista por promoción. */
 export function facadeVariant(building) {
   return styleIndex(building);
 }

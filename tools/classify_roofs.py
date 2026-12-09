@@ -1,7 +1,10 @@
 #!/usr/bin/env python3
 """Clasifica la cubierta de cada cuerpo edificado por su color real en la ortofoto:
 1 = tejado de teja (rojizo/pardo), 0 = azotea plana (gris/blanca, lleva pretil).
-Escribe public/data/roofs.json: {refcat: [tipo por parte, en el orden de town.json]}."""
+Escribe public/data/roofs.json: {refcat: [código por parte, en el orden de town.json]}.
+Código = tipo + 2 × color, con el color mediano de la cubierta en la ortofoto en RGB555
+((r>>3)<<10 | (g>>3)<<5 | b>>3): sirve para teñir las cubiertas procedurales (src/roofs.js)
+sin pegar la foto. Un código 0 o 1 (sin color) se sigue entendiendo como antes."""
 import json, os
 import numpy as np
 from PIL import Image, ImageDraw
@@ -14,7 +17,7 @@ order = sorted(range(len(town['buildings'])), key=lambda q: (int((town['building
 for q in order:
     b = town['buildings'][q]; row = []
     for part in b['parts']:
-        p = part['p']; kind = 0
+        p = part['p']; kind = 0; col = 0
         if part['f'] > 0 and len(p) >= 3:
             pts = [((x + h) * k, (z + h) * k) for x, z in p]; xs = [v[0] for v in pts]; ys = [v[1] for v in pts]
             x0, x1, y0, y1 = int(max(0, min(xs))), int(min(N, max(xs) + 1)), int(max(0, min(ys))), int(min(N, max(ys) + 1))
@@ -25,7 +28,8 @@ for q in order:
                 if sel.sum() > 8:
                     r, g, bl = np.median(G.window('ortho_{i}_{j}.jpg', y0, y1, x0, x1)[sel].astype(np.float32), axis=0)
                     kind = 1 if (r > g * 1.12 and r > bl * 1.25) else 0
-        row.append(kind); nt += kind; nf += 1 - kind
+                    col = (int(r) >> 3) << 10 | (int(g) >> 3) << 5 | (int(bl) >> 3)
+        row.append(kind + 2 * col); nt += kind; nf += 1 - kind
     out[b['id']] = row
 json.dump(out, open(os.path.join(D, 'roofs.json'), 'w'), separators=(',', ':'))
 print('teja', nt, 'azotea', nf)

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildAfueras2 } from './landmarks-afueras2.js';
+import { buildAfueras3 } from './landmarks-afueras3.js';
 
 // Lugares reconocibles FUERA del centro de Palomares del Río (complemento de landmarks.js).
 //
@@ -990,6 +991,8 @@ export function buildAfueras(town, gh, H) {
   // segunda tanda (landmarks-afueras2.js): colegios, polideportivo, supermercados, haciendas, rotondas…
   const ids2 = [];
   safe('afueras2', () => ids2.push(...buildAfueras2(H, far, near, town, gh, mats, hide)));
+  // tercera tanda (landmarks-afueras3.js): rotondas con su ornato, glorietas, medianas, parques, gasolineras de carretera
+  safe('afueras3', () => ids2.push(...buildAfueras3(H, far, near, town, gh, mats, hide)));
 
   consolidate(far); for (const n of nears) consolidate(n.ms);
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...o });

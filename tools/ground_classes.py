@@ -30,7 +30,7 @@ CLASSES = ['tierra', 'asfalto', 'adoquin', 'acera', 'losas', 'albero', 'cesped',
            'camino', 'pista', 'piscina', 'patio', 'matorral', 'bordillo']
 C = {n: i for i, n in enumerate(CLASSES)}
 ROADC = (C['asfalto'], C['adoquin'])
-RAISE_OK = (C['acera'], C['losas'], C['cesped'], C['albero'], C['jardin'], C['patio'], C['asfalto'], C['adoquin'])
+RAISE_OK = (C['acera'], C['losas'], C['cesped'], C['albero'], C['jardin'], C['patio'], C['asfalto'], C['adoquin'], C['bordillo'])
 CURB_H = 0.12                      # altura del bordillo (m)
 HALO = 16.0                        # margen de la ventana (m)
 PLAZA = (30.0, 10.0)               # Plaza de Andalucía (centro del casco)
@@ -191,6 +191,38 @@ def fill_unknown(cls, unknown, zone):
 def smoothstep(a, b, x):
     t = np.clip((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 
+def regular_zebras(rects):
+    """Agrupa franjas paralelas y cercanas (pasos de cebra vistos en la ortofoto) y las rehace iguales:
+    misma orientación, mismo largo y paso regular, como están pintadas de verdad."""
+    cand = [k for k, r in enumerate(rects) if not r[6] and 1.4 <= 2 * r[4] <= 6.5 and 0.15 <= 2 * r[5] <= 0.7]
+    if len(cand) < 3: return rects, []
+    P = np.array([[rects[k][0], rects[k][1]] for k in cand]); U = np.array([[rects[k][2], rects[k][3]] for k in cand])
+    par = [-1] * len(cand)
+    def f(a):
+        while par[a] >= 0: a = par[a]
+        return a
+    for a in range(len(cand)):
+        for b in range(a + 1, len(cand)):
+            if abs(U[a] @ U[b]) > 0.96 and np.hypot(*(P[a] - P[b])) < 1.8:
+                ra, rb = f(a), f(b)
+                if ra != rb: par[rb] = ra
+    groups = {}
+    for a in range(len(cand)): groups.setdefault(f(a), []).append(a)
+    out = [r for k, r in enumerate(rects) if k not in set(cand)]; zones = []
+    for g in groups.values():
+        if len(g) < 3:
+            out += [rects[cand[a]] for a in g]; continue
+        u = U[g].copy(); u[u @ u[0] < 0] *= -1; u = u.mean(0); u /= np.hypot(*u); n = np.array([-u[1], u[0]])
+        c = P[g].mean(0); tn = (P[g] - c) @ n; tu = (P[g] - c) @ u
+        hl = np.median([rects[cand[a]][4] for a in g]); um = np.median(tu)
+        ph = math.atan2(np.sin(2 * np.pi * tn).mean(), np.cos(2 * np.pi * tn).mean()) / (2 * np.pi)
+        k0, k1 = int(math.floor(tn.min() - ph + 0.5)), int(math.floor(tn.max() - ph + 0.5))
+        zones.append([tuple(c + n * (k + ph + sg * 0.8) + u * (um + su * (hl + 0.4))) for k, sg, su in ((k0, -1, -1), (k1, 1, -1), (k1, 1, 1), (k0, -1, 1))])
+        for k in range(k0, k1 + 1):
+            q = c + n * (k + ph) + u * um
+            out.append((q[0], q[1], u[0], u[1], hl, 0.25, False))
+    return out, zones
+
 # ------------------------------------------------------------------ una tesela
 def classify(ij, win, cob, XS, STOPS):
     (i, j), (R0, R1, C0, C1), (a0, a1, b0, b1) = ij, win[0], win[1]
@@ -224,7 +256,7 @@ def classify(ij, win, cob, XS, STOPS):
     canopy = trees & (veg | (lum < 0.3))
     unknown = dark | canopy
 
-    zone = ndi.binary_dilation(parcel | walk | road, iterations=int(30 * K)) if (parcel | walk | road).any() else np.zeros((H, W), bool)
+    zone = ndi.distance_transform_edt(~(parcel | walk | road)) < 30 * K if (parcel | walk | road).any() else np.zeros((H, W), bool)
     cls = np.full((H, W), C['tierra'], np.uint8)
     # campo y descampados
     nat = np.where(veg, C['matorral'], np.where(zone, C['tierra'], C['cultivo'])).astype(np.uint8)
@@ -239,8 +271,23 @@ def classify(ij, win, cob, XS, STOPS):
     pk = np.where(opening(veg, 2), C['cesped'], C['albero']).astype(np.uint8)
     cls[park] = pk[park]
     # parcelas privadas: jardín / patio pavimentado / tierra según el color
-    pc = np.where(veg, C['jardin'], np.where(paved | (sat < 0.1) & (lum > 0.33), C['patio'], np.where(brown, C['tierra'], C['patio']))).astype(np.uint8)
-    pc = majority(pc, parcel, [C['jardin'], C['patio'], C['tierra']], 5)
+    # textura local (σ ≈ 0,5 m): lo pavimentado es liso y de color neutro; la tierra y la hierba seca, rugosas
+    L0 = img.mean(2)
+    std = np.sqrt(np.maximum(ndi.gaussian_filter(L0 * L0, 2) - ndi.gaussian_filter(L0, 2) ** 2, 0))
+    neutral = (r_ - b_) < 0.065
+    smooth = std < 0.045
+    drygrass = ~veg & (g_ - b_ > 0.06) & ~smooth
+    pc = np.where(veg, C['jardin'], np.where(neutral & smooth & (lum > 0.3) | paved & smooth, C['patio'],
+                  np.where(drygrass, C['matorral'], np.where(~smooth | brown, C['tierra'], C['patio'])))).astype(np.uint8)
+    pc = majority(pc, parcel, [C['jardin'], C['patio'], C['tierra'], C['matorral']], 7)
+    # piscinas sin polígono: agua azul turquesa, compacta (8–250 m²)
+    pw = (b_ > r_ + 0.07) & (g_ > r_ + 0.03) & (lum > 0.38)
+    pw = ndi.binary_opening(pw, structure=disk(2))
+    lp, npw = ndi.label(pw)
+    if npw:
+        pa_ = ndi.sum(pw, lp, index=np.arange(1, npw + 1)) / (K * K)
+        pk_ = np.zeros(npw + 1, bool); pk_[1:] = (pa_ > 8) & (pa_ < 250)
+        pool |= ndi.binary_closing(pk_[lp], structure=disk(1)) & ~road & ~walk
     pc[bld] = C['patio']
     cls[parcel] = pc[parcel]
     # espacio público no rodado: acera salvo zonas grandes claramente verdes o de tierra
@@ -283,7 +330,7 @@ def classify(ij, win, cob, XS, STOPS):
         rc[(kind == 'track') & ~opening(asph, 4)] = C['camino']
         rc[kind == 'pedestrian'] = C['losas']
     cls[road] = rc[road]
-    cls[A['fountain'] | A['water'] | pool] = C['piscina']
+    cls[A['fountain']] = C['losas']; cls[A['water'] | pool] = C['piscina']
 
     # ---------------------------------------------------------- distancia con signo al borde de la calzada (exacta)
     sdf = np.full((H, W), 1.0, np.float32); sdf[road] = -1.0
@@ -314,22 +361,53 @@ def classify(ij, win, cob, XS, STOPS):
     if paintzone.any():
         idx = ndi.distance_transform_edt(~paintzone, return_distances=False, return_indices=True); bgsrc = L[idx[0], idx[1]]
     sm = bgsrc[::2, ::2]
-    bg = ndi.median_filter(sm, size=9)
+    bg = ndi.percentile_filter(sm, 30, size=11)
     bg = np.asarray(Image.fromarray(bg).resize((W, H), Image.BILINEAR))
     con = L - bg
     sat0 = img.max(2) - img.min(2)
     yel = (img[..., 0] > 0.42) & (img[..., 1] > 0.34) & ((img[..., 0] + img[..., 1]) / 2 - img[..., 2] > 0.13) & (con > 0.03)
     wht = (con > 0.09) & (sat0 < 0.13) & (L > 0.42)
-    cand = (wht | yel) & paintzone
-    lab2, n2 = ndi.label(cand)
-    paint = np.zeros((H, W), np.float32); yflag = np.zeros((H, W), bool)
+    # rigola (franja clara de hormigón o granito junto al bordillo): clase propia, no es pintura
+    gut = road & (sdf > -0.8) & (sdf < 0) & (con > 0.07) & (sat0 < 0.12) & ~yel
+    gut = ndi.binary_closing(gut, structure=disk(1))
+    lg, ng = ndi.label(gut)
+    if ng:
+        ga = ndi.sum(gut, lg, index=np.arange(1, ng + 1)) / (K * K)
+        gk = np.zeros(ng + 1, bool); gk[1:] = ga > 2.5
+        gut = gk[lg] & road & (sdf < 0)
+        cls[gut] = C['bordillo']
+    else: gut = np.zeros((H, W), bool)
+    cand = (wht | yel) & paintzone & ((sdf < -0.6) | yel) & ~gut
+    # lo grueso (coches claros, parches) se quita entero; lo fino que lo toca se conserva
+    thickm = ndi.binary_dilation(opening(cand, 2), iterations=1)
+    cand &= ~thickm
+    lab2, n2 = ndi.label(cand, structure=np.ones((3, 3)))
+    paint = np.zeros((H, W), np.float32); yflag = np.zeros((H, W), bool); rects = []
     if n2:
-        thick = ndi.maximum(ndi.distance_transform_edt(cand), lab2, index=np.arange(1, n2 + 1))
         area = ndi.sum(cand, lab2, index=np.arange(1, n2 + 1)) / (K * K)
         ylw = ndi.mean(yel, lab2, index=np.arange(1, n2 + 1))
-        keep = np.zeros(n2 + 1, bool); keep[1:] = (thick <= 0.42 * K) & (area >= 0.08) & (area < 40)
+        # forma: longitud y anchura por los momentos de segundo orden (marcas = trazos finos y alargados)
+        rr_, cc_ = np.nonzero(lab2); ll = lab2[rr_, cc_]; idx_ = np.arange(1, n2 + 1)
+        cnt = np.maximum(ndi.sum(np.ones_like(ll), ll, idx_), 1)
+        mr = ndi.sum(rr_, ll, idx_) / cnt; mc = ndi.sum(cc_, ll, idx_) / cnt
+        vrr = ndi.sum(rr_ * rr_, ll, idx_) / cnt - mr * mr + 1 / 12; vcc = ndi.sum(cc_ * cc_, ll, idx_) / cnt - mc * mc + 1 / 12
+        vrc = ndi.sum(rr_ * cc_, ll, idx_) / cnt - mr * mc
+        tr_ = vrr + vcc; dt_ = np.sqrt(np.maximum((vrr - vcc) ** 2 / 4 + vrc ** 2, 0))
+        lng = np.sqrt(12 * (tr_ / 2 + dt_)) / K; wid = np.sqrt(12 * np.maximum(tr_ / 2 - dt_, 0)) / K
+        bright = ndi.mean(L[rr_, cc_], ll, idx_)
+        keep = np.zeros(n2 + 1, bool)
+        keep[1:] = (area < 60) & (area >= 0.25) & (lng >= 1.0) & ((wid <= 0.75) & (lng >= 2.2 * wid)) & ((bright > 0.55) | (ndi.mean(yel[rr_, cc_], ll, idx_) > 0.5))
+        # marcas cortas (franjas de cebra, discontinuas, líneas de detención): se redibujan como rectángulos
+        # limpios ajustados por momentos; las largas (continuas, curvas) quedan en ráster
+        short = keep[1:] & (lng <= 7.0)
+        th = 0.5 * np.arctan2(2 * vrc, vrr - vcc)
+        for k_ in np.nonzero(short)[0]:
+            cx_, cz_ = xs[0] + mc[k_] / K, zs[0] + mr[k_] / K
+            ux_, uz_ = math.sin(th[k_]), math.cos(th[k_])
+            rects.append((cx_, cz_, ux_, uz_, lng[k_] / 2, min(max(wid[k_], 0.15), 0.6) / 2, ylw[k_] > 0.5))
+        keep[1:] &= ~short
         km = keep[lab2]
-        km = ndi.binary_dilation(km, iterations=1) & paintzone
+        km = ndi.binary_dilation(km, iterations=1) & paintzone & ~gut
         paint = np.clip((con - 0.03) / 0.10, 0, 1) * km
         yy = np.zeros(n2 + 1, bool); yy[1:] = ylw > 0.5
         yflag = ndi.binary_dilation(yy[lab2] & km, iterations=2)
@@ -338,21 +416,53 @@ def classify(ij, win, cob, XS, STOPS):
     syn = Image.new('L', (W * SS, H * SS), 0); sd_ = ImageDraw.Draw(syn)
     tp = lambda x, z: (((x + HALF) * K - C0) * SS, ((z + HALF) * K - R0) * SS)
     nzeb = 0
+    rects, zz = regular_zebras(rects)
+    if zz:      # dentro de un paso de cebra regularizado no queda pintura en ráster
+        zm = Image.new('L', (W, H), 0); zd = ImageDraw.Draw(zm)
+        for q in zz: zd.polygon([((x + HALF) * K - C0, (z + HALF) * K - R0) for x, z in q], fill=1)
+        paint[np.asarray(zm) > 0] = 0
+    ysyn = Image.new('L', (W, H), 0); yd_ = ImageDraw.Draw(ysyn)
+    rimg = Image.new('L', (W * SS, H * SS), 0); rd_ = ImageDraw.Draw(rimg)
+    for (cx_, cz_, ux_, uz_, hl, hw, yl) in rects:
+        nx_, nz_ = -uz_, ux_
+        q = [(cx_ + ux_ * hl + nx_ * hw, cz_ + uz_ * hl + nz_ * hw), (cx_ - ux_ * hl + nx_ * hw, cz_ - uz_ * hl + nz_ * hw),
+             (cx_ - ux_ * hl - nx_ * hw, cz_ - uz_ * hl - nz_ * hw), (cx_ + ux_ * hl - nx_ * hw, cz_ + uz_ * hl - nz_ * hw)]
+        rd_.polygon([tp(*p) for p in q], fill=235)
+        if yl: yd_.polygon([(a_ / SS, b_ / SS) for a_, b_ in (tp(*p) for p in q)], fill=1)
+    yflag |= ndi.binary_dilation(np.asarray(ysyn) > 0, iterations=2)
+    rmask = np.asarray(rimg.resize((W, H), Image.BOX)) > 100
     for c in XS:
         x, z = c['c']
         if not (x0w - 15 < x < x1w + 15 and z0w - 15 < z < z1w + 15): continue
         ux, uz = c['u']; nx, nz = c['n']
-        quad = [(x + nx * c['a'] + ux * 2, z + nz * c['a'] + uz * 2), (x + nx * c['a'] - ux * 2, z + nz * c['a'] - uz * 2),
-                (x - nx * c['b'] - ux * 2, z - nz * c['b'] - uz * 2), (x - nx * c['b'] + ux * 2, z - nz * c['b'] + uz * 2)]
+        HW = 4.0
+        quad = [(x + nx * (c['a'] + .3) + ux * HW, z + nz * (c['a'] + .3) + uz * HW), (x + nx * (c['a'] + .3) - ux * HW, z + nz * (c['a'] + .3) - uz * HW),
+                (x - nx * (c['b'] + .3) - ux * HW, z - nz * (c['b'] + .3) - uz * HW), (x - nx * (c['b'] + .3) + ux * HW, z - nz * (c['b'] + .3) + uz * HW)]
         qm = Image.new('L', (W, H), 0); ImageDraw.Draw(qm).polygon([(px / SS, pz / SS) for px, pz in map(lambda q: tp(*q), quad)], fill=1)
         qm = np.asarray(qm) > 0
-        if qm.sum() < 4 or (paint[qm] > 0.4).mean() > 0.10: continue
-        nzeb += 1
-        t = -c['b'] + 0.5
-        while t + 0.5 <= c['a'] - 0.4:
-            bar = [(x + nx * t + ux * 2, z + nz * t + uz * 2), (x + nx * (t + 0.5) + ux * 2, z + nz * (t + 0.5) + uz * 2),
-                   (x + nx * (t + 0.5) - ux * 2, z + nz * (t + 0.5) - uz * 2), (x + nx * t - ux * 2, z + nz * t - uz * 2)]
-            sd_.polygon([tp(*q) for q in bar], fill=235); t += 1.0
+        if qm.sum() < 4: continue
+        pm = ((paint > 0.4) | rmask) & qm & ~yflag
+        fr = pm.sum() / qm.sum()
+        ph, u0, u1 = 0.25, -2.0, 2.0                      # por defecto: franjas de 0,5 m cada metro, 4 m de ancho
+        if fr > 0.05:
+            # paso pintado en la ortofoto: se redibuja limpio y regular, con su fase y su anchura reales
+            rr_, cc_ = np.nonzero(pm)
+            tn = (xs[cc_] - x) * nx + (zs[rr_] - z) * nz; tu = (xs[cc_] - x) * ux + (zs[rr_] - z) * uz
+            ph = (math.atan2(np.sin(2 * np.pi * tn).mean(), np.cos(2 * np.pi * tn).mean()) / (2 * np.pi)) % 1.0
+            u0, u1 = np.percentile(tu, 4), np.percentile(tu, 96)
+            if u1 - u0 < 2.5: m_ = (u0 + u1) / 2; u0, u1 = m_ - 1.5, m_ + 1.5
+            if u1 - u0 > 6: m_ = np.median(tu); u0, u1 = m_ - 2.5, m_ + 2.5
+            paint[qm & ~yflag] = 0
+            rd_.polygon([tp(*q) for q in quad], fill=0)
+        else: nzeb += 1
+        t = math.floor(-c['b'] - ph) + ph
+        while t - 0.25 < c['a'] - 0.35:
+            t0, t1 = max(t - 0.25, -c['b'] + 0.3), min(t + 0.25, c['a'] - 0.3)
+            if t1 - t0 > 0.2:
+                bar = [(x + nx * t0 + ux * u1, z + nz * t0 + uz * u1), (x + nx * t1 + ux * u1, z + nz * t1 + uz * u1),
+                       (x + nx * t1 + ux * u0, z + nz * t1 + uz * u0), (x + nx * t0 + ux * u0, z + nz * t0 + uz * u0)]
+                sd_.polygon([tp(*q) for q in bar], fill=235)
+            t += 1.0
     for s in STOPS:
         x, z = s['c']
         if not (x0w - 15 < x < x1w + 15 and z0w - 15 < z < z1w + 15): continue
@@ -362,11 +472,25 @@ def classify(ij, win, cob, XS, STOPS):
             t1 = min(s['to'], t + (s['to'] - s['from'] if s['stop'] else 0.8))
             q = [(x + rx * t, z + rz * t), (x + rx * t1, z + rz * t1), (x + rx * t1 + ux * 0.4, z + rz * t1 + uz * 0.4), (x + rx * t + ux * 0.4, z + rz * t + uz * 0.4)]
             sd_.polygon([tp(*p) for p in q], fill=235); t = t1 + 0.4
-    syn = np.asarray(syn.resize((W, H), Image.BOX)).astype(np.float32) / 255
-    if syn.any():
-        paint = np.maximum(paint, syn * (road | (sdf < 0.05)))
-    paint = ndi.gaussian_filter(paint, 0.55)
-    paint[~(road | A['parking'])] = 0
+    # pintura como DISTANCIA CON SIGNO al borde de la marca (calculada a 6 cm): con interpolación bilineal
+    # los bordes salen rectos y nítidos aunque la textura sea de 25 cm/px
+    m_ = 3
+    ra0, ra1, cb0, cb1 = max(a0 - m_, 0), min(a1 + m_, H), max(b0 - m_, 0), min(b1 + m_, W)
+    zone_ = (road | A['parking'] | (sdf < 0.05))[ra0:ra1, cb0:cb1]
+    vec = np.maximum(np.asarray(syn)[ra0 * SS:ra1 * SS, cb0 * SS:cb1 * SS], np.asarray(rimg)[ra0 * SS:ra1 * SS, cb0 * SS:cb1 * SS]) > 117
+    rp = Image.fromarray((ndi.gaussian_filter(paint, 0.35)[ra0:ra1, cb0:cb1] * 255).astype(np.uint8)).resize(((cb1 - cb0) * SS, (ra1 - ra0) * SS), Image.BILINEAR)
+    hi = (vec | (np.asarray(rp) > 110)) & np.kron(zone_, np.ones((SS, SS), bool))
+    psd = np.full((ra1 - ra0, cb1 - cb0), 0.5, np.float32)
+    if hi.any():
+        rr_, cc_ = np.nonzero(hi)
+        r0_, r1_ = max(rr_.min() - 12, 0), min(rr_.max() + 12, hi.shape[0]); c0_, c1_ = max(cc_.min() - 12, 0), min(cc_.max() + 12, hi.shape[1])
+        r0_ -= r0_ % SS; c0_ -= c0_ % SS; r1_ += (-r1_) % SS; c1_ += (-c1_) % SS
+        h_ = hi[r0_:r1_, c0_:c1_]
+        d_ = (ndi.distance_transform_edt(~h_).astype(np.float32) - ndi.distance_transform_edt(h_).astype(np.float32)) / (K * SS)
+        d_ = d_.reshape(d_.shape[0] // SS, SS, d_.shape[1] // SS, SS).mean((1, 3))
+        psd[r0_ // SS:r0_ // SS + d_.shape[0], c0_ // SS:c0_ // SS + d_.shape[1]] = np.clip(d_, -0.5, 0.5)
+    paintsd = np.full((H, W), 0.5, np.float32); paintsd[ra0:ra1, cb0:cb1] = psd
+    paint = (paintsd < 0).astype(np.float32)
 
     # ---------------------------------------------------------- tinte (a 1 m)
     valid = ~unknown & (paint < 0.2)
@@ -388,7 +512,7 @@ def classify(ij, win, cob, XS, STOPS):
     out = np.zeros((a1 - a0, b1 - b0, 3), np.uint8)
     cc_ = cls[a0:a1, b0:b1]
     out[..., 0] = cc_ * 16 + np.where(yflag[a0:a1, b0:b1], 8, 0)
-    out[..., 1] = np.clip(paint[a0:a1, b0:b1] * 255 + 0.5, 0, 255)
+    out[..., 1] = np.clip(128 + paintsd[a0:a1, b0:b1] * 254 + 0.5, 0, 255)
     out[..., 2] = np.clip(128 + sdf[a0:a1, b0:b1] * 127 + 0.5, 0, 255)
     Image.fromarray(out).save(os.path.join(D, f'gcls_{i}_{j}.png'), optimize=True)
     hf = int(HALO)
@@ -411,7 +535,7 @@ def build_walk(i, j, cls, sdf, xs, zs, XS):
     near_road = road_geom.intersection(tile.buffer(12)).buffer(9.0, resolution=3)
     walk = walk.intersection(near_road)
     if walk.is_empty: return None
-    walk = shapely.segmentize(walk, 1.0)
+    walk = shapely.segmentize(walk, 1.5)
     # zonas de rebaje (pasos de peatones): malla de 0,5 m
     rebs = []
     for c in XS:
@@ -507,22 +631,28 @@ def build_walk(i, j, cls, sdf, xs, zs, XS):
     return V.astype(np.float32), raise_.astype(np.float32), Tri.astype(np.uint32), BE.astype(np.uint32), kind
 
 def save_walk(i, j, m):
+    """gwalk_i_j.bin (little endian): u32 nv, nt, ne, pequeño(1: índices u16);
+    u16 x, z por vértice (0..65535 = 0..400 m desde la esquina noroeste de la tesela); u8 realce (mm);
+    índices de triángulos; pares de índices de aristas de borde; u8 tipo de arista (1 bordillo, 2 canto)."""
     fn = os.path.join(D, f'gwalk_{i}_{j}.bin')
     if m is None:
         if os.path.exists(fn): os.remove(fn)
         return 0
     V, R, T, E, kd = m
+    x0 = -HALF + i * S; zN = HALF - (j + 1) * S
     nv, nt, ne = len(V), len(T), len(E)
     small = nv < 65536
+    q = np.stack([np.clip(np.round((V[:, 0] - x0) / S * 65535), 0, 65535), np.clip(np.round((V[:, 1] - zN) / S * 65535), 0, 65535)], 1).astype('<u2')
+    it = '<u2' if small else '<u4'
+    def pad(f, k):
+        f.write(b'\0' * ((-f.tell()) % k))
     with open(fn, 'wb') as f:
         f.write(struct.pack('<4I', nv, nt, ne, 1 if small else 0))
-        # x, z relativos a la esquina de la tesela en cm (int16 no llega: float32)
-        f.write(np.stack([V[:, 0], V[:, 1], R], 1).astype('<f4').tobytes())
-        it = '<u2' if small else '<u4'
-        f.write(T.astype(it).tobytes()); f.write(E.astype(it).tobytes())
-        f.write(kd.tobytes())
-        pad = (-f.tell()) % 4
-        f.write(b'\0' * pad)
+        f.write(q.tobytes())
+        f.write(np.clip(np.round(R * 1000), 0, 255).astype('u1').tobytes()); pad(f, 4)
+        f.write(T.astype(it).tobytes()); pad(f, 4)
+        f.write(E.astype(it).tobytes())
+        f.write(kd.tobytes()); pad(f, 4)
     return os.path.getsize(fn)
 
 # ------------------------------------------------------------------ tinte (2.ª pasada)

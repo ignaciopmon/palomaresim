@@ -379,6 +379,10 @@ export function init(ctx) {
       if (!any && onCamera(p.x, p.z, 0.15)) return false;             // nunca aparece a la vista
       for (const o of patrols) if (o !== v && o.active && Math.hypot(o.x - p.x, o.z - p.z) < 25) return false;
       for (const o of npc.vehicles) if (o.active && Math.hypot(o.x - p.x, o.z - p.z) < 12 + o.halfL) return false;
+      // toda la huella libre: nada de aparecer metida en un edificio, una tapia o encima de alguien
+      const q2 = q.lane.pts[q.i + 1], h = Math.atan2(q2.x - p.x, -(q2.z - p.z));
+      if (npc.graph.solids?.box(p.x, p.z, h, 2.05, 0.9)) return false;
+      if (npc.traffic?.pen && npc.traffic.pen(p.x, p.z, h, 2.5, 1.1, v) > 0) return false;
       return true;
     }, 60);
     if (!it) return false;
@@ -501,7 +505,9 @@ export function init(ctx) {
       if (collider.resolve(probe, 0.92)) { v.x += probe.x - cx; v.z += probe.z - cz; hit = true; }
     }
     if (hit) v.v *= Math.exp(-dt * 3);
-    if (R.at(v.x, v.z) === 3 || collider.crosses(ox, oz, v.x, v.z)) { v.x = ox; v.z = oz; v.v *= 0.5; }
+    // ninguna parte de la carrocería dentro de un edificio (polígonos reales, como el tráfico de npc.js)
+    const SXp = npc.graph.solids;
+    if (R.at(v.x, v.z) === 3 || collider.crosses(ox, oz, v.x, v.z) || (SXp && SXp.box(v.x, v.z, v.h, 2.05, 0.9) > SXp.box(ox, oz, v.h, 2.05, 0.9))) { v.x = ox; v.z = oz; v.v *= 0.5; }
     // fuera de la ruta (tras un empujón): replanificar
     if (!direct && dist > 22) v.planT = 0;
   }
@@ -553,7 +559,7 @@ export function init(ctx) {
       }
       if (m > 0) {
         const depth = Math.min(m, 1.2), tx = v.x - nx * depth, tz = v.z - nz * depth;
-        if (R.at(tx, tz) !== 3 && !collider.crosses(v.x, v.z, tx, tz)) { v.x = tx; v.z = tz; }
+        if (R.at(tx, tz) !== 3 && !collider.crosses(v.x, v.z, tx, tz) && !npc.graph.solids?.box(tx, tz, v.h, 2.05, 0.9)) { v.x = tx; v.z = tz; }
         v.v *= Math.exp(-dt * 4);
       }
     }

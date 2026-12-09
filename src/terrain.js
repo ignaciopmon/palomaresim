@@ -2,57 +2,13 @@ import * as THREE from 'three';
 import { freeAfterUpload } from './stream.js';
 const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
 
-// Terreno real: MDT05 del IGN remuestreado a malla de 4 m + ortofoto PNOA.
-function detailTex(draw, size, aniso) {
-  const c = document.createElement('canvas'); c.width = c.height = size; draw(c.getContext('2d'), size);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; return t;
-}
-const rnd = (() => { let s = 12345; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
-function speckle(g, n, size, a) { for (let i = 0; i < n; i++) { const v = rnd() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},${a})`; g.fillRect(rnd() * size, rnd() * size, 1 + rnd() * 2, 1 + rnd() * 2); } }
-// adoquín de granito gris del casco (módulo de 2 m)
-function drawCobble(g, S) {
-  g.fillStyle = '#4b4b4d'; g.fillRect(0, 0, S, S);
-  const rows = 16, h = S / rows, w = S / 10;
-  for (let r = 0; r < rows; r++) for (let c = -1; c < 10; c++) {
-    const v = 92 + rnd() * 34 | 0; g.fillStyle = `rgb(${v},${v},${v + 3})`;
-    g.fillRect(c * w + (r % 2) * w / 2 + 1.5, r * h + 1.5, w - 3, h - 3);
-  }
-  speckle(g, 9000, S, 0.06);
-}
-function drawAsphalt(g, S) { g.fillStyle = '#56575a'; g.fillRect(0, 0, S, S); speckle(g, 30000, S, 0.10); }
-// baldosa hidráulica gris de las aceras (módulo de 1.6 m, losas de 40 cm)
-function drawPaving(g, S) {
-  g.fillStyle = '#8d8a84'; g.fillRect(0, 0, S, S);
-  const n = 4, w = S / n;
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 176 + rnd() * 22 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(c * w + 1.5, r * w + 1.5, w - 3, w - 3); }
-  speckle(g, 9000, S, 0.05);
-}
-// texturas neutras (media ≈ 0.5) que se MULTIPLICAN por la ortofoto: dan nitidez sin perder el dibujo real
-function drawGrain(g, S) { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); speckle(g, 90000, S, 0.34); }
-function drawSlabs(g, S) {           // losas de plaza de 60 cm con junta
-  g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, S, S);
-  const n = 4, w = S / n;
-  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 122 + rnd() * 18 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(c * w + 2, r * w + 2, w - 4, w - 4); }
-  speckle(g, 12000, S, 0.08);
-}
-function drawMask(town, x0, zN, S, px) {
-  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, px, px);
-  const k = px / S;
-  const fill = (polys, color) => {
-    g.fillStyle = color;
-    for (const pl of polys || []) {
-      g.beginPath();
-      for (const ring of [pl.p, ...(pl.h || [])]) { ring.forEach((p, i) => i ? g.lineTo((p[0] - x0) * k, (p[1] - zN) * k) : g.moveTo((p[0] - x0) * k, (p[1] - zN) * k)); g.closePath(); }
-      g.fill('evenodd');
-    }
-  };
-  // clases: acera = verde, plaza = amarillo, calzada = rojo, piscina = azul
-  fill(town.sidewalks, '#0f0');
-  fill((town.areas || []).filter(a => a.k === 'plaza' || a.k === 'playground'), '#ff0');
-  fill(town.roadway, '#f00'); fill(town.pools, '#00f');
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
-}
+import { loadGround } from './ground-mat.js';
+import { parseWalk, buildWalk } from './ground-walk.js';
+
+// Terreno real: MDT05 del IGN remuestreado a malla de 4 m. De lejos, ortofoto PNOA; de cerca, suelo «modelado»:
+// materiales procedurales por clase (calzada, adoquín, acera, losas, albero, césped, tierra…) con relieve,
+// marcas viales nítidas, tinte de baja frecuencia con el color real y aceras elevadas con bordillo
+// (tools/ground_classes.py, src/ground-mat.js, src/ground-walk.js).
 
 // Alturas: heights.u16 (cabecera <offset, escala> en float32 + uint16, la mitad que el float32 de
 // heights.bin, error < 1 mm) y, si no existe, heights.bin. Se guardan tal cual en memoria.
@@ -125,20 +81,46 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     return (h[o] * (1 - a) * (1 - b) + h[o + 1] * a * (1 - b) + h[o + n] * (1 - a) * b + h[o + n + 1] * a * b) * hSc + hOff;
   }
 
+  // triángulo de la malla de 4 m tal como se dibuja (diagonal de (i+1, j) a (i, j+1)): las aceras elevadas
+  // se apoyan exactamente en él. height() (bilineal) sigue siendo la referencia de todos los sistemas.
+  function hTri(x, z) {
+    let fx = (x + half) / cell, fz = (z + half) / cell;
+    fx = Math.min(Math.max(fx, 0), n - 1.001); fz = Math.min(Math.max(fz, 0), n - 1.001);
+    const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * n + i;
+    const v = a + b < 1 ? h[o] + (h[o + 1] - h[o]) * a + (h[o + n] - h[o]) * b : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - a) + (h[o + 1] - h[o + n + 1]) * (1 - b);
+    return v * hSc + hOff;
+  }
+  function nTri(x, z, out) {
+    const e = cell * 0.5, gx = (hTri(x + e, z) - hTri(x - e, z)) / (2 * e), gz = (hTri(x, z + e) - hTri(x, z - e)) / (2 * e);
+    return out.set(-gx, 1, -gz).normalize();
+  }
+
   const group = new THREE.Group();
   const loader = new THREE.TextureLoader();
   const T = meta.tiles, S = meta.tile, seg = S / cell;
   const aniso = renderer.capabilities.getMaxAnisotropy();
-  const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso), grain = detailTex(drawGrain, 512, aniso), slabs = detailTex(drawSlabs, 512, aniso);
   const prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+  // datos de clase/tinte: valores crudos, sin voltear (fila 0 = borde norte de la tesela)
+  const raw = (t, mip) => { t.colorSpace = THREE.NoColorSpace; t.flipY = false; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.generateMipmaps = mip; t.minFilter = mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter; t.anisotropy = mip ? Math.min(4, aniso) : 1; return t; };
+  let GR = null;
+  try { GR = await loadGround(DATA, renderer); } catch (e) { console.warn('suelo: sin materiales', e); }
 
-  // Mapa grande: una vista general de baja resolución cubre todo; el detalle (ortofoto a 25 cm, máscaras)
+  // Mapa grande: una vista general de baja resolución cubre todo; el detalle (ortofoto a 25 cm, clases)
   // se carga solo en las teselas cercanas al jugador y se libera al alejarse.
   const stream = !!meta.overview;
   const overview = stream ? prep(await loader.loadAsync(DATA + "/overview.jpg")) : null;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const tiles = [], timeU = { value: 0 };
   const avail = meta.avail ? new Set(meta.avail.map(t => t[0] + '_' + t[1])) : null;
+  const groundMat = (tile, map, raised) => {
+    const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
+    if (GR) {
+      m.defines = raised ? { GROUND: '', RAISED: '' } : { GROUND: '' };
+      m.onBeforeCompile = sh => GR.patch(sh, tile.uni, raised);
+      m.customProgramCacheKey = () => raised ? 'gwalk' : 'gterr';
+    }
+    return m;
+  };
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
     const x0 = -half + i * S, zN = half - (j + 1) * S;       // esquina noroeste de la tesela
     let low = blank;
@@ -148,45 +130,12 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     runGen(tileGeometry(x0, zN, S, sg, height, cell, lo));
     freeAfterUpload(lo.g);
     const g = lo.g;
-    const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null, gLo: g, gHi: null, hiJob: false,
-      uni: { uMask: { value: blank }, uHi: { value: 0 }, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
-    const mat = tile.mat = new THREE.MeshStandardMaterial({ map: low, roughness: 1, metalness: 0 });
+    const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, gLo: g, gHi: null, hiJob: false,
+      gstate: 0, cls: null, tint: null, walk: null, walkGrp: null,
+      uni: { uCls: { value: blank }, uTint: { value: blank }, uHi: { value: 0 }, uClsN: { value: 1600 }, uTime: timeU, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
+    tile.mat = groundMat(tile, low, false);
     tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
-    mat.onBeforeCompile = sh => {
-      Object.assign(sh.uniforms, tile.uni, { uTime: timeU, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs } });
-      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTileUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvTileUv = uv;');
-      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile; uniform float uHi, uTime; varying vec2 vTileUv;')
-        .replace('#include <map_fragment>', `#include <map_fragment>
-        {
-          vec3 mk = texture2D(uMask, vTileUv).rgb * uHi;
-          vec2 w = vec2(uTile.x + vTileUv.x * uTile.z, uTile.y + (1.0 - vTileUv.y) * uTile.z);   // metros locales (x,z)
-          float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
-          float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
-          float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
-          // El color es SIEMPRE el de la ortofoto real (marcas viales, pasos de cebra, pavimentos);
-          // las texturas solo añaden el despiece fino (media ≈ 1) para que de cerca no se vea borroso.
-          vec3 ortho = diffuseColor.rgb;
-          vec3 cob = texture2D(uCobble, w / 2.0).rgb / 0.40, asp = texture2D(uAsphalt, w / 3.0).rgb / 0.34;
-          vec3 pav = texture2D(uPaving, w / 1.6).rgb / 0.70, slb = texture2D(uSlabs, w / 2.4).rgb * 2.0;
-          float gr = (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g);
-          vec3 det = vec3(gr);
-          det = mix(det, slb, fPlaza);
-          det = mix(det, mix(vec3(1.0), pav, 0.75), fSide);
-          det = mix(det, mix(asp, mix(vec3(1.0), cob, 0.8), core), fRoad);
-          diffuseColor.rgb = ortho * clamp(det, 0.45, 1.7);
-          // piscinas: agua con ondas y cáusticas en movimiento sobre el azul del vaso
-          float fPool = smoothstep(.35, .65, mk.b);
-          if (fPool > 0.01) {
-            vec2 q = w * 1.6;
-            float c1 = sin(q.x * 1.7 + uTime * 1.3 + sin(q.y * 1.1 + uTime * 0.7) * 1.4);
-            float c2 = sin(q.y * 2.1 - uTime * 1.1 + sin(q.x * 0.9 - uTime * 0.5) * 1.6);
-            float ca = pow(max(0.0, 1.0 - abs(c1 + c2) * 0.55), 3.0);
-            vec3 water = mix(vec3(.10,.42,.60), vec3(.20,.62,.74), 0.5 + 0.5 * sin(q.x * 0.35 + q.y * 0.27 + uTime * 0.4)) + ca * vec3(.35,.45,.45);
-            diffuseColor.rgb = mix(diffuseColor.rgb, water, fPool);
-          }
-        }`);
-    };
-    const m = tile.mesh = new THREE.Mesh(g, mat);
+    const m = tile.mesh = new THREE.Mesh(g, tile.mat);
     m.receiveShadow = true;
     group.add(m); tiles.push(tile);
   }
@@ -195,8 +144,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     if (t.state || !t.has) return; t.state = 1;
     const done = g => {
       if (t.state !== 1) { g.dispose(); return; }
-      t.gtex = t.tex = g; t.mat.map = g; t.roofMat.map = g;
-      if (town?.roadway) { t.mask = drawMask(town, t.x0, t.zN, S, stream ? 1024 : 2048); t.uni.uMask.value = t.mask; t.uni.uHi.value = 1; }
+      t.gtex = t.tex = g; t.mat.map = g; t.roofMat.map = g; if (t.walkMat) t.walkMat.map = g;
       t.state = 2;
     };
     // ortofoto real sin vehículos (tools/clean_ortho.py); si no existe, la original
@@ -204,19 +152,58 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   }
   function release(t) {
     if (t.state !== 2) return;
-    t.mat.map = t.low; t.roofMat.map = t.low; t.uni.uMask.value = blank; t.uni.uHi.value = 0;
-    t.gtex?.dispose(); t.mask?.dispose(); t.gtex = t.tex = t.mask = null; t.state = 0;
+    t.mat.map = t.low; t.roofMat.map = t.low; if (t.walkMat) t.walkMat.map = t.low;
+    t.gtex?.dispose(); t.gtex = t.tex = null; t.state = 0;
+  }
+  // suelo modelado de la tesela: clases + pintura + bordillo exacto (gcls), tinte (gtint) y aceras (gwalk)
+  function ensureGround(t) {
+    if (!GR || t.gstate || !t.has) return; t.gstate = 1;
+    const id = t.i + '_' + t.j;
+    Promise.all([
+      loader.loadAsync(`${DATA}/gcls_${id}.png`).then(x => raw(x, true)),
+      loader.loadAsync(`${DATA}/gtint_${id}.jpg`).then(x => raw(x, false)),
+      fetch(`${DATA}/gwalk_${id}.bin`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
+    ]).then(([cls, tint, wb]) => {
+      if (t.gstate !== 1) { cls.dispose(); tint.dispose(); return; }
+      t.cls = cls; t.tint = tint; t.walk = wb && wb.byteLength > 16 ? parseWalk(wb, t.x0, t.zN, S) : null;
+      t.uni.uCls.value = cls; t.uni.uTint.value = tint; t.uni.uClsN.value = cls.image.width; t.uni.uHi.value = 1;
+      t.gstate = 2; wantWalk(t);
+    }).catch(() => { if (t.gstate === 1) t.gstate = 3; });           // tesela sin clasificar: solo ortofoto
+  }
+  function releaseGround(t) {
+    if (t.gstate !== 2) { if (t.gstate === 1) t.gstate = 0; return; }
+    dropWalk(t);
+    t.uni.uHi.value = 0; t.uni.uCls.value = blank; t.uni.uTint.value = blank;
+    t.cls?.dispose(); t.tint?.dispose(); t.cls = t.tint = t.walk = null; t.gstate = 0;
+  }
+  // aceras elevadas: solo con la malla fina (se apoyan en sus triángulos)
+  function wantWalk(t) {
+    if (!GR || t.walkGrp || t.gstate !== 2 || !t.walk || !t.gHi) return;
+    if (!t.walkMat) t.walkMat = groundMat(t, t.gtex || t.low, true);
+    const out = {}, key = 'acera' + t.i + '_' + t.j;
+    const gen = function* () {
+      yield* buildWalk(t.walk, hTri, nTri, t.walkMat, GR.curbMat, out);
+      if (t.gstate !== 2 || !t.gHi) { out.group?.traverse(o => o.geometry?.dispose()); return; }
+      t.walkGrp = out.group; freeAfterUpload(t.walkGrp); group.add(t.walkGrp);
+    };
+    if (job) job.request(key, 1, gen); else runGen(gen());
+  }
+  function dropWalk(t) {
+    job?.cancel('acera' + t.i + '_' + t.j);
+    if (!t.walkGrp) return;
+    t.walkGrp.removeFromParent(); t.walkGrp.traverse(o => o.geometry?.dispose()); t.walkGrp = null;
   }
   // malla fina de la tesela (4 m): por trozos con el gestor de carga, o de golpe sin él
   const job = opt.stream;
   function wantHi(t, d) {
     if (t.gHi || !t.has) return;
-    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, height, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; };
+    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, height, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
     if (job) job.request('ter' + t.i + '_' + t.j, d * 0.5, gen); else runGen(gen());
   }
   function dropHi(t) {
     job?.cancel('ter' + t.i + '_' + t.j);
     if (!t.gHi) return;
+    dropWalk(t);
     t.mesh.geometry = t.gLo; t.gHi.dispose(); t.gHi = null;
   }
   let acc = 1;
@@ -229,6 +216,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     for (const t of tiles) {
       const d = Math.hypot(Math.max(Math.abs(x - t.cx) - S / 2, 0), Math.max(Math.abs(z - t.cz) - S / 2, 0));   // distancia al borde de la tesela
       if (!stream || d < 260) ensure(t); else if (d > 520) release(t);
+      if (!stream || d < 200) ensureGround(t); else if (d > 330) releaseGround(t);
       if (!job || d < HI_R) wantHi(t, d); else if (d > HI_DROP) dropHi(t);
     }
   }
@@ -263,5 +251,5 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const j = Math.min(T - 1, Math.max(0, Math.floor((half - z) / S)));
     return tiles[i * T + j];
   }
-  return { group, height, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length }) };
+  return { group, height, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length, suelo: tiles.filter(t => t.gstate === 2).length, aceras: tiles.filter(t => t.walkGrp).length }) };
 }

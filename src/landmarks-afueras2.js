@@ -63,16 +63,17 @@ const ringSegs = r => { for (let i = 0; i < r.length; i++) SEGS.push([...r[i], .
 // levanta el bordillo. No se modelan esculturas: la del centro de la glorieta de la Avda. del Aljarafe junto
 // a la gasolinera (objeto de ~5 m en el LiDAR, (−1281, 311)) no se ha podido documentar.
 //   [x, z, rx, rz, ángulo, bordillo interior (r) | 0]
+const Y = 0xd8b23a, W = 0xe8e6e0;   // bordillo pintado de amarillo / de blanco (Street View)
 const ROTONDAS = [
-  [-761.5, 129.0, 7.6, 7.6, 0, 4.3],   // Ctra. de Almensilla / C/ Cuatrovientos (Maxi Dia, entrada a Las Lomas): anillo montable + isleta
+  [-761.5, 129.0, 7.6, 7.6, 0, 4.3, Y],   // Ctra. de Almensilla / C/ Cuatrovientos (Maxi Dia, entrada a Las Lomas): anillo montable + isleta
   [-1628.0, 602.5, 8.4, 8.4, 0, 0],    // Avda. del Aljarafe (oeste): gravas en yin-yang
-  [-1590.5, 63.5, 12.4, 12.4, 0, 0],   // Avda. del Aljarafe / Ctra. de Almensilla (Mampela)
-  [-1280.0, 313.5, 11.4, 11.4, 0, 0],  // Avda. del Aljarafe junto a la gasolinera BP y el IES
-  [-202.0, 590.5, 9.6, 9.6, 0, 0],     // Avda. de Coria / Avda. del Aljarafe
+  [-1590.5, 63.5, 12.4, 12.4, 0, 9.4, W],   // Avda. del Aljarafe / Ctra. de Almensilla (Mampela): anillo adoquinado montable
+  [-1280.0, 313.5, 11.4, 11.4, 0, 0, Y],  // Avda. del Aljarafe junto a la gasolinera BP y el IES
+  [-202.0, 590.5, 9.6, 9.6, 0, 0, Y],     // Avda. de Coria / Avda. del Aljarafe (templete: landmarks-afueras3.js)
   [-852.5, 450.5, 7.8, 7.8, 0, 0],     // Avda. del Aljarafe / C/ Gelves: gravas blancas en forma de paloma
   [-376.0, 511.5, 12.5, 7.3, 0.5, 0],  // Avda. del Aljarafe (ambulatorio): isleta ovalada
-  [-500.0, 833.0, 21.0, 21.0, 0, 0],   // La Laguna: glorieta-plaza con paseos
-  [-439.0, 1119.0, 19.0, 19.0, 0, 0],  // La Laguna / La Estrella
+  [-498.5, 831.8, 21.0, 21.0, 0, 0],   // La Laguna: glorieta-plaza con paseos (centro medido en la ortofoto)
+  [-438.0, 1119.0, 19.0, 19.0, 0, 0],  // La Laguna / La Estrella
   [-390.0, 1370.0, 3.4, 3.4, 0, 0],    // La Estrella
   [-2757.0, 1062.5, 9.3, 9.3, 0, 0],   // Ctra. de Almensilla (oeste, junto a la Venta San Diego)
   [151.0, 317.0, 3.3, 3.3, 0, 0],      // C/ Larga (sur)
@@ -98,9 +99,9 @@ function kerbRing(ms, gh, cx, cz, rx, rz, ang, h = 0.17, w = 0.24, col = C(0xcfc
   }
 }
 function buildRotondas(far, gh) {
-  for (const [x, z, rx, rz, a, rin] of ROTONDAS) {
-    kerbRing(far, gh, x, z, rx, rz, a, rin ? 0.1 : 0.17);   // anillo montable: bordillo rebajado
-    if (rin) kerbRing(far, gh, x, z, rin, rin, 0, 0.2, 0.22);
+  for (const [x, z, rx, rz, a, rin, col] of ROTONDAS) {
+    kerbRing(far, gh, x, z, rx, rz, a, rin ? 0.1 : 0.17, 0.24, col != null ? C(col) : undefined);   // anillo montable: bordillo rebajado
+    if (rin) kerbRing(far, gh, x, z, rin, rin, 0, 0.2, 0.22, col != null ? C(col) : undefined);
   }
 }
 

@@ -223,14 +223,15 @@ function buildPedGraph(town, R, collider) {
     probe.x = x; probe.z = z;
     if (collider.resolve(probe, 0.45) && Math.hypot(probe.x - x, probe.z - z) > 0.3) return null;
     if (R.at(probe.x, probe.z) !== 1) return null;
-    const n = { id: nodes.length, x: probe.x, z: probe.z, adj: [], tag };
+    const n = { id: nodes.length, x: probe.x, z: probe.z, an: [], af: [], tag };
     nodes.push(n); grid.add(n); return n;
   }
-  const linked = (a, b) => a.adj.some(e => e.n === b);
+  // aristas compactas (memoria): vecinos en n.an y, en paralelo, n.af = 1 (cruce de calzada) | 2 (paso marcado)
+  const linked = (a, b) => a.an.includes(b);
   function link(a, b, cross = false, marked = false) {
     if (!a || !b || a === b || linked(a, b)) return;
-    const len = Math.hypot(a.x - b.x, a.z - b.z);
-    a.adj.push({ n: b, cross, marked, len }); b.adj.push({ n: a, cross, marked, len });
+    const f = (cross ? 1 : 0) | (marked ? 2 : 0);
+    a.an.push(b); a.af.push(f); b.an.push(a); b.af.push(f);
   }
   const crossPois = (town.pois || []).filter(p => p.k === 'crossing').map(p => ({ x: p.p[0], z: p.p[1] }));
 
@@ -304,10 +305,10 @@ function buildPedGraph(town, R, collider) {
   for (const n of nodes) {
     if (comp[n.id] >= 0) continue;
     const st = [n]; comp[n.id] = nc; let sz = 0;
-    while (st.length) { const u = st.pop(); sz++; for (const e of u.adj) if (comp[e.n.id] < 0) { comp[e.n.id] = nc; st.push(e.n); } }
+    while (st.length) { const u = st.pop(); sz++; for (const w of u.an) if (comp[w.id] < 0) { comp[w.id] = nc; st.push(w); } }
     sizes.push(sz); nc++;
   }
-  for (const n of nodes) n.ok = sizes[comp[n.id]] >= 12 && n.adj.length > 0;
+  for (const n of nodes) n.ok = sizes[comp[n.id]] >= 12 && n.an.length > 0;
   const good = nodes.filter(n => n.ok);
   const goodGrid = new Grid(8); good.forEach(n => goodGrid.add(n));
   const buckets = new Buckets(40); good.forEach(n => buckets.add(n.x, n.z, n));
@@ -800,9 +801,11 @@ function vehicleTemplates(THREE) {
     const L = 11.6, W = 2.5, hl = L / 2, G = 0x2f8f4a, K = 0x141618;
     const doorHole = zc => vc(box(0.03, 2.1, 1.2, W / 2 + 0.004, 1.62, zc), 0x0d0f10);
     const miscG = mergeGeometries([
-      vc(box(W + 0.03, 0.5, L - 0.3, 0, 0.86, 0.05), G),                   // faldón verde
-      vc(box(W + 0.03, 0.07, L - 0.5, 0, 1.52, 0.2), G),                   // filete bajo las ventanas
-      vc(box(W + 0.03, 0.07, L - 0.5, 0, 2.78, 0.2), G),                   // filete sobre las ventanas
+      // (solo en los costados y los frentes: por dentro el autobús tiene que quedar hueco)
+      ...[-1, 1].map(sd => vc(box(0.03, 0.5, L - 0.3, sd * (W / 2 + 0.005), 0.86, 0.05), G)),                // faldón verde
+      vc(box(W + 0.03, 0.5, 0.03, 0, 0.86, hl + 0.005), G),
+      ...[-1, 1].map(sd => vc(box(0.03, 0.07, L - 0.5, sd * (W / 2 + 0.006), 1.52, 0.2), G)),               // filete bajo las ventanas
+      ...[-1, 1].map(sd => vc(box(0.03, 0.07, L - 0.5, sd * (W / 2 + 0.006), 2.78, 0.2), G)),               // filete sobre las ventanas
       vc(box(2.1, 0.36, 0.08, 0, 2.95, -hl - 0.03), K),                    // caja del letrero frontal
       vc(box(W - 0.2, 0.42, 0.05, 0, 0.78, -hl - 0.03), K),                // frontal inferior (rejilla)
       vc(box(W - 0.4, 0.3, 0.05, 0, 2.95, hl + 0.03), K),                  // letrero trasero
@@ -815,10 +818,10 @@ function vehicleTemplates(THREE) {
       parts: [
         { mat: paint, geo: mergeGeometries([box(W, 2.5, L, 0, 1.83, 0), box(W - 0.24, 0.12, L - 0.4, 0, 3.12, 0)]) },
         { mat: glass, geo: mergeGeometries([
-          box(W + 0.02, 1.1, L - 3.0, 0, 2.17, 0.95),                       // ventanas laterales
-          box(W + 0.02, 1.15, 1.0, 0, 2.15, -hl + 0.55),                    // ventanilla del conductor
-          box(W - 0.12, 1.55, 0.06, 0, 2.02, -hl - 0.01),                   // parabrisas
-          box(W - 0.5, 0.75, 0.05, 0, 2.3, hl + 0.01)]) },                  // luna trasera
+          box(W + 0.02, 1.1, L - 3.0, 0, 2.17, 0.95).toNonIndexed(),                       // ventanas laterales
+          box(W + 0.02, 1.15, 1.0, 0, 2.15, -hl + 0.55).toNonIndexed(),                    // ventanilla del conductor
+          new THREE.PlaneGeometry(W - 0.12, 1.55).rotateY(Math.PI).translate(0, 2.02, -hl - 0.02).toNonIndexed(),   // parabrisas (solo por fuera)
+          new THREE.PlaneGeometry(W - 0.5, 0.75).translate(0, 2.3, hl + 0.02).toNonIndexed()]) },                     // luna trasera
         { mat: trim, geo: mergeGeometries([box(W + 0.04, 0.3, 0.18, 0, 0.6, -hl), box(W + 0.04, 0.3, 0.18, 0, 0.6, hl), box(W + 0.02, 0.18, L - 1, 0, 0.52, 0)]) },
         { mat: misc, geo: miscG },
         { mat: head, geo: mergeGeometries([box(0.4, 0.16, 0.05, -0.92, 0.98, -hl - 0.04), box(0.4, 0.16, 0.05, 0.92, 0.98, -hl - 0.04)]) },
@@ -993,9 +996,10 @@ export async function init(ctx) {
       const u = hpop(); if (u === b.id) break;
       if (++pops > maxN) return null;
       const nu = PG.nodes[u];
-      for (const e of nu.adj) {
-        const w = e.n; if (!w.ok) continue;
-        const c = gS[u] + e.len * (e.cross ? (e.marked ? 1.2 : 2.2) : 1) + (e.cross && !e.marked ? 10 : 0);
+      for (let k = 0; k < nu.an.length; k++) {
+        const w = nu.an[k]; if (!w.ok) continue;
+        const f = nu.af[k], len = Math.hypot(w.x - nu.x, w.z - nu.z);
+        const c = gS[u] + len * (f & 1 ? (f & 2 ? 1.2 : 2.2) : 1) + (f === 1 ? 10 : 0);
         if (stamp[w.id] === gen && gS[w.id] <= c) continue;
         stamp[w.id] = gen; gS[w.id] = c; fromN[w.id] = u; hpush(c + Math.hypot(w.x - b.x, w.z - b.z), w.id);
       }
@@ -1082,8 +1086,8 @@ export async function init(ctx) {
     if (p.route) {
       if (p.route[p.ri] !== at) { const k = p.route.indexOf(at, p.ri); if (k >= 0) p.ri = k; else p.route = null; }
       if (p.route && p.ri + 1 < p.route.length) {
-        const nx = p.route[p.ri + 1], e = at.adj.find(e => e.n === nx);
-        if (e) { p.ri++; p.prev = at; p.from = at; p.to = nx; p.cross = e.cross; p.marked = e.marked; if (e.cross) { p.state = 'wait'; p.wait = 0; } return; }
+        const nx = p.route[p.ri + 1], k = at.an.indexOf(nx);
+        if (k >= 0) { const f = at.af[k]; p.ri++; p.prev = at; p.from = at; p.to = nx; p.cross = !!(f & 1); p.marked = !!(f & 2); if (p.cross) { p.state = 'wait'; p.wait = 0; } return; }
         p.route = null;
       }
     }
@@ -1095,8 +1099,9 @@ export async function init(ctx) {
         return chooseNext(p, at);
       }
     }
-    const opts = at.adj.filter(e => e.n.ok && e.n !== p.prev);
-    const list = opts.length ? opts : at.adj.filter(e => e.n.ok);
+    const all = at.an.map((n, k) => ({ n, cross: !!(at.af[k] & 1), marked: !!(at.af[k] & 2) }));
+    const opts = all.filter(e => e.n.ok && e.n !== p.prev);
+    const list = opts.length ? opts : all.filter(e => e.n.ok);
     if (!list.length) { p.to = null; return; }
     // sin rumbo: se cruza poco, y mejor por los pasos marcados
     let tot = 0; const w = list.map(e => { const v = e.cross ? (e.marked ? 0.5 : 0.15) : 1; tot += v; return v; });
@@ -1233,7 +1238,9 @@ export async function init(ctx) {
   for (const l of RG.lanes) { const n = l.to; n.maxIn = Math.max(n.maxIn || 0, l.e.ring ? 0 : l.rank); if (l.e.ring) n.ring = true; }
   // calles de doble sentido donde no caben dos coches: se espera en la esquina si viene alguien de frente
   { const byE = new Map(); for (const l of RG.lanes) { let L = byE.get(l.e); if (!L) byE.set(l.e, L = []); L.push(l); }
-    for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 4.2) for (const l of L) l.narrow = true; }
+    for (const L of byE.values()) if (L.length === 2 && Math.min(L[0].wAvg, L[1].wAvg) < 4.2) for (const l of L) l.narrow = true;
+    // calles de doble sentido de < 4,5 m: sentido único «efectivo» para el tráfico (el contrario casi no se elige)
+    for (const L of byE.values()) if (L.length === 2 && Math.max(L[0].wAvg, L[1].wAvg) < 4.5) for (const l of L) if (!l.fwd) l.contra = true; }
   // ------------------------------------------------------------ líneas reales de autobús (public/data/bus.json)
   // Recorrido del Consorcio (api.ctan.es) dentro del término: se casa la polilínea real con el grafo de carriles
   // (Dijkstra con coste de pasillo: lejos de la polilínea o a contramano sale carísimo), parada a parada; en los
@@ -1363,7 +1370,7 @@ export async function init(ctx) {
     return best;
   }
   const osmStops = (town.pois || []).filter(p => p.k === 'bus_stop');
-  for (const LD of busData?.lines || []) {
+  for (const LD of (ctx.query?.get('nobus') ? [] : busData?.lines) || []) {
     // 1) cada sentido: puntos de paso cada ~250 m a lo largo de la polilínea real (solo dentro del término)
     const dirs = LD.dirs.map((D, di) => {
       const P = D.pts || []; if (P.length < 2) return null;
@@ -1393,16 +1400,23 @@ export async function init(ctx) {
       while (guard++ < 14 && A.via.length > 1 && B.via.length > 1) {
         r = busLeg(A.via[A.via.length - 1].l, B.via[0].l, null, true);
         if (ctx.query?.get('buslog')) { const ea = A.via[A.via.length - 1], eb = B.via[0]; BL.log.push(`  vuelta ${A.di + 1}→${B.di + 1}: (${ea.x.toFixed(0)},${ea.z.toFixed(0)}) ${ea.l.e.name || '-'}#${ea.l.ix} ok=${laneOkBus(ea.l)} → (${eb.x.toFixed(0)},${eb.z.toFixed(0)}) ${eb.l.e.name || '-'}#${eb.l.ix} ok=${laneOkBus(eb.l)}: ${r ? lenOf(r).toFixed(0) + ' m' : 'no'}`); }
-        if (r && lenOf(r) > 650) {
-          const alt = [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]].map(([na, nb]) => {
-            if (A.via.length - na < 2 || B.via.length - nb < 2) return null;
-            const rr = busLeg(A.via[A.via.length - 1 - na].l, B.via[nb].l, null, true); if (!rr) return null;
-            const saved = (na ? Math.hypot(A.via[A.via.length - 1].x - A.via[A.via.length - 1 - na].x, A.via[A.via.length - 1].z - A.via[A.via.length - 1 - na].z) : 0) + (nb ? Math.hypot(B.via[0].x - B.via[nb].x, B.via[0].z - B.via[nb].z) : 0);
-            return { na, nb, rr, cost: lenOf(rr) + saved * 2 };
-          }).filter(Boolean).sort((p, q) => p.cost - q.cost)[0];
-          if (alt && alt.cost < lenOf(r) - 100) {
-            BL.log.push(`${LD.id}: la vuelta del sentido ${A.di + 1} se da antes del límite (${lenOf(alt.rr).toFixed(0)} m en vez de ${lenOf(r).toFixed(0)} m)`);
-            A.via.length -= alt.na; B.via.splice(0, alt.nb); r = alt.rr; break;
+        if (r && lenOf(r) > 450) {
+          // ¿sale más a cuenta dar la vuelta antes (p. ej. en una glorieta) que meterse por calles del límite?
+          // coste = vuelta + 2 × lo que se deja de recorrer de la línea real
+          const viaD = (V, a, b) => { let d = 0; for (let q = a; q < b; q++) d += Math.hypot(V[q + 1].x - V[q].x, V[q + 1].z - V[q].z); return d; };
+          // (dar la vuelta por calles residenciales «cuesta» el triple: mejor una glorieta en una vía principal)
+          const nat = L => L.reduce((a, l) => a + l.len * (l.rank <= 1 && !l.e.ring ? 3 : 1), 0);
+          let bestAlt = null;
+          for (let na = 0; na <= 3; na++) for (let nb = 0; nb <= 3; nb++) {
+            if ((!na && !nb) || A.via.length - na < 2 || B.via.length - nb < 2) continue;
+            const rr = busLeg(A.via[A.via.length - 1 - na].l, B.via[nb].l, null, true); if (!rr) continue;
+            const cost = nat(rr) + 2 * (viaD(A.via, A.via.length - 1 - na, A.via.length - 1) + viaD(B.via, 0, nb));
+            if (!bestAlt || cost < bestAlt.cost) bestAlt = { na, nb, rr, cost };
+          }
+          if (ctx.query?.get('buslog')) BL.log.push(`  vuelta ${A.di + 1}: ${lenOf(r).toFixed(0)} m; alternativa ${bestAlt ? bestAlt.na + '/' + bestAlt.nb + ' ' + bestAlt.cost.toFixed(0) : 'ninguna'}`);
+          if (bestAlt && bestAlt.cost < nat(r) - 100) {
+            BL.log.push(`${LD.id}: la vuelta del sentido ${A.di + 1} se da antes del límite (${lenOf(bestAlt.rr).toFixed(0)} m en vez de ${lenOf(r).toFixed(0)} m)`);
+            A.via.length -= bestAlt.na; B.via.splice(0, bestAlt.nb); r = bestAlt.rr; break;
           }
         }
         if (r) break;
@@ -1462,9 +1476,18 @@ export async function init(ctx) {
         if (!best) best = place(st.p[0], st.p[1], 32);
         const [x, z] = shelter ? shelter.p : st.p;
         if (!best) { BL.log.push(`${LD.id}: parada «${st.n}» fuera del recorrido dentro del término (se omite)`); continue; }
-        cur = best.j;
-        const l = best.l;
-        const stop = { id: BL.stops.length, cid: st.id, name: st.n, x: st.p[0], z: st.p[1], shelter: !!shelter, sx: x, sz: z, line, li: best.j, s: best.s, ls: s0[best.j] + best.s, di: A.di, lane: l, rc: l.pts[best.i].rc };
+        // el autobús parado (11,6 m) no puede quedarse con la cola en el cruce o la glorieta de atrás ni con el
+        // morro en el de delante: la parada se corre hacia delante dentro del tramo (o al siguiente)
+        let j = best.j, sS = best.s;
+        for (let g2 = 0; g2 < 5; g2++) {
+          const l2 = loop[j], lo = BHL * 2 - 1.8, hi = l2.len - 3.4;
+          if (l2.e.ring || hi < lo) { j = (j + 1) % loop.length; sS = 0; continue; }
+          sS = clamp(sS, lo, hi); break;
+        }
+        cur = j;
+        const l = loop[j]; let ii = 0; while (ii + 2 < l.pts.length && l.pts[ii + 1].s <= sS) ii++;
+        const stop = { id: BL.stops.length, cid: st.id, name: st.n, x: st.p[0], z: st.p[1], shelter: !!shelter, sx: x, sz: z, line, li: j, s: sS, ls: s0[j] + sS, di: A.di, lane: l, rc: l.pts[ii].rc };
+        if (j !== best.j || Math.abs(sS - best.s) > 8) { stop.sx = null; stop.shelter = false; }      // (ya no está junto a la marquesina)
         line.stops.push(stop); BL.stops.push(stop);
       }
     });
@@ -1478,6 +1501,9 @@ export async function init(ctx) {
     const VAV = 7.2, DW = 16;
     line.T = line.len / VAV + line.stops.length * DW + line.stops.reduce((a, q) => a + (q.layover || 0), 0);
     line.nb = Math.max(1, Math.round(line.T / 480)); if (line.T / line.nb > 600) line.nb++;
+    // si el reparto queda por debajo de 6 min, la cabecera descansa más (como en la realidad)
+    const lay = line.stops.find(q => q.layover);
+    if (lay && line.T / line.nb < 360) { const add = 360 * line.nb - line.T + 5; lay.layover += add; line.T += add; }
     line.head = line.T / line.nb; line.VAV = VAV; line.DW = DW;
     // tiempo de llegada a cada parada dentro del ciclo
     let t = 0, sPrev = 0;
@@ -1503,7 +1529,7 @@ export async function init(ctx) {
       if (R.at(x, z) === 1 && !SX.pt(x, z)) { probe.x = x; probe.z = z; if (!collider.resolve(probe, 0.3)) spot = { x, z, r }; }
     }
     if (!spot) spot = { x: x0 - d.z * (a.rc + 0.6), z: z0 + d.x * (a.rc + 0.6), r: a.rc + 0.6 };
-    if (!st.shelter) { st.sx = spot.x; st.sz = spot.z; posts.push({ x: spot.x, z: spot.z, h: Math.atan2(d.x, -d.z) }); }
+    if (!st.shelter) { st.sx = spot.x; st.sz = spot.z; posts.push({ x: spot.x, z: spot.z, h: Math.atan2(d.x, -d.z) }); st.post = true; }
     else if (R.at(st.sx, st.sz) !== 1) { st.sx = spot.x; st.sz = spot.z; }
   }
   // posición en el ciclo de la línea a partir del tiempo de horario τ ∈ [0, T)
@@ -1747,6 +1773,15 @@ export async function init(ctx) {
     }
     return false;
   }
+  function busOnEdge(lane, v) {
+    for (const o of vehicles) {
+      if (o === v || !o.active || !o.line) continue;
+      const ol = laneAt(o);
+      if (ol && ol.e === lane.e && ol !== lane && !(ol.to === lane.from && Math.hypot(o.x - lane.from.x, o.z - lane.from.z) < 14)) return true;
+      for (const k of o.J) if (k.held && k.outL.e === lane.e && k.outL !== lane) return true;
+    }
+    return false;
+  }
   function gapOk(v, j) {
     for (const o of vehicles) {
       if (o === v || !o.active || o.mode !== 'drive' || Math.abs(o.v) < 0.5) continue;      // los parados no amenazan: si arrancan, reservan antes
@@ -1806,7 +1841,14 @@ export async function init(ctx) {
   }
   function chooseVehNext(v) {
     const nx = v.last.next; if (!nx.length) return null;
-    if (v.line) { const L = v.line.loop, j = (v.liApp + 1) % L.length; v.liApp = j; return L[j]; }
+    if (v.line) {
+      const L = v.line.loop, n = L.length;
+      // por si el índice del ciclo se ha descolocado (recolocación, marcha atrás…): resincronizar con v.last
+      if (L[v.liApp] !== v.last) { for (let d = 1; d < n; d++) { const a = (v.liApp + d) % n, b = (v.liApp - d + n) % n; if (L[a] === v.last) { v.liApp = a; break; } if (L[b] === v.last) { v.liApp = b; break; } } v.bus.resync = (v.bus.resync || 0) + 1; }
+      const j = (v.liApp + 1) % n;
+      if (L[v.liApp] !== v.last || !nx.includes(L[j])) { v.bus.lost = (v.bus.lost || 0) + 1; return null; }
+      v.liApp = j; return L[j];
+    }
     if (v.route && v.route.length) { const r = v.route.shift(); if (nx.includes(r) && !(r.closed > simT)) return r; v.route = null; }
     let open = nx.filter(l => !(l.closed > simT) && l !== v.avoid);
     if (!open.length) open = nx.filter(l => l !== v.avoid);
@@ -1818,6 +1860,9 @@ export async function init(ctx) {
       if (v.tp.bus) x *= l.rank >= 2 && l.wAvg >= 5 ? 3 : 0.15;
       if (v.tp.tractor) x *= l.dens < 0.12 ? 3 : 0.15;
       if (l.e.k === 'living_street') x *= 0.2;
+      if (l.contra) x *= 0.06;                                                  // calle estrecha a contramano «efectiva»
+      if (l.dens > 0.35 && !l.avenida && l.rank < 2) x *= 0.55;                 // casco: mejor por las avenidas
+      else if (l.avenida) x *= 1.4;
       const e = l.pts[l.pts.length - 1], d = Math.hypot(e.x - px, e.z - pz);
       if (d > 170) x *= clamp(1 - (d - 170) / 120, 0.2, 1);                   // no alejarse mucho del jugador
       tot += x; return x;
@@ -1895,6 +1940,7 @@ export async function init(ctx) {
         if (tp.tractor && q.lane.dens > 0.05) return false;
         if (tp.moto === undefined && q.lane.wAvg < 3.6) return false;
         if (q.lane.narrow && edgeBusy(q.lane, v)) return false;
+        if (q.lane.contra) return false;
         const q2 = q.lane.pts[q.i + 1];
         return clear(p, Math.atan2(q2.x - p.x, -(q2.z - p.z)));
       }, 60);
@@ -1994,7 +2040,7 @@ export async function init(ctx) {
       if (p > w) { w = p; penBy = o; }
     }
     for (const p of nearPed.near(x, z, hl + 1.5, _vp)) {
-      if (!p.active || p.state === 'sit') continue;
+      if (!p.active || p.state === 'sit' || p.state === 'busq' || p.state === 'board' || p.alightT > simT) continue;
       const q = 0.5 - boxDist(p.x, p.z, x, z, fx, fz, hl, hw); if (q > w) { w = q; penBy = p; }
     }
     return w;
@@ -2071,7 +2117,7 @@ export async function init(ctx) {
       const latE = o.circ || (o.ped ? 0.3 : o.hl * as + o.hw * ac), lonE = o.circ || (o.ped ? 0.3 : o.hl * ac + o.hw * as);
       const latGap = Math.abs(_pr.la - offAt(v, ds)) - latE - v.halfW;
       // cruzarse de frente en calle estrecha: se pasa despacito con poco margen (como hace todo el mundo)
-      const onc = c < -0.5 && o.veh;
+      const onc = c < -0.5 && o.veh && !(o.npc && inRing(o.ref) && inRing(v));
       if (onc && latGap > -0.02 && latGap < 0.6 && ds < 18) { nearOnc = true; if (latGap > 0.1 + 0.04 * v.v) continue; }
       if (latGap > (o.ped ? 0.55 : o.circ ? 0.8 : 0.3)) continue;
       const gap = ds - v.halfL - lonE, vl = o.ped || o.circ ? 0 : o.v * c;
@@ -2088,7 +2134,14 @@ export async function init(ctx) {
   }
   function lastJExit(v) { let s = v.P[0].s; for (const j of v.J) if (j.s1 <= v.s) s = j.s1; return s; }
   function prevJ(v) { let r = null; for (const j of v.J) if (j.s1 <= v.s - v.halfL) r = j; return r; }
+  function inRing(v) {
+    const l = laneAt(v); if (l?.e.ring) return true;
+    for (const j of v.J) if (j.node.ring && v.s > j.s0 - v.halfL && v.s < j.s1 + v.halfL) return true;
+    return false;
+  }
   function startReverse(v, toS, why) {
+    if (inRing(v)) return false;                // dentro de una glorieta no se da marcha atrás
+    if (v.line && why !== 'frente' && why !== 'req' && why !== 'veto') return false;   // el autobús de línea espera, no da marcha atrás
     const minS = v.P[0].s + v.halfL + 0.5;
     v.revS = Math.max(toS, minS);
     if (v.s - v.revS < 1) return false;
@@ -2189,16 +2242,21 @@ export async function init(ctx) {
         if (v.v < 0.25 && d < 2.2) { j.stopT += dt; if (j.stopT > 0.9) j.stopped = true; }
         ok = false; v.jwhy = 'stop';
       }
-      if (ok && !lockFree(v, j)) { ok = false; v.jwhy = 'lock'; }
+      // (tras mucho rato esperando, las reservas lógicas dejan de mandar: el veto de solapes sigue impidiendo
+      // cualquier choque, y así se deshacen los bloqueos circulares en glorietas y cruces)
+      const longWait = j.waitT > 25 + (v.id % 4) * 3;
+      if (ok && !longWait && !lockFree(v, j)) { ok = false; v.jwhy = 'lock'; }
       // turno: si alguien lleva bastante más rato esperando para un movimiento que se cruza con el mío, primero él
-      if (ok && !turnOk(v, j)) { ok = false; v.jwhy = 'turno'; }
+      if (ok && !longWait && !turnOk(v, j)) { ok = false; v.jwhy = 'turno'; }
       // ceder el paso a quien tenga preferencia (gapOk solo mira a esos); tras una espera larga se entra igual
       if (ok && !(j.waitT > (minor ? 14 : 5)) && !gapOk(v, j)) { ok = false; v.jwhy = 'gap'; }
       // no entrar si no hay sitio a la salida (no bloquear el cruce)
       // (con el de delante lento o parado: hace falta sitio para todo el coche al otro lado del cruce)
-      if (ok && L && L.o.veh && L.vl < 3 && L.ds - L.lonE < pend[pend.length - 1].s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) { ok = false; v.jwhy = 'salida'; }
+      if (ok && !longWait && L && L.o.veh && L.vl < 3 && L.ds - L.lonE < pend[pend.length - 1].s1 - v.s + v.halfL * 2 + 1.5 && L.c > 0.3) { ok = false; v.jwhy = 'salida'; }
       // calle estrecha con alguien de frente: esperar en la esquina
       if (ok && j.outL.narrow && edgeBusy(j.outL, v)) { ok = false; v.jwhy = 'estrecha'; }
+      // con un autobús de frente en una calle donde no caben los dos, se espera en la esquina
+      if (ok && j.waitT < 40 + (v.id % 5) * 4 && j.outL.wAvg < (v.line ? 7.5 : 5.6) && busOnEdge(j.outL, v)) { ok = false; v.jwhy = 'estrecha'; }
       if (!ok) {
         if (v.v < 0.3 && d < 3) { j.waitT += dt; let W = waiters.get(j.node); if (!W) waiters.set(j.node, W = new Set()); W.add(j); }
         // mucho rato sin poder pasar (cruce atascado): tirar por otra calle, como haría cualquiera
@@ -2316,7 +2374,12 @@ export async function init(ctx) {
     if (v.v < 0.01) { v.yawRate = 0; v.vetoT = 0; return; }
     const nh = wrap(v.h + v.yawRate * dt), nx = v.x + Math.sin(nh) * v.v * dt, nz = v.z - Math.cos(nh) * v.v * dt;
     if (tryMove(v, nx, nz, nh)) v.vetoT = 0;
-    else { v.v = 0; v.yawRate = 0; v.vetoT += dt; v.braking = true; }
+    else {
+      v.v = 0; v.yawRate = 0; v.vetoT += dt; v.braking = true;
+      // dentro de una glorieta (o un autobús girando) y le estorba uno parado esperando para entrar: que recule un poco
+      const by = v.vetoBy;
+      if (v.vetoT > 2 && by?.npc && by.ref && Math.abs(by.ref.v) < 0.3 && (inRing(v) || v.tp.bus) && !inRing(by.ref) && by.ref.mode !== 'rev') { by.ref.backReq = simT + 1.5; by.ref.revWhy = 'req'; }
+    }
     // muros y coches aparcados: un empujoncito hacia fuera, si no mete en otro sitio
     probe.x = v.x; probe.z = v.z;
     if (collider.resolve(probe, v.halfW * 0.85) && Math.hypot(probe.x - v.x, probe.z - v.z) < 0.3) tryMove(v, probe.x, probe.z, v.h);
@@ -2343,8 +2406,15 @@ export async function init(ctx) {
   // obstáculo delante (en modo normal)
   function obstacleLogic(v, dt, L) {
     const o = L.o;
+    // peatón plantado en la calzada delante: claxon (se apartan) y, si sigue, se le manda a la acera
+    if (o.ped && Math.abs(o.v) < 0.25 && L.gap < 8 && v.v < 0.3) {
+      v.pedWait = (v.pedWait || 0) + dt;
+      if (v.pedWait > 3 && !v.honked) { honk(v); v.honked = true; }
+      if (v.pedWait > 10) { const p = o.ref; if (p?.active && p.state !== 'down' && p.state !== 'getup') { p.busSt = null; resume(p); } v.pedWait = 0; v.honked = false; }
+    } else v.pedWait = 0;
     const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? false : o.still;
-    const oncoming = L.c < -0.5 && !o.ped && !o.circ;
+    // en una glorieta todos van en el mismo sentido: lo que «parece» venir de frente es la curva del anillo
+    const oncoming = L.c < -0.5 && !o.ped && !o.circ && !inRing(v) && !(o.npc && inRing(o.ref));
     if (oncoming && L.gap < 16) {
       // de frente en calle estrecha: arrimarse a la derecha; si no cabemos, uno de los dos recula
       const sq = -clamp(rcAhead(v, 10) - v.halfW - 0.2, 0, 2.4);
@@ -2358,6 +2428,8 @@ export async function init(ctx) {
         if (o.npc) {
           const w = o.ref;
           if (w.mode === 'rev') iYield = false;
+          else if (w.line && !v.line) iYield = true;           // el autobús de línea no recula: cede el coche
+          else if (v.line && !w.line) iYield = false;
           else if (w.cantBack > simT - 6) iYield = true;
           else if (v.cantBack > simT - 6) iYield = false;
           else { const mine = v.s - lastJExit(v), theirs = w.s - lastJExit(w); iYield = mine < theirs - 1 || (Math.abs(mine - theirs) <= 1 && v.id > w.id); }
@@ -2445,7 +2517,7 @@ export async function init(ctx) {
     // dos esperando cara a cara: sigue el que no tiene que ceder
     if (blockedAhead && L?.o.npc && L.o.ref.mode === 'hold' && v.holdT > 2 && L.o.ref.holdT > 2) {
       const w = L.o.ref, mine = v.s - lastJExit(v), theirs = w.s - lastJExit(w);
-      const iYield = w.cantBack > simT - 6 ? true : v.cantBack > simT - 6 ? false : mine < theirs - 1 || (Math.abs(mine - theirs) <= 1 && v.id > w.id);
+      const iYield = w.line && !v.line ? true : v.line && !w.line ? false : w.cantBack > simT - 6 ? true : v.cantBack > simT - 6 ? false : mine < theirs - 1 || (Math.abs(mine - theirs) <= 1 && v.id > w.id);
       if (!iYield) { v.mode = 'drive'; v.offT = 0; v.passS = v.s; v.faceT = 0; return; }
     }
     // sigo estorbando al que viene de frente (parado delante de mí): recular más si se puede; si no, que ceda él
@@ -2556,8 +2628,9 @@ export async function init(ctx) {
     }
   }
   function busAlight(p, v) {
-    const d = doorPt(v, false, 0.9);
-    if (R.at(d.x, d.z) === 2 || SX.pt(d.x, d.z)) { const e = doorPt(v, false, 1.6); if (R.at(e.x, e.z) === 2 || SX.pt(e.x, e.z)) return false; d.x = e.x; d.z = e.z; }
+    const d = doorPt(v, false, 1.2);
+    if (R.at(d.x, d.z) === 2 || SX.pt(d.x, d.z)) { const e = doorPt(v, false, 1.8); if (R.at(e.x, e.z) === 2 || SX.pt(e.x, e.z)) return false; d.x = e.x; d.z = e.z; }
+    p.alightT = simT + 4;
     if (p.look !== p.baseLook) setLook(p, p.baseLook);
     p.active = true; p.x = d.x; p.z = d.z; p.h = v.h + Math.PI / 2; p.fall = null; p.pitch = p.roll = p.lift = p.spin = 0; p.dog = null;
     p.route = null; p.goal = null; p.lead = p.follower = p.partner = null; p.busSt = null;
@@ -2880,7 +2953,7 @@ export async function init(ctx) {
           if (R.at(p.x, p.z) === 2) { p.state = 'walk'; p.headYawT = 0; break; }      // nunca plantado en la calzada
           if (Math.hypot(dxn, dzn) > 0.6) { speed = L.speed; moveToward(p, p.from.x, p.from.z, speed, dt); walkPose(p, speed, dt); break; }
           if (safe && p.wait > 0.8 + (p.i % 3) * 0.3) { p.state = 'walk'; p.headYawT = 0; p.hurry = 1.25; }
-          else if (p.wait > (p.marked ? 20 : 12)) { const o = p.from.adj.find(e => !e.cross && e.n.ok); if (o) { p.to = o.n; p.cross = false; p.route = null; p.state = 'walk'; } }
+          else if (p.wait > (p.marked ? 20 : 12)) { const k = p.from.an.findIndex((n, j) => !(p.from.af[j] & 1) && n.ok), o = k >= 0 ? { n: p.from.an[k] } : null; if (o) { p.to = o.n; p.cross = false; p.route = null; p.state = 'walk'; } }
           p.h += wrap(Math.atan2(p.to.x - p.x, -(p.to.z - p.z)) - p.h) * Math.min(1, dt * 4);
           walkPose(p, 0, dt); break;
         }
@@ -3188,7 +3261,7 @@ export async function init(ctx) {
     // --- vehículos
     let nv = 0, spawnBudget = 2;
     // en el casco (calles estrechas) hay menos coches circulando que en las avenidas y urbanizaciones
-    const vTarget = walkDens > 0.35 ? 16 : walkDens > 0.2 ? 19 : vehicles.length;
+    const vTarget = walkDens > 0.35 ? 12 : walkDens > 0.2 ? 16 : 19;
     let nAct = 0; for (const v of vehicles) if (v.active && !v.tp.bus) nAct++;
     busManager(dt, px, pz);
     if (frame % 10 === 0) busPrepare(px, pz);
@@ -3198,7 +3271,7 @@ export async function init(ctx) {
         if (nAct > vTarget && d > 120 && !visible(v.x, v.z, 0.2) && v.mode === 'drive' && !v.tp.bus) { releaseAll(v); v.active = false; nAct--; v.retryT = 2; continue; }
         // solo se recolocan fuera de la vista y lejos (> 120 m); el autobús con el jugador dentro, nunca
         const far = d > 240 && (!visible(v.x, v.z, 0.15) || d > 340);
-        const stuck = v.stall > (v.tp.bus ? 90 : 45) && d > 120 && !visible(v.x, v.z, 0.2);
+        const stuck = (v.stall > (v.tp.bus ? 90 : 45) && d > 120 && !visible(v.x, v.z, 0.2)) || (!v.tp.bus && v.stall > 90 && d > 35 && !visible(v.x, v.z, 0.3));
         if ((far || stuck) && !(v.bus && v.bus.rider)) { releaseAll(v); v.active = false; if (v.bus) { v.line = null; v.bus.vb = null; } }
       }
       if (!v.active && v.tp.bus) { renderBusExtra(v); continue; }
@@ -3262,7 +3335,7 @@ export async function init(ctx) {
     graph: { ped: PG, road: RG, raster: R, solids: SX },
     // autobuses de línea (recorrido real): para src/systems/autobus.js (ir de pasajero) y el minimapa
     bus: {
-      lines: BL.lines, stops: BL.stops, log: BL.log,
+      lines: BL.lines, stops: BL.stops, log: BL.log, fare: busData?.fare ?? 1.55,
       active: () => vehicles.filter(v => v.active && v.line),
       doorPt, loopS: v => busLoopS(v), dest: v => busDest(v),
       nextStop(v) {

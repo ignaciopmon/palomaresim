@@ -4,7 +4,7 @@ repetibles sin costura, con su color (gmat_albedo.jpg) y su relieve (gmat_normal
 X,Z en el plano del suelo, B = cavidad 0..1 para rugosidad/oclusión).
 El orden de las capas es el de las clases de tools/ground_classes.py (y de src/ground-mat.js).
 Coordenadas: columna → x (este), fila → z (sur)."""
-import os
+import os, json
 import numpy as np
 from PIL import Image
 from scipy import ndimage as ndi
@@ -271,6 +271,7 @@ def main():
         nrm.append(np.stack([(nx * 0.5 + 0.5) * 255 + 0.5, (nz * 0.5 + 0.5) * 255 + 0.5, np.clip(cav, 0, 1) * 255 + 0.5], -1).astype(np.uint8))
         means.append([round(float(v), 3) for v in c.reshape(-1, 3).mean(0)])
         print(f'{name:9s} {m:4.1f} m  albedo medio {means[-1]}  pendiente máx {float(np.max(np.hypot(nx, nz))):.2f}')
+    json.dump({'size': S, 'layers': [{'name': n, 'm': m, 'mean': mu} for (n, m), mu in zip(LAYERS, means)]}, open(os.path.join(D, 'gmat.json'), 'w'))
     Image.fromarray(np.concatenate(alb, 0)).save(os.path.join(D, 'gmat_albedo.jpg'), quality=90, optimize=True)
     Image.fromarray(np.concatenate(nrm, 0)).save(os.path.join(D, 'gmat_normal.jpg'), quality=92, optimize=True)
 

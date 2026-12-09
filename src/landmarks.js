@@ -20,7 +20,9 @@ import { buildAfueras } from './landmarks-afueras.js';
 
 export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N', '0849702QB6304N',
   // afueras (landmarks-afueras.js): cementerio, Baños Árabes, gasolinera BP, subestación Laminillas
-  '1046402QB5393N', 'OV007469', 'OV008641', 'OV008642', 'OV006910']);
+  '1046402QB5393N', 'OV007469', 'OV008641', 'OV008642', 'OV006910',
+  // afueras 2 y 3: IES, Cash Barea, marquesinas de las dos gasolineras
+  'OV010074', 'OV010115', 'OV013283', 'OV002785']);
 
 const FLOOR_H = 3.1;
 const COL = {

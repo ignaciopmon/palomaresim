@@ -13,7 +13,7 @@
 // .count a media distancia) + 1 de forja + 1 de tejas + 1 de rótulos (si hay); la coronación lejana
 // va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
-import { facadeStyle, holeDims, holeExtent, MODULE_W, FLOOR_H } from '../facades.js';
+import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, MODULE_W, FLOOR_H } from '../facades.js';
 import { pointInPoly, inPolygon } from '../collide.js';
 import { freeAfterUpload, disposeTree, slice } from '../stream.js';
 
@@ -22,42 +22,65 @@ const CELL = 100, FAR_CELL = 200, NEAR = 150, FINE = 30, TILES = 90, FAR_VIS = 6
 const NEAR_BUILD = NEAR + 150, NEAR_DROP = NEAR + 300, FAR_BUILD = FAR_VIS + 260, FAR_DROP = FAR_VIS + 480;
 const COLS = 4;
 
-function ironTexture() {            // barrotes de forja con pletinas, sobre fondo transparente
-  const W = 256, H = 256, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  g.clearRect(0, 0, W, H); g.fillStyle = '#16171a';
-  const n = 8; for (let i = 0; i < n; i++) g.fillRect((i + 0.5) * W / n - 5, 0, 10, H);
-  g.fillRect(0, 0, W, 14); g.fillRect(0, H - 14, W, 14); g.fillRect(0, H * 0.14, W, 9);
+function ironTexture() {            // forja sobre fondo transparente: mitad alta = reja de forja, mitad baja = pletina lisa
+  const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+  g.clearRect(0, 0, W, H); g.fillStyle = '#16171a'; g.strokeStyle = '#16171a';
+  const n = 8, bw = W / n;
+  // --- forja (y 0..256): barrotes con nudos, pasamanos, banda de ces y anillas
+  const F = 256;
+  for (let i = 0; i < n; i++) { const x = (i + 0.5) * bw; g.fillRect(x - 4, 0, 8, F); g.fillRect(x - 7, F * 0.5 - 6, 14, 12); }
+  g.fillRect(0, 0, W, 12); g.fillRect(0, F - 12, W, 12); g.fillRect(0, F * 0.16, W, 7); g.fillRect(0, F * 0.84 - 7, W, 7);
+  g.lineWidth = 4;
+  for (let i = 0; i < n; i++) {                       // ces enfrentadas entre barrotes (banda alta)
+    const x0 = (i + 0.5) * bw, x1 = x0 + bw, xm = (x0 + x1) / 2, y0 = 12, y1 = F * 0.16;
+    g.beginPath(); g.arc(xm - bw * 0.18, (y0 + y1) / 2, (y1 - y0) * 0.32, Math.PI * 0.4, Math.PI * 1.6, false); g.stroke();
+    g.beginPath(); g.arc(xm + bw * 0.18, (y0 + y1) / 2, (y1 - y0) * 0.32, Math.PI * 1.4, Math.PI * 0.6, false); g.stroke();
+    g.beginPath(); g.arc(xm, F * 0.92, (F * 0.08) * 0.62, 0, Math.PI * 2); g.stroke();    // anillas abajo
+  }
+  // --- pletina lisa (y 256..512): barrotes planos y tres travesaños
+  for (let i = 0; i < n; i++) g.fillRect((i + 0.5) * bw - 3, F, 6, F);
+  g.fillRect(0, F, W, 9); g.fillRect(0, H - 9, W, 9); g.fillRect(0, F + F * 0.5 - 4, W, 8);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
 }
 function strHash(s) { let h = 2166136261; s = String(s); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } h ^= h >>> 15; h = Math.imul(h, 2246822507); return (h ^ (h >>> 13)) >>> 0; }
 function rnd(seed) { let a = seed >>> 0; return () => { a = (a + 0x6d2b79f5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 const pick = (R, a) => a[Math.floor(R() * a.length) % a.length];
 
-// paletas por edificio: la textura es compartida, el relieve da a cada casa sus colores
-const CARP_OLD = ['#2f5a3e', '#5a3a22', '#3d2a1c', '#6b2e26', '#24476a', '#4d2f1a', '#2d4f3a', '#6e4a2a'];
-const CARP_NEW = ['#3a3d40', '#e9e7df', '#6b4a30', '#4a4d50', '#8a5a36', '#2f3236'];
-const TRIM_COL = ['#dcaa4a', '#d9a441', '#c98f3a', '#b0513a', '#9a9c98', '#e3c27a', '#c46a3c'];
-const ZOC_PAINT = ['#8a8d8c', '#8e3b2c', '#d9a441', '#6f6f6a', '#3f5d7a', '#7a5a3a', '#5f6b5a', '#a3472f', '#545a5e'];
-const GATES = ['#6c4a2e', '#ecebe5', '#2f5a3e', '#5a3a22', '#7c8288', '#e4e1d8'];
+// paletas de relieve: la textura es compartida por estilo; el relieve da los colores de cada PROMOCIÓN
+// (recercados, zócalo pintado, carpintería, cochera). En el casco cada casa va por libre; en las hileras de
+// adosados todas iguales salvo alguna casa reformada, y a veces el zócalo alterna de color casa a casa.
 const SIGN_COL = ['#1f6a4a', '#9a2f2a', '#2b5d8a', '#3a3a3a', '#b5892f', '#6a2c5a'];
+const ANTR = '#33363a';
 const AWN = 4;      // franjas de toldo en el atlas: verde, almagra, azul, albero
 
 function palette(b, S) {
-  const R = rnd(strHash(b.id) ^ 0x2545f491), modern = S.modern || S.chalet;
-  const colTrim = S.trim && S.trim !== S.wall;
+  const gr = facadeGroup(b), R = rnd(strHash(b.id) ^ 0x2545f491);
+  const casco = S.fam === 'casco' || S.fam === 'bloque' || gr.n === 1;
+  const RG = casco ? R : rnd(strHash(gr.key) ^ 0x7f4a7c15);
+  const own = !casco && R() < (S.fam === 'adosado' ? 0.12 : 0.2);           // casa reformada por su dueño
+  const RO = own ? R : RG;
+  const trim = S.patTrim || S.trimT === 'none' ? null : S.trimT === 'relief' ? S.wall : pick(RG, S.trimSet);
+  let zoc = pick(RG, S.zocSet);
+  if (S.fam === 'adosado' && S.zocSet.length > 1 && strHash(gr.key) % 3 === 0) zoc = S.zocSet[gr.i % 2];   // zócalos alternos
+  const modern = S.modern || S.chalet;
   return {
     R,
-    carp: R() < 0.35 ? S.door : pick(R, modern ? CARP_NEW : CARP_OLD),
-    trim: colTrim ? (S.brick || S.index === 6 || S.index === 13 ? S.trim : R() < 0.4 ? S.trim : pick(R, TRIM_COL)) : S.wall,
-    colTrim,
-    zoc: S.zoc === 'paint' ? (R() < 0.3 ? S.zocColor : pick(R, ZOC_PAINT)) : S.zocColor,
-    gate: R() < 0.4 ? S.garage || S.door : pick(R, GATES),
+    carp: pick(RO, S.carpSet),
+    trim: trim || S.wall,
+    colTrim: !!trim && trim !== S.wall,
+    frames: !S.patTrim && S.trimT !== 'none',
+    zoc: own && R() < 0.5 ? pick(R, S.zocSet) : zoc,
+    gate: pick(RO, S.gateSet),
     sign: S.sign ? (R() < 0.4 ? S.sign : pick(R, SIGN_COL)) : pick(R, SIGN_COL),
     awn: Math.floor(R() * AWN),
-    shutters: !modern && !S.block && S.kind === 'res' && R() < 0.45,
+    shutters: S.fam === 'casco' && S.kind === 'res' && R() < 0.12,
     gutter: (b.lidar || b.src === 'ign' || (b.year | 0) >= 1960) && R() < 0.75,
     pvc: R() < 0.5 ? '#e4e3de' : R() < 0.5 ? '#8c8f92' : '#9a5a3c',
     remates: !modern && !b.lidar && b.src !== 'ign' && R() < 0.5,
+    reja: S.reja ? (casco ? R() < 0.92 : RG() < 0.85 || own) : false,
+    rejaUp: S.rejaUp ? RG() < 0.6 : false,
+    tejadillo: S.tejadillo ? RG() < 0.7 : false,
+    ac: S.fam === 'moderno' ? 0 : S.fam === 'casco' ? 0.12 : 0.2,
   };
 }
 
@@ -78,13 +101,20 @@ export function init(ctx) {
   const faces = ctx.blds?.faces; if (!faces?.length || ctx.query.get('relieve') === '0') return null;
   const { town, terrain } = ctx;
   const gh = (x, z) => terrain.height(x, z);
+  // estilos por promoción: se agrupan los edificios antes de pintar ninguna textura (fracción de azotea por edificio)
+  {
+    const fl = new Map(), tot = new Map();
+    for (const f of faces) { tot.set(f.b.id, (tot.get(f.b.id) || 0) + f.len); if (f.flat) fl.set(f.b.id, (fl.get(f.b.id) || 0) + f.len); }
+    const flat = new Map(); for (const [id, L] of tot) flat.set(id, (fl.get(id) || 0) / L);
+    prepareFacades(town, { flat });
+  }
 
   // ---------------- materiales
   const iron = new THREE.MeshStandardMaterial({ map: ironTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.5, color: 0xffffff });
   iron.onBeforeCompile = sh => {   // los barrotes mantienen su paso (0.85 m por repetición) con cualquier anchura de panel
-    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_INSTANCING\n\tvMapUv.x *= length( instanceMatrix[ 0 ].xyz ) / 0.85;\n#endif');
+    sh.vertexShader = sh.vertexShader.replace('#include <uv_vertex>', '#include <uv_vertex>\n#ifdef USE_INSTANCING\n\tvMapUv.x *= length( instanceMatrix[ 0 ].xyz ) / 0.85;\n\tvMapUv.y = vMapUv.y * 0.5 + ( length( instanceMatrix[ 2 ].xyz ) > 1.5 ? 0.0 : 0.5 );\n#endif');
   };
-  iron.customProgramCacheKey = () => 'facade3d-iron';
+  iron.customProgramCacheKey = () => 'facade3d-iron2';
   const stone = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0xffffff });
   const trimMat = new THREE.MeshStandardMaterial({ roughness: 0.92, vertexColors: true, side: THREE.DoubleSide });
   const tileMat = new THREE.MeshStandardMaterial({ roughness: 0.8, vertexColors: true, side: THREE.DoubleSide });
@@ -106,6 +136,23 @@ export function init(ctx) {
   const tgrid = new Map();                                 // troncos de árbol (alcorques): las terrazas los esquivan
   for (const tr of [...(town.trees || []), ...(town.realTrees || [])]) { const k = Math.floor(tr[0] / 4) * 100003 + Math.floor(tr[1] / 4); let a = tgrid.get(k); if (!a) tgrid.set(k, a = []); a.push(tr); }
   const nearTree = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = tgrid.get((Math.floor(x / 4) + i) * 100003 + Math.floor(z / 4) + j); if (a) for (const tr of a) if (Math.hypot(tr[0] - x, tr[1] - z) < r) return true; } return false; };
+  // mobiliario urbano ya colocado (props-street: bancos, papeleras, maceteros, contenedores, señales…) y
+  // segmentos de colisión (hitos, tapias, quioscos): las terrazas de bar no se montan encima
+  const occ = new Map(), OG = 3;
+  {
+    const R0 = { bancos: 1.2, contenedores: 1.2, maceteros: 1.0, fuentesBeber: 0.8, buzon: 0.7, armarios: 0.7, quioscos: 2.5 };
+    const dbg = ctx.scene.getObjectByName('street')?.userData.debug || {};
+    for (const [k, L] of Object.entries(dbg)) {
+      if (!Array.isArray(L) || /tapa|alcorque|cable/i.test(k)) continue;
+      const r = R0[k] ?? 0.55;
+      for (const p of L) { if (!p) continue; const key = Math.floor(p[0] / OG) * 100003 + Math.floor(p[1] / OG); let a = occ.get(key); if (!a) occ.set(key, a = []); a.push([p[0], p[1], r]); }
+    }
+  }
+  const furnitureNear = (x, z, r) => {
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = occ.get((Math.floor(x / OG) + i) * 100003 + Math.floor(z / OG) + j); if (a) for (const q of a) if (Math.hypot(q[0] - x, q[1] - z) < r + q[2]) return true; }
+    return false;
+  };
+  const clearOf = (x, z, r) => !ctx.collider?.clearance || ctx.collider.clearance(x, z, r + 0.5) >= r;
   const plazas = (town.areas || []).filter(a => a.k === 'plaza');
   const nearPlaza = (x, z) => plazas.some(a => { if (pointInPoly(x, z, a.p)) return true; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length]; if (segDist(x, z, p[0], p[1], q[0], q[1]) < 10) return true; } return false; });
 
@@ -181,14 +228,16 @@ export function init(ctx) {
       if (!cell) return; const [x, z] = W(t, out); (fine ? cell.fine : cell.coarse).push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++;
     };
     const raw = (x, y, z, yw, tilt, w, h, d, c, fine = false) => { if (!cell) return; cell.coarse.push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++; void fine; };
-    const ironP = (t, out, yb, w, h, side = false) => { if (!cell) return; const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h); };
+    const ironP = (t, out, yb, w, h, side = false, plain = false) => { if (!cell) return; const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h, plain ? 2 : 1); };
+    // ¿una pieza saliente de la fachada (t0..t1, hasta `out` m) choca con otro edificio?
+    const freeOut = (t0, t1, out) => { if (!cell) return true; for (const tt of [t0, (t0 + t1) / 2, t1]) { const [x, z] = W(tt, out); if (inBuilding(x, z) && !inOwn(f.b, x, z)) return false; } return true; };
     const rowY = (fl, ly) => f.base + (fl * FLOOR_H + ly) * ys;           // cota de un punto del módulo
     const wallC = C(S.wall), trimC = C(Pl.trim), carpC = C(Pl.carp);
     const rs = dx * nz - dz * nx < 0 ? -1 : 1;              // sentido de "derecha" visto desde la calle
 
     // ===== coronación (siempre visible, celdas lejanas)
     const e0 = -0.02, e1 = f.len + 0.02;
-    const corn = C(S.trim && S.kind !== 'ind' ? (Pl.colTrim && !S.modern ? Pl.trim : S.trim) : S.wall);
+    const corn = C(S.kind !== 'ind' && Pl.colTrim ? Pl.trim : S.wall);
     if (f.len > 1.5) {
       quad(T, P(e0, 0.09, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e1, 0.09, y1), P(e0, 0.09, y1), corn);
       quad(T, P(e0, 0, y1 - 0.16), P(e1, 0, y1 - 0.16), P(e1, 0.09, y1 - 0.16), P(e0, 0.09, y1 - 0.16), corn.map(v => v * 0.8));
@@ -283,30 +332,56 @@ export function init(ctx) {
     const k0 = Math.floor(f.u0 / MODULE_W), k1 = Math.floor((f.u0 + f.len) / MODULE_W - 1e-6);
     const zocIntervals = [];                                // tramos del zócalo en relieve (se interrumpe en puertas)
     let zcur = 0;
-    const patch = (t0, t1, yb, yt) => {                   // parche de muro liso sobre un hueco cortado
+    const zocTop = f.base + (S.zocH || 0) * ys, zocC = C(S.zoc === 'paint' ? Pl.zoc : S.zocAvg), upC = S.upBrick ? Cm(S.upBrick, 0.92) : wallC;
+    const patch = (t0, t1, yb, yt, fl) => {               // parche de muro liso sobre un hueco cortado
       t0 = Math.max(0, t0); t1 = Math.min(f.len, t1); yt = Math.min(yt, wallTop); if (t1 - t0 < 0.02 || yt - yb < 0.02) return;
-      quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, yt), P(t0, 0.006, yt), wallC);
+      if (fl === 0 && S.zocH && yb < zocTop) {             // la parte baja, del color del zócalo
+        const zt = Math.min(yt, zocTop);
+        quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, zt), P(t0, 0.006, zt), zocC);
+        yb = zt; if (yt - yb < 0.02) return;
+      }
+      const wc = fl > 0 ? upC : wallC;
+      quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, yt), P(t0, 0.006, yt), wc);
     };
     const shortFace = f.len < 2.5;
     const sign = poiFace.get(f);
     let signDone = false, terraceDone = false;
     for (let k = k0; k <= k1; k++) {
       const c4 = ((k % COLS) + COLS) % COLS, m0 = k * MODULE_W - f.u0;     // t del borde izquierdo del módulo
-      const tc = m0 + MODULE_W / 2;
       for (let fl = 0; ; fl++) {
         const ground = fl === 0;
         if (rowY(fl, 0) > wallTop) break;
         const kind = S.kind === 'ind' ? (ground ? c4 : null) : ground ? S.ground[c4] : S.upper[c4];
-        const ext = holeExtent(S, kind, ground); if (!ext) continue;
-        const X0 = m0 + ext.x0, X1 = m0 + ext.x1, Y0 = rowY(fl, ext.y0), Y1 = rowY(fl, ext.y1);
-        const full = !shortFace && X0 >= -1e-3 && X1 <= f.len + 1e-3 && Y1 <= f.top - 0.12;
-        if (!full) { patch(X0, X1, Math.max(Y0, f.base - 0.3), Y1); continue; }
-        if (S.kind === 'ind') { indGate(kind, tc, fl); continue; }
-        hole(kind, ground, tc, fl, k);
+        const holes = moduleHoles(S, kind, ground);
+        for (const H of holes) {
+          const ext = H.ext, X0 = m0 + ext.x0, X1 = m0 + ext.x1, Y0 = rowY(fl, ext.y0), Y1 = rowY(fl, ext.y1);
+          const full = !shortFace && X0 >= -1e-3 && X1 <= f.len + 1e-3 && Y1 <= f.top - 0.12;
+          if (!full) { patch(X0, X1, Math.max(Y0, f.base - 0.3), Y1, fl); continue; }
+          if (S.kind === 'ind') { indGate(H.k, m0 + H.cx, fl); continue; }
+          hole(H, ground, m0 + H.cx, fl, k, holes.length);
+        }
       }
     }
-    if (S.kind !== 'ind' && S.zoc !== 'tile') { zocIntervals.push([zcur, f.len]); zocalo(); }
+    if (S.kind !== 'ind' && S.zoc !== 'none') { zocIntervals.push([zcur, f.len]); zocalo(); }
     if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); }
+    // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
+    if (S.imposta && f.len > 1.5) {
+      const ic = Pl.colTrim ? trimC : Cm(S.wall, 1.02);
+      for (let fl = 1; rowY(fl, 0) < wallTop - 0.4; fl++) {
+        const yb = rowY(fl - 1, FLOOR_H - 0.21), yt = rowY(fl - 1, FLOOR_H - 0.01), o = 0.07;
+        quad(T, P(e0, o, yb), P(e1, o, yb), P(e1, o, yt), P(e0, o, yt), ic);
+        quad(T, P(e0, 0, yt), P(e1, 0, yt), P(e1, o, yt), P(e0, o, yt), ic.map(v => v * 1.05));
+        quad(T, P(e0, o, yb), P(e1, o, yb), P(e1, 0, yb), P(e0, 0, yb), ic.map(v => v * 0.6));
+      }
+    }
+    if (S.pilas && Pl.colTrim && f.len > 3) {
+      for (const [t0, t1] of [[0, 0.32], [f.len - 0.32, f.len]]) {
+        const o = 0.025, yb = f.base - 0.3, yt = wallTop;
+        quad(T, P(t0, o, yb), P(t1, o, yb), P(t1, o, yt), P(t0, o, yt), trimC);
+        quad(T, P(t1, o, yb), P(t1, 0, yb), P(t1, 0, yt), P(t1, o, yt), trimC.map(v => v * 0.75));
+        quad(T, P(t0, 0, yb), P(t0, o, yb), P(t0, o, yt), P(t0, 0, yt), trimC.map(v => v * 0.75));
+      }
+    }
 
     // ---------- piezas de cada hueco
     function frame(t, yb, w, h, tw, prot, c, sill = true) {      // recercado/jambas con grosor
@@ -316,38 +391,65 @@ export function init(ctx) {
       if (!sill) return;
       box(t, prot / 2, yb - tw / 2, w + 2 * tw, tw, prot, c);
     }
-    function hole(kind, ground, t, fl, k) {
-      const d = holeDims(S, kind, ground), y0 = rowY(fl, 0), yb = rowY(fl, d.y), h = d.h * ys, pub = S.kind === 'pub';
-      const sillC = Cm(S.modern ? '#c9c8c2' : S.wall, 0.93);
+    function tejadillo(t, y, w) {                           // tejadillo de teja árabe sobre un hueco
+      const D = 0.5, a = 0.42;
+      if (!freeOut(t - w / 2, t + w / 2, D + 0.1)) return;
+      box(t, D / 2, y - Math.sin(a) * D / 2, w, 0.06, D / Math.cos(a), C('#a8603f'), false, a);
+      for (let x = -w / 2 + 0.08; x < w / 2; x += 0.16) box(t + x, D / 2 + 0.01, y - Math.sin(a) * D / 2 + 0.05, 0.08, 0.05, D / Math.cos(a), C('#9a5236'), true, a);
+      box(t, D - 0.02, y - Math.sin(a) * D - 0.04, w, 0.06, 0.08, C('#8f4a30'), true);
+    }
+    function hole(H, ground, t, fl, k, nH) {
+      const kind = H.k, d = H.d, y0 = rowY(fl, 0), yb = rowY(fl, d.y), h = d.h * ys, pub = S.kind === 'pub';
+      const sillC = Cm(S.modern || S.chalet ? '#c9c8c2' : S.wall, 0.93);
       const tw = Pl.colTrim ? 0.13 : S.modern ? 0.07 : 0.11, prot = S.modern ? 0.03 : Pl.colTrim ? 0.05 : 0.045;
       if (kind === 'win') {
-        frame(t, yb, d.w, h, tw, prot, trimC, false);
-        box(t, 0.07, yb - 0.045 * ys, d.w + 0.4, 0.09 * ys, 0.2, sillC);                      // alféizar
-        if (S.modern || S.chalet) {                                                              // cajón de persiana enrollable y guías
-          box(t, 0.05, yb + h - 0.09, d.w + 0.02, 0.18, 0.1, Cm(S.blind || '#dcdad3', 0.95));
+        if (Pl.frames) frame(t, yb, d.w, h, tw, prot, trimC, false);
+        if (!S.patTrim) box(t, 0.07, yb - 0.045 * ys, d.w + 0.4, 0.09 * ys, 0.2, sillC);       // alféizar
+        if (S.fam !== 'casco' && S.blind) {                                                        // cajón de persiana enrollable y guías
+          box(t, 0.05, yb + h - 0.09, d.w + 0.02, 0.18, 0.1, Cm(S.blind, 0.95));
           for (const s of [-1, 1]) box(t + s * (d.w / 2 - 0.02), 0.035, yb + h / 2, 0.035, h, 0.04, C('#b9bab6'), true);
         }
         if (ground) {
           if (pub) ironReja(t, yb - 0.1 * ys, d.w + 0.25, (d.h + 0.22) * ys, 0.13);
-          else if (!S.modern && !S.chalet) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, 0.13);
+          else if (Pl.reja) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, S.reja === 'plana' ? 0.08 : 0.13, S.reja === 'plana');
+          if (Pl.tejadillo) tejadillo(t, yb + h + 0.42, d.w + 0.55);
         } else {
+          if (Pl.rejaUp) ironReja(t, yb - 0.05 * ys, d.w + 0.12, (d.h + 0.1) * ys, 0.06, S.reja === 'plana');
           if (Pl.shutters && hash(k * 5 + fl, f.len * 10) < 0.8) for (const s of [-1, 1]) {      // contraventanas abiertas
             const lw = d.w / 2 + 0.02, xs = t + s * (d.w / 2 + tw + lw / 2 + 0.02);
             box(xs, 0.025, yb + h / 2, lw, h, 0.035, carpC);
             for (let j = 1; j < 6; j++) box(xs, 0.045, yb + (j / 6) * h, lw - 0.06, 0.025, 0.012, Cm(Pl.carp, 0.7), true);
           }
-          if (!S.modern && !pub && hash(k * 13 + fl * 5, f.len * 100) < 0.12)                    // aire acondicionado
-            box(t + 1.2, 0.17, y0 + 0.45 * ys, 0.8, 0.55, 0.3, C('#e6e6e2'));
+          if (!pub && nH === 1 && d.w < 1.6 && hash(k * 13 + fl * 5, f.len * 100) < Pl.ac) {    // aire acondicionado junto a la ventana
+            const ta = t + (hash(k, fl * 3 + 1) < 0.5 ? -1.25 : 1.25);
+            if (ta > 0.5 && ta < f.len - 0.5 && freeOut(ta - 0.4, ta + 0.4, 0.35)) {
+              box(ta, 0.17, y0 + 0.5 * ys, 0.8, 0.55, 0.3, C('#e6e6e2'));
+              box(ta + 0.12, 0.33, y0 + 0.5 * ys, 0.4, 0.4, 0.02, C('#9a9c9e'), true);              // rejilla del ventilador
+            }
+          }
+        }
+      } else if (kind === 'winL' || kind === 'glass') {
+        const ac = C(ANTR);
+        frame(t, yb, d.w, h, 0.05, 0.04, ac, true);
+        box(t, 0.04, yb - 0.03, d.w + 0.1, 0.04, 0.1, C('#d9d8d3'));
+        if (kind === 'glass' && freeOut(t - d.w / 2, t + d.w / 2, 0.15)) {                           // barandilla de vidrio
+          box(t, 0.09, y0 + 0.92 * ys, d.w + 0.04, 1.0, 0.02, C('#8fa6b0'));
+          box(t, 0.09, y0 + 1.43 * ys, d.w + 0.06, 0.04, 0.05, C('#b9bcbf'), true);
         }
       } else if (kind === 'balcony') {
-        frame(t, yb, d.w, h, tw, prot, trimC, false);
-        const BW = 1.92, BD = 0.42, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
-        box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, C('#c8c5bb'));                         // losa
+        if (Pl.frames) frame(t, yb, d.w, h, tw, prot, trimC, false);
+        const BW = d.w + 0.8, BD = S.fam === 'casco' || S.fam === 'bloque' ? 0.42 : 0.32, ys0 = y0 + 0.36 * ys, top = ys0 + 0.06;
+        if (!freeOut(t - BW / 2, t + BW / 2, BD + 0.05)) return;
+        box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, S.fam === 'casco' ? C('#c8c5bb') : Pl.colTrim ? trimC : C('#e6e3da'));  // losa
         box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
-        ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
-        box(t, BD, top + 0.955, BW + 0.04, 0.04, 0.05, C('#1b1c1f'));                           // pasamanos
-        for (const s of [-1, 1]) box(t + s * BW / 2, BD / 2, top + 0.955, 0.04, 0.04, BD, C('#1b1c1f'), true);
-        if (hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {             // macetas con geranios
+        if (S.glassRail) {
+          box(t, BD, top + 0.5, BW, 0.95, 0.02, C('#8fa6b0'));
+        } else {
+          ironP(t, BD, top, BW, 0.95); ironP(t - BW / 2, BD / 2, top, BD, 0.95, true); ironP(t + BW / 2, BD / 2, top, BD, 0.95, true);
+        }
+        box(t, BD, top + 0.955, BW + 0.04, 0.04, 0.05, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'));                           // pasamanos
+        for (const s of [-1, 1]) box(t + s * BW / 2, BD / 2, top + 0.955, 0.04, 0.04, BD, C(S.glassRail ? '#b9bcbf' : '#1b1c1f'), true);
+        if (S.fam === 'casco' && hash(k * 7 + fl, f.b.g1 * 10) < 0.45) for (const lx of [-0.6, 0.55]) {             // macetas con geranios
           box(t + lx, top + 0.085, BD - 0.15, 0.2, 0.17, 0.2, C('#a5552f'), true);
           box(t + lx, top + 0.25, BD - 0.15, 0.3, 0.16, 0.26, C('#2f6e35'), true);
           box(t + lx + 0.02, top + 0.36, BD - 0.15, 0.2, 0.07, 0.18, C(hash(k, fl) < 0.6 ? '#c7262b' : '#d9569a'), true);
@@ -355,40 +457,53 @@ export function init(ctx) {
       } else if (kind === 'door' || kind === 'bigdoor' || kind === 'porch') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.15]); zcur = t + d.w / 2 + 0.15;
         const fan = kind === 'bigdoor' || S.fan[((k % COLS) + COLS) % COLS] ? 0.42 : 0, dh = (d.h - fan) * ys, yl = rowY(fl, d.y);
-        const ft = 0.14, fp = S.modern ? 0.06 : 0.1;
-        frame(t, rowY(fl, 0), d.w, (d.h + d.y) * ys, ft, fp, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        const ft = 0.14, fp = S.modern ? 0.06 : 0.1, type = S.door2;
+        if (Pl.frames) frame(t, rowY(fl, 0), d.w, (d.h + d.y) * ys, ft, fp, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
         box(t, 0.02, yl + dh / 2, d.w, dh, 0.04, carpC);                                       // hoja
         const leaves = d.w > 1.3 ? 2 : 1, lw = d.w / leaves, pc = Cm(Pl.carp, 1.12);
         for (let i = 0; i < leaves; i++) {
           const lx = t - d.w / 2 + (i + 0.5) * lw;
-          if (S.modern) { box(lx, 0.045, yl + dh * 0.5, 0.05, dh * 0.8, 0.01, Cm(Pl.carp, 0.8), true); continue; }
+          if (type === 'modern') { box(lx + lw / 2 - 0.22, 0.03, yl + dh * 0.5, 0.12, dh - 0.5, 0.02, C('#22313a'), true); continue; }
+          if (type === 'panel') { for (const [yy, hh] of [[0.15 + 0.21, 0.42], [0.55 + 0.19, 0.38]]) box(lx, 0.045, yl + dh * yy, lw - 0.24, dh * hh - 0.04, 0.012, Cm(Pl.carp, 0.88), true); continue; }
+          if (type === 'stud') {                                                               // tablas claveteadas
+            for (let x = -lw / 2 + 0.12; x < lw / 2 - 0.05; x += 0.12) box(lx + x, 0.042, yl + dh / 2, 0.012, dh - 0.04, 0.006, Cm(Pl.carp, 0.6), true);
+            for (let yy = 0.3; yy < dh / ys - 0.1; yy += 0.45) for (let x = -lw / 2 + 0.07; x < lw / 2 - 0.03; x += 0.12) box(lx + x, 0.046, yl + yy * ys, 0.03, 0.03, 0.015, C('#2a2218'), true);
+            continue;
+          }
           for (let j = 0; j < 3; j++) {                                                        // cuarterones con moldura
             box(lx, 0.045, yl + dh * (j + 0.5) / 3, lw - 0.2, dh / 3 - 0.16, 0.012, Cm(Pl.carp, 0.55), true);
             box(lx, 0.055, yl + dh * (j + 0.5) / 3, lw - 0.28, dh / 3 - 0.24, 0.025, pc, true);
           }
         }
-        const hx = leaves === 1 ? t + d.w / 2 - 0.16 : t - 0.08;
-        box(hx, 0.07, yl + 1.05, 0.04, S.modern ? 0.5 : 0.16, 0.04, C(S.modern ? '#c0c2c4' : '#c9a24a'), true);   // tirador
-        if (!S.modern) box(t, 0.06, yl + 1.45, 0.24, 0.05, 0.03, C('#c9a24a'), true);                           // buzón
+        const hx = leaves === 1 ? t + d.w / 2 - 0.16 : t - 0.08, brass = type === 'wood' || type === 'stud';
+        if (type !== 'modern') box(hx, 0.07, yl + 1.05, 0.04, brass ? 0.16 : 0.3, 0.04, C(brass ? '#c9a24a' : '#c0c2c4'), true);   // tirador
+        if (brass) box(t, 0.06, yl + 1.45, 0.24, 0.05, 0.03, C('#c9a24a'), true);                                       // buzón
         box(t, 0.16, y0 + 0.02, d.w + 0.5, 0.16, 0.36, C('#b9b6ad'));                                          // escalón
         box(t, 0.02, y0 + 0.08, d.w, 0.02, 0.06, C('#8f8b82'), true);                                           // umbral
         if (kind === 'porch') porch(t, y0);
+        else if (Pl.tejadillo && ground) tejadillo(t, rowY(fl, d.y + d.h) + 0.42, d.w + 0.6);
         if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
       } else if (kind === 'garage') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.12]); zcur = t + d.w / 2 + 0.12;
         const gc = C(Pl.gate), hh = d.h * ys;
-        frame(t, y0, d.w, hh, 0.12, 0.06, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
+        if (Pl.frames) frame(t, y0, d.w, hh, 0.12, 0.06, Pl.colTrim ? trimC : Cm(S.wall, 0.97), false);
         box(t, 0.015, y0 + hh / 2, d.w, hh, 0.03, gc);
-        for (let yy = 0.15; yy < d.h - 0.05; yy += 0.15) box(t, 0.033, y0 + yy * ys, d.w - 0.06, 0.022, 0.012, Cm(Pl.gate, 0.72), true);   // lamas
+        if (S.gar === 'leaves') {                                                             // portón de dos hojas
+          box(t, 0.033, y0 + hh / 2, 0.03, hh - 0.04, 0.012, Cm(Pl.gate, 0.6), true);
+          for (const s of [-1, 1]) for (const [yy, ph] of [[0.15 + 0.55 * 2.25 / 2, 0.55 * 2.25], [0.62 * 2.25 + 0.1 + 0.15 * 2.25, 0.3 * 2.25]])
+            box(t + s * d.w / 4, 0.035, y0 + yy * ys, d.w / 2 - 0.22, ph * ys - 0.06, 0.012, Cm(Pl.gate, 0.82), true);
+        } else {
+          const step = S.gar === 'slat' ? 0.1 : 0.45;
+          for (let yy = step; yy < d.h - 0.05; yy += step) box(t, 0.033, y0 + yy * ys, d.w - 0.06, 0.022, 0.012, Cm(Pl.gate, 0.72), true);   // lamas
+        }
         box(t, 0.05, y0 + 0.95 * ys, 0.18, 0.05, 0.04, C('#2a2a2a'), true);
         box(t, 0.2, y0 + 0.02, d.w + 0.3, 0.04, 0.4, C('#a9a59b'));                            // rebaje de acera
       } else if (kind === 'shop') {
         zocIntervals.push([zcur, t - 1.55]); zcur = t + 1.55;
-        const alu = C('#8e9396'), xl = t - 1.5, yb2 = rowY(fl, 0.4), hh = 1.95 * ys;
+        const alu = C('#8e9396'), yb2 = rowY(fl, 0.4), hh = 1.95 * ys;
         frame(t, yb2, 3.0, hh, 0.06, 0.05, alu, true);
         box(t + 1.5 - 0.95, 0.025, yb2 + hh / 2, 0.05, hh, 0.05, alu);                        // montante de la puerta
         box(t, 0.025, yb2 + hh - 0.32 * ys, 3.0, 0.04, 0.05, alu, true);
-        void xl;
         shopFront(t, fl, k);
       } else if (kind === 'shutter') {
         zocIntervals.push([zcur, t - 1.45]); zcur = t + 1.45;
@@ -401,12 +516,15 @@ export function init(ctx) {
         zocIntervals.push([zcur, t - 0.95]); zcur = t + 0.95;
         const alu = C('#7d8285'), hh = 2.5 * ys;
         frame(t, y0 + 0.05 * ys, 1.6, hh, 0.07, 0.06, alu, false);
-        box(t, 0.35, y0 + 2.78 * ys, 2.1, 0.1, 0.7, C('#e8e6df'));                            // marquesina
+        if (freeOut(t - 1.05, t + 1.05, 0.75)) box(t, 0.35, y0 + 2.78 * ys, 2.1, 0.1, 0.7, C('#e8e6df'));   // marquesina
         box(t, 0.16, y0 + 0.02, 2.2, 0.16, 0.36, C('#b9b6ad'));
         if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); }
       }
     }
-    function ironReja(t, yb, w, h, dd) { ironP(t, dd, yb, w, h); ironP(t - w / 2, dd / 2, yb, dd, h, true); ironP(t + w / 2, dd / 2, yb, dd, h, true); }
+    function ironReja(t, yb, w, h, dd, plain = false) {
+      if (!freeOut(t - w / 2, t + w / 2, dd + 0.02)) dd = 0.02;
+      ironP(t, dd, yb, w, h, false, plain); if (dd > 0.03) { ironP(t - w / 2, dd / 2, yb, dd, h, true, plain); ironP(t + w / 2, dd / 2, yb, dd, h, true, plain); }
+    }
     function porch(t, y0) {                                 // porche del chalet: losa y dos pilares si hay sitio
       if (!cell) return;
       const deep = 1.8, ok = [[-1.4, deep + 0.2], [1.4, deep + 0.2], [0, deep + 0.3]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
@@ -457,8 +575,9 @@ export function init(ctx) {
       for (const off of [0, -2.6, 2.6, -5.2, 5.2]) {
         const tt = t + off; if (tt < 0.8 || tt > f.len - 0.8) continue;
         for (const out of [1.9, 2.6, 3.3]) {
+          const [qx, qz] = W(tt, out);
           const ok = [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].every(([a, c]) => { const [x, z] = W(tt + a, out + c); return !inBuilding(x, z) && !inRoad(x, z); })
-            && !nearTree(...W(tt, out), 2.0);
+            && !nearTree(qx, qz, 2.0) && !furnitureNear(qx, qz, 1.0) && clearOf(qx, qz, 1.05);
           if (!ok) continue;
           table(tt, out); n++; break;
         }
@@ -496,15 +615,15 @@ export function init(ctx) {
       }
     }
     function zocalo() {                                     // zócalo en relieve con el color de cada casa
-      const zt = f.base + (S.zoc === 'stone' ? 0.9 : 0.9) * ys, zb = f.base - 0.4;
-      const zc = C(Pl.zoc), out = S.zoc === 'stone' ? 0.03 : 0.012;
+      const zt = f.base + (S.zocH || 0.9) * ys, zb = f.base - 0.4;
+      const zc = C(Pl.zoc), out = S.zoc === 'paint' ? 0.012 : 0.025;
       for (const [a, c] of zocIntervals) {
         if (c - a < 0.05) continue;
         if (S.zoc === 'paint') {
           quad(T, P(a, out, zb), P(c, out, zb), P(c, out, zt), P(a, out, zt), zc);
-        } else {                                            // piedra: solo la albardilla del zócalo
-          const sc = Cm(S.zocColor, 1.25);
-          quad(T, P(a, out, zt - 0.05), P(c, out, zt - 0.05), P(c, out, zt), P(a, out, zt), sc);
+        } else if (S.zoc !== 'brick') {                     // aplacado: solo el remate superior en relieve
+          const sc = Cm(S.zocColor, 1.2);
+          quad(T, P(a, out, zt - 0.04), P(c, out, zt - 0.04), P(c, out, zt), P(a, out, zt), sc);
           quad(T, P(a, 0, zt), P(c, 0, zt), P(c, out, zt), P(a, out, zt), sc);
         }
       }
@@ -602,10 +721,10 @@ export function init(ctx) {
       m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = A.coarse.length / 11; c.nAll = nb; g2.add(m); c.tris += nb * 12;
       m.computeBoundingSphere();
     }
-    const ni = A.iron.length / 6;
+    const ni = A.iron.length / 7;
     if (ni) {
       const m = new THREE.InstancedMesh(gPanel, iron, ni);
-      for (let i = 0, j = 0; i < ni; i++, j += 6) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], 1)); m.setMatrixAt(i, m4); }
+      for (let i = 0, j = 0; i < ni; i++, j += 7) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], A.iron[j + 6])); m.setMatrixAt(i, m4); }
       m.castShadow = true; m.receiveShadow = true; g2.add(m); c.tris += ni * 2; m.computeBoundingSphere();
     }
     yield;
