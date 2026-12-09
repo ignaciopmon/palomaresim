@@ -22,7 +22,8 @@ def load(name):
     sx, sy = p.tags['ModelPixelScaleTag'].value[:2]; x0, y0 = p.tags['ModelTiepointTag'].value[3:5]
     return a, sx, sy, x0, y0
 
-def resample(name, res=0.5):
+RES = 0.5 if half <= 700 else 1.0      # en mapas grandes, 1 m (el LiDAR nativo es de 2,5 m)
+def resample(name, res=RES):
     """Remuestrea el ráster (UTM30) a una malla local de `res` m (vecino más próximo: son alturas enteras)."""
     a, sx, sy, x0, y0 = load(name)
     n = int(2 * half / res)

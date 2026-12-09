@@ -178,22 +178,22 @@ function addNeck(gb, D) {
 }
 
 // ----------------------------------------------------------------------- brazos, manos, piernas, zapatos
-const AR = [[-0.06, 0.022], [-0.04, 0.042], [-0.015, 0.052], [0.02, 0.054], [0.07, 0.049], [0.13, 0.045], [0.2, 0.042], [0.255, 0.038], [0.29, 0.036],
+const AR = [[-0.036, 0.018], [-0.022, 0.036], [0.0, 0.046], [0.035, 0.0485], [0.08, 0.046], [0.14, 0.0435], [0.2, 0.041], [0.255, 0.038], [0.29, 0.036],
   [0.325, 0.037], [0.36, 0.039], [0.42, 0.035], [0.48, 0.03], [0.53, 0.026], [0.55, 0.024]];
 function addArm(gb, D, s) {
   const rows = D.full ? AR : AR.filter((r, i) => i % 2 === 0 || i === AR.length - 1), na = D.limbA;
   const sx = s * 0.185, sy = 1.45, ua = s < 0 ? 5 : 6, fa = s < 0 ? 7 : 8, hd = s < 0 ? 9 : 10;
   loft(gb, rows.length, na, (i, j) => {
     const [d, r] = rows[i], a = j / na * TAU, sa = Math.sin(a), ca = Math.cos(a);
-    const cx = sx + s * 0.007 * gauss((d - 0.02) / 0.05);
+    const cx = sx + s * 0.004 * gauss((d - 0.03) / 0.05);
     const p = [cx + r * 0.94 * sa, sy - d, -r * ca * (ca > 0 ? 1 : 1.06)];
     let w;
-    if (d < -0.01) w = [[2, 0.3], [ua, 0.7]];
+    if (d < 0.0) w = [[2, 0.3], [ua, 0.7]];
     else if (d < 0.265) w = [[ua, 1]];
     else if (d < 0.32) { const u = (d - 0.265) / 0.055; w = [[ua, 1 - u], [fa, u]]; }
     else if (d > 0.51) w = [[fa, 0.75], [hd, 0.25]];
     else w = [[fa, 1]];
-    const L = 0.009 + 0.012 * smooth(0.25, 0.55, d);
+    const L = 0.003 + 0.007 * smooth(0.0, 0.15, d) + 0.008 * smooth(0.25, 0.55, d);
     const t = clamp(d / 0.545, 0, 1);
     return { p, lo: [sa * L, 0, -ca * L], uv: [j / na, t], w, part: PART.ARM, t, ao: s * sa < -0.4 && d < 0.2 ? 0.82 : 1 };
   }, { cap0: true, cap1: true });
@@ -254,9 +254,9 @@ function headPt(a, e, extra = 0) {
   const rx = 0.076, ry = 0.114, rzF = 0.094, rzB = 0.1;
   let x = rx * ce * sa, y = ry * se, z = -(ca > 0 ? rzF : rzB) * ce * ca;
   const low = smooth(0.05, -1.25, e);
-  x *= 1 - 0.3 * low * low;                                              // mandíbula
+  x *= 1 - 0.24 * low * low;                                              // mandíbula
   if (ca < 0) z *= 1 - 0.5 * low; else z *= 1 - 0.1 * low;
-  if (ca > 0) z *= 1 - 0.07 * ca * ca * gauss(e / 0.7) - 0.08 * smooth(0.35, 1.2, e) * ca;   // cara plana, frente inclinada
+  if (ca > 0) z *= 1 - 0.07 * ca * ca * gauss(e / 0.7) - 0.045 * smooth(0.35, 1.2, e) * ca;   // cara plana, frente inclinada
   if (ca < 0) z += 0.012 * -ca * smooth(-0.2, 0.6, e) * (1 - smooth(0.9, 1.5, e));            // occipucio
   x += Math.sign(sa) * 0.004 * gauss((e + 0.05) / 0.25) * gauss((aa - 1.0) / 0.4);           // pómulos
   z += 0.006 * gauss((aa - 0.4) / 0.17) * gauss(e / 0.12) * (ca > 0 ? 1 : 0);                 // cuencas
@@ -279,7 +279,7 @@ function addHead(gb, D) {
   }, { cap0: true, cap1: true });
   if (!D.full) return;
   // nariz
-  const NS = [[1.676, 0.006, 0.0015], [1.663, 0.008, 0.007], [1.65, 0.0105, 0.0135], [1.638, 0.0145, 0.02], [1.629, 0.013, 0.016], [1.623, 0.008, 0.006]];
+  const NS = [[1.676, 0.006, 0.001], [1.663, 0.0075, 0.005], [1.65, 0.0095, 0.0105], [1.639, 0.0135, 0.0155], [1.631, 0.0125, 0.0125], [1.625, 0.008, 0.004]];
   loft(gb, NS.length, 8, (i, j) => {
     const [y, hw, pr] = NS[i], th = j / 8 * TAU, e = Math.asin(clamp((y - HC[1]) / 0.114, -1, 1)), zs = headPt(0, e)[2];
     const ct = Math.cos(th);
@@ -1017,7 +1017,7 @@ export function poseLoco(a, P, dt, v, look) {
   const sw = lerp(0.4, 0.78, r) * look.armK, el = 0.2 + 0.06 * A + 1.2 * r * A;
   for (let s = 0; s < 2; s++) {
     const side = s ? 1 : -1, ua = 5 + s, fa = 7 + s, hd = 9 + s, fwd = s ? n : -n;
-    P[BX(ua)] = A * (sw * fwd + 0.05);
+    P[BX(ua)] = A * sw * fwd + 0.07;
     P[BX(ua) + 2] = side * (0.07 + 0.1 * r * A + look.armOut * (s ? 0.3 : 1));
     P[BX(fa)] = el + A * Math.max(0, fwd) * 0.32 * (1 - r) + 0.1 * (1 - A);
     P[BX(hd)] = 0.1; P[BX(hd) + 2] = -side * 0.05;
@@ -1122,7 +1122,7 @@ export function settle(a, key, dt, dur = 0.3) {
 }
 
 // ======================================================================= cinemática directa → textura
-const WR = new Float32Array(NB * 9), WT = new Float32Array(NB * 3), LR = new Float32Array(9), DM = new Float32Array(NB * 12);
+const WR = new Float32Array(NB * 9), WT = new Float32Array(NB * 3), LM = new Float32Array(9), DM = new Float32Array(NB * 12);
 function eulerXYZ(o, x, y, z) {
   const a = Math.cos(x), b = Math.sin(x), c = Math.cos(y), d = Math.sin(y), e = Math.cos(z), f = Math.sin(z);
   const ae = a * e, af = a * f, be = b * e, bf = b * f;
@@ -1152,9 +1152,9 @@ const _g = new Float32Array(6), _M9 = new Float32Array(9);
 export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, groundY = 0) {
   const S = look.S, g = look.g;
   for (let b = 0; b < 17; b++) {
-    eulerXYZ(LR, P[b * 3], P[b * 3 + 1], P[b * 3 + 2]);
+    eulerXYZ(LM, P[b * 3], P[b * 3 + 1], P[b * 3 + 2]);
     if (b === 0) {
-      mul3(WR, 0, R, 0, LR);
+      mul3(WR, 0, R, 0, LM);
       const ox = P[RO] * g, oy = P[RO + 1] * g, oz = P[RO + 2] * g;
       WT[0] = tx + R[0] * ox + R[1] * oy + R[2] * oz; WT[1] = ty + R[3] * ox + R[4] * oy + R[5] * oz; WT[2] = tz + R[6] * ox + R[7] * oy + R[8] * oz;
     } else {
@@ -1163,7 +1163,7 @@ export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, grou
       WT[b * 3] = WT[p * 3] + WR[r] * dx + WR[r + 1] * dy + WR[r + 2] * dz;
       WT[b * 3 + 1] = WT[p * 3 + 1] + WR[r + 3] * dx + WR[r + 4] * dy + WR[r + 5] * dz;
       WT[b * 3 + 2] = WT[p * 3 + 2] + WR[r + 6] * dx + WR[r + 7] * dy + WR[r + 8] * dz;
-      mul3(WR, b * 9, WR, r, LR);
+      mul3(WR, b * 9, WR, r, LM);
     }
     const r = b * 9, sx = S[b * 3] * g, sy = S[b * 3 + 1] * g, sz = S[b * 3 + 2] * g, rx = REST[b * 3], ry = REST[b * 3 + 1], rz = REST[b * 3 + 2], m = b * 12;
     for (let i = 0; i < 3; i++) {
@@ -1181,7 +1181,7 @@ export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, grou
   } else if (propMode === 2) {
     xf(10, 0.183, 0.84, -0.01, _g, 0);
     const hh = _g[1] - (groundY + 0.075 * g), c = clamp(hh / (0.86 * g), 0.2, 1), t = -Math.acos(c);
-    eulerXYZ(LR, t, 0, 0); const M = _M9; mul3(M, 0, R, 0, LR);
+    eulerXYZ(LM, t, 0, 0); const M = _M9; mul3(M, 0, R, 0, LM);
     for (let i = 0; i < 3; i++) { DM[m + i * 4] = M[i * 3] * g; DM[m + i * 4 + 1] = M[i * 3 + 1] * g; DM[m + i * 4 + 2] = M[i * 3 + 2] * g; DM[m + i * 4 + 3] = _g[i]; }
   }
   data.set(DM, row * TEXW * 4);

@@ -99,6 +99,9 @@ export function init(ctx) {
   const inBuilding = (x, z) => { const a = bgrid.get(Math.floor(x / G) * 100003 + Math.floor(z / G)); return !!a && a.some(p => pointInPoly(x, z, p)); };
   const inRoad = (x, z) => (town.roadway || []).some(r => pointInPoly(x, z, r.p) && !(r.h || []).some(h => pointInPoly(x, z, h)));
   const inOwn = (b, x, z) => b.parts.some(p => p.f > 0 && pointInPoly(x, z, p.p));
+  const tgrid = new Map();                                 // troncos de árbol (alcorques): las terrazas los esquivan
+  for (const tr of [...(town.trees || []), ...(town.realTrees || [])]) { const k = Math.floor(tr[0] / 4) * 100003 + Math.floor(tr[1] / 4); let a = tgrid.get(k); if (!a) tgrid.set(k, a = []); a.push(tr); }
+  const nearTree = (x, z, r) => { for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) { const a = tgrid.get((Math.floor(x / 4) + i) * 100003 + Math.floor(z / 4) + j); if (a) for (const tr of a) if (Math.hypot(tr[0] - x, tr[1] - z) < r) return true; } return false; };
   const plazas = (town.areas || []).filter(a => a.k === 'plaza');
   const nearPlaza = (x, z) => plazas.some(a => { if (pointInPoly(x, z, a.p)) return true; for (let i = 0; i < a.p.length; i++) { const p = a.p[i], q = a.p[(i + 1) % a.p.length]; if (segDist(x, z, p[0], p[1], q[0], q[1]) < 10) return true; } return false; });
 
@@ -423,8 +426,9 @@ export function init(ctx) {
       let n = 0;
       for (const off of [0, -2.6, 2.6, -5.2, 5.2]) {
         const tt = t + off; if (tt < 0.8 || tt > f.len - 0.8) continue;
-        for (const out of [2.4, 3.2]) {
-          const ok = [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].every(([a, c]) => { const [x, z] = W(tt + a, out + c); return !inBuilding(x, z) && !inRoad(x, z); });
+        for (const out of [1.9, 2.6, 3.3]) {
+          const ok = [[0, 0], [0.9, 0.9], [-0.9, 0.9], [0.9, -0.9], [-0.9, -0.9]].every(([a, c]) => { const [x, z] = W(tt + a, out + c); return !inBuilding(x, z) && !inRoad(x, z); })
+            && !nearTree(...W(tt, out), 2.0);
           if (!ok) continue;
           table(tt, out); n++; break;
         }

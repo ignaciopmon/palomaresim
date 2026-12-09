@@ -7,6 +7,7 @@
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Models from '../models.js';
+import * as People from '../people.js';
 import { pointInPoly } from '../collide.js';
 
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -407,37 +408,8 @@ function trimPolyline(pts, a, b) {
   return out.filter((p, i) => i === 0 || Math.hypot(p.x - out[i - 1].x, p.z - out[i - 1].z) > 0.05);
 }
 
-// ======================================================================= modelos de peatón (instanciados)
-function personGeos(THREE) {
-  const bake = (g, f) => { f(g); return g; };
-  const T = (g, x, y, z) => g.translate(x, y, z);
-  const pelvis = bake(new THREE.CylinderGeometry(0.15, 0.135, 0.2, 8), g => { g.scale(1, 1, 0.7); T(g, 0, 0.02, 0); });
-  const chest = bake(new THREE.CylinderGeometry(0.2, 0.15, 0.5, 8, 1), g => { T(g, 0, 0.25, 0); g.scale(1, 1, 0.62); });
-  const sh = bake(new THREE.SphereGeometry(0.2, 8, 4, 0, Math.PI * 2, 0, Math.PI / 2), g => { g.scale(1, 0.35, 0.62); T(g, 0, 0.5, 0); });
-  const torso = mergeGeometries([chest.toNonIndexed(), sh.toNonIndexed()]);
-  const head = mergeGeometries([
-    bake(new THREE.SphereGeometry(0.105, 10, 8), g => { g.scale(0.92, 1.12, 1); T(g, 0, 0.1, 0); }).toNonIndexed(),
-    bake(new THREE.ConeGeometry(0.018, 0.04, 4), g => { g.rotateX(-Math.PI / 2); T(g, 0, 0.09, -0.105); }).toNonIndexed(),
-    bake(new THREE.CylinderGeometry(0.05, 0.055, 0.12, 6), g => T(g, 0, -0.04, 0)).toNonIndexed(),
-  ]);
-  const cap = () => bake(new THREE.SphereGeometry(0.112, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55), g => { g.rotateX(-0.25); g.scale(0.95, 1.1, 1.04); T(g, 0, 0.115, 0.008); });
-  const hairShort = cap();
-  const hairLong = mergeGeometries([cap().toNonIndexed(), bake(new THREE.BoxGeometry(0.2, 0.26, 0.07), g => T(g, 0, 0.02, 0.075)).toNonIndexed()]);
-  // moño de señora mayor
-  const hairBun = mergeGeometries([cap().toNonIndexed(), bake(new THREE.SphereGeometry(0.05, 8, 6), g => T(g, 0, 0.16, 0.09)).toNonIndexed()]);
-  const limb = bake(new THREE.CylinderGeometry(1, 0.8, 1, 7, 1), g => T(g, 0, -0.47, 0));
-  const foot = bake(new THREE.BoxGeometry(0.095, 0.07, 0.25), g => T(g, 0, -0.035, -0.06));
-  const skirt = bake(new THREE.CylinderGeometry(0.16, 0.25, 0.55, 10, 1, true), g => T(g, 0, -0.2, 0));
-  const cane = bake(new THREE.CylinderGeometry(0.013, 0.013, 0.88, 5), g => T(g, 0, 0.44, 0));
-  return { pelvis, torso, head, hairShort, hairLong, hairBun, limb, foot, skirt, cane };
-}
-
-const SKIN = [0xe0b090, 0xd2a07a, 0xc98f68, 0xb57a52, 0x9a6440, 0x7a4c30, 0xe8c0a0];
-const SHIRT = [0xf2f2ee, 0x2f6b8f, 0xb3261e, 0x3f7a3a, 0xe0c040, 0x222326, 0x8a5aa8, 0xe07b39, 0x6fa8dc, 0xd88aa0, 0x5b6b7a, 0x9c8a6a, 0xf0e2c8, 0x1f3f78];
-const PANTS = [0x2b3a5a, 0x1d2230, 0x3a4a6a, 0x5a5048, 0xc8b898, 0x444448, 0x6a7a8a, 0x2a2a2a];
-const HAIR = [0x1a120c, 0x2a1c12, 0x3a2614, 0x5a3a1c, 0x8a6a3a, 0xc8a060];
-const GREY = [0xb8b4ae, 0xd8d6d2, 0x8a8682, 0xeeeeea];
-const SHOES = [0x2a2522, 0x111111, 0xeeeeee, 0x6a4a30, 0x3a3a50];
+// Los peatones se dibujan con el generador compartido de personas (people.js): malla orgánica con
+// esqueleto y skinning en el shader, aspecto y pose por fila de una textura de datos.
 
 // ======================================================================= vehículos (instanciados)
 function templateFromGroup(THREE, grp, skip) {
@@ -568,51 +540,17 @@ export function init(ctx) {
 
   // ------------------------------------------------------------ peatones: mallas instanciadas
   const MAXP = 64;
-  const G = personGeos(THREE);
-  const pedMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
-  const mk = (geo, n, name) => {
-    const m = new THREE.InstancedMesh(geo, pedMat, n); m.name = 'npc-' + name;
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; m.receiveShadow = false;
-    m.setColorAt(0, new THREE.Color(1, 1, 1));
-    const z = new THREE.Matrix4().makeScale(0, 0, 0); for (let i = 0; i < n; i++) m.setMatrixAt(i, z);
-    scene.add(m); return m;
-  };
-  const IM = {
-    pelvis: mk(G.pelvis, MAXP, 'pelvis'), torso: mk(G.torso, MAXP, 'torso'), head: mk(G.head, MAXP, 'head'),
-    hairS: mk(G.hairShort, MAXP, 'hairS'), hairL: mk(G.hairLong, MAXP, 'hairL'), hairB: mk(G.hairBun, MAXP, 'hairB'),
-    limb: mk(G.limb, MAXP * 8, 'limb'), foot: mk(G.foot, MAXP * 2, 'foot'), skirt: mk(G.skirt, MAXP, 'skirt'), cane: mk(G.cane, MAXP, 'cane'),
-  };
+  const crowd = People.createCrowd(scene, MAXP, { lodDist: 40 });
   const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
   const col = new THREE.Color();
 
+  // kind: 'adult' (puede salir mayor o niño), 'elder', 'teen', 'young' (adulto joven)
   function makeLook(kind) {
-    const elder = kind === 'elder' || (kind !== 'young' && rand() < 0.2);
-    const female = rand() < 0.5;
-    const L = {
-      elder, female, scale: elder ? lerp(0.9, 1.0, rand()) : lerp(0.92, 1.08, rand()) * (female ? 0.96 : 1.0),
-      skin: pick(SKIN), shirt: pick(SHIRT), pants: pick(PANTS), shoe: pick(SHOES),
-      hair: elder ? pick(GREY) : pick(HAIR), hairStyle: 0, skirt: false, shorts: false, longSleeve: rand() < 0.3, cane: false,
-      speed: elder ? lerp(0.75, 1.0, rand()) : lerp(1.15, 1.55, rand()),
-    };
-    if (kind === 'teen') { L.scale *= 0.86; L.speed *= 1.1; }
-    if (female) { L.hairStyle = elder ? 2 : rand() < 0.75 ? 1 : 0; L.skirt = rand() < (elder ? 0.7 : 0.3); }
-    else L.hairStyle = elder && rand() < 0.35 ? -1 : 0;
-    if (!elder && !L.skirt && rand() < 0.25) L.shorts = true;
-    if (elder) { L.cane = rand() < 0.5; if (female && L.skirt && rand() < 0.5) { L.shirt = 0x1c1c1e; L.pants = 0x1c1c1e; } L.longSleeve = rand() < 0.6; }
-    return L;
+    let k = kind === 'young' ? 'adult' : kind;
+    if (kind === 'adult') { const r = rand(); k = r < 0.2 ? 'elder' : r < 0.27 ? 'child' : 'adult'; }
+    return People.makeLook(rand, k);
   }
-  function applyLook(i, L) {
-    const c = v => col.setHex(v);
-    IM.pelvis.setColorAt(i, c(L.skirt ? L.pants : L.pants)); IM.torso.setColorAt(i, c(L.shirt)); IM.head.setColorAt(i, c(L.skin));
-    IM.hairS.setColorAt(i, c(L.hair)); IM.hairL.setColorAt(i, c(L.hair)); IM.hairB.setColorAt(i, c(L.hair));
-    IM.skirt.setColorAt(i, c(L.pants)); IM.cane.setColorAt(i, c(0x5a3a20));
-    const legU = L.skirt ? (L.elder ? 0x3a3030 : L.skin) : L.pants, legL = L.skirt || L.shorts ? (L.elder && L.skirt ? 0x3a3030 : L.skin) : L.pants;
-    const armL = L.longSleeve ? L.shirt : L.skin;
-    // orden de miembros: muslo I, espinilla I, muslo D, espinilla D, brazo I, antebrazo I, brazo D, antebrazo D
-    [legU, legL, legU, legL, L.shirt, armL, L.shirt, armL].forEach((v, k) => IM.limb.setColorAt(i * 8 + k, c(v)));
-    IM.foot.setColorAt(i * 2, c(L.shoe)); IM.foot.setColorAt(i * 2 + 1, c(L.shoe));
-    for (const m of Object.values(IM)) if (m.instanceColor) m.instanceColor.needsUpdate = true;
-  }
+  function applyLook(i, L) { crowd.setLook(i, L); }
 
   // ------------------------------------------------------------ peatones: estado
   const peds = [];
@@ -636,7 +574,7 @@ export function init(ctx) {
       from: null, to: null, prev: null, cross: false, lane: (rand() - 0.5) * 0.7, active: false,
       t: rand() * 10, amp: 0, run: 0, home: null, talk: 0, talkT: rand() * 3, headYaw: 0, headT: rand() * 5,
       fall: null, pitch: 0, roll: 0, lift: 0, spin: 0, stuckT: 0, lastD: 1e9, fleeX: 0, fleeZ: 0, wait: 0, gest: rand() * 6,
-      nightKeep: rand() < 0.22,
+      nightKeep: rand() < 0.22, anim: People.newAnim(i + rand()), vs: 0, lx: 0, lz: 0, greetT: 0, waveT: 0,
     };
     applyLook(i, p.look);
     peds.push(p); return p;
@@ -862,102 +800,40 @@ export function init(ctx) {
   const child = (out, parent, x, y, z, rx, ry, rz) => out.multiplyMatrices(parent, loc(x, y, z, rx, ry, rz));
   const draw = (mesh, idx, m, sx, sy, sz) => { mD.copy(m); if (sx !== undefined) mD.scale(_s.set(sx, sy, sz)); mesh.setMatrixAt(idx, mD); };
 
-  // pose por peatón
-  const P0 = { hipsY: 0.94, hipYaw: 0, hipRoll: 0, spX: 0, spY: 0, hdX: 0, hdY: 0, leg: [[0, 0, 0, 0], [0, 0, 0, 0]], arm: [[0, 0, 0], [0, 0, 0]] };
+  // pose por peatón: cada estado escribe la pose objetivo (p.anim.tgt) y una clave; al cambiar de clave
+  // se funde desde la pose anterior (people.js/settle)
   function walkPose(p, speed, dt) {
-    const L = p.look, P = P0;
-    const run = clamp((speed - 3) / 3, 0, 1), amp = clamp(speed / (L.elder ? 1.1 : 1.6), 0, 1);
-    p.amp += (amp - p.amp) * Math.min(1, dt * 8); p.run += (run - p.run) * Math.min(1, dt * 6);
-    const stride = lerp(L.elder ? 1.0 : 1.4, 2.35, p.run) * L.scale;
-    p.t += speed > 0.05 ? dt * speed / stride * Math.PI : dt * 1.2;
-    const A = p.amp * (L.elder ? 0.7 : 1), Rn = p.run, s = Math.sin(p.t), c = Math.cos(p.t);
-    const thighA = A * (0.42 + 0.38 * Rn), kneeA = A * (0.55 + 0.75 * Rn);
-    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1;
-      const ss = s * sg, cc = c * sg, lg = P.leg[k];
-      lg[0] = thighA * ss + Rn * 0.15 * A; lg[1] = 0;
-      lg[2] = -(kneeA * Math.max(0, cc) + 0.08 * A + Rn * 0.35 * A * Math.max(0, -ss));
-      lg[3] = -lg[0] - lg[2] * 0.6 + A * 0.25 * Math.max(0, -ss);
-    }
-    const armA = A * (0.35 + 0.35 * Rn);
-    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1;
-      const ar = P.arm[k];
-      ar[0] = -armA * s * sg; ar[1] = 0.06; ar[2] = 0.18 + A * 0.15 + Rn * 1.25 + Math.max(0, -s * sg) * 0.25 * A;
-    }
-    const idle = (1 - A) * Math.sin(p.t * 0.9);
-    P.hipsY = 0.94 - A * (0.018 + 0.05 * Rn) * (1 - Math.cos(2 * p.t)) * 0.5 - Rn * 0.04 * A;
-    P.hipYaw = A * 0.1 * s; P.hipRoll = A * 0.035 * c; P.spY = -A * 0.16 * s;
-    P.spX = -(0.04 * A + 0.2 * Rn * A) + idle * 0.012 - (L.elder ? 0.22 : 0);
-    P.hdX = 0.12 * Rn * A + (L.elder ? 0.15 : 0); P.hdY = p.headYaw;
-    if (L.cane && Rn < 0.3) { const ar = P.arm[1]; ar[0] = 0.32 + 0.12 * s; ar[2] = 0.35; }
+    let v = 0;
+    if (speed > 0) {          // zancada ligada a la velocidad real (medida), no a la deseada: sin patinar
+      const mv = Math.hypot(p.x - p.lx, p.z - p.lz) / Math.max(dt, 1e-3);
+      p.vs += (Math.min(mv, speed * 1.25 + 0.2) - p.vs) * Math.min(1, dt * 10); v = p.vs;
+    } else p.vs *= 0.8;
+    People.poseLoco(p.anim, p.anim.tgt, dt, v, p.look); p.akey = 'loco';
   }
-  function sitPose(p) {
-    const P = P0;
-    P.hipsY = 0.5; P.hipYaw = 0; P.hipRoll = 0; P.spX = 0.08 - (p.look.elder ? 0.12 : 0); P.spY = 0; P.hdX = 0.05; P.hdY = p.headYaw;
-    for (let k = 0; k < 2; k++) { const sg = k ? -1 : 1; const lg = P.leg[k]; lg[0] = 1.5; lg[1] = sg * 0.06; lg[2] = -1.45 - (p.i % 3) * 0.08; lg[3] = 0; }
-    for (let k = 0; k < 2; k++) { const ar = P.arm[k]; ar[0] = 0.45; ar[1] = 0.12; ar[2] = 0.75; }
+  function sitPose(p, dt) {
+    const v = p.look.cane ? 1 : p.i % 4 === 0 ? 2 : 0;
+    People.poseSit(p.anim, p.anim.tgt, dt, p.look, v); p.akey = 'sit';
+    talkOverlay(p, dt, true);
   }
-  function chatPose(p, dt) {
-    walkPose(p, 0, dt);
-    const P = P0;
-    p.gest += dt * (p.talk ? 5.5 : 1.2);
-    if (p.talk) {                                        // gesticula al hablar (muy andaluz)
-      const g = Math.sin(p.gest), g2 = Math.sin(p.gest * 0.7 + 1);
-      P.arm[0][0] = 0.5 + 0.35 * g; P.arm[0][2] = 1.1 + 0.3 * g2; P.arm[0][1] = 0.25;
-      P.arm[1][0] = 0.35 + 0.3 * g2; P.arm[1][2] = 0.9 + 0.35 * g; P.arm[1][1] = 0.2;
-      P.hdX += 0.06 * Math.sin(p.gest * 1.3);
-    } else if (p.look.cane) { P.arm[1][0] = 0.32; P.arm[1][2] = 0.35; }
-    else { P.arm[0][0] = P.arm[1][0] = 0.1; P.arm[0][2] = P.arm[1][2] = 0.5; }
+  function talkOverlay(p, dt, sitting) {
+    const a = p.anim; a.talkW += ((p.talk ? 1 : 0) - a.talkW) * Math.min(1, dt * 3);
+    People.overlayTalk(a, a.tgt, dt, a.talkW, sitting);
   }
-  function downPose(p) {
-    const P = P0;
-    P.hipsY = 0.94; P.hipYaw = 0; P.hipRoll = 0; P.spX = 0.1; P.spY = 0; P.hdX = -0.3; P.hdY = 0.3;
-    const w = Math.sin(p.t * 9) * (p.fall && p.fall.air ? 0.6 : 0.05);    // braceo en el aire
-    P.leg[0][0] = 0.3 + w; P.leg[0][1] = 0.35; P.leg[0][2] = -0.4; P.leg[0][3] = 0.2;
-    P.leg[1][0] = -0.1 - w; P.leg[1][1] = -0.3; P.leg[1][2] = -0.2; P.leg[1][3] = 0.2;
-    P.arm[0][0] = 0.4 + w; P.arm[0][1] = 1.25; P.arm[0][2] = 0.5;
-    P.arm[1][0] = -0.3 - w; P.arm[1][1] = 1.1; P.arm[1][2] = 0.4;
+  function chatPose(p, dt) { walkPose(p, 0, dt); talkOverlay(p, dt, false); }
+  function downPose(p, dt) { People.poseDown(p.anim, p.anim.tgt, dt, p.look, !!(p.fall && p.fall.air)); p.akey = 'down'; }
+  const WALKISH = new Set(['walk', 'wait', 'idle', 'return', 'chat', 'angry']);
+  function renderPed(p, dt) {
+    const L = p.look, a = p.anim;
+    a.lookY = p.headYaw;
+    if (p.waveT > 0) p.waveT -= dt;
+    a.waveW += ((p.waveT > 0 ? 1 : 0) - a.waveW) * Math.min(1, dt * 6);
+    People.overlayWave(a, a.tgt, dt, a.waveW);
+    const pose = People.settle(a, p.akey || 'loco', dt, p.akey === 'sit' || a.key === 'sit' ? 0.6 : 0.3);
+    const dx = p.x - camera.position.x, dz = p.z - camera.position.z;
+    const prop = L.cane ? (p.state === 'sit' ? 3 : WALKISH.has(p.state) ? 1 : 0) : L.cart ? (WALKISH.has(p.state) ? 2 : 0) : 0;
+    crowd.add(p.i, L, pose, p.x, p.y + p.lift, p.z, p.pitch, -p.h + p.spin, p.roll, dx * dx + dz * dz, prop, p.y);
   }
-  function renderPed(p) {
-    const i = p.i, L = p.look, P = P0, sc = L.scale;
-    _e.set(p.pitch, -p.h + p.spin, p.roll, 'YXZ'); _q.setFromEuler(_e);
-    mR.compose(_p.set(p.x, p.y + p.lift, p.z), _q, _s.set(sc, sc, sc));
-    child(mH, mR, 0, P.hipsY, 0, 0, P.hipYaw, P.hipRoll);
-    draw(IM.pelvis, i, mH);
-    IM.skirt.setMatrixAt(i, L.skirt ? mH : ZERO);
-    child(mS, mH, 0, 0.1, 0, P.spX, P.spY, 0);
-    draw(IM.torso, i, mS);
-    child(mJ, mS, 0, 0.64, 0, P.hdX, P.hdY, 0);
-    draw(IM.head, i, mJ);
-    IM.hairS.setMatrixAt(i, L.hairStyle === 0 ? mJ : ZERO);
-    IM.hairL.setMatrixAt(i, L.hairStyle === 1 ? mJ : ZERO);
-    IM.hairB.setMatrixAt(i, L.hairStyle === 2 ? mJ : ZERO);
-    for (let k = 0; k < 2; k++) {
-      const sg = k ? 1 : -1, lg = P.leg[k], ar = P.arm[k];
-      child(mJ, mH, sg * 0.09, 0, 0, lg[0], 0, sg * lg[1]);
-      draw(IM.limb, i * 8 + k * 2, mJ, 0.075, 0.47, 0.075);
-      child(mJ2, mJ, 0, -0.45, 0, lg[2], 0, 0);
-      draw(IM.limb, i * 8 + k * 2 + 1, mJ2, 0.056, 0.44, 0.056);
-      child(mJ3, mJ2, 0, -0.42, 0, lg[3], 0, 0);
-      draw(IM.foot, i * 2 + k, mJ3);
-      child(mJ, mS, sg * 0.215, 0.47, 0, ar[0], 0, sg * ar[1]);
-      draw(IM.limb, i * 8 + 4 + k * 2, mJ, 0.05, 0.3, 0.05);
-      child(mJ2, mJ, 0, -0.29, 0, ar[2], 0, 0);
-      draw(IM.limb, i * 8 + 5 + k * 2, mJ2, 0.04, 0.31, 0.04);
-    }
-    if (L.cane && (p.state === 'walk' || p.state === 'wait' || p.state === 'return' || p.state === 'chat' || p.state === 'idle')) {
-      const sw = p.state === 'walk' ? Math.sin(p.t) * 0.12 : 0;
-      child(mJ, mR, 0.3, 0, -0.22 - sw, -0.05 + sw * 0.5, 0, 0.04);
-      IM.cane.setMatrixAt(i, mJ);
-    } else if (L.cane && p.state === 'sit') {
-      child(mJ, mR, 0.42, 0, -0.28, -0.25, 0, -0.15); IM.cane.setMatrixAt(i, mJ);
-    } else IM.cane.setMatrixAt(i, ZERO);
-  }
-  function hidePed(p) {
-    const i = p.i;
-    for (const k of ['pelvis', 'torso', 'head', 'hairS', 'hairL', 'hairB', 'skirt', 'cane']) IM[k].setMatrixAt(i, ZERO);
-    for (let k = 0; k < 8; k++) IM.limb.setMatrixAt(i * 8 + k, ZERO);
-    IM.foot.setMatrixAt(i * 2, ZERO); IM.foot.setMatrixAt(i * 2 + 1, ZERO);
-  }
+  function hidePed() { /* las filas se rehacen cada fotograma: basta con no dibujarlo */ }
 
   // ------------------------------------------------------------ peatones: comportamiento
   const probe = { x: 0, z: 0 };
@@ -980,6 +856,18 @@ export function init(ctx) {
     const L = p.look;
     p.headT -= dt;
     if (p.headT < 0) { p.headT = 2 + rand() * 5; p.headYawT = rand() < 0.5 ? 0 : (rand() - 0.5) * 1.4; }
+    // el jugador pasa cerca: se le mira (y a veces se le saluda)
+    if (ps.mode === 'pie' && p.state !== 'down' && p.state !== 'getup' && p.state !== 'flee') {
+      const dx = ps.x - p.x, dz = ps.z - p.z, d2 = dx * dx + dz * dz;
+      if (d2 < 49 && d2 > 0.04) {
+        const rel = wrap(Math.atan2(dx, -dz) - p.h);
+        if (Math.abs(rel) < 1.9) { p.headYawT = -clamp(rel, -1.15, 1.15); p.headT = Math.max(p.headT, 0.6); }
+        if (d2 < 16 && simT > p.greetT && Math.abs(rel) < 1.0) {
+          p.greetT = simT + 40 + rand() * 40;
+          if (rand() < (p.look.elder || p.state === 'chat' || p.state === 'sit' ? 0.5 : 0.25)) p.waveT = 1.6 + rand();
+        }
+      }
+    }
     p.headYaw += ((p.headYawT || 0) - p.headYaw) * Math.min(1, dt * 3);
     // por si algo lo ha metido en un edificio: devolverlo a la acera más cercana
     const c0 = R.at(p.x, p.z);
@@ -1101,15 +989,13 @@ export function init(ctx) {
           p.pitch += (Math.PI / 2 - p.pitch) * Math.min(1, dt * 8); p.lift = 0.13;
           if (p.timer > 3.5 + (p.i % 4) * 0.6) { p.state = 'getup'; p.timer = 0; p.h -= p.spin; p.spin = 0; }
         }
-        p.t += dt; downPose(p);
+        p.t += dt; downPose(p, dt);
         break;
       }
       case 'getup': {
         p.timer += dt; const t = clamp(p.timer / 1.3, 0, 1), e = t * t * (3 - 2 * t);
         p.pitch = (1 - e) * Math.PI / 2; p.lift = 0.13 * (1 - e);
-        walkPose(p, 0, dt);
-        const P = P0; P.leg[0][0] = P.leg[1][0] = 1.2 * Math.sin(e * Math.PI); P.leg[0][2] = P.leg[1][2] = -1.8 * Math.sin(e * Math.PI);
-        P.hipsY = 0.94 - 0.35 * Math.sin(e * Math.PI);
+        People.poseGetup(p.anim, p.anim.tgt, dt, p.look, e); p.akey = 'getup';
         if (t >= 1) { p.state = 'angry'; p.timer = 1.6; }
         break;
       }
@@ -1118,8 +1004,7 @@ export function init(ctx) {
         p.timer -= dt;
         const tx = ps.mode === 'coche' ? ps.car.x : ps.x, tz = ps.mode === 'coche' ? ps.car.z : ps.z;
         p.h += wrap(Math.atan2(tx - p.x, -(tz - p.z)) - p.h) * Math.min(1, dt * 6);
-        walkPose(p, 0, dt);
-        const P = P0; P.arm[1][0] = 2.6 + 0.25 * Math.sin(p.timer * 18); P.arm[1][2] = 0.9; P.arm[1][1] = 0.15; P.hdX = -0.15;
+        walkPose(p, 0, dt); People.overlayFist(p.anim, p.anim.tgt, dt, 1);
         if (p.timer < 0) resume(p);
         break;
       }
@@ -1133,7 +1018,7 @@ export function init(ctx) {
       }
       case 'sit': {
         p.h = p.home.h; p.x = p.home.x; p.z = p.home.z;
-        sitPose(p); break;
+        sitPose(p, dt); break;
       }
       case 'chat': {
         p.h += wrap(p.home.h - p.h) * Math.min(1, dt * 3);
@@ -1143,6 +1028,7 @@ export function init(ctx) {
     }
     p.v = speed;
     p.y = terrain.height(p.x, p.z);
+    p.lx = p.x; p.lz = p.z;
   }
   function step(p, nx, nz) {
     probe.x = nx; probe.z = nz; collider.resolve(probe, 0.3);
@@ -1443,6 +1329,7 @@ export function init(ctx) {
     nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
     if (frame % 60 === 1 || frame < 4) scanBenches();
     let na = 0;
+    crowd.begin();
     for (const p of peds) {
       const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
       // de noche se recogen casi todos (desaparecen cuando nadie los ve)
@@ -1463,8 +1350,9 @@ export function init(ctx) {
         if (!p.active) { p.active = true; p.x = p.home.x; p.z = p.home.z; p.h = p.home.h; p.state = p.role; }
       }
       updatePed(p, dt);
-      if (p.active) { renderPed(p); na++; }
+      if (p.active) { renderPed(p, dt); na++; }
     }
+    crowd.end();
     const tC = performance.now();
     // --- vehículos
     let nv = 0;
@@ -1498,7 +1386,6 @@ export function init(ctx) {
     }
     beams.instanceMatrix.needsUpdate = true;
 
-    for (const m of Object.values(IM)) m.instanceMatrix.needsUpdate = true;
     for (const ms of Object.values(vMeshes)) for (const m of ms) { m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail) m.instanceColor.needsUpdate = true; }
     tires.instanceMatrix.needsUpdate = true; rims.instanceMatrix.needsUpdate = true;
 

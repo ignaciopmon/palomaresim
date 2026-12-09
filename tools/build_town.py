@@ -345,7 +345,12 @@ def build_public(parcels, roads, blds=()):
 # ---------------------------------------------------------------- OpenStreetMap
 def build_osm():
     T = Transformer.from_crs(4326, 25829, always_xy=True)
-    r = ET.parse(os.path.join(RAW, 'map.osm')).getroot()
+    r = ET.Element('osm'); seen = set()
+    for fn in sorted(glob.glob(os.path.join(RAW, 'map*.osm'))):
+        for el in ET.parse(fn).getroot():
+            k = (el.tag, el.get('id'))
+            if el.tag in ('node', 'way', 'relation') and k not in seen:
+                seen.add(k); r.append(el)
     nodes = {}
     trees, pois = [], []
     for n in r.findall('node'):
@@ -395,22 +400,77 @@ def build_osm():
 
 # ---------------------------------------------------------------- ortofoto PNOA
 def build_ortho():
-    for i in range(N):
-        for j in range(N):
-            src = os.path.join(RAW, f'ortho_{i}_{j}.jpg')
-            Image.open(src).convert('RGB').save(os.path.join(OUT, f'ortho_{i}_{j}.jpg'), quality=86, optimize=True)
-    if N > 2:      # vista general de baja resolución para las teselas lejanas (el detalle se carga por cercanía)
+    src = os.path.join(RAW, 'overview.jpg')
+    if os.path.exists(src):          # vista general de todo el mapa para las teselas lejanas o sin detalle
+        Image.open(src).convert('RGB').resize((2048, 2048), Image.LANCZOS).save(os.path.join(OUT, 'overview.jpg'), quality=84, optimize=True)
+    elif N > 2:
         t = 2048 // N; ov = Image.new('RGB', (t * N, t * N))
         for i in range(N):
             for j in range(N):
-                ov.paste(Image.open(os.path.join(RAW, f'ortho_{i}_{j}.jpg')).convert('RGB').resize((t, t), Image.LANCZOS), (i * t, (N - 1 - j) * t))
+                fn = os.path.join(RAW, f'ortho_{i}_{j}.jpg')
+                if os.path.exists(fn): ov.paste(Image.open(fn).convert('RGB').resize((t, t), Image.LANCZOS), (i * t, (N - 1 - j) * t))
         ov.save(os.path.join(OUT, 'overview.jpg'), quality=85, optimize=True)
+
+def available_tiles():
+    return [[i, j] for i in range(N) for j in range(N) if os.path.exists(os.path.join(RAW, f'ortho_{i}_{j}.jpg'))]
+
+# ---------------------------------------------------------------- Overture Maps (edificios con fuente IGN/Catastro)
+def build_overture(blds, ground):
+    """Huellas reales y nº de plantas para todo lo que no cubre la descarga directa de Catastro.
+    Archivo: RAW/ov_buildings.geojson (overturemaps download --type=building -f geojson --bbox=...)."""
+    fn = os.path.join(RAW, 'ov_buildings.geojson')
+    if not os.path.exists(fn):
+        return []
+    from shapely.strtree import STRtree
+    T = Transformer.from_crs(4326, 25829, always_xy=True)
+    have = [Polygon(pt['p']).buffer(0) for b in blds for pt in b['parts'] if len(pt['p']) >= 3]
+    have = [g for g in have if not g.is_empty]
+    tree = STRtree(have) if have else None
+    muni = None
+    mf = os.path.join(RAW, 'muni_local.json')
+    if os.path.exists(mf):
+        muni = Polygon(json.load(open(mf))['p']).buffer(250)
+    USE = {'residential': 'residential', 'commercial': 'retail', 'industrial': 'industrial', 'agricultural': 'agriculture',
+           'civic': 'publicServices', 'education': 'publicServices', 'medical': 'publicServices', 'religious': 'publicServices', 'service': 'retail'}
+    out = []
+    for k, f in enumerate(json.load(open(fn, encoding='utf-8'))['features']):
+        g = f['geometry']; pr = f['properties']
+        polys = [g['coordinates']] if g['type'] == 'Polygon' else g['coordinates'] if g['type'] == 'MultiPolygon' else []
+        parts = []
+        for rings in polys:
+            rr = []
+            for ring in rings:
+                e, nn = T.transform([c[0] for c in ring], [c[1] for c in ring])
+                pts = [loc(a, b) for a, b in zip(e, nn)]
+                if len(pts) > 1 and pts[0] == pts[-1]: pts.pop()
+                rr.append(pts)
+            if not rr or len(rr[0]) < 3: continue
+            cx = sum(p_[0] for p_ in rr[0]) / len(rr[0]); cz = sum(p_[1] for p_ in rr[0]) / len(rr[0])
+            if not inside(cx, cz, -2): continue
+            sh = Polygon(rr[0]).buffer(0)
+            if sh.is_empty or sh.area < 6: continue
+            if muni is not None and not muni.contains(sh.representative_point()): continue
+            if tree is not None:
+                hit = tree.query(sh)
+                if any(have[q].intersection(sh).area > 0.3 * sh.area for q in hit): continue      # ya lo tiene Catastro con más detalle
+            fl = pr.get('num_floors') or (max(1, round(pr['height'] / 3.1)) if pr.get('height') else 1)
+            part = {'f': int(max(1, min(fl, 12))), 'p': rr[0]}
+            if len(rr) > 1: part['h'] = [h for h in rr[1:] if len(h) >= 3]
+            parts.append(part)
+        if not parts: continue
+        gs = [ground(x, z) for pt in parts for x, z in pt['p']]
+        out.append({'id': f'OV{k:06d}', 'use': USE.get(pr.get('subtype') or '', 'residential'), 'year': 0, 'src': 'ign', 'parts': parts,
+                    'g0': round(min(gs), 2), 'g1': round(max(gs), 2)})
+    return out
 
 def main():
     h, n = build_heights()
     ground = make_sampler(h, n)
     blds = build_buildings(ground)
     roads, areas, walls, trees, pois = build_osm()
+    ov = build_overture(blds, ground)
+    print(f'edificios de Overture/IGN (huella real y plantas): {len(ov)}')
+    blds += ov
     try:      # donde aún no hay huellas de Catastro: volúmenes provisionales del LiDAR
         from massing import massing
         extra = massing(blds, ground, RAW, OX, OY, HALF, roads) if N > 2 else []
@@ -425,7 +485,7 @@ def main():
     roadway, sidewalks, a_pub, a_road = build_public(parcels, roads, blds)
     town = {
         'meta': {'name': 'Palomares del Río', 'crs': 'EPSG:25829', 'origin': [OX, OY], 'half': HALF,
-                 'cell': CELL, 'grid': n, 'tiles': N, 'tile': S, 'overview': N > 2,
+                 'cell': CELL, 'grid': n, 'tiles': N, 'tile': S, 'overview': N > 2, 'avail': available_tiles(),
                  'sources': ['Sede Electrónica del Catastro (INSPIRE)', 'PNOA / MDT05 © Instituto Geográfico Nacional (CC-BY 4.0 scne.es)',
                              '© OpenStreetMap contributors (ODbL)']},
         'buildings': blds, 'roads': roads, 'areas': areas, 'walls': walls, 'trees': trees, 'pois': pois,

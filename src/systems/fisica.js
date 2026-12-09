@@ -42,6 +42,7 @@ const TYPES = {
   poste: { r: 0.14, h: Infinity, brk: Infinity },
   fuente: { r: 0.25, h: 1.0, brk: Infinity },
   buzon: { r: 0.3, h: 1.1, brk: Infinity },
+  marquesina: { h: Infinity, brk: Infinity, circles: [[-1.55, -0.62, 0.3], [-0.5, -0.62, 0.3], [0.5, -0.62, 0.3], [1.55, -0.62, 0.3], [-1.74, 0.45, 0.12], [1.74, 0.45, 0.12]] },
 };
 const SET_TYPE = { papelera: 'papelera', pilona: 'pilona', bolardo: 'bolardo', contenedor: 'contenedor', banco: 'banco', fernandina: 'fernandina', baculo: 'baculo' };
 const SIGN_KINDS = { pasoPeatones: ['cuadrada', 0.6], cedaPaso: ['ceda', 0.8], stop: ['stop', 0.6], direccionProhibida: ['circular', 0.6], espejos: null };
@@ -111,6 +112,11 @@ export function init(ctx) {
     addProp('senal', x, z, yaw, { merged: true, sign: k, spec, rho: 0.48, top: 3.3 });
   }
   (dbg.maceteros || []).forEach(([x, z, yaw], i) => addProp('macetero', x, z, yaw, { merged: true, seed: [1, 2.3, 4.1][i % 3], rho: 0.82, top: 1.8 }));
+  // marquesinas de autobús: el índice guarda la papelera que va a su lado (local -2.5, -0.2)
+  for (const [px, pz, yaw] of dbg.paradas || []) {
+    const c = Math.cos(yaw), s = Math.sin(yaw), wx = -2.5, wz = -0.2;
+    addProp('marquesina', px - (wx * c + wz * s), pz - (-wx * s + wz * c), yaw, null);
+  }
   for (const [k, type] of [['armarios', 'armario'], ['postesMadera', 'poste'], ['fuentesBeber', 'fuente'], ['buzon', 'buzon']]) for (const [x, z, yaw] of dbg[k] || []) addProp(type, x, z, yaw, null);
   stats.props = props.length; stats.trees = nTrees;
 

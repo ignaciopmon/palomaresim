@@ -78,18 +78,21 @@ export async function loadTerrain(meta, renderer, town) {
   const overview = stream ? prep(await loader.loadAsync(DATA + "/overview.jpg")) : null;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const tiles = [], timeU = { value: 0 };
+  const avail = meta.avail ? new Set(meta.avail.map(t => t[0] + '_' + t[1])) : null;
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
     const x0 = -half + i * S, zN = half - (j + 1) * S;       // esquina noroeste de la tesela
     let low = blank;
     if (overview) { low = overview.clone(); low.repeat.set(1 / T, 1 / T); low.offset.set(i / T, j / T); low.needsUpdate = true; }
-    const g = new THREE.PlaneGeometry(S, S, seg, seg);
+    const has = !avail || avail.has(i + '_' + j);          // teselas sin detalle (fuera del término): malla gruesa y solo vista general
+    const sg = has ? seg : Math.max(8, seg >> 2);
+    const g = new THREE.PlaneGeometry(S, S, sg, sg);
     const pos = g.attributes.position;
     for (let k = 0; k < pos.count; k++) {
       const x = x0 + S / 2 + pos.getX(k), z = zN + S / 2 - pos.getY(k);
       pos.setXYZ(k, x, height(x, z), z);
     }
     g.computeVertexNormals();
-    const tile = { i, j, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null,
+    const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null,
       uni: { uMask: { value: blank }, uHi: { value: 0 }, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
     const mat = tile.mat = new THREE.MeshStandardMaterial({ map: low, roughness: 1, metalness: 0 });
     tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
@@ -133,21 +136,20 @@ export async function loadTerrain(meta, renderer, town) {
   }
 
   function ensure(t) {
-    if (t.state) return; t.state = 1;
-    const tex = prep(loader.load(`${DATA}/ortho_${t.i}_${t.j}.jpg`, () => { if (t.state) { t.roofMat.map = tex; } }));          // original: tejados
+    if (t.state || !t.has) return; t.state = 1;
     const done = g => {
       if (t.state !== 1) { g.dispose(); return; }
-      t.gtex = g; t.mat.map = g;
+      t.gtex = t.tex = g; t.mat.map = g; t.roofMat.map = g;
       if (town?.roadway) { t.mask = drawMask(town, t.x0, t.zN, S, stream ? 1024 : 2048); t.uni.uMask.value = t.mask; t.uni.uHi.value = 1; }
       t.state = 2;
     };
-    const gtex = prep(loader.load(`${DATA}/ground_${t.i}_${t.j}.jpg`, () => done(gtex), undefined, () => done(tex)));   // sin vehículos: suelo
-    t.tex = tex;
+    // ortofoto real sin vehículos (tools/clean_ortho.py); si no existe, la original
+    const gtex = prep(loader.load(`${DATA}/ground_${t.i}_${t.j}.jpg`, () => done(gtex), undefined, () => { const o = prep(loader.load(`${DATA}/ortho_${t.i}_${t.j}.jpg`, () => done(o), undefined, () => { t.state = 0; t.has = false; })); }));
   }
   function release(t) {
     if (t.state !== 2) return;
     t.mat.map = t.low; t.roofMat.map = t.low; t.uni.uMask.value = blank; t.uni.uHi.value = 0;
-    t.gtex?.dispose(); if (t.tex !== t.gtex) t.tex?.dispose(); t.mask?.dispose(); t.gtex = t.tex = t.mask = null; t.state = 0;
+    t.gtex?.dispose(); t.mask?.dispose(); t.gtex = t.tex = t.mask = null; t.state = 0;
   }
   let acc = 1;
   function update(x, z, dt = 1) {
@@ -163,7 +165,7 @@ export async function loadTerrain(meta, renderer, town) {
   // paisaje lejano real (6 × 6 km a baja resolución): el horizonte es el de verdad
   try {
     const fb = new Float32Array(await (await fetch(DATA + '/far.bin')).arrayBuffer()), fn = Math.round(Math.sqrt(fb.length));
-    if (fn > 2 && fn * fn === fb.length) {
+    if (fn > 2 && fn * fn === fb.length && half < 2600) {
       const FH = 3000, ftex = prep(await loader.loadAsync(DATA + '/far.jpg'));
       const fg = new THREE.PlaneGeometry(2 * FH, 2 * FH, fn - 1, fn - 1), fp = fg.attributes.position;
       for (let k = 0; k < fp.count; k++) {

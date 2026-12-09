@@ -232,7 +232,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       setWorldVel(c, v.x + Jx / CAR.m, v.z + Jz / CAR.m);
       c.yawRate = clamp(c.yawRate + (-oz * Jx + ox * Jz) / CAR.Iz, -4, 4);
       const vo = 1.15 * closing / invM / ref.m;
-      ref.knock({ circle: ci, x: px, z: pz, vx: nx * vo + vpx * 0.25, vz: nz * vo + vpz * 0.25, vy: Math.min(6, 0.8 + closing * 0.22), closing, carVx: vpx, carVz: vpz });
+      ref.knock({ circle: ci, x: px, z: pz, vx: nx * vo + vpx * 0.12, vz: nz * vo + vpz * 0.12, vy: Math.min(6, 0.8 + closing * 0.22), closing, carVx: vpx, carVz: vpz });
       c.hit = Math.max(c.hit, Math.min(closing, (ref.anchor || 0) / 400 + closing * ref.m / (ref.m + CAR.m) * 2));
       st.shake = Math.min(1, st.shake + 0.05 + closing * 0.01 * (ref.m / 100));
       if (closing > 4 && ref.m > 60) c.dmg = Math.min(1, c.dmg + closing * ref.m * 2e-5);
@@ -381,7 +381,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     return false;
   };
   const clearAt = (x, z, r) => {
-    if (collider.clearance) return collider.clearance(x, z, r + 0.5) >= r && !collider.circlesNear?.(x, z, r, nearBuf).length;
+    if (collider.clearance) return collider.clearance(x, z, r + 0.5) >= r && !collider.circlesNear?.(x, z, r, nearBuf)?.length;
     const q2 = { x, z }; return !collider.resolve(q2, r);
   };
   function carFits(x, z, h) {
@@ -614,7 +614,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   function wheelGround(c, w, fx, fz, rx, rz) {
     const x = c.x + fx * w.o + rx * w.l, z = c.z + fz * w.o + rz * w.l;
     let g = terrain.height(x, z);
-    if (w.surf.rough) g += w.surf.rough * 0.006 * Math.sin(x * 7.3 + z * 1.7) * Math.sin(z * 8.1 - x * 2.3);
+    if (w.surf.rough) g += w.surf.rough * 0.003 * Math.sin(x * 2.9 + z * 0.7) * Math.sin(z * 3.3 - x * 0.9);
     if (w.bump) { const t = w.bs / 0.45; g += t < 1 ? w.bump * Math.sin(Math.PI * t) : 0; }
     return g;
   }
@@ -657,7 +657,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const g0 = terrain.height(c.x, c.z);
       const jumped = c.px == null || Math.abs(c.x - c.px) + Math.abs(c.z - c.pz) > 6;
       if (jumped || c.y < g0 - 0.35) {
-        if (c.y < g0 - 0.35) { c.y = g0; c.vy = Math.max(0, c.vy); c.pitch = c.roll = c.pv = c.rv = 0; }
+        if (c.y < g0 - 0.35 || (jumped && c.px != null)) { c.y = g0; c.vy = Math.max(0, c.vy); c.pitch = c.roll = c.pv = c.rv = 0; }
         for (const w of wst) w.g = null;
       }
     }

@@ -4,8 +4,8 @@ import * as THREE from 'three';
 // humo de motor. Pool fijo, determinista (LCG), sin asignaciones por fotograma.
 export const KINDS = {
   //          color             tamaño ini→fin  vida  grav  arrastre  alfa  subida
-  polvo: { c: [0.66, 0.57, 0.43], s0: 0.5, s1: 2.6, life: 1.7, g: -0.15, drag: 1.6, a: 0.42, up: 0.5 },
-  humo: { c: [0.86, 0.86, 0.87], s0: 0.45, s1: 3.2, life: 2.1, g: -0.25, drag: 1.4, a: 0.5, up: 0.4 },
+  polvo: { c: [0.70, 0.60, 0.46], s0: 0.6, s1: 3.2, life: 1.9, g: -0.15, drag: 1.6, a: 0.62, up: 0.5 },
+  humo: { c: [0.9, 0.9, 0.91], s0: 0.55, s1: 3.6, life: 2.2, g: -0.25, drag: 1.4, a: 0.7, up: 0.4 },
   chispa: { c: [1.0, 0.78, 0.32], s0: 0.09, s1: 0.03, life: 0.38, g: 9.8, drag: 0.4, a: 1, up: 0 },
   hoja: { c: [0.3, 0.46, 0.17], s0: 0.16, s1: 0.14, life: 3.2, g: 1.1, drag: 2.6, a: 0.95, up: 0 },
   motor: { c: [0.2, 0.2, 0.21], s0: 0.35, s1: 2.2, life: 1.9, g: -0.9, drag: 1.2, a: 0.5, up: 0.6 },
@@ -25,7 +25,7 @@ export function makeParticles(scene, N = 700) {
   const uScale = { value: 400 };
   const mat = new THREE.ShaderMaterial({
     uniforms: { uScale },
-    vertexShader: `attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA;
+    vertexShader: `uniform float uScale; attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA;
       void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
         gl_PointSize = alpha <= 0.0 ? 0.0 : clamp(size * uScale / max(-mv.z, 0.1), 1.0, 256.0); }`,
     fragmentShader: `varying vec3 vC; varying float vA;
