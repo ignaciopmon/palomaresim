@@ -28,7 +28,7 @@ def _poly_from_mask(m, x0, z0, res):
     if rect.area > 0 and g.area / rect.area > 0.76: g = rect
     return g
 
-def massing(blds, ground, RAW, OX, OY, HALF, roads=(), res=1.25):
+def massing(blds, ground, RAW, OX, OY, HALF, roads=(), res=1.25, avail=None, tile=400):
     fn = os.path.join(RAW, 'mdsn_e025.tif')
     if not os.path.exists(fn): return []
     t = tifffile.TiffFile(fn); a = t.asarray().astype(np.float32); p = t.pages[0]
@@ -52,6 +52,19 @@ def massing(blds, ground, RAW, OX, OY, HALF, roads=(), res=1.25):
         if w and len(r_['p']) >= 2:
             dr.line([((x + HALF) / res, (z + HALF) / res) for x, z in r_['p']], fill=255, width=max(1, int(round(w / res))))
     mask = (E >= 2.5) & ~near & ~(np.asarray(rd) > 0)
+    # solo dentro del término municipal (con margen) y donde hay tesela con detalle
+    zone = Image.new('L', (n, n), 0); dz = ImageDraw.Draw(zone)
+    mf = os.path.join(RAW, 'muni_local.json')
+    if os.path.exists(mf):
+        import json
+        from shapely.geometry import Polygon as _P
+        mp = _P(json.load(open(mf))['p']).buffer(250)
+        dz.polygon([((x + HALF) / res, (z + HALF) / res) for x, z in mp.exterior.coords], fill=255)
+        mask &= np.asarray(zone) > 0
+    if avail is not None:
+        av = np.zeros((n, n), bool); k = tile / res; T_ = int(round(2 * HALF / tile))
+        for i, j in avail: av[int((T_ - 1 - j) * k):int((T_ - j) * k), int(i * k):int((i + 1) * k)] = True
+        mask &= av
     mask = ndi.binary_closing(ndi.binary_opening(mask, iterations=1), iterations=1)
     lab, nl = ndi.label(mask)
     out = []

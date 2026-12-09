@@ -430,6 +430,7 @@ def build_overture(blds, ground):
     mf = os.path.join(RAW, 'muni_local.json')
     if os.path.exists(mf):
         muni = Polygon(json.load(open(mf))['p']).buffer(250)
+    AV = {tuple(t) for t in available_tiles()}
     USE = {'residential': 'residential', 'commercial': 'retail', 'industrial': 'industrial', 'agricultural': 'agriculture',
            'civic': 'publicServices', 'education': 'publicServices', 'medical': 'publicServices', 'religious': 'publicServices', 'service': 'retail'}
     out = []
@@ -449,7 +450,7 @@ def build_overture(blds, ground):
             if not inside(cx, cz, -2): continue
             sh = Polygon(rr[0]).buffer(0)
             if sh.is_empty or sh.area < 6: continue
-            if muni is not None and not muni.contains(sh.representative_point()): continue
+            if (int((cx + HALF) // S), int((HALF - cz) // S)) not in AV: continue      # solo donde hay tesela con detalle
             if tree is not None:
                 hit = tree.query(sh)
                 if any(have[q].intersection(sh).area > 0.3 * sh.area for q in hit): continue      # ya lo tiene Catastro con más detalle
@@ -473,7 +474,7 @@ def main():
     blds += ov
     try:      # donde aún no hay huellas de Catastro: volúmenes provisionales del LiDAR
         from massing import massing
-        extra = massing(blds, ground, RAW, OX, OY, HALF, roads) if N > 2 else []
+        extra = massing(blds, ground, RAW, OX, OY, HALF, roads, avail=available_tiles(), tile=S) if N > 2 else []
         print(f'volúmenes LiDAR provisionales: {len(extra)} edificios, {sum(len(b["parts"]) for b in extra)} partes')
         blds += extra
     except Exception as e:

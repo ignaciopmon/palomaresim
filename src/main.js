@@ -60,6 +60,7 @@ async function start() {
   for (let r = 0; r < 60 && !free(spawn.x, spawn.z); r += 2) for (let a = 0; a < 6.28; a += 0.4) {
     const x = spawn.x + Math.cos(a) * r, z = spawn.z + Math.sin(a) * r; if (free(x, z)) { spawn.x = x; spawn.z = z; break; }
   }
+  spawn.town = town;          // para dejar el coche junto al bordillo más cercano desde el primer instante
   const player = createPlayer(scene, camera, canvas, terrain, collider, spawn);
   if (Q.get('pitch')) player.state.camPitch = +Q.get('pitch');
   if (Q.get('dist')) player.state.camDist = +Q.get('dist');

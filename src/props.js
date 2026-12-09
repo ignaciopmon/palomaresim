@@ -589,7 +589,7 @@ export function updateProps(dt, camera) {
   const x = camera.position.x, z = camera.position.z;
   for (const su of treeSuper) {
     const d = Math.hypot(Math.max(su.x0 - x, 0, x - su.x0 - 400), Math.max(su.z0 - z, 0, z - su.z0 - 400));
-    su.on = d > 430; su.mesh.visible = su.on;
+    su.on = d > 430; su.mesh.visible = su.on && d < 1250;      // más allá de 1,25 km los árboles no se dibujan
   }
   for (const c of treeLOD) {
     if (c.su.on) { c.near.visible = c.far.visible = false; continue; }

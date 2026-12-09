@@ -114,8 +114,8 @@ function nichosTex() {
     const cols = 4, rows = 3, cw = w / cols, rh = h / rows;
     for (let c = 0; c < cols; c++) for (let r = 0; r < rows; r++) {
       const x = c * cw, y = r * rh, k = R();
-      g.fillStyle = k < 0.15 ? '#c9c4b8' : k < 0.3 ? '#b9b3a8' : k < 0.4 ? '#4b4845' : '#f2f0ea'; g.fillRect(x + 7, y + 7, cw - 14, rh - 14);
-      g.strokeStyle = 'rgba(90,90,90,0.5)'; g.lineWidth = 2; g.strokeRect(x + 7, y + 7, cw - 14, rh - 14);
+      g.fillStyle = k < 0.15 ? '#d9d4c8' : k < 0.3 ? '#cfc9bd' : k < 0.36 ? '#5b5855' : '#f6f4ee'; g.fillRect(x + 7, y + 7, cw - 14, rh - 14);
+      g.strokeStyle = 'rgba(120,120,120,0.45)'; g.lineWidth = 2; g.strokeRect(x + 7, y + 7, cw - 14, rh - 14);
       if (k > 0.12) { g.fillStyle = k < 0.4 ? '#d8c690' : '#3c3a38'; g.fillRect(x + cw * 0.3, y + rh * 0.25, cw * 0.4, 10); g.fillRect(x + cw * 0.35, y + rh * 0.4, cw * 0.3, 6); }
       if (R() < 0.6) { // búcaro con flores
         g.fillStyle = '#8f8a80'; g.fillRect(x + cw * 0.72, y + rh * 0.62, 12, 16);
@@ -133,21 +133,21 @@ function muralTex() {
     const cols = ['#3d9ab8', '#1f3f8a', '#7a2a5a', '#3f9a7a', '#8ac6d8', '#2a6aa8', '#9a3a6a', '#5fb89a'];
     const spiral = (x, y, r, col, dir) => {
       g.strokeStyle = col; g.lineCap = 'round';
-      g.lineWidth = r * 0.42; g.beginPath();
+      g.lineWidth = r * 0.36; g.beginPath();
       for (let t = 0; t < 2.6 * Math.PI; t += 0.12) { const rr = r * (1 - t / (2.9 * Math.PI)); const px = x + dir * Math.cos(t) * rr, py = y + Math.sin(t) * rr; t ? g.lineTo(px, py) : g.moveTo(px, py); }
       g.stroke();
       g.strokeStyle = '#1b1b2a'; g.lineWidth = 3; g.stroke();
     };
     // banda de oleaje: cintas onduladas superpuestas
     for (let band = 0; band < 5; band++) {
-      const col = cols[band % cols.length], y0 = h * (0.35 + band * 0.12), amp = 40 + band * 8;
-      g.strokeStyle = col; g.lineWidth = 34 - band * 3; g.lineCap = 'round'; g.beginPath();
+      const col = cols[band % cols.length], y0 = h * (0.3 + band * 0.13), amp = 70 + band * 10;
+      g.strokeStyle = col; g.lineWidth = 60 - band * 5; g.lineCap = 'round'; g.beginPath();
       for (let x = 0; x <= w; x += 8) { const y = y0 + Math.sin(x / (110 + band * 17) + band) * amp * 0.6; x ? g.lineTo(x, y) : g.moveTo(x, y); }
       g.stroke();
       g.strokeStyle = '#1b1b2a'; g.lineWidth = 2.5; g.stroke();
     }
-    for (let i = 0; i < 90; i++) {
-      const x = R() * w, y = h * (0.25 + R() * 0.6), r = 24 + R() * 46;
+    for (let i = 0; i < 46; i++) {
+      const x = R() * w, y = h * (0.3 + R() * 0.5), r = 50 + R() * 70;
       spiral(x, y, r, cols[R() * cols.length | 0], R() < 0.5 ? 1 : -1);
     }
     // espuma: puntos blancos sobre negro
@@ -204,6 +204,31 @@ function drawVilla(g, W, H) {
   for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(b + i * (W - 2 * b) / 6, b); g.lineTo(b + i * (W - 2 * b) / 6, H - b); g.stroke(); g.beginPath(); g.moveTo(b, b + i * (H - 2 * b) / 6); g.lineTo(W - b, b + i * (H - 2 * b) / 6); g.stroke(); }
 }
 
+// solería de ladrillo a la palma / en espiga
+function espigaTex() {
+  const R = mulberry(51);
+  return tex(256, 256, (g, w, h) => {
+    g.fillStyle = '#8a6a55'; g.fillRect(0, 0, w, h);
+    const u = 16;
+    for (let y = -64; y < h + 64; y += u) for (let x = -64; x < w + 64; x += 4 * u) {
+      for (const [dx, dy, vw, vh] of [[0, 0, 2 * u - 2, u - 2], [2 * u, -u, u - 2, 2 * u - 2]]) {
+        const k = 0.8 + R() * 0.3; g.fillStyle = `rgb(${178 * k | 0},${118 * k | 0},${86 * k | 0})`;
+        g.fillRect(x + dx + (y / u % 4) * u, y + dy, vw, vh);
+      }
+    }
+  }, 1 / 2, 1 / 2);
+}
+// césped (artificial) que sigue el terreno sobre un polígono, en celdas de 1.5 m
+function lawn(ms, gh, poly, k = 'cesped', dy = 0.05, c = 1.5) {
+  let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  for (const q of poly) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+  for (let x = x0; x < x1; x += c) for (let z = z0; z < z1; z += c) {
+    if (!pip(x + c / 2, z + c / 2, poly)) continue;
+    const P = (a, b) => [a, gh(a, b) + dy, b];
+    ms.quad(k, P(x, z), P(x + c, z), P(x + c, z + c), P(x, z + c), [[x, z], [x + c, z], [x + c, z + c], [x, z + c]], [0, 1, 0]);
+  }
+}
+
 // ───────────────────────── piezas ─────────────────────────
 const P = { blanco: C(0xf2f2ee), rojo: C(0xc0262e), amarillo: C(0xf0c020), verde: C(0x2f9a3e), azul: C(0x2364b8), azulOsc: C(0x1f3a6a), naranja: C(0xe6782a), gris: C(0x6f747a), negro: C(0x222222), verdeBP: C(0x1f8a3a), verdeClaro: C(0x8ac23a), granate: C(0x8a2030) };
 
@@ -225,13 +250,20 @@ function wallRun(H, ms, gh, a, c, h, t, k, opts = {}) {
 // encalado sobre zócalo de sillarejo, dos fajas almagra, remate mixtilíneo con perinolas y azulejo
 // «Villa de Palomares del Río» con el escudo; isleta de césped con olivos y bordillo amarillo.
 // Ortofoto: isleta de r ≈ 8.5 m centrada en (28.9, −282.4); el azulejo mira al norte (llegada desde Mairena).
-function buildRotonda(H, far, near, gh, mats) {
+function buildRotonda(H, far, near, gh, mats, town, hide) {
   const X = 28.9, Z = -282.4, R = 8.5;
-  let y0 = -Infinity; for (let a = 0; a < 6.28; a += 0.5) y0 = Math.max(y0, gh(X + Math.cos(a) * R, Z + Math.sin(a) * R));
+  let y0 = 0; for (let a = 0; a < 6.28; a += 0.5) y0 += gh(X + Math.cos(a) * R, Z + Math.sin(a) * R) / 13;
   const base = tr0(X, y0, Z);
   // bordillo (pintado de amarillo) e isleta de césped
-  far.geo('pintura', H.ringGeo(R - 0.25, R, 0.22, 48), H.mul(base, H.tr(0, 0.2, 0), H.rotX(Math.PI / 2)), C(0xe8c23a));
-  far.geo('cesped', new THREE.CircleGeometry(R - 0.25, 40).rotateX(-Math.PI / 2), H.mul(base, H.tr(0, 0.16, 0)));
+  far.geo('pintura', H.ringGeo(R - 0.22, R, 0.7, 48), H.mul(base, H.tr(0, 0.15, 0), H.rotX(Math.PI / 2)), C(0xd9b030));
+  far.geo('cesped', new THREE.CircleGeometry(R - 0.22, 40).rotateX(-Math.PI / 2), H.mul(base, H.tr(0, 0.12, 0)));
+  // olivos (la ortofoto y el LiDAR dan cuatro copas de ~4 m; la foto, olivos de tronco retorcido)
+  const R2 = mulberry(12);
+  for (const t of town.realTrees || []) {
+    if (Math.hypot(t[0] - X, t[1] - Z) > R - 0.5) continue;
+    hide.push([t[0], t[1], 1.5]);
+    olive(H, far, tr0(t[0], y0 + 0.1, t[1]), R2, Math.max(3.2, t[3] || 4));
+  }
   // senda de losetas hasta la torre (desde el lado norte, como en la foto)
   const F = frameAt(X, Z, 0);
   H.box(far, 'loseta', fm(F, 0, y0, -R / 2 - 0.4), 0, 0.12, 0, 1.4, 0.1, R - 1.8);
@@ -240,13 +272,13 @@ function buildRotonda(H, far, near, gh, mats) {
   const r = 1.3;
   far.geo('sillar', new THREE.CylinderGeometry(r + 0.22, r + 0.26, 0.45, 32, 1).translate(0, 0.22, 0), T);
   // UV en metros para el estuco del cuerpo
-  const body = new THREE.CylinderGeometry(r, r, 2.1, 32, 1, true).translate(0, 0.45 + 1.05, 0);
+  const body = new THREE.CylinderGeometry(r, r, 1.6, 32, 1, true).translate(0, 0.45 + 0.8, 0);
   far.geo('cal', body, T);
   const bandK = 'almagra';
-  far.geo(bandK, new THREE.CylinderGeometry(r + 0.04, r + 0.04, 0.07, 32, 1, true).translate(0, 2.35, 0), T);
-  far.geo('cal', new THREE.CylinderGeometry(r, r, 0.3, 32, 1, true).translate(0, 2.55 + 0.03, 0), T);
-  far.geo(bandK, new THREE.CylinderGeometry(r + 0.06, r + 0.06, 0.08, 32, 1, true).translate(0, 2.73, 0), T);
-  far.geo('cal', new THREE.CylinderGeometry(r + 0.05, r + 0.05, 0.12, 32, 1).translate(0, 2.83, 0), T);
+  far.geo(bandK, new THREE.CylinderGeometry(r + 0.04, r + 0.04, 0.07, 32, 1, true).translate(0, 1.85, 0), T);
+  far.geo('cal', new THREE.CylinderGeometry(r, r, 0.3, 32, 1, true).translate(0, 2.05 + 0.03, 0), T);
+  far.geo(bandK, new THREE.CylinderGeometry(r + 0.06, r + 0.06, 0.08, 32, 1, true).translate(0, 2.23, 0), T);
+  far.geo('cal', new THREE.CylinderGeometry(r + 0.05, r + 0.05, 0.12, 32, 1).translate(0, 2.33, 0), T);
   // remate mixtilíneo: hastial curvo (de lado a lado del cilindro) con pedestal central y perinolas
   const s = new THREE.Shape(), w = r * 0.98;
   s.moveTo(-w, 0); s.lineTo(-w, 0.3); s.lineTo(-w + 0.2, 0.3);
@@ -254,21 +286,41 @@ function buildRotonda(H, far, near, gh, mats) {
   s.lineTo(-0.32, 0.92); s.lineTo(0.32, 0.92); s.lineTo(0.32, 0.82);
   s.bezierCurveTo(0.5, 0.55, w - 0.45, 0.32, w - 0.2, 0.3); s.lineTo(w, 0.3); s.lineTo(w, 0); s.lineTo(-w, 0);
   const crest = new THREE.ExtrudeGeometry(s, { depth: 0.34, bevelEnabled: false, curveSegments: 10 });
-  far.geo('cal', crest, H.mul(T, H.tr(0, 2.89, -0.17)));
+  far.geo('cal', crest, H.mul(T, H.tr(0, 2.39, -0.17)));
   // molduras almagra del pedestal central y de los extremos
-  H.box(far, bandK, T, 0, 2.89 + 0.92, 0, 0.74, 0.06, 0.4);
-  for (const sx of [-1, 1]) H.box(far, bandK, T, sx * (w - 0.1), 2.89 + 0.3, 0, 0.26, 0.05, 0.4);
+  H.box(far, bandK, T, 0, 2.39 + 0.92, 0, 0.74, 0.06, 0.4);
+  for (const sx of [-1, 1]) H.box(far, bandK, T, sx * (w - 0.1), 2.39 + 0.3, 0, 0.26, 0.05, 0.4);
   const fin = H.lathe([[0, 0], [0.09, 0], [0.09, 0.05], [0.05, 0.08], [0.1, 0.16], [0.07, 0.24], [0.025, 0.28], [0.035, 0.33], [0, 0.38]], 10);
-  far.geo('cal', fin, H.mul(T, H.tr(0, 2.89 + 0.95, 0)));
-  for (const sx of [-1, 1]) far.geo('cal', fin, H.mul(T, H.tr(sx * (w - 0.1), 2.89 + 0.33, 0), new THREE.Matrix4().makeScale(0.75, 0.75, 0.75)));
+  far.geo('cal', fin, H.mul(T, H.tr(0, 2.39 + 0.95, 0)));
+  for (const sx of [-1, 1]) far.geo('cal', fin, H.mul(T, H.tr(sx * (w - 0.1), 2.39 + 0.33, 0), new THREE.Matrix4().makeScale(0.75, 0.75, 0.75)));
   // azulejo del escudo, mirando al norte (−z)
   const az = H.mul(T, H.rotY(Math.PI), H.tr(0, 0, r - 0.02));
   mats.azVilla = new THREE.MeshStandardMaterial({ roughness: 0.2, metalness: 0.05, map: tex(400, 400, drawVilla) });
-  far.geo('azVilla', new THREE.PlaneGeometry(1.15, 1.15), H.mul(az, H.tr(0, 1.32, 0.06)));
-  H.box(far, 'cal', az, 0, 1.32, -0.1, 1.25, 1.25, 0.3);
+  far.geo('azVilla', new THREE.PlaneGeometry(1.15, 1.15), H.mul(az, H.tr(0, 1.2, 0.06)));
+  H.box(far, 'cal', az, 0, 1.2, -0.1, 1.25, 1.25, 0.3);
   return [X, Z];
 }
 const tr0 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
+// olivo: tronco grueso y retorcido, ramas abiertas y copa de masas gris verdosas
+function olive(H, ms, M, R, h) {
+  const g = H.lathe([[0, 0], [0.32, 0], [0.26, 0.3], [0.2, 0.9], [0.23, 1.4], [0.12, 1.7], [0, 1.75]], 8), p = g.attributes.position;
+  const tw = R() * 6;
+  for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x) + y * 0.8, r = Math.hypot(x, z) * (1 + 0.25 * Math.sin(a * 3 + tw)); p.setXYZ(i, Math.cos(a) * r + Math.sin(y * 1.7 + tw) * 0.12, y, Math.sin(a) * r); }
+  g.computeVertexNormals();
+  ms.geo('corteza', g, M);
+  const k = h / 4.2;
+  for (let i = 0; i < 4; i++) {
+    const a = i / 4 * Math.PI * 2 + R(), A = [Math.cos(a) * 0.15, 1.5, Math.sin(a) * 0.15], B = [Math.cos(a) * 1.1 * k, 2.4 * k, Math.sin(a) * 1.1 * k];
+    H.beam(ms, 'corteza', new THREE.Vector3(...A).applyMatrix4(M).toArray(), new THREE.Vector3(...B).applyMatrix4(M).toArray(), 0.14, 0.14);
+  }
+  for (let i = 0; i < 10; i++) {
+    const a = R() * Math.PI * 2, r = (0.3 + R() * 1.2) * k, s = (0.55 + R() * 0.35) * k;
+    const b = new THREE.IcosahedronGeometry(s, 1), q = b.attributes.position;
+    for (let j = 0; j < q.count; j++) { const f = 0.85 + 0.3 * Math.abs(Math.sin(q.getX(j) * 5.1 + q.getY(j) * 3.3 + i)); q.setXYZ(j, q.getX(j) * f, q.getY(j) * f * 0.7, q.getZ(j) * f); }
+    b.computeVertexNormals();
+    ms.geo('olivo', b, H.mul(M, H.tr(Math.cos(a) * r, (2.6 + R() * 1.0) * k, Math.sin(a) * r)));
+  }
+}
 
 // ═════════════════════════ 2. CEIP VICENTE ALEIXANDRE: mural cerámico y valla de lamas ═════════════════════════
 // Web municipal (Turismo → Lugares de interés, «Cerámica mural»): mural de Mariano Pérez en cuerda seca,
@@ -426,6 +478,7 @@ function buildBanos(H, far, near, gh, mats) {
   const ruins = [[-3.6, 3.2, 0.3, 2.6, 0.6], [3.9, 3.4, 0.35, 3.0, 0.45], [0.2, 5.7, 7.8, 0.35, 0.35], [-1.6, 3.9, 0.3, 1.6, 0.5], [2.0, 4.1, 0.3, 1.8, 0.4]];
   for (const [u, v, a, b, h] of ruins) H.box(far, 'ocre', M0, u, h / 2 - 0.15, v, a, h + 0.3, b);
   H.box(far, 'ladrilloSuelo', M0, -0.5, 0.06, 3.8, 5.6, 0.1, 2.6);
+  lawn(far, gh, [[186, 88], [211, 79], [218.5, 101], [192, 106]], 'cespedArt', 0.06);
   // marquesina: perfiles blancos y placas translúcidas a dos aguas (cumbrera paralela a la fachada)
   const cu = 9.4, cv = 8.4, eave = 3.75, ridge = 4.45, cv0 = 0.9;   // desplazada hacia la fachada
   for (const su of [-1, 0, 1]) for (const sv of [-1, 1]) H.box(far, 'pintura', M0, su * (cu / 2 - 0.1), eave / 2, cv0 + sv * (cv / 2 - 0.1), 0.12, eave, 0.12, P.blanco);
@@ -535,7 +588,7 @@ function buildBP(H, far, near, gh, mats) {
     H.box(far, 'pintura', M, px, top - fas + 0.2, pz, w, 0.36, d, P.verdeBP);
     H.box(far, 'pintura', M, px, top - fas + 0.43, pz, w, 0.08, d, P.amarillo);
   }
-  H.box(far, 'chapa', M, 0, top - 0.12, 0, W, 0.24, D);
+  H.box(far, 'pintura', M, 0, top - 0.12, 0, W, 0.24, D, C(0x9a6e60));
   H.box(far, 'pintura', M, 0, top - fas + 0.05, 0, W - 0.2, 0.06, D - 0.2, C(0xe9ecee));
   for (let i = -3; i <= 3; i++) for (const s of [-1, 1]) H.box(far, 'farol', M, i * 2.9, top - fas + 0.01, s * 3.5, 1.2, 0.03, 0.6);
   // islas de surtidores (circulación N–S), columnas y surtidores
@@ -595,7 +648,7 @@ function buildSkate(H, far, near, town, gh) {
   const ms = near(cx, cz, 260);
   const M = fm(F, um, y, vm);
   // losa de hormigón ligeramente elevada
-  H.box(far, 'hormigon', M, 0, 0.02, 0, L - 0.4, 0.2, F.v1 - F.v0 - 0.4);
+  H.box(far, 'hormigon', M, 0, -0.25, 0, L - 0.4, 0.74, F.v1 - F.v0 - 0.4);
   // caja central con rampas (funbox) y bordillo de grind
   const wedge = (Mw, w, l, h) => {
     const s = new THREE.Shape(); s.moveTo(0, 0); s.lineTo(l, h); s.lineTo(l, 0); s.lineTo(0, 0);
@@ -639,7 +692,7 @@ function playKit(H, ms, gh, x, z, ang, small) {
   ms.geo('pintura', H.pyramidGeo(4, 1.0, 0.7, Math.PI / 4), H.mul(Mt, H.tr(0, 2.5, 0)), P.rojo);
   const sl = new THREE.Shape(); sl.moveTo(0, 0); sl.lineTo(0.55, 0); sl.lineTo(0.55, 0.12); sl.lineTo(0.05, 0.12); sl.lineTo(0.05, 0.3); sl.lineTo(0, 0.3);
   const chute = new THREE.ExtrudeGeometry(sl, { depth: 2.6, bevelEnabled: false });
-  ms.geo('pintura', chute, H.mul(Mt, H.tr(0.65, 1.2, -0.27), H.rotY(Math.PI / 2), H.rotX(-0.42), H.tr(0, 0, 0)), P.amarillo);
+  ms.geo('pintura', chute, H.mul(Mt, H.tr(0.65, 1.2, -0.27), H.rotY(Math.PI / 2), H.rotX(0.42)), P.amarillo);
   for (let i = 0; i < 5; i++) H.box(ms, 'pintura', Mt, -0.95 + 0.0, 0.2 + i * 0.24, 0, 0.05, 0.05, 0.6, P.gris);
   for (const s of [-1, 1]) H.beam(ms, 'pintura', new THREE.Vector3(-1.3, 0, s * 0.3).applyMatrix4(Mt).toArray(), new THREE.Vector3(-0.62, 1.2, s * 0.3).applyMatrix4(Mt).toArray(), 0.06, 0.06);
   // columpio de dos asientos
@@ -714,7 +767,7 @@ function towerArms(kind) {
   if (kind === 'S') return [[17, 2.8, [-1]], [19.5, 3.2, [1]], [22, 2.8, [-1]]];
   return [[17, 2.8, [-1, 1]], [19.5, 3.4, [-1, 1]], [22, 2.8, [-1, 1]]];
 }
-function buildPower(H, far, near, town, gh, lines) {
+function buildPower(H, far, near, town, gh, lines, hide) {
   const IN = 1198, inb = p => Math.abs(p[0]) <= IN && Math.abs(p[1]) <= IN;
   // torres: posición → {dirs, kind}
   const towers = new Map(), key = p => p[0].toFixed(1) + ',' + p[1].toFixed(1);
@@ -737,6 +790,7 @@ function buildPower(H, far, near, town, gh, lines) {
     const g = geos[T.kind] || (geos[T.kind] = towerGeo(H, T.kind));
     const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(T.perp[0], 0, T.perp[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(T.along[0], 0, T.along[1])).setPosition(T.p[0], T.y - 0.3, T.p[1]);
     far.geo('acero', g, M);
+    hide.push([T.p[0], T.p[1], 4]);   // el LiDAR de vegetación «ve» la torre como un árbol
     // zapatas
     const hw = T.kind === 'M' ? 1.3 : 2.5;
     for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) H.box(far, 'hormigon', M, sx * hw, 0.15, sz * hw, 0.7, 0.6, 0.7);
@@ -874,12 +928,28 @@ function buildSubLaminillas(H, far, gh) {
   for (let i = 0; i < SUB_LAM_WALL.length; i++) wallRun(H, far, gh, SUB_LAM_WALL[i], SUB_LAM_WALL[(i + 1) % SUB_LAM_WALL.length], 2.4, 0.25, 'hormigon', { coping: 'albardilla' });
 }
 
+// pocas llamadas de dibujo: los materiales lisos se funden en 'pintura' (color por vértice)
+const PLAIN = { almagra: 0x8e2a2a, vidrio: 0x1d2024, hierro: 0x1a1a1c, ceramicaB: 0xeae6da, farol: 0xfff8e6, grisOsc: 0x3a3d41, azotea: 0xb9b4aa,
+  albardilla: 0xd8d4ca, lama: 0x8c9298, ceramica: 0x5f7a6a, acero: 0xa4aaae, corteza: 0x6f6252, olivo: 0x8d9a6a, cipres: 0x2c4626, boveda: 0xd9caa6,
+  ocre: 0xc9b998, loseta: 0xc9bda6, caucho: 0x9a3a2e, seto: 0x3f5f2a, piedra: 0xe6e1d6, chapa: 0x8d9196 };
+function consolidate(ms) {
+  const dst = ms._g('pintura');
+  for (const [k, B] of [...ms.b]) {
+    if (!(k in PLAIN) || !B.p.length) continue;
+    const c = new THREE.Color(PLAIN[k]);
+    for (let i = 0; i < B.c.length; i += 3) { B.c[i] *= c.r; B.c[i + 1] *= c.g; B.c[i + 2] *= c.b; }
+    for (const a of ['p', 'n', 'u', 'c']) for (const v of B[a]) dst[a].push(v);
+    ms.b.delete(k);
+  }
+  if (ms.b.has('cespedArt')) { const B = ms.b.get('cespedArt'), D = ms._g('cesped'); for (const a of ['p', 'n', 'u', 'c']) for (const v of B[a]) D[a].push(v); ms.b.delete('cespedArt'); }
+}
+
 // ───────────────────────── API ─────────────────────────
 export function buildAfueras(town, gh, H) {
   const far = new H.Mesher(), nears = [], lines = [], hide = [], mats = {};
   const near = (x, z, r = 220) => { const ms = new H.Mesher(); nears.push({ ms, x, z, r }); return ms; };
   const safe = (name, fn) => { try { fn(); } catch (e) { console.warn('landmarks-afueras:', name, e); } };
-  safe('rotonda del molino', () => buildRotonda(H, far, near, gh, mats));
+  safe('rotonda del molino', () => buildRotonda(H, far, near, gh, mats, town, hide));
   safe('CEIP Vicente Aleixandre', () => buildAleixandre(H, far, near(40, -230, 260), gh, mats));
   safe('pistas deportivas', () => buildPitches(H, far, near, town, gh));
   safe('Baños Árabes', () => buildBanos(H, far, near, gh, mats));
@@ -887,10 +957,13 @@ export function buildAfueras(town, gh, H) {
   safe('gasolinera BP', () => { const n = near(-1160, 305, 240); buildBP(H, far, { ms: n }, gh, mats); });
   safe('skatepark', () => buildSkate(H, far, near, town, gh));
   safe('parques infantiles', () => buildPlaygrounds(H, far, near, town, gh));
-  safe('líneas eléctricas', () => buildPower(H, far, near, town, gh, lines));
+  safe('líneas eléctricas', () => buildPower(H, far, near, town, gh, lines, hide));
   safe('subestación Palomares', () => buildSubPalomares(H, far, near, gh, lines));
+  // los «árboles» que el LiDAR de vegetación detecta dentro de las subestaciones son aparamenta
+  for (const t of town.realTrees || []) if (pip(t[0], t[1], SUB_PAL_FENCE) || pip(t[0], t[1], SUB_LAM_WALL)) hide.push([t[0], t[1], 1.5]);
   safe('subestación Laminillas', () => buildSubLaminillas(H, far, gh));
 
+  consolidate(far); for (const n of nears) consolidate(n.ms);
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...o });
   const conc = concreteTex(), concB = conc.clone(); concB.colorSpace = THREE.NoColorSpace; concB.needsUpdate = true;
   const grecT = tex(64, 64, (g, w, h) => { for (let x = 0; x < w; x++) { const v = 150 + 90 * Math.sin(x / w * Math.PI * 2 * 4) | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(x, 0, 1, h); } }, 1 / 0.8, 1, false);
@@ -901,12 +974,14 @@ export function buildAfueras(town, gh, H) {
     sillar: std(0xffffff, { map: sillarTex(), roughness: 0.95 }),
     loseta: std(0xc9bda6, { map: conc, roughness: 0.9 }),
     boveda: std(0xd9caa6, { roughness: 1, flatShading: false }),
-    ladrilloSuelo: std(0xb5734e, { roughness: 0.95 }),
+    ladrilloSuelo: std(0xffffff, { map: espigaTex(), roughness: 0.95 }),
+    cespedArt: std(0x86b04a, { map: grassTex(), roughness: 0.9 }),
     policarb: std(0xeef4f6, { roughness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
     cipres: std(0x2f4a28, { roughness: 1, flatShading: true }),
     malla: std(0x46504a, { map: mallaTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3 }),
     grecada: std(0xd9dcde, { bumpMap: grecT, bumpScale: 4, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide }),
     caucho: std(0x9a3a2e, { roughness: 1 }),
+    olivo: std(0x8d9a6a, { roughness: 1, flatShading: true }),
   });
   mats.malla.map.repeat.set(1, 1);
   return { far, nears, ids: AFUERAS_IDS.slice(), lines: new Float32Array(lines), hide, mats };

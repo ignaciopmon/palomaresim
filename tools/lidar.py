@@ -79,6 +79,7 @@ def vh(x, z, r):
 for t in trees:
     h = vh(t[0], t[1], max(1.2, t[2]))
     t.append(round(h, 1) if h >= 2 else 0)
+AV = {tuple(t) for t in town['meta']['avail']} if town['meta'].get('avail') else None; TS = town['meta']['tile']
 # máximos locales de vegetación ≥ 3 m sin árbol detectado cerca
 sm = ndi.gaussian_filter(V, 1.5 / res)
 mx = (sm == ndi.maximum_filter(sm, size=int(5 / res))) & (V >= 3)
@@ -90,6 +91,7 @@ add = 0
 lab, nl = ndi.label(V >= 2)
 for j, i in zip(*np.nonzero(mx & ~have)):
     x, z = (i + 0.5) * res - half, (j + 0.5) * res - half
+    if AV is not None and (int((x + half) // TS), int((half - z) // TS)) not in AV: continue      # solo donde hay tesela con detalle
     h = float(V[j, i]); rad = min(6.0, max(1.5, h * 0.42))
     k = int(3.5 / res); have[max(0, j - k):j + k + 1, max(0, i - k):i + k + 1] = True
     trees.append([round(x, 2), round(z, 2), round(rad, 2), round(h, 1)]); add += 1

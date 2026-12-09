@@ -874,23 +874,23 @@ const STY = {
       const outroK = sec === 'outro' ? 1 - b.si / (b.sn + 1) : 1;
       const dr = P.ch('drums');
       if (sec !== 'intro' && sec !== 'outro') {
-        for (let k = 0; k < 16; k++) if (s.kpat[k] === 'x') at(tk(k), I.kick, dr, k ? 0.85 : 1);
-        for (const k of [4, 12]) { at(tk(k) + 0.012, I.snare, dr, 1); at(tk(k) + 0.012, I.rim, dr, 0.5); }
+        for (let k = 0; k < 16; k++) if (s.kpat[k] === 'x') at(tk(k), I.kick, dr, k ? 0.55 : 0.65);
+        for (const k of [4, 12]) { const t = tk(k) + 0.012; at(t, I.snare, dr, 1); at(t, I.rim, dr, 0.6); at(t, I.hat, dr, 1.1, true, 2200); }
         if (b.si % 4 === 3) at(tk(15), I.rim, dr, 0.35);
-        for (let k = 0; k < 16; k += 2) at(tk(k), I.hat, dr, (k % 4 ? 0.8 : 1.2) * (0.75 + P.rnd() * 0.3), false, 3800);
+        for (let k = 0; k < 16; k += 2) at(tk(k), I.hat, dr, (k % 4 ? 1.0 : 1.5) * (0.75 + P.rnd() * 0.3), false, 3800);
         if (b.si % 2 === 1) at(tk(11), I.hat, dr, 0.4, false, 3800);
       } else if (sec === 'outro' && b.si < 2) for (let k = 0; k < 16; k += 4) at(tk(k), I.hat, dr, 0.5 * outroK, false, 3800);
       // piano eléctrico: acordes recostados (ligeramente tarde)
-      const v = keysVoicing(b.ch, 63, 4);
+      const v = keysVoicing(b.ch, 67, 4);
       at(t0 + 0.02, I.epChord, P.ch('keys'), v, s.spb * 2.3, 0.62 * outroK);
       at(tk(10) + 0.02, I.epChord, P.ch('keys'), v, s.spb * 1.3, 0.42 * outroK);
       // bajo redondo
       if (sec !== 'intro') {
         const R0 = bassMidi(b.ch) + 12, nx = bassMidi(b.next) + 12;
-        const bo = { type: 'triangle', type2: 'sine', cut: 520, env: 300, dec: 0.2, q: 0.8, v: 0.75 * outroK, sus: 0.8, rel: 0.08 };
+        const bo = { type: 'triangle', type2: 'sine', cut: 520, env: 300, dec: 0.2, q: 0.8, v: 0.5 * outroK, sus: 0.8, rel: 0.08 };
         at(t0, I.syn, P.ch('bass'), R0, s.spb * 1.7, bo);
-        at(tk(10), I.syn, P.ch('bass'), R0 + 7, s.spb * 0.8, { ...bo, v: 0.55 * outroK });
-        at(tk(14), I.syn, P.ch('bass'), nx + (nx > R0 ? -1 : 1), s.spb * 0.4, { ...bo, v: 0.5 * outroK });
+        at(tk(10), I.syn, P.ch('bass'), R0 + 7, s.spb * 0.8, { ...bo, v: 0.38 * outroK });
+        at(tk(14), I.syn, P.ch('bass'), nx + (nx > R0 ? -1 : 1), s.spb * 0.4, { ...bo, v: 0.34 * outroK });
       }
       // melodía tranquila
       const mel = sec === 'A2' ? s.mel.A : sec === 'B' ? s.mel.B : null;

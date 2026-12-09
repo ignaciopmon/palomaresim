@@ -435,9 +435,7 @@ function strapPath(gb, D, path, r, mask, part = PART.ACC) {
   const P0 = path.map(q => (q.p ? q.p : pushOut(torsoPt(q[0], q[1], 0), 0.008, q[2] || 0)));
   const P1 = path.map(q => (q.p ? q.pf || q.p : pushOut(torsoPt(q[0], q[1], 1), 0.008, q[2] || 0)));
   const P2 = path.map(q => (q.p ? q.p : pushOut(torsoPt(q[0], q[1], 2), 0.008, q[2] || 0)));
-  const fem = [], hev = [];
   const ids = tube(gb, P0, [r], D.full ? 4 : 3, (i, j, P) => {
-    fem.push([P1[i][0] - P0[i][0], P1[i][1] - P0[i][1], P1[i][2] - P0[i][2]]); hev.push([P2[i][0] - P0[i][0], P2[i][1] - P0[i][1], P2[i][2] - P0[i][2]]);
     const y = P0[i][1];
     return { pf: [P[0] + P1[i][0] - P0[i][0], P[1] + P1[i][1] - P0[i][1], P[2] + P1[i][2] - P0[i][2]], ph: [P[0] + P2[i][0] - P0[i][0], P[1], P[2] + P2[i][2] - P0[i][2]], w: torsoW(y), part, mask, ao: 0.9 };
   });
@@ -487,7 +485,7 @@ function addCane(gb, D) {
 // ----------------------------------------------------------------------- ensamblado por nivel de detalle
 const DET = [
   { full: false, tA: 8, neckA: 5, limbA: 5, legA: 6, handA: 4, shoeA: 4, headLon: 8, headLat: 6, hairLon: 7, hairLat: 4 },
-  { full: true, tA: 16, neckA: 9, limbA: 9, legA: 10, handA: 7, shoeA: 9, headLon: 16, headLat: 12, hairLon: 16, hairLat: 10 },
+  { full: true, tA: 14, neckA: 8, limbA: 8, legA: 9, handA: 6, shoeA: 7, headLon: 16, headLat: 12, hairLon: 16, hairLat: 10 },
   { full: true, tA: 22, neckA: 12, limbA: 12, legA: 13, handA: 9, shoeA: 11, headLon: 22, headLat: 16, hairLon: 22, hairLat: 14 },
 ];
 const GEO = {};

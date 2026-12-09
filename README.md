@@ -1,6 +1,6 @@
 # PalomareSim
 
-Reconstrucción 3D jugable de **Palomares del Río** (Sevilla), generada a partir de datos oficiales. El mapa cubre 2,4 × 2,4 km centrados en la Plaza de Andalucía; los edificios en 3D cubren de momento el centro (800 × 800 m) y se amplían según Catastro permite descargar.
+Reconstrucción 3D jugable de **Palomares del Río** (Sevilla), generada a partir de datos oficiales. El mapa cubre todo el término municipal (12,9 km², en una malla de 6,4 × 6,4 km centrada en la Plaza de Andalucía).
 
 ## Arrancar
 
@@ -17,7 +17,8 @@ Cámara libre para capturas: `/?cam=x,altura,z,tx,talt,tz` (metros locales; orig
 
 | Elemento | Fuente |
 |---|---|
-| Huellas y plantas de los edificios, parcelas, piscinas, portales | Sede Electrónica del Catastro (INSPIRE) |
+| Huellas y plantas de los edificios | Centro: Sede Electrónica del Catastro (INSPIRE). Resto del término: Overture Maps (fuente Instituto Geográfico Nacional) |
+| Parcelas, piscinas y portales (solo centro, de momento) | Sede Electrónica del Catastro (INSPIRE) |
 | Alturas reales de edificios y árboles | LiDAR PNOA, modelos MDSn de edificación y vegetación (IGN) |
 | Relieve | MDT05 (IGN) |
 | Suelo y tejados | Ortofoto PNOA máxima actualidad; vuelos 2019 y 2016 para borrar vehículos |
@@ -32,7 +33,7 @@ No son reales (son verosímiles): el alzado de cada fachada, la especie de cada 
 npm run data
 ```
 
-Descarga a `data/raw_full/` lo que falte y regenera `public/data/` (pueblo completo). `npm run data:centro` genera solo el centro. Necesita Python 3 con `numpy pillow scipy shapely pyproj tifffile imagecodecs`. Catastro limita las peticiones por hora; si corta, se relanza más tarde y continúa.
+Descarga a `data/raw_muni/` lo que falte y regenera `public/data/` (término municipal completo). Los edificios de Overture se bajan con `overturemaps download --type=building -f geojson --bbox=-6.0950,37.2930,-6.0200,37.3530 -o data/raw_muni/ov_buildings.geojson`. Necesita Python 3 con `numpy pillow scipy shapely pyproj tifffile imagecodecs`. Catastro limita las peticiones por hora; si corta, se relanza más tarde y continúa.
 
 ## Licencias de los datos
 

@@ -449,6 +449,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (spawn.car) Object.assign(st.car, spawn.car);
     else { try { const p = curbSpot(town, spawn.x, spawn.z, collider); if (p) Object.assign(st.car, p); } catch (e) { console.warn(e); } }
     resetCarVert(st.car);
+    if (typeof lastOk !== 'undefined') { lastOk.cx = st.car.x; lastOk.cz = st.car.z; }   // la recolocación inicial no es un «empujón» que deshacer
   }
 
   // última posición válida (fin del fotograma anterior): si algo externo (tráfico, scripts) nos
