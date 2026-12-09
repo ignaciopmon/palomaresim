@@ -480,7 +480,8 @@ export function init(ctx) {
     if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
     if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); }
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
-    if (S.imposta && f.len > 1.5) {
+    // la ficha con color de recercado/imposta en un pareado o chalet: imposta corrida entre plantas de ese color
+    if ((S.imposta || (urb && SF && Pl.colTrim)) && f.len > 1.5) {
       const ic = Pl.colTrim ? trimC : Cm(Pl.wall, 1.02);
       for (let fl = 1; rowY(fl, 0) < wallTop - 0.4; fl++) {
         const yb = rowY(fl - 1, FLOOR_H - 0.21), yt = rowY(fl - 1, FLOOR_H - 0.01), o = 0.07;
@@ -726,7 +727,7 @@ export function init(ctx) {
       let w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = yAt ? 0.5 * ys : 0.55;
       let y = yAt ?? f.base + 2.62 * ys;
       if (s.st.big) {                                       // nave: rótulo grande en lo alto del frontal
-        w = Math.min(f.len - 0.6, Math.max(4, f.len * 0.6), 14); h = Math.max(0.7, Math.min(1.7, w / 5.5));
+        w = Math.min(f.len - 0.6, Math.max(5, f.len * 0.8), 18); h = Math.max(0.8, Math.min(1.9, w / 7));
         y = Math.max(f.base + 3.2, Math.min(f.top - h - 0.35, f.base + 6.5));
         t = f.len / 2;
       }

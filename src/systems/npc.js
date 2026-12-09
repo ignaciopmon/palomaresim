@@ -479,6 +479,46 @@ function buildRoadGraph(town, R, collider, SX) {
     return out;
   }
   const HM = town.meta.half - 4;
+  // Calle de doble sentido donde no se cruzan dos coches (calzada dibujada < 4,9 m de media): un solo carril
+  // centrado que se usa por turnos (pasillo reservado por sentido), como se circula en la realidad: por el
+  // centro, no pegado al bordillo.
+  function oneLaneEdge(e) {
+    if (e.ow) return false;
+    const S = resample(e.pts, 3); let ws = 0, n = 0;
+    for (const p of S) {
+      const rx = -p.dz, rz = p.dx; let dR = 0, dL = 0;
+      for (let t = 0.25; t < 8; t += 0.5) { if (R.at(p.x + rx * t, p.z + rz * t) !== 2) break; dR = t + 0.25; }
+      for (let t = 0.25; t < 8; t += 0.5) { if (R.at(p.x - rx * t, p.z - rz * t) !== 2) break; dL = t + 0.25; }
+      if (dR + dL >= 2) { ws += dR + dL; n++; }
+    }
+    return n >= Math.max(2, S.length * 0.6) && ws / n < 4.9;
+  }
+  // Banda elástica: suaviza el trazado (sin quiebros que el vehículo no pueda seguir y que le hagan recortar)
+  // y lo aparta del bordillo hasta dejar ≥ m (medio coche y un poco) de calzada dibujada a cada lado, o lo
+  // centra si la calzada no da para tanto. Nunca hacia algo duro (edificio, tapia, coche aparcado).
+  function relax(P, fixA, fixB, m = 1.05, iters = 4, wS = 0.5) {
+    const n = P.length; if (n < 3) return P;
+    for (let it = 0; it < iters; it++) {
+      for (let i = fixA; i < n - fixB; i++) {
+        const p = P[i], a = P[Math.max(0, i - 1)], b = P[Math.min(n - 1, i + 1)], d = norm(b.x - a.x, b.z - a.z), rx = -d.z, rz = d.x;
+        let x = p.x, z = p.z;
+        if (i > 0 && i < n - 1) { x += ((a.x + b.x) / 2 - p.x) * wS; z += ((a.z + b.z) / 2 - p.z) * wS; }
+        if (R.at(x, z) === 2) {
+          let rc = 0, lc = 0;
+          for (let t = 0.25; t <= 2.5; t += 0.25) { if (R.at(x + rx * t, z + rz * t) !== 2) break; rc = t; }
+          for (let t = 0.25; t <= 2.5; t += 0.25) { if (R.at(x - rx * t, z - rz * t) !== 2) break; lc = t; }
+          const mm = Math.min(m, (rc + lc) / 2);
+          if (rc < mm) { x -= rx * (mm - rc); z -= rz * (mm - rc); } else if (lc < mm) { x += rx * (mm - lc); z += rz * (mm - lc); }
+        } else if (R.at(p.x, p.z) === 2) continue;
+        if (x === p.x && z === p.z) continue;
+        if (footHard(SX, x, z, Math.atan2(d.x, -d.z), 1.0, 0.9)) continue;
+        probe.x = p.x; probe.z = p.z; const was = collider.resolve(probe, 0.95);
+        probe.x = x; probe.z = z; if (!was && collider.resolve(probe, 0.95)) continue;
+        p.x = x; p.z = z;
+      }
+    }
+    return P;
+  }
   function makeLane(e, fwd) {
     // fuera del mapa (más allá del borde del término dibujado) no hay calzada ni suelo: sin carril
     for (const q of e.pts) if (Math.abs(q[0]) > HM || Math.abs(q[1]) > HM) return null;
@@ -492,7 +532,7 @@ function buildRoadGraph(town, R, collider, SX) {
       for (let t = 0.25; t < 10; t += 0.5) { if (R.at(s.x - rx * t, s.z - rz * t) !== 2) break; dL = t; }
       if (dR + dL < 2) return 0;
       const mid = (dR - dL) / 2, w = dR + dL;
-      return e.ow ? mid : mid + clamp(w / 4, 1.0, 1.9);
+      return e.ow || e.one ? mid : mid + clamp(w / 4, 1.0, 1.9);
     });
     // suavizado del desplazamiento
     const sm = offs.map((_, i) => { let s = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < offs.length) { s += offs[j]; n++; } return s / n; });
@@ -535,6 +575,11 @@ function buildRoadGraph(town, R, collider, SX) {
     const fit = fitLane(pts, e);
     if (!fit) return null;
     pts = fit;
+    // sin calzada dibujada en un tramo largo (la vía de OSM va por la acera: falta la calzada o está mal
+    // dibujada): no se circula por ahí (un paso o un vado de pocos metros sí)
+    if (e.k === 'residential' || e.k === 'living_street' || e.k === 'unclassified') { let run = 0, best = 0; for (let i = 0; i < pts.length; i++) { if (R.at(pts[i].x, pts[i].z) === 1) { run += i ? Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z) : 0; best = Math.max(best, run); } else run = 0; }
+      if (best > 9) { fstat.dropped++; dropped.push([+pts[0].x.toFixed(1), +pts[0].z.toFixed(1), 'sin calzada', e.name, e.k]); fstat.noRoad = (fstat.noRoad || 0) + 1; return null; } }
+    relax(pts, 0, 0);
     let s = 0; pts[0].s = 0;
     for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); pts[i].s = s; }
     const L = pts.length;
@@ -553,6 +598,7 @@ function buildRoadGraph(town, R, collider, SX) {
     lanes.push(lane); from.out.push(lane); to.inn.push(lane);
     return lane;
   }
+  for (const e of edges) e.one = oneLaneEdge(e);
   for (const e of edges) { makeLane(e, true); if (!e.ow) makeLane(e, false); }
   // calzadas separadas (dos vías de sentido único dibujadas casi encima, p. ej. donde una avenida desdoblada
   // llega a una glorieta): cada carril se aparta a su derecha hasta dejar ~3,2 m entre ejes
@@ -610,20 +656,32 @@ function buildRoadGraph(town, R, collider, SX) {
     l.next = l.to.out.filter(o => o.e !== l.e && l.d1.x * o.d0.x + l.d1.z * o.d0.z > -0.85);
     const n0 = l.next.length;
     // de las curvas posibles (más o menos abierta), la que deja libre la huella y pisa menos acera
-    const kfs = [];
+    const kfs = [], cps = [];
     l.next = l.next.filter(o => {
       let best = -1, bo = 1e9;
-      for (const kf of [0.42, 0.3, 0.55, 0.22, 0.68]) {
+      // (simétricas y asimétricas: abrirse antes o después del vértice, como hace el conductor si no cabe)
+      for (const kf of [0.42, 0.3, 0.55, 0.22, 0.68, [0.6, 0.3], [0.3, 0.6], [0.75, 0.4], [0.4, 0.75], [0.85, 0.6], [0.6, 0.85]]) {
         if (!connClear(l, o, 2.3, 0.95, kf)) continue;
         const C = linkCurve(l, o, kf), n = Math.max(2, Math.ceil(C.dist / 0.7)); let off = 0;
-        for (let i = 1; i < n; i++) { C.at(i / n, _cc); if (R.at(_cc.x, _cc.z) !== 2) off++; for (const sd of [-0.85, 0.85]) if (R.at(_cc.x - _cc.dz * sd, _cc.z + _cc.dx * sd) === 1) off += 0.3; }
+        // huella del coche: eje (cuenta entero) y costados a ±0,9 m (sobre la acera cuentan algo)
+        for (let i = 1; i < n; i++) { C.at(i / n, _cc); if (R.at(_cc.x, _cc.z) !== 2) off++; for (const sd of [-0.9, 0.9]) if (R.at(_cc.x - _cc.dz * sd, _cc.z + _cc.dx * sd) !== 2) off += 0.3; }
         if (off < bo - 0.01) { bo = off; best = kf; }
         if (off === 0) break;
       }
-      if (best < 0) return false;
-      kfs.push(best); return true;
+      if (best === -1) return false;
+      kfs.push(best);
+      // trazado final del enlace: la Bézier elegida, apartada del bordillo con la banda elástica (extremos
+      // fijos y tangentes); si la furgoneta no cabe por el trazado retocado, se queda la Bézier
+      const C = linkCurve(l, o, best), n = Math.max(3, Math.ceil(C.dist / 1.2)), cp = [];
+      for (let i = 0; i <= n; i++) { C.at(i / n, _cc); cp.push({ x: _cc.x, z: _cc.z }); }
+      const orig = cp.map(q => ({ x: q.x, z: q.z }));
+      if (n >= 4) relax(cp, 2, 2, 1.05, 5, 0.35);
+      let okc = true;
+      for (let i = 1; i < cp.length && okc; i++) { const a = cp[i - 1], b = cp[i], h = Math.atan2(b.x - a.x, -(b.z - a.z)); if (footHard(SX, (a.x + b.x) / 2, (a.z + b.z) / 2, h, 2.3, 0.95)) okc = false; }
+      cps.push(okc ? cp : orig);
+      return true;
     });
-    l.nkf = kfs;
+    l.nkf = kfs; l.ncp = cps;
     connCut += n0 - l.next.length;
   }
   // nos quedamos con la mayor componente fuertemente conexa (Kosaraju)
@@ -647,7 +705,7 @@ function buildRoadGraph(town, R, collider, SX) {
   }
   const best = sizes.indexOf(Math.max(...sizes));
   const live = lanes.filter(l => comp[l.id] === best);
-  for (const l of live) { const keep = l.next.map(m => comp[m.id] === best); l.next = l.next.filter((m, i) => keep[i]); l.nkf = l.nkf.filter((k, i) => keep[i]); }
+  for (const l of live) { const keep = l.next.map(m => comp[m.id] === best); l.next = l.next.filter((m, i) => keep[i]); l.nkf = l.nkf.filter((k, i) => keep[i]); l.ncp = l.ncp.filter((k, i) => keep[i]); }
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
   console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados`);
   const buckets = new Buckets(40);
@@ -658,8 +716,8 @@ function norm(x, z) { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z /
 // curva de enlace entre dos carriles (Bézier cúbica tangente a ambos): punto y tangente en t∈[0,1]
 function linkCurve(inL, outL, kf = 0.42) {
   const a = inL.pts[inL.pts.length - 1], b = outL.pts[0], d0 = inL.d1, d1 = outL.d0;
-  const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * kf;
-  const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
+  const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * (kf.length ? kf[0] : kf), k2 = dist * (kf.length ? kf[1] : kf);
+  const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k2, c2z = b.z - d1.z * k2;
   return {
     a, b, dist, d0, d1,
     at(t, o) {
@@ -2098,16 +2156,24 @@ export async function init(ctx) {
     if (v.last && i0 === 0) {
       // curva de enlace (Bézier cúbica) entre el final del carril anterior y el inicio del nuevo
       const inL = v.last, a = inL.pts[inL.pts.length - 1], b = lane.pts[0], d0 = inL.d1, d1 = lane.d0;
-      const kf = v.line ? Math.max(0.3, transBus(inL, lane)) : inL.nkf?.[inL.next.indexOf(lane)] ?? 0.42;
-      const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * kf;
-      const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
-      const n = Math.max(2, Math.ceil(dist / 1.5)), s0 = s, cp = [{ x: a.x, z: a.z }];
-      for (let i = 1; i < n; i++) {
-        const t = i / n, u = 1 - t;
-        const x = u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x, z = u * u * u * a.z + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * b.z;
-        push(x, z, 1.8, 1.8, null); cp.push({ x, z });
+      const ni = inL.next.indexOf(lane), pre = !v.line && inL.ncp?.[ni];
+      const dist = Math.hypot(b.x - a.x, b.z - a.z), s0 = s;
+      let cp;
+      if (pre) {                     // trazado precalculado (banda elástica)
+        cp = pre;
+        for (let i = 1; i + 1 < pre.length; i++) push(pre[i].x, pre[i].z, 1.8, 1.8, null);
+      } else {
+        const tb = v.line ? transBus(inL, lane) : 0, kf = v.line ? (tb.length ? tb : Math.max(0.3, tb)) : inL.nkf?.[ni] ?? 0.42;
+        const k = dist * (kf.length ? kf[0] : kf), k2 = dist * (kf.length ? kf[1] : kf);
+        const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k2, c2z = b.z - d1.z * k2;
+        const n = Math.max(2, Math.ceil(dist / 1.5)); cp = [{ x: a.x, z: a.z }];
+        for (let i = 1; i < n; i++) {
+          const t = i / n, u = 1 - t;
+          const x = u * u * u * a.x + 3 * u * u * t * c1x + 3 * u * t * t * c2x + t * t * t * b.x, z = u * u * u * a.z + 3 * u * u * t * c1z + 3 * u * t * t * c2z + t * t * t * b.z;
+          push(x, z, 1.8, 1.8, null); cp.push({ x, z });
+        }
+        cp.push({ x: b.x, z: b.z });
       }
-      cp.push({ x: b.x, z: b.z });
       if (lane.from.deg >= 3) {
         const ang = Math.atan2(d0.x * d1.z - d0.z * d1.x, d0.x * d1.x + d0.z * d1.z);
         v.J.push({ v, node: lane.from, inL, outL: lane, s0, s1: s0 + dist + 1, key: inL.ix * 8192 + lane.ix, cp, turn: Math.abs(ang) > 0.45 ? Math.sign(ang) : 0, sign: inL.sign, held: false, stopT: 0, stopped: false, waitT: 0 });
@@ -3539,7 +3605,24 @@ export async function init(ctx) {
 
   // ------------------------------------------------------------ bucle
   const stats = { prof: { obs: 0, peds: 0, veh: 0, draw: 0 }, ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length, dogs: 0, signs: nSign, busStops: busStops.length, walkTarget: 0, bldFix: 0, rasterMB: R.mb, cycles: 0, cycL: 0, cycP: 0, cycX: 0, unstick: 0, respawn: 0 };
-  let frame = 0, msAcc = 0, msN = 0, walkTarget = 40, densT = 0, walkDens = 0.3;
+  let frame = 0, msAcc = 0, msN = 0, walkTarget = 40, densT = 0, walkDens = 0.3, narrowF = 0;
+  // longitud de calle (carriles) y de calle estrecha de doble sentido por celdas de 50 m
+  const NFC = 50, nfG = new Map();
+  for (const l of RG.lanes) {
+    const nar = !!(l.cl && l.cl[0].strict) || l.wAvg < 4.9;
+    for (let i = 0; i + 1 < l.pts.length; i++) {
+      const p = l.pts[i], k = Math.floor(p.x / NFC) * 100003 + Math.floor(p.z / NFC), d = l.pts[i + 1].s - p.s;
+      let c = nfG.get(k); if (!c) nfG.set(k, c = [0, 0]); c[0] += d; if (nar) c[1] += d;
+    }
+  }
+  function narrowFrac(x, z) {
+    let t = 0, n = 0; const r = 220;
+    for (let i = Math.floor((x - r) / NFC); i <= Math.floor((x + r) / NFC); i++) for (let j = Math.floor((z - r) / NFC); j <= Math.floor((z + r) / NFC); j++) {
+      const c = nfG.get(i * 100003 + j); if (!c) continue;
+      const w = Math.hypot((i + 0.5) * NFC - x, (j + 0.5) * NFC - z) < r ? 1 : 0; t += c[0] * w; n += c[1] * w;
+    }
+    return t > 0 ? n / t : 0;
+  }
   const walkers = peds.filter(p => p.role === 'walk');
   // ------------------------------------------------------------ bloqueos mutuos (grafo de esperas)
   // Cada vehículo parado apunta a quién espera (v.wf; v.wk: 'L' = por una regla —reserva, turno, ceda, pasillo,
@@ -3646,6 +3729,7 @@ export async function init(ctx) {
       densT = 1;
       const h = hourNow(), dz = density(px, pz) * 0.6 + density(px + 60, pz) * 0.1 + density(px - 60, pz) * 0.1 + density(px, pz + 60) * 0.1 + density(px, pz - 60) * 0.1;
       walkDens = dz;
+      narrowF = narrowFrac(px, pz); stats.narrowF = +narrowF.toFixed(2);
       const hf = h < 7 ? 0.35 : h < 8 ? 0.7 : h >= 14.5 && h < 17 ? 0.6 : 1;
       walkTarget = Math.round(walkers.length * clamp(0.22 + dz * 1.7, 0.22, 1) * hf);
       stats.walkTarget = walkTarget;
@@ -3687,7 +3771,9 @@ export async function init(ctx) {
     let nv = 0, spawnBudget = 2;
     // en el casco (calles estrechas) hay menos coches circulando que en las avenidas y urbanizaciones
     // (yendo en autobús, algo menos de tráfico alrededor: el autobús ya ocupa lo suyo)
-    const vTarget = Math.min(walkDens > 0.35 ? 12 : walkDens > 0.2 ? 16 : 19, riding() ? 13 : 99);
+    // y en las urbanizaciones de calles estrechas de doble sentido (no se cruzan dos coches) pasan pocos coches:
+    // es tráfico de vecinos, no de paso (narrowF: fracción de calle estrecha en ~220 m)
+    const vTarget = Math.min(Math.round((walkDens > 0.35 ? 12 : walkDens > 0.2 ? 16 : 19) * (1 - 0.6 * narrowF)), riding() ? 13 : 99);
     let nAct = 0; for (const v of vehicles) if (v.active && !v.tp.bus) nAct++;
     busManager(dt, px, pz);
     if (frame % 10 === 0) busPrepare(px, pz);

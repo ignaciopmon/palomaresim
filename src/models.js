@@ -34,9 +34,9 @@ function plateMat() {
 }
 
 // perfil lateral (s = hacia delante, y = altura), extruido en el ancho
-function profileGeo(pts, width, bevel = 0.05) {
+function profileGeo(pts, width, bevel = 0.05, steps = 1) {
   const sh = new THREE.Shape(); pts.forEach(([s, y], i) => (i ? sh.lineTo(s, y) : sh.moveTo(s, y)));
-  const g = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
+  const g = new THREE.ExtrudeGeometry(sh, { depth: width - bevel * 2, steps, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 2, curveSegments: 6 });
   g.translate(0, 0, -(width - bevel * 2) / 2);
   g.rotateY(Math.PI / 2);                     // s -> -z (frente a -z)
   g.computeVertexNormals();
@@ -81,7 +81,8 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
     ...archPts([rz, fz], R + 0.06, yb),
     [1.9, yb],
   ];
-  const body = new THREE.Mesh(profileGeo(lower, W), M.paint); g.add(body);
+  const ST = opts.damage ? 6 : 1, ST2 = opts.damage ? 4 : 1;   // más anillos a lo ancho: abolladuras localizadas
+  const body = new THREE.Mesh(profileGeo(lower, W, 0.05, ST), M.paint); g.add(body);
   // caída lateral del habitáculo (tumblehome): se estrecha con la altura
   const taper = geo => {
     const P = geo.attributes.position;
@@ -90,9 +91,9 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
   };
   // habitáculo (cristal): parabrisas inclinado, techo y portón trasero
   const cabin = [[0.8, 0.9], [-1.62, 0.97], [-1.9, 0.96], [-1.79, 1.37], [-1.52, 1.5], [-0.15, 1.535], [0.0, 1.5]];
-  g.add(new THREE.Mesh(taper(profileGeo(cabin, W - 0.14, 0.03)), M.glass));
+  const cabinM = new THREE.Mesh(taper(profileGeo(cabin, W - 0.14, 0.03, ST2)), M.glass); g.add(cabinM);
   // techo
-  g.add(new THREE.Mesh(taper(profileGeo([[-1.8, 1.42], [-1.52, 1.54], [-0.14, 1.57], [-0.01, 1.53], [-0.15, 1.505], [-1.52, 1.475], [-1.77, 1.38]], W - 0.12, 0.03)), M.paint));
+  const roofM = new THREE.Mesh(taper(profileGeo([[-1.8, 1.42], [-1.52, 1.54], [-0.14, 1.57], [-0.01, 1.53], [-0.15, 1.505], [-1.52, 1.475], [-1.77, 1.38]], W - 0.12, 0.03, ST2)), M.paint); g.add(roofM);
   // pilares A, B, C (pintura) en ambos lados
   const pillar = (s0, y0, s1, y1, th = 0.07) => {
     const len = Math.hypot(s1 - s0, y1 - y0);
@@ -109,18 +110,24 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
   // moldura de cintura
   for (const sd of [-1, 1]) { const m = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.025, 2.5), M.trim); m.position.set(sd * (W / 2 - 0.06), 0.935, 0.42); m.rotation.x = 0.03; g.add(m); }
   // paragolpes y bajos en negro
-  const bump = s => { const m = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.15, 0.1), M.trim); m.position.set(0, 0.33, -s); g.add(m); };
-  bump(2.05); bump(-2.04);
+  // (cada paragolpes cuelga de un pivote en su extremo izquierdo: con un golpe fuerte se descuelga)
+  const bump = s => {
+    const pv = new THREE.Group(); pv.position.set(-(W - 0.02) / 2, 0.33, -s); g.add(pv);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(W - 0.02, 0.15, 0.1, 6, 1, 1), M.trim); m.position.set((W - 0.02) / 2, 0, 0); pv.add(m); return pv;
+  };
+  const bumpF = bump(2.05), bumpR = bump(-2.04);
   const sill = new THREE.Mesh(new THREE.BoxGeometry(W + 0.01, 0.08, 1.7), M.trim); sill.position.set(0, 0.24, 0); g.add(sill);
   // rejilla
   const grille = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.04), M.trim); grille.position.set(0, 0.58, -2.075); g.add(grille);
   // faros y pilotos
+  const lights = { head: [], tail: [], rev: [], mirror: [] };
   for (const sd of [-1, 1]) {
     const h = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.1), M.head); h.position.set(sd * 0.6, 0.67, -2.02); h.rotation.x = 0.35; g.add(h);
     const t = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.06), M.tail); t.position.set(sd * 0.7, 0.8, 2.04); g.add(t);
     const r = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.06, 0.07), M.rev); r.position.set(sd * 0.5, 0.72, 2.04); g.add(r);
     // retrovisores
     const mir = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.1, 0.07), M.paint); mir.position.set(sd * (W / 2 + 0.04), 0.99, -0.62); g.add(mir);
+    lights.head.push(h); lights.tail.push(t); lights.rev.push(r); lights.mirror.push(mir);
     // manetas
     for (const s of [0.05, -0.95]) { const hd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), M.trim); hd.position.set(sd * (W / 2 + 0.005), 0.86, -s); g.add(hd); }
   }
@@ -145,8 +152,127 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
     if (s > 0) front.push(pivot);
   }
   g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
-  g.userData = { wheels, front, mats: M };
+  // mallas deformables (abolladuras): se guardan sus posiciones originales para poder repararlas
+  const deform = [body, roofM, cabinM, grille, sill, ...lights.mirror, ...lights.head, ...lights.tail, ...lights.rev, bumpF.children[0], bumpR.children[0]];
+  g.userData = { wheels, front, mats: M, parts: { body, roof: roofM, cabin: cabinM, grille, bumpF, bumpR, lights }, deform };
   return g;
+}
+
+// ------------------------------------------------------------------ daños visibles del coche
+// Textura de luna agrietada (telaraña desde un punto de impacto + grietas sueltas), transparente.
+let _crackMat = null;
+function crackMat() {
+  if (_crackMat) return _crackMat;
+  if (typeof document === 'undefined') return (_crackMat = new THREE.MeshBasicMaterial({ visible: false }));
+  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');
+  let s = 12345; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  g.strokeStyle = 'rgba(235,240,245,0.85)'; g.lineCap = 'round';
+  const hub = (cx, cy, R, n) => {
+    const rays = [];
+    for (let i = 0; i < n; i++) {
+      const a = i / n * Math.PI * 2 + r() * 0.4; let x = cx, y = cy; const pts = [[x, y]];
+      for (let k = 0; k < 7; k++) { const l = R / 7 * (0.6 + r() * 0.8), aa = a + (r() - 0.5) * 0.5; x += Math.cos(aa) * l; y += Math.sin(aa) * l; pts.push([x, y]); }
+      rays.push(pts);
+      g.lineWidth = 1.6 - i % 2 * 0.6; g.beginPath(); pts.forEach(([px, py], k) => (k ? g.lineTo(px, py) : g.moveTo(px, py))); g.stroke();
+    }
+    for (let ring = 1; ring < 5; ring++) {          // anillos concéntricos entre radios
+      g.lineWidth = 0.9; g.beginPath();
+      rays.forEach((pts, i) => { const p = pts[Math.min(pts.length - 1, ring + (i % 2))]; if (!i) g.moveTo(p[0], p[1]); else g.lineTo(p[0], p[1]); });
+      g.closePath(); g.stroke();
+    }
+    g.fillStyle = 'rgba(240,244,248,0.55)'; g.beginPath(); g.arc(cx, cy, 6, 0, 7); g.fill();
+  };
+  hub(96, 110, 150, 13); hub(190, 60, 70, 8);
+  for (let i = 0; i < 10; i++) { g.lineWidth = 0.8; g.beginPath(); let x = r() * 256, y = r() * 256; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += (r() - 0.5) * 60; y += (r() - 0.5) * 60; g.lineTo(x, y); } g.stroke(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+  return (_crackMat = new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, side: THREE.DoubleSide, opacity: 0.9 }));
+}
+// Piezas que solo existen con daños (no se crean en las plantillas fusionadas del tráfico ni de los aparcados):
+// capó levantado (bisagra junto al parabrisas), puertas que no cierran (bisagra delantera) y lunas agrietadas.
+export function ensureDamageParts(car) {
+  const u = car.userData, P = u.parts; if (!P || P.hood) return P;
+  const M = u.mats, W = CAR_DIMS.width;
+  const hood = new THREE.Group(); hood.position.set(0, 0.905, -0.78); car.add(hood);
+  { const hm = new THREE.Mesh(new THREE.BoxGeometry(W - 0.22, 0.025, 1.12, 4, 1, 4), M.paint); hm.position.set(0, 0, -0.56); hm.rotation.x = 0.1; hm.castShadow = true; hood.add(hm); }
+  hood.visible = false;
+  const doors = [];
+  for (const sd of [-1, 1]) {
+    const pv = new THREE.Group(); pv.position.set(sd * (W / 2 + 0.012), 0.24, -0.74); car.add(pv);
+    const dm = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.66, 1.36), M.paint); dm.position.set(0, 0.33, 0.68); dm.castShadow = true; pv.add(dm);
+    const hd = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.03, 0.14), M.trim); hd.position.set(sd * 0.02, 0.62, 1.1); pv.add(hd);
+    pv.visible = false; pv.userData.side = sd; doors.push(pv);
+  }
+  const crack = crackMat();
+  const wsh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), crack); wsh.position.set(0, 1.2, -0.4); wsh.rotation.x = Math.atan2(-0.8, -0.6); wsh.translateZ(0.012); car.add(wsh); wsh.visible = false;
+  const rwin = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.62), crack); rwin.position.set(0, 1.22, 1.72); rwin.rotation.x = Math.atan2(-0.56, 0.83); rwin.translateZ(0.012); car.add(rwin); rwin.visible = false;
+  Object.assign(P, { hood, doors, wsh, rwin });
+  u.deform.push(hood.children[0], ...doors.map(d => d.children[0]));
+  return P;
+}
+let _brokenLight = null;
+export function brokenLightMat() {
+  return _brokenLight || (_brokenLight = new THREE.MeshStandardMaterial({ color: 0x2a2c2e, roughness: 0.9, metalness: 0.1 }));
+}
+
+// matriz de una malla relativa al coche (sube por los padres hasta el grupo raíz)
+const _m4 = new THREE.Matrix4(), _mi = new THREE.Matrix4(), _v3 = new THREE.Vector3(), _d3 = new THREE.Vector3();
+function relMatrix(mesh, root, out) {
+  out.identity();
+  for (let o = mesh; o && o !== root; o = o.parent) { o.updateMatrix(); out.premultiply(o.matrix); }
+  return out;
+}
+// Abolladura en el sistema del coche (x derecha, y arriba, z atrás; frente a −z): los vértices a menos de
+// radius de (px,py,pz) se desplazan en la dirección (dx,dy,dz) hasta depth (caída suave + algo de arrugado);
+// cada vértice no se aleja más de maxDisp de su posición original.
+export function dentCar(car, px, py, pz, dx, dy, dz, radius, depth, maxDisp = 0.55) {
+  const list = car.userData.deform; if (!list) return 0;
+  let moved = 0;
+  for (const m of list) {
+    const geo = m.geometry, P = geo.attributes.position;
+    relMatrix(m, car, _m4); _mi.copy(_m4).invert();
+    _v3.set(px, py, pz).applyMatrix4(_mi);
+    _d3.set(dx, dy, dz).transformDirection(_mi);
+    // descarte rápido por esfera envolvente
+    if (!geo.boundingSphere) geo.computeBoundingSphere();
+    const bs = geo.boundingSphere;
+    if (bs.center.distanceTo(_v3) > bs.radius + radius) continue;
+    if (!m.userData.orig) m.userData.orig = Float32Array.from(P.array);
+    const O = m.userData.orig, A = P.array, r2 = radius * radius;
+    let any = false;
+    for (let i = 0; i < A.length; i += 3) {
+      const ex = A[i] - _v3.x, ey = A[i + 1] - _v3.y, ez = A[i + 2] - _v3.z, d2 = ex * ex + ey * ey + ez * ez;
+      if (d2 >= r2) continue;
+      const t = 1 - Math.sqrt(d2) / radius, w = t * t * (3 - 2 * t);
+      // arrugado: ruido determinista según la posición original
+      const n = Math.sin(O[i] * 23.1 + O[i + 2] * 17.3) * Math.sin(O[i + 1] * 19.7 - O[i + 2] * 11.1);
+      const k = depth * w * (0.82 + 0.36 * n);
+      let nx = A[i] + _d3.x * k, ny = A[i + 1] + _d3.y * k, nz = A[i + 2] + _d3.z * k;
+      const ox = nx - O[i], oy = ny - O[i + 1], oz = nz - O[i + 2], ol = Math.hypot(ox, oy, oz);
+      if (ol > maxDisp) { const f = maxDisp / ol; nx = O[i] + ox * f; ny = O[i + 1] + oy * f; nz = O[i + 2] + oz * f; }
+      A[i] = nx; A[i + 1] = ny; A[i + 2] = nz; any = true;
+    }
+    if (any) { P.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere(); moved++; }
+  }
+  return moved;
+}
+// Deshace todas las abolladuras y piezas sueltas (taller / reparación)
+export function repairCarMesh(car) {
+  const u = car.userData; if (!u.deform) return;
+  for (const m of u.deform) {
+    const O = m.userData.orig; if (!O) continue;
+    m.geometry.attributes.position.array.set(O); m.geometry.attributes.position.needsUpdate = true;
+    m.geometry.computeVertexNormals(); m.geometry.computeBoundingSphere(); m.userData.orig = null;
+  }
+  const P = u.parts, M = u.mats;
+  P.bumpF.rotation.set(0, 0, 0); P.bumpR.rotation.set(0, 0, 0);
+  if (P.hood) {
+    P.hood.visible = false; P.hood.rotation.set(0, 0, 0);
+    for (const d of P.doors) { d.visible = false; d.rotation.set(0, 0, 0); }
+    P.wsh.visible = P.rwin.visible = false;
+  }
+  P.lights.head.forEach(m => { m.material = M.head; }); P.lights.tail.forEach(m => { m.material = M.tail; }); P.lights.rev.forEach(m => { m.material = M.rev; });
+  P.cabin.material = M.glass;
+  for (const w of u.wheels) { w.spin.scale.set(1, 1, 1); }
 }
 
 // Actualiza ruedas y luces. steer en rad (+ = a la derecha), spinDelta en rad.

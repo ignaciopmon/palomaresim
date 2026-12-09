@@ -220,3 +220,51 @@ export function inPolygon(pl, x, z) {
   let t = _testers.get(pl); if (!t) _testers.set(pl, t = polyTester([pl.p, ...(pl.h || [])]));
   return t(x, z);
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// Rectángulos orientados (OBB 2D) para choques coche–coche. Un cuerpo es { x, z, h, hl, hw } (centro, rumbo con
+// 0 = norte, semilargo y semiancho). obbContact(A, B, out) → out = { nx, nz, depth, px, pz } o null:
+//   n apunta de B hacia A (empujar A en +n y B en −n separa), depth es la penetración mínima (teorema del eje
+//   separador sobre los 4 ejes) y (px, pz) el punto de contacto: media de las esquinas de cada caja que quedan
+//   dentro de la otra (o, si se cruzan solo aristas, el centro de la zona solapada).
+const _ca = new Float64Array(8), _cb = new Float64Array(8);
+function obbCorners(o, out) {
+  const fx = Math.sin(o.h), fz = -Math.cos(o.h), rx = -fz, rz = fx;
+  let k = 0;
+  for (const sl of [1, -1]) for (const sw of [1, -1]) {
+    const a = sl, b = sl > 0 ? sw : -sw;               // orden perimetral: FR, FL, RL, RR
+    out[k++] = o.x + fx * o.hl * a + rx * o.hw * b; out[k++] = o.z + fz * o.hl * a + rz * o.hw * b;
+  }
+  return out;
+}
+export function obbInside(o, x, z, m = 0) {
+  const fx = Math.sin(o.h), fz = -Math.cos(o.h), dx = x - o.x, dz = z - o.z;
+  return Math.abs(dx * fx + dz * fz) <= o.hl + m && Math.abs(-dx * fz + dz * fx) <= o.hw + m;
+}
+export function obbContact(A, B, out = {}) {
+  const dx = A.x - B.x, dz = A.z - B.z, rr = A.hl + A.hw + B.hl + B.hw;
+  if (dx * dx + dz * dz > rr * rr) return null;
+  const afx = Math.sin(A.h), afz = -Math.cos(A.h), bfx = Math.sin(B.h), bfz = -Math.cos(B.h);
+  const axes = [afx, afz, -afz, afx, bfx, bfz, -bfz, bfx];
+  let best = 1e9, nx = 0, nz = 0;
+  for (let k = 0; k < 8; k += 2) {
+    const ux = axes[k], uz = axes[k + 1];
+    const ra = A.hl * Math.abs(afx * ux + afz * uz) + A.hw * Math.abs(-afz * ux + afx * uz);
+    const rb = B.hl * Math.abs(bfx * ux + bfz * uz) + B.hw * Math.abs(-bfz * ux + bfx * uz);
+    const pr = dx * ux + dz * uz, o = ra + rb - Math.abs(pr);
+    if (o <= 0) return null;
+    if (o < best) { best = o; const s = pr >= 0 ? 1 : -1; nx = ux * s; nz = uz * s; }
+  }
+  obbCorners(A, _ca); obbCorners(B, _cb);
+  let sx = 0, sz = 0, n = 0;
+  for (let k = 0; k < 8; k += 2) {
+    if (obbInside(B, _ca[k], _ca[k + 1], 0.02)) { sx += _ca[k]; sz += _ca[k + 1]; n++; }
+    if (obbInside(A, _cb[k], _cb[k + 1], 0.02)) { sx += _cb[k]; sz += _cb[k + 1]; n++; }
+  }
+  if (!n) {   // solo se cortan aristas: punto medio entre las caras enfrentadas
+    const ra = A.hl * Math.abs(afx * nx + afz * nz) + A.hw * Math.abs(-afz * nx + afx * nz);
+    sx = A.x - nx * (ra - best / 2); sz = A.z - nz * (ra - best / 2); n = 1;
+  }
+  out.nx = nx; out.nz = nz; out.depth = best; out.px = sx / n; out.pz = sz / n;
+  return out;
+}

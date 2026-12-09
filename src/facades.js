@@ -254,7 +254,7 @@ function ingestSurvey(json) {
   }
   if (PR && typeof PR === 'object') for (const [k, pr] of Object.entries(PR)) {
     if (!pr || typeof pr !== 'object') continue;
-    if (zoned) { const i = k.indexOf('/'); pr._zoned = true; ZPROF.set(i < 0 ? k : k.slice(0, i) + '/' + normStreet(k.slice(i + 1)), pr); continue; }
+    if (zoned) { const i = k.indexOf('/'); pr._zoned = true; pr._ind = ZMETA.get(i < 0 ? k : k.slice(0, i))?.kind === 'industrial'; ZPROF.set(i < 0 ? k : k.slice(0, i) + '/' + normStreet(k.slice(i + 1)), pr); continue; }
     if (k === '*' || /^\*/.test(k)) { if (Array.isArray(pr.bbox) && pr.bbox.length === 4) ZONE_P.push(pr); } else PROFILES.set(normStreet(k), pr);
   }
   const B = json && json.buildings; if (!B || typeof B !== 'object') return;
@@ -313,6 +313,9 @@ function synthFrom(pr, key, blockP = 0) {
   if (/^ladrillo/.test(F.wallMat || '') && hexOk(F.wall) && !brickish(F.wall) && !/amarillo/.test(F.wallMat)) F.wall = LADRILLO;
   else if (F.wallMat === 'ladrillo_amarillo' && hexOk(F.wall) && lum(F.wall) > 0.88) F.wall = CARAVISTA;
   if (hexOk(F.wall2) && hexOk(F.wall) && hex(F.wall2) === hex(F.wall)) F.wall2 = null;
+  // en los perfiles de zona de viviendas, «wall2» es el color de acento (recercados, impostas, cornisa), no el de
+  // la planta alta: las promociones son blancas o crema con los adornos de color
+  if (pr._zoned && !pr._ind && hexOk(F.wall2)) { if (!hexOk(F.trim)) F.trim = F.wall2; F.wall2 = null; }
   if (typeof pr.garage === 'number') F.garage = h01(key, 'pgar') < pr.garage;
   const ps = pickD(pr.plinthSet, h01(key, 'pplinth'));          // zócalo: color, material y altura vistos juntos
   if (Array.isArray(ps)) { F.plinth = ps[0]; if (ps[1] !== undefined) F.plinthMat = ps[1]; if (ps[2] != null) F.plinthH = ps[2]; }

@@ -103,46 +103,65 @@ class Buf {
 
 // ───────────────────────── texturas en canvas ─────────────────────────
 function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
-function stuccoTex() {   // atlas de muro 3 m × 12 m: v ∈ [0,.5) estuco, v ∈ [.5,1) bloque de hormigón visto
+function stuccoTex() {   // atlas de muro, 4 bandas de 3 m (v): [0,.25) estuco · [.25,.5) bloque de hormigón · [.5,.75) ladrillo visto · [.75,1) estuco
   const c = canvas(256, 1024), g = c.getContext('2d');
   g.fillStyle = '#fff'; g.fillRect(0, 0, 256, 1024);
   let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 18000; i++) { const v = 236 + r() * 19 | 0; g.fillStyle = `rgba(${v},${v},${v - 3},.6)`; g.fillRect(r() * 256, 512 + r() * 512, 1 + r() * 3, 1 + r() * 3); }
-  for (let i = 0; i < 9; i++) { g.fillStyle = 'rgba(150,140,120,.035)'; g.beginPath(); g.ellipse(r() * 256, 960 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
-  // bloque 40 × 20 cm a soga (85 px/m): tono por pieza, poro y junta rehundida
-  const bw = 256 / 7.5, bh = 512 / 30;
-  for (let j = 0; j < 30; j++) for (let i = -1; i < 8; i++) {
-    const x = (i + (j % 2) * 0.5) * bw, y = j * bh, v = 234 + r() * 16 | 0;
-    g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(x, y, bw, bh);
-    for (let k = 0; k < 14; k++) { const d = 205 + r() * 35 | 0; g.fillStyle = `rgba(${d},${d},${d - 6},.5)`; g.fillRect(x + r() * bw, y + r() * bh, 1.5, 1.5); }
-    g.fillStyle = 'rgba(150,142,128,.6)'; g.fillRect(x, y, bw, 1.4); g.fillRect(x, y, 1.4, bh);
-    g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 1.4, y + 1.4, bw - 1.4, 0.9);
+  for (const y0 of [768, 0]) {
+    for (let i = 0; i < 9000; i++) { const v = 236 + r() * 19 | 0; g.fillStyle = `rgba(${v},${v},${v - 3},.6)`; g.fillRect(r() * 256, y0 + r() * 256, 1 + r() * 3, 1 + r() * 3); }
+    for (let i = 0; i < 5; i++) { g.fillStyle = 'rgba(150,140,120,.035)'; g.beginPath(); g.ellipse(r() * 256, y0 + 200 + r() * 56, 30 + r() * 50, 8 + r() * 20, 0, 0, 7); g.fill(); }
+  }
+  // bloque 40 × 20 cm a soga (85 px/m): tono por pieza, poro y junta rehundida suave (suelen ir pintados)
+  { const bw = 256 / 7.5, bh = 256 / 15;
+    for (let j = 0; j < 15; j++) for (let i = -1; i < 8; i++) {
+      const x = (i + (j % 2) * 0.5) * bw, y = 512 + j * bh, v = 234 + r() * 16 | 0;
+      g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(x, y, bw, bh);
+      for (let k = 0; k < 14; k++) { const d = 205 + r() * 35 | 0; g.fillStyle = `rgba(${d},${d},${d - 6},.5)`; g.fillRect(x + r() * bw, y + r() * bh, 1.5, 1.5); }
+      g.fillStyle = 'rgba(150,142,128,.6)'; g.fillRect(x, y, bw, 1.4); g.fillRect(x, y, 1.4, bh);
+      g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 1.4, y + 1.4, bw - 1.4, 0.9);
+    }
+  }
+  // ladrillo visto 24 × 7 cm a soga: piezas algo más oscuras que la llaga (el color lo pone el vértice)
+  { const bw = 256 / 12.5, bh = 256 / 42;
+    g.fillStyle = '#f4f0ea'; g.fillRect(0, 256, 256, 256);
+    for (let j = 0; j < 42; j++) for (let i = -1; i < 14; i++) {
+      const x = (i + (j % 2) * 0.5) * bw, y = 256 + j * bh, v = 196 + r() * 40 | 0;
+      g.fillStyle = `rgb(${v},${v - 4},${v - 8})`; g.fillRect(x + 1, y + 1, bw - 1.6, bh - 1.3);
+    }
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// textura de cancelas y paños en 4 bandas de v (repite en U cada metro):
-//   [0,.25) chapa grecada (nervios verticales) · [.25,.5) lamas horizontales · [.5,.75) chapa perforada / celosía
-//   (alfa) · [.75,1] reja de barrotes (alfa)
-const MB = { chapa: [0.01, 0.24], lamas: [0.26, 0.49], perf: [0.51, 0.74], reja: [0.76, 0.99] };
+// textura de cancelas y paños en 5 bandas de v (repite en U cada metro):
+//   chapa grecada (nervios verticales) · lamas horizontales · chapa perforada / celosía (alfa) ·
+//   balaustrada (alfa) · reja de barrotes (alfa)
+const MB = { chapa: [0.005, 0.195], lamas: [0.205, 0.395], perf: [0.405, 0.595], balaustre: [0.605, 0.795], reja: [0.805, 0.995] };
 function metalTex() {
-  const c = canvas(128, 512), g = c.getContext('2d');
-  g.clearRect(0, 0, 128, 512);
-  // y del canvas crece hacia abajo: v alta = arriba. Banda reja: y 0..128
+  const c = canvas(128, 640), g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 640);
+  // y del canvas crece hacia abajo (v alta = arriba): reja y 0..128
   g.fillStyle = '#ffffff';
   g.fillRect(0, 4, 128, 8); g.fillRect(0, 116, 128, 8); g.fillRect(0, 84, 128, 4);
   for (let x = 6; x < 128; x += 16) g.fillRect(x, 4, 4, 120);
-  // chapa perforada / celosía: y 128..256 (marco y agujeros cuadrados)
-  g.fillStyle = '#e4e4e4'; g.fillRect(0, 128, 128, 128);
-  for (let y = 140; y < 244; y += 9) for (let x = (y / 9 % 2) * 4 + 3; x < 126; x += 8) g.clearRect(x, y, 4, 5);
-  g.fillStyle = '#9a9a9a'; g.fillRect(0, 128, 128, 7); g.fillRect(0, 249, 128, 7);
-  // lamas horizontales: y 256..384
-  g.fillStyle = '#c8c8c8'; g.fillRect(0, 256, 128, 128);
-  for (let y = 262; y < 380; y += 9) { g.fillStyle = '#f2f2f2'; g.fillRect(0, y, 128, 4); g.fillStyle = '#8c8c8c'; g.fillRect(0, y + 6, 128, 2); }
-  g.fillStyle = '#7a7a7a'; g.fillRect(0, 256, 128, 5); g.fillRect(0, 379, 128, 5);
-  // chapa grecada: y 384..512
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 384, 128, 128);
-  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 384, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 384, 2, 128); }
-  g.fillStyle = '#8a8a8a'; g.fillRect(0, 384, 128, 6); g.fillRect(0, 506, 128, 6); g.fillRect(0, 444, 128, 4); g.fillRect(0, 384, 3, 128);
+  // balaustrada y 128..256: pasamanos, zócalo y balaustres de perfil abombado
+  g.fillStyle = '#f4f2ec'; g.fillRect(0, 130, 128, 14); g.fillRect(0, 240, 128, 14);
+  for (let x = 16; x < 128; x += 32) {
+    g.beginPath(); g.moveTo(x - 6, 144); g.lineTo(x + 6, 144); g.lineTo(x + 5, 156);
+    g.bezierCurveTo(x + 15, 190, x + 14, 214, x + 6, 228); g.lineTo(x + 8, 240); g.lineTo(x - 8, 240); g.lineTo(x - 6, 228);
+    g.bezierCurveTo(x - 14, 214, x - 15, 190, x - 5, 156); g.closePath(); g.fill();
+  }
+  g.fillStyle = 'rgba(0,0,0,0.12)'; g.fillRect(0, 142, 128, 2); g.fillRect(0, 252, 128, 2);
+  // chapa perforada / celosía y 256..384
+  g.fillStyle = '#e4e4e4'; g.fillRect(0, 256, 128, 128);
+  for (let y = 268; y < 372; y += 9) for (let x = ((y - 268) / 9 % 2) * 4 + 3; x < 126; x += 8) g.clearRect(x, y, 4, 5);
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 256, 128, 7); g.fillRect(0, 377, 128, 7);
+  // lamas horizontales y 384..512
+  g.fillStyle = '#c8c8c8'; g.fillRect(0, 384, 128, 128);
+  for (let y = 390; y < 508; y += 9) { g.fillStyle = '#f2f2f2'; g.fillRect(0, y, 128, 4); g.fillStyle = '#8c8c8c'; g.fillRect(0, y + 6, 128, 2); }
+  g.fillStyle = '#7a7a7a'; g.fillRect(0, 384, 128, 5); g.fillRect(0, 507, 128, 5);
+  // chapa grecada y 512..640
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 512, 128, 128);
+  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 512, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 512, 2, 128); }
+  g.fillStyle = '#8a8a8a'; g.fillRect(0, 512, 128, 6); g.fillRect(0, 634, 128, 6); g.fillRect(0, 572, 128, 4); g.fillRect(0, 512, 3, 128);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 // caja (pilar, buzón, contador) en el buffer de muros: centro (x,z), eje a lo largo (dx,dz), normal (nx,nz)
@@ -338,7 +357,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
       }
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
-      const bk = spec.block ? 2 : 0;   // muro de bloque visto: mitad superior del atlas de muro
+      const bk = spec.brick ? 2 : spec.block ? 1 : 0;   // banda del atlas de muro: bloque visto o ladrillo visto
       for (const side of [1, -1]) {
         const w = side * h2, nn = [nx * side, 0, nz * side];
         if (spec.zoc != null && side === 1) {
@@ -372,7 +391,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
         for (const a of tl) {
           const x = ctr[k0][0] + dx * a, z = ctr[k0][1] + dz * a, g = G[k0] + (G[k1] - G[k0]) * (a / (L || 1));
           const pc = spec.pilC || cal;
-          boxW(W, x, z, g - 0.3, g + topH, dx, dz, 0.19, h2 + 0.05, pc, bk);
+          boxW(W, x, z, g - 0.3, g + topH, dx, dz, 0.19, h2 + 0.05, pc, spec.pilBrick ? 2 : bk);
           boxW(W, x, z, g + topH, g + topH + 0.07, dx, dz, 0.25, h2 + 0.1, cp && !spec.pilC ? cp : pc.clone().multiplyScalar(1.04));
         }
       }
@@ -467,9 +486,13 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const gateCol = HEXV(f.gateColor) || (f.gate === 'madera' ? C(0x6b4426) : null), gateReja = f.gate ? f.gate === 'forja' : undefined;
     // paños entre pilares y hoja de las cancelas según la nota de la ficha (lamas, chapa perforada, malla…)
     const note = String(f.note || '');
-    const panel = /lamas|pal[eé]|madera|tablas/i.test(note) ? 'lamas' : /perforad|celos|malla|ocultaci/i.test(note) ? 'perf' : /chapa/i.test(note) ? 'chapa' : null;
+    const panel = /balaustr/i.test(note) ? 'balaustre' : /lamas|pal[eé]|madera|tablas/i.test(note) ? 'lamas' : /perforad|celos|malla|ocultaci/i.test(note) ? 'perf' : /chapa/i.test(note) ? 'chapa' : null;
     const gatePanel = /lamas/i.test(note) ? 'lamas' : /perforad|malla/i.test(note) ? 'perf' : null;
-    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, gatePanel, target: true, hedge: f.hedge === true, block: !!f.block, ficha: true };
+    // ladrillo visto: muro entero («tapia/murete de ladrillo») o solo los pilares («pilares de ladrillo»)
+    const brick = /(tapia|murete|muro|valla)( bajo| bajos)?( de)? ladrillo/i.test(note) && !f.block;
+    const pilBrick = /pilar(es|illas)?( de)? ladrillo/i.test(note);
+    const brickC = C(/ladrillo (visto )?amarill|ladrillo (visto )?beige/i.test(note) ? 0xd9b47c : 0xb8664a);
+    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, gatePanel, target: true, hedge: f.hedge === true, block: !!f.block, brick, pilBrick, pilC: pilBrick ? brickC : null, ficha: true };
     const baseC = HEXV(f.baseColor);
     const pz = typeof f.plinth === 'string' && /^#?[0-9a-f]{6}$/i.test(f.plinth.trim()) ? f.plinth.trim().replace(/^#?/, '#') : null;
     switch (f.type) {
@@ -482,7 +505,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
       case 'seto':                                        // con baseColor: murete y seto detrás
         if (baseC) return { ...base, H: 0.5, zoc: null, cal: baseC, hedge: true, hedgeH: h || 1.8, hedgeC: col, target: false };
         return { ...base, t: 0.7, d0: 0.37, H: h || 1.5, zoc: null, cope: null, cal: col || C(0x3c5a2c), target: false };
-      default: return { ...base, H: h || H, zoc: baseC ? baseC : pz, cal: col || calC, pil: !!f.block || (h || H) >= 1.5, pilS: f.block ? 3.2 : 4.2 };   // tapia (baseColor = zócalo)
+      default: return { ...base, H: h || H, zoc: baseC ? baseC : pz, cal: brick && !col ? brickC : col || calC, pil: !!f.block || (h || H) >= 1.5, pilS: f.block ? 3.2 : 4.2 };   // tapia (baseColor = zócalo)
     }
   };
 

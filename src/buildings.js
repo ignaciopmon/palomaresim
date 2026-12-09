@@ -44,7 +44,7 @@ function roofStyle(b) {
 const PORCH_ALL = typeof location !== 'undefined' && /[?&]porches=1/.test(location.search);   // depuración: porche de teja aunque la fachada traiga el suyo
 const FAC = Object.values(import.meta.glob('./facades.js', { eager: true }))[0] || null;   // solo lectura: colores de fachada
 const SV_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
-const SV_FILES = ['lomas', 'perfiles_lomas', 'casco', 'resto'];      // las de detrás pisan a las de delante
+const SV_FILES = ['resto', 'lomas', 'perfiles_lomas', 'casco'];      // las de detrás pisan a las de delante (mismo orden que facades.js)
 const svUrl = z => `${SV_DIR}/survey/${z}.json`;
 let svRaw = null;                                                   // [json | null] en el orden de SV_FILES
 if (typeof fetch !== 'undefined') Promise.all(SV_FILES.map(z => fetch(svUrl(z)).then(r => (r.ok && /json/.test(r.headers.get('content-type') || 'json') ? r.json() : null)).catch(() => null)))
