@@ -1,0 +1,404 @@
+## flores (Zimnias/Isla/Dalias/Nardos/Lirios...)
+s0 Zimnias 4: tapia baja ladrillo amarillo visto con celosía/verja, pilares ladrillo amarillo, cancela forja verde oscuro con chapa; buganvilla; casa blanca encalada 1-2pl alero; 
+s1 Isla 1: setos densos y árboles, palmeras; casas tras vegetación; tejado teja; farol clásico; acera estrecha
+s2 Pl Dalias 13: murete ladrillo amarillo (~0.8m) + celosía hormigón beis (bloques decorativos) + pilares ladrillo amarillo, seto ciprés detrás, cancela chapa verde oscuro; total ~1.8m
+s3 Ctra Coria 3: borde zona; casa blanca tapia blanca, seto; acera roja; farola alta; descampado al este
+s6 Geranios 2: casa vieja 1pl encalada blanca, zócalo pintado ocre/amarillo, celosía blanca, tejado teja vieja sin alero (borde teja)
+s7 Lirios 4: seto ciprés alto sobre muro blanco con pilares ocre; casa 1pl tejado teja, placa solar
+s8 Nardos 13: casa 1pl almagra (rojo #b5473a) tejado teja; valla murete ladrillo rojo visto + chapa grecada verde oscuro ~2m, pilares ladrillo rojo con remate azulejo, cancela chapa verde
+s9 Ctra Coria 12: FARMACIA: edificio blanco 1pl largo encalado, rejas, letrero verde "FARMACIA" + cruz verde; buzón correos amarillo. Mapa muestra "Confitería Calvo" cerca de C. Isla/H.Machado
+s4 Alhelíes 5: casa 1pl encalada blanca, recercados ventanas ocre-teja, rejas forja, alero teja árabe; tapia baja salmón #d9a27a con albardilla de teja, pilares ladrillo rojo visto, cancela chapa verde. Minimapa: "Urbanización L..."
+s10 Isla 68: tapia ladrillo amarillo visto 2m con pilastras
+t0 OV002785 gasolinera: marquesina blanca con franja gris oscuro y letras "repost" blancas, tótem rojo/gris "repost", tienda/caseta blanca 1pl; valla metálica gris. (OSM: Beffa Ponta). Almensilla ene 2025
+t1 OV002786 Venta San Diego: no se ve (vista hacia descampado con valla). Minimapa sitúa "Cafetería Rest. San Diego" junto a la gasolinera.
+s5 Violetas 12: chalet 2pl ladrillo visto amarillo/beis con porche de arcos blancos y balaustrada blanca, terraza; tapia murete ladrillo visto rojizo + seto alto; cancela forja/chapa azul oscuro
+s11 Amapolas 34: casa 1pl ladrillo rojo visto rústico, cerca de cañizo/estacas; cochera chapa verde en tapia enfoscada sin pintar; caseta vieja
+s12 Claveles 11: tapia enfoscada blanca ~1.8m sobre zócalo piedra irregular (mampostería), pilares piedra con remate azulejo; seto ciprés
+s13 Tulipanes 3: tapia baja ladrillo visto rojo con paños enfoscados blancos (rombo ocre), pilares rematados en bola, albardilla almagra; cancela chapa marrón oscuro; pérgola
+s14 Amapolas 16: tapia blanca lisa 2.2m, zócalo piedra; árboles detrás
+s15 Pl Lilas: casa 1pl blanca encalada tejado teja; tapia blanca baja con paños de lamas metálicas marrón oscuro; acera baldosa gris; farol clásico
+s16 (Cruz del Cura 243 / Amapolas): polideportivo: nave blanca con franja azul, valla malla verde de simple torsión; acera gris
+s18 Pensamientos 30: chalet 2pl salmón-rosa #d48a6c, recercados ocre amarillo, toldos amarillos, rejas forja negras, alero teja; valla murete ladrillo amarillo visto 1m + cañizo/estacas 0.8m, pilares ladrillo
+s19 Isla 67: solar vacío con matorral (bordes oeste)
+s20 Amapolas 26: tapia ocre/amarilla #d8b070, cochera, seto ciprés 3m encima
+s21 Rosas 13: tapia blanca con albardilla teja, cancela forja blanca; chalet 2pl blanco cornisa con alero teja; acera gris
+s22 Clavellinas 7: tapia enfoscada gris-beige sin pintar #b9ab95 2m con pilastras; árboles
+s17 Rosas 5: murete ladrillo rojo visto en espiga (aparejo decorativo) ~1m + seto ciprés recortado alto; chalet 1pl blanco tejado teja; cochera chapa gris
+s23 Pensamientos 38: tapia blanca con zócalo ladrillo amarillo visto ~1m, pilares blancos; cancela forja negra/gris con celosía; chalet 2pl blanco con rejas; al fondo chalets con tejado teja
+## riopudio (Google: Almensilla; calles numeradas 1..10; parcelas rurales)
+s24 C3 14: tapia bloque enfoscada gris oscuro/negro 2m, puerta chapa gris; árboles; tierra
+s25 C5 106 (2014): murete ladrillo rojo visto + seto ciprés, cancela forja burdeos; casa 1pl ocre amarillo tejado teja; calle hormigón
+s26 (2008): cubiertas de chapa/uralita, casetas, malla con lona verde; vegetación; aspecto parcelación
+s27 C9 (2014): tapia ladrillo amarillo visto con paños blancos y remate teja, portada en arco con azulejos; calle tierra
+s28 C6 122: tapia bloque hormigón beige-crema #d9cdb0 sin enfoscar 2m; casa prefabricada/mobile home blanca 1pl tejado gris
+s30 C2: tapia bloque pintado mostaza #c9a43a + tapia blanca encalada; casa 1pl blanca recercados ocre, carpintería verde
+s31 Sector F calle 10 (2008): camino sin asfaltar, parcelas con malla, naranjos, matorral
+s32 C1 8: casa 2pl blanca con molduras marrón (recercados marcos rectangulares), zócalo plaqueta piedra marrón; faroles; acera gris
+s33 Cañada Real: tapia bloque gris sin enfoscar 2m; chalet 2pl crema tejado teja
+s34 C4 91: tapia bloque pintada mostaza/ocre #d1a43a 2.2m, puertas chapa negra; casa 2pl crema
+s29 C8 (2014): murete bloque bicolor crema/rosa (bloque split rosa abajo) + reja forja negra, pilares bloque crema y rosa, puertas chapa marrón; calle tierra
+s35 (2014): malla verde de simple torsión con tela verde; parcela con césped, casa 1pl blanca tejado teja; palmeras
+s36 C11 4 AA VV (2025): pared ocre vieja desconchada con letrero pintado "CHURROS →" y placa "C/ ALEGRIA" (churrería) 
+s37 (2011): malla con tela negra/verde, casa blanca y caseta de madera oscura; arboleda
+s38 C4 85: murete ladrillo amarillo visto + cañizo/malla con tela verde, portilla forja; casa vieja 1pl encalada
+## rios
+s42 Guadalquivir 13: tapia blanca de bloque split (rugoso) con pilastras ~1.6m sobre zócalo mampostería de piedra; chalet 2pl blanco con torreón, ojo de buey, recercados; acera baldosa gris con franja roja
+## targets
+t2 OV010075 (Av. Aljarafe 2): edificio comercial 2pl: planta baja ladrillo rojo visto #b5654a con ventanales, planta alta franja crema #e8dcc0 con ventanas aluminio oscuro; parte este fachada blanca con banda gris oscuro y rótulo blanco "SANTO..." (San Tomás, obrador/cafetería) ; local "MAS FORMA" (rótulo blanco/rojo); minimapa: supermercado "CASH FRESH" (OSM "Mas") y "...area S.A."; acera gris con franja roja; aparcamiento en batería
+t3 OV008923 Maxi Dia (ago 2022): nave gris oscuro #4a4d52 con cartel blanco "Dia" en rojo/gris, murete gris; Urb. La Virreina / Urb. Las Escobanas en minimapa
+t4 Farmacia Ctra Coria 12 (igual que s9)
+t5 ERG OV013283 (SE-660): gasolinera con marquesina blanca con banda azul, surtidores, valla publicitaria; minimapa "AND & OR"? 
+t6 Polideportivo (C/Isla 67): portada de bloque gris con placa, muro blanco de bloque, malla; arboleda
+t7 Los Olmos OV009644 (Ctra Mairena-Almensilla 53, ya término Mairena según Google): portada blanca encalada con verja, muro blanco, arboleda densa; el edificio no se ve
+t8 OV010115 Cash Barea: nave de panel liso blanco-gris #dcdcd8 con franja superior gris; gran logotipo rótulo "BAREA" rojo #c8332b sobre óvalo blanco (+ "Cash"); valla metálica negra sobre muro hormigón gris; minimapa "Cash Barea S.A."
+t9 OV0100xx CEIP Ágora (C/ Manzanilla 19): valla de barrotes blancos sobre murete blanco; edificios 1pl con porches de chapa de colores (rojo, azul, verde, amarillo); patio con toldos
+t10 OV009524 CEI Petete (Guadiamar 51): tapia amarilla #e6c04a con paños de chapa grecada rojo, verde, azul y amarillo, puerta chapa azul; casa 1pl blanca tejado teja; cartel ilustrado
+t11 OV009489 (C/ Zafairón 128, OSM CEI Hippo): módulo blanco 1pl cúbico, malla; sin rótulo visible
+t12-13 OV014044 Club Estévez Sports (SE-657, Gelves): tapia bloque crema #d6c39a 2m con pilares, verja de acceso, caseta prefabricada blanca/azul; pistas con malla y toldo verde; cipreses. Minimapa "Escuela SAMU"
+t14 OV011020 (-782,1206) C/ Cruz del Cura: vegetación, malla verde y una caseta blanca; edificio no visible (probablemente pabellón del polideportivo)
+t15 OV000701 (-691,2313) (Coria, 2012): gran tapia/edificio de cortijo encalado blanco #f0eee6 con zócalo almagra #9a3b2a; tras él azoteas/remates blancos; cortijo/hacienda
+t16 OV001658 nave grande: SIN PANORAMA
+t17/t19 OV014336/OV014328 (SE-660, Gelves norte): ESQUELETOS de bloques abandonados sin terminar: uno de ladrillo rojo de 4-5 plantas con grafitis ("TEXAINO"), otros de hormigón gris 5 plantas con grafiti; solar con cañas delante
+t18 OV014335 (Gelves): bloque residencial blanco 3-4pl, ventanas aluminio blanco, aire acondicionados; zócalo plaqueta blanca; acera gris con franja roja; árboles jóvenes
+s39 riopudio C2 (2025): solar con hierba y malla; al fondo casas bajas
+s40 Guadalmedina 60: seto ciprés muy alto sobre muro enfoscado gris/blanco; portada pilares ladrillo amarillo visto con remate bola, cancela chapa negra con arco de forja; chalet 2pl blanco tejado teja; acera baldosa roja y gris; minimapa "URB. LA VIRREINA"
+s41 Guadalete 40: murete ladrillo amarillo/beis visto ~1m + seto; chalets/pareados 2pl blancos con tejado teja y chimenea; minimapa "URB. LAS ESCOBANAS"
+s43 Guadaira 32: tapia blanca 2m con pilastras, puerta corredera chapa lamas gris oscuro; pérgola
+s44 Guadaira 19: tapia blanca/ocre muy claro con paños de lamas marrón oscuro + seto ciprés; chalet 2pl blanco tejado teja; cochera blanca
+s45 Zafairón 132: solar vacío con malla (borde NO); chalets al fondo
+s46 Guadalmedina 66: muro de mampostería/pedrusco rústico gris + tapia blanca, hiedra y cipreses; chalet 1pl
+s47 Guadalbullón (2025): murete pintado burdeos #6e2a2e con balaustrada blanca (balaustres), seto; chalet 2pl ocre; naranjos en acera
+s48 Guadiamar 53: tapia blanca-beige lisa 2.2m sin pilares; chalet 2pl blanco con cornisa almagra, alero teja
+s49 Guadalén 5: setos altos; tapias blancas con pilares ladrillo rojo, cancelas chapa verde; pareados 2pl blancos tejado teja
+s50 Guadalete 11: seto ciprés alto, portada pilares ladrillo, cancela chapa marrón/forja; chalet 1pl blanco tejado teja con chimenea
+s51 Guadalhorce 82: tapia blanca baja + valla chapa lamas verde oscuro, pilares blancos; cocheras con cubierta curva de chapa
+s54 Zafairón 140: solar con malla; casa 1pl blanca al fondo, casetas
+s55 Guadalmellato 31: tapia ocre-mostaza #d4a45a 2m enfoscada; pilares y verja al fondo; arboleda
+s56 Genil 13: murete rosa/salmón con balaustrada blanca, pilar ladrillo; vegetación
+s57 Guadalbullón 6: tapia terracota/salmón #d98a68 con remate de teja, cochera blanca seccional; pareados 2pl blancos con cenefa ocre y alero teja; minimapa "Rosado Jiménez"
+t20 OV002586 (A-8058, Coria): fábrica de aceitunas "KORA Olives": cuerpo de oficinas ladrillo rojo visto 2pl con ventanas recercadas blancas y portada blanca con rótulo "kora" rojo #c8282d + "Olives" verde; naves de panel blanco detrás; valla malla verde sobre murete con pilares de bloque crema, olivos
+t21 OV002068 C/ Publio Cornelio Escipión 23 (Coria, ene 2025): adosados 2pl blancos con recercados de ventanas azul #3d6fae, rejas negras, petos con remates; cancelas chapa negra en tapia blanca; pérgolas
+s52 Guadaira 11: tapia gris/blanca lisa (enfoscado sin pintar ~1.2m) + seto alto con flores
+s53 Guadalete 44: murete almagra #9e3a30 con balaustrada blanca, pilares ladrillo amarillo visto con remate de teja; cancela forja gris; chalets/pareados 2pl crema #ecd9b0 con balcón de obra almagra y balaustres blancos, toldos rojos, rejas; pareados de enfrente almagra/blanco con tejado teja
+s58 Guadalmedina 70: tapia bloque crema #e3cfa0 sobre zócalo almagra #a84a3a ~0.8m; naranjo en alcorque; cartel "meses impares"
+s59 Riotinto 6: tapia bloque crema-beige con remate de teja, pilares bloque con tejadillo, puerta chapa lamas marrón claro madera #b08a60; chalet 2pl blanco tejado teja
+t25 OV006912 (SE-3303 25, Mairena): vegetación densa, no se ve el edificio
+t26 OV006676 (Urb. Mampela, feb 2025): portada pilares ladrillo visto rojizo con cancela chapa gris + reja; camino tierra; chalets blancos con tapia almenada blanca; "URB. MAMPELA" en minimapa
+## hasekura (Coria del Río: barrio nuevo de adosados al norte, C/ Hasekura Tsunenaga, Averroes, Íberos, Hermenegildo...)
+s60 Averroes 15 (2025): adosados 2pl crema #e8d8b8 con recercados/cornisa marrón chocolate #5a3a2a, rejas blancas, petos; cancelas chapa blanca y lamas madera; pérgolas
+s61 Reyes Católicos 21: tapia blanca lisa 2m con puertas correderas chapa gris oscuro; chalets 2pl blancos con torreón, tejado teja, cornisas ocre
+s62 Íberos 72 (2025): adosados 2pl blancos con recercados y cornisa almagra/terracota #b5533a, alero teja, balcones forja (verdes), rejas negras; cerramiento chapa verde oscuro/ lamas marrones; zócalo piedra/plaqueta
+s66 Brazo del Este (2013): adosados 2pl crema-amarillo pálido, tejado teja, valla murete + reja gris
+s67 Hasekura 47: adosados 2pl blancos tejado teja, tapias blancas; acera gris; árboles jóvenes
+s68 Hermenegildo 4: adosados 2pl: blanco y rosa salmón #d9a29a alternos, cornisa con alero teja, ventanas aluminio blanco/persiana; tapia 1.6m del color de la casa con paños de reja/lamas negras
+s63 Hasekura 24: adosados 2pl terracota/salmón #c9705a; murete del mismo color + reja/chapa negra; adelfas en la mediana; acera gris; farola alta
+s64 Averroes 36: adosados 2pl blancos y terracota; murete con plaqueta de piedra marrón + lamas marrón oscuro
+s65 Ctra Coria-Sevilla 39 (C/ Batán): chalets/pareados 2pl blancos tejado teja con chimeneas, tapias blancas, cancelas chapa marrón; pradera y palmeras
+s69 Reyes Católicos 3: tapia revestida plaqueta piedra multicolor/pizarra 2m, puerta blanca; chalets 2pl blancos con cornisa ocre y tejado teja
+s70/s71 SE-661: adelfas; fila de adosados 2pl blancos/crema tras seto (2013)
+s72 Alfonso X 5: adosados 2pl blancos con cornisas y recercados terracota #c0704a, alero teja; tapia blanca con paños lamas marrón oscuro; terraza con pérgola terracota
+s73 Publio C. Escipión 6 (2025): adosados 2pl blancos con petos y remates, cancelas chapa negra
+## musicos (Urb. La Virreina según minimapa)
+s78 Joaquín Turina 40 (2025): pareados 2pl: uno almagra-rojo #b8483a y otro blanco, recercados blancos, rejas, alero teja; tapia de bloque split crema/gris con pilares, cancelas chapa gris azulada y chapa marrón; acera gris
+s79 Enrique Granados 2: tapia revestida de piedra (mampostería/lajas marrón-gris), puerta garaje seccional madera; seto ciprés alto sobre murete de piedra
+## poligono (Google: "B Suz 12 El Limón" — polígono El Limón)
+p0 OV013291/OV013292 (C/ Alemania): nave 2pl con banda roja y rótulo blanco "PANIFICADORA LEPANTO", fachada blanca con franjas rojas, ventanas; furgonetas
+p1 OV013297/98 (C/ Francia 840): naves de bloque gris-beige sin pintar 2pl, puerta seccional blanca, ventanas aluminio; naves de chapa verde claro al lado
+p2 (C/ Suiza, OV013338/39): edificio de oficinas/naves esquina curva, revoco gris claro #cfcfcb con zócalo/banda de plaqueta negra-gris oscuro, lamas en ventanas; naves de bloque detrás. Sin rótulo
+p3 OV013326 (C/ Formación 8; Google: Gelves): edificio de 3pl de bloque/revoco ocre-amarillo #d8bf7a con ventanales aluminio azul oscuro; bajo: "LA JUNGLA" salón de celebraciones infantil (vinilos de selva verdes y rótulo con gorila); a la dcha "...PARQUE DE BOLAS"
+p4 OV014360/OV014354 (C/ Progreso 21): naves de 2pl de bloque blanco y beige, rejas, verjas negras sobre murete de bloque ocre-amarillo; rótulo pequeño "...EL C..." ilegible
+p5 OV014359 (C/ Tecnología 2): naves de bloque beige #d8c49a con chapa azul #3a6db0 arriba, puertas azules; a la dcha nave gris azulada con letras blancas "Layher" + "INFRAESTR..." (Layher Infraestructuras, andamios); a la izda rótulo "...RNÁNDEZ NUEVOTALLER"
+p6 OV014349/OV014350 (C/ Progreso 57): nave de bloque blanco/crema con chapa azul arriba, rótulo grande letras negras "FRANCISCO FERNÁNDEZ" + "RED NUEVOTALLER" en rojo (taller mecánico); nave vecina de bloque split crema
+p7 OV013313 (C/ Artesanía/Formación): nave gris-blanca 2pl con rótulo verde pequeño (no legible), tapia de bloque crema con verja
+s74 SE-661: seto de adelfas continuo en el borde
+s75 Íberos 59 (2025): adosados 2pl blancos, recercados terracota y ocre amarillo, alero teja, rejas forja; cancelas/cerramientos de lamas marrón oscuro #4a3a30 sobre murete; zócalo de ladrillo; minimapa "Restaurante Esturión"
+s76 Hércules 2 (2025): tapia y medianera crema-beige #e3d3b0 lisa; adosados 2pl
+s77 Reyes Católicos (borde este): chalets 2pl blancos tejado teja con torreón/pérgola, tapias blancas, cancelas chapa gris; solar en tierra; naves al fondo
+s80 Isaac Albéniz 22: tapia de bloque split crema/arena #dccaa0 con remate escalonado, balaustrada/celosía blanca encima, puerta garaje chapa gris oscuro; pareado 2pl blanco
+s81 Manuel de Falla 1: seto ciprés alto, tapias, cancela forja negra; ciprés; acera
+s82 Nogal 6: tapia blanca con zócalo/murete de mampostería de piedra + verja de lamas marrón; celosía de bloque blanco; casa 2pl blanca alero teja; casa 1pl crema
+s83 Joaquín Rodrigo 38: murete ladrillo rojizo en espiga + seto ciprés alto; chalet 2pl almagra-rojo #b04a3a con buhardilla, tejado teja
+s84 Álamo 21: setos altos, tapia blanca con paños, cancela chapa gris
+s90 Amadeo Vives 1: solar/jardín con pinos y matorral, tapia almagra al fondo
+p8 OV013313? (C/ Artesanía 5): nave larga gris claro #c8c8c4 de panel con zócalo de bloque crema y verjas/puertas azul marino #2a4a8a; rótulo rojo arriba-izda parcial
+p9 (C/ B Suz 12 844): nave panel blanco con franja azul #2a62b0 y verja azul; nave bloque ocre
+s85 Manuel Azaña 13 (2022): tapia bloque crema #e2d6bc 1m + paños de cañizo/brezo marrón, pilares; al fondo pareados 2pl almagra #a8443a con recercados blancos y alero teja; acera gris; farol clásico negro
+s86 J. Turina (2025): obra nueva: casa moderna blanca de cubierta plana en construcción, tapia blanca, puerta corredera blanca
+s87 Guadalbullón (2025): murete bloque crema + paños de reja/malla electrosoldada blanca con pilares; pareados 2pl almagra y crema; seto
+s88 J. Rodrigo 54 (31B): casa moderna 2pl crema/arena #e6d3ae cubierta plana con terraza, placas solares; tapia crema con paños de lamas horizontales gris antracita #4a4e52, puerta antracita
+s89 E. Granados 41 (2022): pareados 2pl almagra #a8443a con impostas y recercados blancos, rejas blancas, alero teja; tapia bloque crema 1.6m con pilares
+s91 Isaac Albéniz 6: casa moderna blanca de volúmenes, cubierta plana; tapia blanca lisa 2m con puerta corredera blanca
+s92 J. Turina 6: tapia ladrillo amarillo/beis visto rústico 2m con portada en arco de ladrillo y remate de teja, puerta madera roja; chalet 2pl crema con balaustrada blanca
+s93 C/ Urb. la Virreina: tapia encalada blanca 1.8m con pilastras y remate de teja; casa 2pl blanca
+s94 E. Granados 8: tapia bloque split gris-crema 1.2m + seto ciprés; pareado 2pl almagra #b4473b con recercados blancos, rejas blancas, alero teja
+s95 Ntro P. Jesús de las Penas 79: pareados 2pl almagra/rojo #b8473d con impostas blancas, alero teja; tapia bloque split blanco-crema 1m + paños chapa lamas gris #8a8e90, puertas correderas grises; farol clásico; minimapa "Asador..."
+## estrellas
+s96 Osa Mayor 51: tapia almagra-burdeos #9a3a32 con puertas de chapa del mismo color, pilares ladrillo rojo visto; árboles grandes; buganvilla
+s97 Osa Mayor 109: setos altos de ciprés sobre murete; acera gris estrecha
+s98 Aurora Boreal 3: tapia ladrillo beis/amarillo visto 1.8m con albardilla de teja, puerta corredera chapa gris; chalet 2pl blanco
+s102 Cruz del Sur 7: murete bloque split crema #e3d3aa 1m + reja de rombos verde oscuro, pilares bloque con farolillos; casa 1pl amarillo-ocre #d8a640 con carpintería verde y tejado teja; chalet 2pl verde oliva/ocre al fondo
+s103 Aurora Boreal 11: tapia blanca lisa 1.5m + reja verde, puerta chapa gris-verde; arbolado denso
+p10 OV013332/35 (C/ Dinamarca 19): nave de revoco gris claro #cfcac2 con ventanas de marco rojo, portón abierto; almacén de puertas/carpintería; sin rótulo
+p11 OV013315/16 (Av. Industria 14): nave de bloque crema con banda roja, puerta seccional y verja rojas #c03030; rótulo blanco "TARRAGÓ"/carteles de marcas; a la dcha cartel azul marino "HA KORA ALUMINIOS" (ventanas aluminio) sobre murete bloque crema; detrás bloque de ladrillo marrón 4pl con balcones/pérgola de madera (edificio residencial o de oficinas)
+p12 OV013308? (C/ Formación 1): edificio de oficinas 3pl ocre-amarillo #e0bf5a con torre cilíndrica, ventanas azules, rótulo "Roca" en gris (Roca, sanitarios) ; naves grises
+p13 (C/ Tecnología 23): nave panel blanco con logotipo ovalado "J.C.T" marrón-ocre sobre fondo crema; portones rojos; palmeras; a la izda nave blanca "FUNESTRE..." (rótulo azul, parcialmente)
+p14 (C/ Tecnología 9): nave panel gris-plata con banda de ventanas azul y rótulo gris "CC servicios"; furgoneta de alquiler
+p15 (C/ Alemania): nave panel gris claro lisa sin rótulo; árbol
+s99 Estrella Polar 66: murete ladrillo amarillo visto + celosía de ladrillo rojo/terracota calada, pilares ladrillo amarillo; casa 1pl blanca alero teja
+s100 Ctra Coria 13: descampado en primer plano; tapias blancas, chalets 2pl blancos cubierta plana/teja
+s101 Cruz del Sur 37: murete ladrillo rojo visto 1m + reja forja roja-burdeos, pilares ladrillo; casa 1pl tejado teja tras vegetación
+s104 Estrella Polar 7: murete ladrillo amarillo en espiga + reja de barrotes negra, pilares ladrillo amarillo con remate; puerta chapa negra; chalet 1-2pl blanco con tejado teja, recercados ocre, rejas
+s105 Cruz del Sur 25: tapia blanca lisa 2m, cochera blanca; casa 1pl blanca tejado teja
+s106 Cruz del Cura 243: arboleda/matorral, malla; caseta; parcela sin casa visible
+s107 Vía Láctea 2: tapia ladrillo amarillo visto con celosía de ladrillo terracota en estrella, cancela chapa verde oscuro, murete con celosía de bloque blanco; casas 1pl de ladrillo visto/blancas
+s108 Estrella del Mar 81: murete blanco + chapa lisa gris oscura con rosetones, pilares blancos; casa 1pl crema con tejado teja y toldos azules
+s109 Cruz del Sur 12: murete ocre-amarillo #d9b45a + reja forja negra, pilares; zócalo ladrillo; casa 1pl tejado teja con fachada ocre/blanca; pareados 2pl blancos al fondo
+s110 Estrella Polar 65: tapia blanca 1.2m + empalizada de madera/estacas marrón; casa 1pl tejado teja
+p16/p20 OV013345 (Av. Europa 10 / C/ Suiza; minimapa "AND & OR"): gran nave/sede de panel gris claro #c4c4c0 con ventanas verticales estrechas, rótulo azul en lo alto (cortado) y letras "AND & OR" en la entrada (puerta de vidrio con marco de acero corten/espejo); valla de barrotes gris sobre murete
+p17 OV014356 (C/ Progreso 11): nave de bloque split crema 1pl abajo + panel gris arriba con ventanas, portón azul marino; rótulo con web "www....es" arriba (cortado)
+p18 LIDAR00032/OV013318 (C/ Artesanía 8): oficinas de revoco blanco-gris con ventanas de marco azul, valla de barrotes gris sobre murete de bloque crema
+p19 OV014364/62 (C/ Artesanía 32): naves de panel blanco, puerta roja, verja; nave de bloque blanco con ventanas
+p21 OV014348 (C/ Prosperidad 5): nave con banda superior azul marino y rótulo blanco "vulco" + "NEUMÁTICOS Y MECÁNICA" (taller Vulco); murete bloque crema con verja azul; al fondo naves de bloque ocre
+s111 Cruz del Sur 43: chapa grecada verde azulado #2f8a8a en portón, tapia blanca, pilar ladrillo amarillo; pérgola de madera; tapia ladrillo amarillo visto
+s112 Vía Láctea 1: tapia blanca lisa 2m con puerta gris oscuro; chalet 2pl blanco moderno/tradicional
+s113 Aurora Boreal 19: tapia enfoscada beige-arena #d9c3a0 2m, pilar ladrillo visto, cancela forja marrón; casa 1pl tejado teja con arco
+## haciendas (Hacienda Sta. María, Laurel, Azafrán, Pimienta, Hacienda de Regla...)
+s114 Castilleja de Guzmán 13 (borde Lomas): pareados 2pl amarillo-ocre #e0b860 con terrazas, cornisa teja; valla madera/cañizo marrón, seto
+s115 Hacienda Sta María 6: tapia blanca 1.2m + paños de lamas horizontales antracita #3e4246, puertas antracita; pareados 2pl blanco/almagra con tejado teja
+s116 Laurel 29: adosados modernos 2pl blancos de cubierta plana, ventanas antracita; tapia blanca 1.2m + lamas antracita; acera gris
+s117 Laurel 68 (2025): casas 1pl blancas cubierta plana/teja baja; tapia blanca con puertas chapa gris oscuro y paños de lamas blancas; acera gris; borde con campo
+s118 Azafrán 7: muro de hormigón/bloque gris claro liso 2m (trasera del Cash Barea) + malla electrosoldada negra con adelfas
+s119 Pimienta 4: seto/jazmín denso, puerta madera vieja; calle sin acera
+s120 Hacienda de Regla 5: chalets modernos 2pl blancos cubierta plana, barandillas de vidrio, carpintería antracita; tapia blanca 1.2m + lamas verticales antracita #3a3f44; naranjos jóvenes; acera gris ancha
+s121 Pimienta 28: casa 1pl blanca vieja con tejado teja, cornisa almagra; murete ladrillo amarillo visto + reja/chapa roja #a83a2e, cancela chapa roja; vecina con valla de lamas verticales gris claro
+s122 Hacienda de Regla 63: viviendas modernas blancas cubierta plana; tapia blanca + lamas horizontales blancas, paneles de buzones
+s123 Canela: tapia blanca lisa 1.8m; casa moderna blanca cubierta plana; farol clásico; acera gris
+s126 Hacienda de Regla 21: tapia blanca 1m + malla/lamas antracita con tela de ocultación; casa moderna blanca 2pl
+s127 Gordal 1: solar con adelfas y matorral; chalet tejado teja al fondo
+s128 Hacienda las Canelas 10: viviendas 1-2pl blancas cubierta plana; tapia blanca/gris claro + lamas verticales gris; acera gris
+p22 OV014365 (Av. Industria 20): nave de chapa granate/rojo óxido #9a3c2c arriba con bajo de panel gris y ventanales; sin rótulo visible
+p23 (Av. Industria 10): naves con fachada de chapa roja-terracota y oficinas acristaladas, rótulos azules ("Bar" a la dcha); nave panel blanco "...servicios" (CC servicios) a la izda
+p24 OV014372 (Av. Industria 5): nave de bloque crema con chapa gris arriba; gran lona-rótulo "Pasión CARAVANAS & AUTOCARAVANAS" (verde agua/blanco) con "Alquiler, Venta, Reparación"; autocaravanas aparcadas
+p25 OV014371 (Av. Industria 2): edificio de oficinas 2-3pl: bajo blanco/gris, plantas altas con franjas de panel rojo #c8262a y negro, ventanas en banda; coche rotulado "OleoForma" (no hay rótulo en fachada)
+p26 OV013348 (C/ Bélgica): muro ciego de nave de bloque/revoco beige-arena #cfc3a8 con pilastras azules #3d6ab0
+p27 OV013309 (C/ Formación 6): edificio de oficinas/concesionario 3-4pl de panel gris claro con ventanas en banda; bajos acristalados con vinilos "Cabas" en rojo y rótulo "AUTO Cabas" gris (concesionario Auto Cabas)
+s124 Orégano 6: seto de ciprés alto continuo
+s125 Azafrán 14: tapias de bloque blanco pintado 2m con pilastras; calle sin acera a un lado; casas al fondo
+s129 Laurel 42: tapia blanca de bloque split + lamas horizontales gris; pareados 2pl blancos y almagra-rojo con tejado teja; chalets modernos blancos
+s130 Hacienda Casa Alegre 2: tapia de bloque split terracota/salmón #c9805c 2.2m con pavés de vidrio; vivienda 1pl tejado teja almagra
+s131 Hacienda de Regla 83 (2025): tapia de bloque blanco sin enfoscar 2m; casa en construcción de ladrillo; solares con malla
+s132 Azafrán 15: tapia de bloque blanco 2m con puerta de madera marrón; arboleda
+s133 Hacienda de San Rafael 73: tapia rosa-almagra #d0605a 1.2m + seto, pilares; pareados/adosados 2pl almagra y rosa con tejado teja; cancelas chapa verde oscuro
+## poetas (Hermanos Machado, JR Jiménez, V. Aleixandre...)
+s134 V. Aleixandre 12: tapia blanca encalada con portón de chapa gris oscuro; casas 1-2pl crema y blancas tejado teja
+s135 Isla 3: murete bajo blanco con azulejos decorativos + malla con tela de ocultación verde oscuro; arboleda; casa 1pl
+s138 H. Machado 50: tapias blancas encaladas 1.8m con puertas chapa marrón y chapa verde; casas 1pl blancas tejado teja con cenefa ocre
+s139 Clavellinas 8: seto alto continuo; murete ladrillo
+s140 JR Jiménez 45 (2025): murete blanco encalado + chapa lisa verde claro #8faa8a; cancela forja marrón; casa 1pl blanca tejado teja
+p28/p29 (C/ Formación 6-8, cara norte): naves de panel gris #9a9c9c en hilera con banda de ventanas y portones seccionales grises; acera roja; sin rótulos
+p30 (C/ Tecnología 19): nave de bloque crema-beige con chapa verde #3f7a4a arriba, portón gris, verja; camión rotulado
+p31: tapado por camión
+p32 (C/ Tecnología 1): nave de panel blanco con banda superior de rótulos: "Tien 21" (azul), "euronics" (blanco sobre azul), "MILAR" (blanco sobre negro), "...Tecnocash..." (almacén de electrodomésticos); murete blanco con valla gris
+p33: tapado por camión
+s136 R. Alberti 5: murete ladrillo amarillo visto 1m + tapia enfoscada blanca/gris, pilares ladrillo; casa 1pl gris-blanca moderna con tejado oscuro; farol clásico
+s137 JR Jiménez 140: tapia blanca baja + reja; casa 1pl blanca encalada tejado teja árabe; casas 1pl en hilera
+s141 F. de Herrera 60: casa 1pl blanca vieja con zócalo de azulejo marrón; portón chapa madera con tejadillo uralita
+s142 GA Bécquer 39 (2025): tapia ocre-amarilla #dcb45a con remate blanco y seto, puertas chapa verde/marrón; casa 1pl tejado teja
+s143/s144 Isla 5, Alberti 15: setos densos altos
+s145 H. Machado 3: murete ladrillo rojo visto + celosía de bloque blanco calado, cancela chapa verde oscuro con forja; casa 1pl blanca con porche de arcos ladrillo, tejado teja
+s146 V. Aleixandre 111: murete ladrillo rojo visto 1m + paños de chapa marrón, pilares ladrillo rematados blancos, puerta madera; casa 2pl crema
+s147 JR Jiménez 33: tapia blanca encalada 1.5m con seto ciprés recortado encima; cancelas chapa verde
+## zorrero (C/ Arroyo Zorrero, Arroyo Río Pudio; Palomares)
+s150 Arroyo Río Pudio 82: tapia blanca + ladrillo visto rojo, portón chapa rojo-burdeos; casas 1pl con tejado teja/uralita; minimapa "Cafetería Restaurante San Diego"
+p34 (C/ Tecnología 4): naves de panel blanco con banda de ventanas y portones grises; verja gris
+p35 (C/ Alemania): nave de revoco gris claro con pilastras azules, portón seccional azul #2f62b0 y puerta azul; letrero pequeño sobre el portón (ilegible); taller abierto
+p36 (B Suz 12 El Limón): solar vacío con hierbas al pie de nave blanca/azul (parcela sin edificar)
+p37/p38 (C/ Portugal 114-116): naves de revoco blanco/gris claro con portones grandes, rejillas de ventilación; sin rótulo
+p39 (C/ Portugal 119): hilera de naves de revoco beige-arena #c9bca5 con pilastras y recercados azul #2f62b0, portones seccionales grises; a la dcha nave roja con letras blancas "P..." (Panificadora Lepanto, trasera)
+s148 F. García Lorca 90: tapia blanca lisa 2m sobre zócalo gris, puerta madera; casa 1pl
+s149 Luis de Góngora 4: murete bloque blanco 0.8m + celosía de ladrillo terracota calada + seto alto
+s151 Arroyo Zorrero 15: tapia blanca con zócalo de ladrillo rojo visto ~0.9m + reja negra; pérgola; acera de adoquín rojo; farol clásico; minimapa "URB. VISTA DEL ALJARAFE", "Toldos Chamorro"
+s152 Arroyo Zorrero 50: murete de bloque blanco + malla con tela marrón; arboleda, buganvillas
+s153 A-8055 (Mairena, oct 2026): entrada de finca con portada de pilares de ladrillo y verja, carteles; arboleda; minimapa "para eventos Buenaventura"
+s154 A-8054: arbolado/pinos, tapia blanca con puerta verde
+s155 Arroyo Zorrero 3: murete de mampostería de piedra + empalizada de madera marrón, pilares blancos; casa 1pl blanca tejado teja; arbolado
+s156 Arroyo Zorrero 36 (2025): tapia blanca encalada lisa 1.8m, pilar con remate; casas 1pl blancas tejado teja/pizarra gris
+s157/s159 A-8054: borde de carretera con matorral, pinos, barandilla; tapia blanca al fondo
+s158 Arroyo Río Pudio 90: pilares de ladrillo rojo visto, portones chapa gris oscuro, tapia ocre
+p40 (C/ Portugal 119): nave de bloque/revoco beige-rosado #d8c3b0 con portón gris; solar con matorral al lado
+p41 (C/ Bélgica 125): naves de bloque split crema con ventanas; calle con jacarandas; nave de chapa gris
+p42 OV014352/53 (C/ Progreso 69): naves de bloque split gris-beige sin pintar #bdb3a0 2pl con ventanas, portones gris; murete de bloque crema con chapa verde; sin rótulo
+p43 (C/ Formación, vista a lo largo): edificios de oficinas 3pl ocre (La Jungla) y naves de panel gris-azulado con banda de ventanas; tapia de bloque crema
+p44 OV013323/OV013313 (C/ Artesanía 10): nave panel gris con ventanas, verja azul sobre murete crema; palmeras
+p45 OV013319/20 (C/ Artesanía 3): nave de panel gris claro con zócalo de bloque crema-amarillo y verjas/puertas azul #2f4fa8, rótulo "OFICINA DE EXPEDICIÓN" (blanco sobre azul lila) y logotipo rojo arriba (parcial "...amo...") — almacén de distribución
+s160 Arroyo Río Pudio 19: murete de mampostería encalada gris + celosía de bloque calado pintada rojo #b8423a entre pilares blancos
+s161 A-8055 (Mairena): parcela con caseta/naves bajas de chapa, malla verde, matorral; minimapa Toldos Chamorro
+## olivas (C/ Gordal, Verdial, Manzanilla) — PROMOCIÓN UNIFORME
+s162 Gordal 2: calle recta con acera gris; tapias blancas con lamas verdes oscuras; chalets tejado teja; adelfas en solar enfrente
+s163 Manzanilla 19: viviendas pareadas 2pl de color almagra-rojo #c05442 con bandas horizontales blancas/crema (antepechos de terraza corridos), barandillas negras, azotea con terraza y pérgola; toldos rayados rojo-blanco; tapia de bloque split crema #d9cfb8 1m + paños de lamas marrón
+s164 Verdial 63: mismas viviendas almagra con bandas crema, cubierta plana con terrazas y barandilla negra; tapia de bloque crema 1m + cañizo/lamas marrón; portón de lamas
+s165 Gordal 52: misma tipología almagra/blanca; tapia de bloque split blanco-crema + seto ciprés
+s166 Verdial 37: pareados 2pl crema-amarillo pálido #ecd6a4 con tejado teja, contraventanas verde oscuro, aplacado de piedra en esquinas; tapia crema 1m + celosía de lamas negra; pérgola de cochera; portón celosía negro
+s167 Gordal 54: pareados 2pl crema #ecd8b0 tejado teja, contraventanas verde, tapia blanca 1.2m + celosía/rejilla verde oscuro #3f5a44, portón chapa verde; pérgola verde
+s169 Manzanilla 9: olivar/solar frente a las viviendas
+s170 Azafrán 5: tapia ladrillo amarillo visto + celosía de bloque blanco calado; pinos
+## diseminado
+s176 Ntro P. Jesús de las Penas 61 (2025): pareados 2pl almagra #b84a3a con imposta blanca (La Virreina), tapia de bloque split crema + reja gris
+s177 R. Alberti 15 (2025): tapia blanca de bloque split + casa con fachada verde agua #8fd4b8; cancela forja negra
+s173 Laurel 1: cruce con solar, casetas; nave del Cash Barea al fondo
+u0/u1 Confitería Calvo (Google la sitúa en C/ JR Jiménez 140, OV011347/OV011346): solo se ve casa 1pl tras tapia de ladrillo rojo visto con paños almagra y portón de chapa marrón; SIN rótulo visible (obrador doméstico) ; JR Jiménez: murete ladrillo + seto, faroles clásicos
+u2/u3 Venta San Diego (OV002786): en 2008 la gasolinera era BP; en 2025 cruce con cartel; la venta no se distingue (edificio tras arbolado)
+u4 Asador (Ntro P. Jesús de las Penas): solo pareados almagra de La Virreina; el asador no está en mi ámbito visible
+s178 OV013350/OV013349 (C/ Italia 84): nave 2pl de chapa azul #3a5f8f con escaparate acristalado abajo y franja de plaqueta de ladrillo; rótulo azul desvaído "ALQUILER Y VENTA AUTOCARAVANAS" + web; verja azul, pilares rosa-salmón; solar al lado
+s179 OV014373/75 (C/ A. Jaramillo Bernáldez 2, Gelves): bloques de viviendas modernos 4-5pl blancos con cuerpos de ladrillo/plaqueta marrón-gris y terrazas; portal de plaqueta gris oscuro; valla de barrotes gris
+s180 Tomares 1 (borde casco-Lomas): adosados 2pl blancos con zócalo de ladrillo rojo, toldos, cancelas madera; parque con bancos enfrente
+s181 Ctra Almensilla 1951: matorral, nave baja blanca; campo
+s182 OV000701 (2012): tapia/fachada blanca encalada muy larga de cortijo, remates de azotea (igual t15)
+s183 A-8051 Ctra Coria (Carramolos): cipreses, tapia de bloque con malla y tela verde; minimapa "Mazinger Z (las Palomares)" 
+s184 Guadiato: edificio comercial de ladrillo rojo (trasera del Cash Fresh/San Tomás) con caseta de transformador blanca; avenida ancha con acera de baldosa roja y gris, palmeras; naves al fondo
+## rural_oeste (Urb. La Señora, Mairena según Google)
+s186 (Urb. La Señora): camino asfaltado estrecho entre tapias: murete ladrillo amarillo visto + reja/celosía, tapia blanca con pilares almagra; arboleda
+s187 (Urb. La Señora): murete ladrillo amarillo visto + celosía de bloque blanco calado, pilares ladrillo; portón chapa gris; chalet 1pl tejado teja
+s188 (Urb. La Señora, 2025): tapia de bloque crema 2.5m con concertina; pilar de ladrillo
+s189 IES Palomares (C/ Gordal): edificio de instituto 2-3pl blanco/gris claro con paneles prefabricados de hormigón y caja de escalera blanca, valla de malla metálica gris sobre muro de bloque gris
+s185 SE-3301 (diseminado este): campo abierto, muro de bloque gris aislado; sin casas
+s190 A-8055 33: setos/arbolado, malla; caminos de tierra
+s191 Ctra Mairena-Almensilla 18: portada blanca encalada de finca con letrero (finca de eventos "...VERAS"?), muro blanco; arboleda
+s192 Ctra Mairena-Almensilla 45: setos, portón chapa marrón; casa con azotea y balaustrada; cipreses
+s193 A-8055: olivar
+s194 Urb. La Señora: portada de pilares de ladrillo con placa "PARCELA Nº 13 AÑO 1979", portón chapa lamas gris; casa 1pl de ladrillo amarillo visto con tejado teja y toldo azul, reja; murete ladrillo + reja
+s195 Urb. La Señora 15: tapia de bloque crema-amarillo #e2c98a 2m con concertina, pilares rosa-salmón con farol, cancela forja negra
+## cuatrovientos (Urb. Las Escobanas / borde casco)
+s196 Cuatrovientos 6: casas viejas 1-2pl encaladas blancas con zócalo de ladrillo/plaqueta rojiza, recercados almagra, balcón de forja; casa 1pl en ruinas con puerta de chapa ocre; minimapa "Asador El huerto del Portugués"
+s197 Triana 17: tapia de pilares ladrillo amarillo con chapa verde; seto alto sobre murete blanco
+s198 Obispo M. González 19: murete ladrillo amarillo visto + reja forja + seto; cancela forja gris; casa 1pl
+s199 I. Gómez Millán 32 (2025): calle estrecha sin acera: tapia rosa-salmón #d8a08a sobre murete ladrillo visto; celosía de bloque blanco; arbolado; grafiti
+s200 C/ Urb. la Virreina: tapias blancas encaladas bajas; casas 1pl viejas encaladas con tejado teja; descampado
+s201 Ntro P. Jesús Penas 79: pareados 2pl almagra #c0473d (La Virreina), tapia bloque split blanco + chapa gris/verde ocultación
+s202 I. Gómez Millán 36: muro viejo de mampostería de piedra oscura (ferruginosa) 2m; casa 2pl blanca con cornisa y tejado teja
+s203 Triana 11: tapia blanca lisa 2m, casa moderna 2pl blanca con pérgola antracita
+s204 OV009017 (I. Gómez Millán 59, esquina): TIENDA "PANADERÍA Y ALIMENTACIÓN": edificio 1pl de ladrillo amarillo visto #d8b07a con cenefa de azulejo azul, puertas de aluminio marrón con rejas de forja, rótulo en marquesina blanca con letras rojas #b03030 "PANADERIA Y ALIMENTACION" en dos caras. Al lado casa 1pl encalada blanca con zócalo almagra y portón chapa negro
+s205 Villanueva del Ariscal 41 (2025): murete de bloque crema + balaustrada blanca; casa 2pl de ladrillo con tejado de teja plana marrón
+s206 Cuatrovientos 25: murete blanco + seto, pilares ladrillo rojo visto, portones chapa negro y blanco
+s207 OV008956 (I. Gómez Millán 34; Google sitúa aquí "Asador El huerto del Portugués"): tapia de ladrillo amarillo visto + paños enfoscados rosa-salmón #d4a08a, gran portón de chapa marrón-rojizo, pilares de ladrillo con remate; edificio 2pl de ladrillo/ocre con arcos y balaustrada en azotea, pinos grandes. No se ve rótulo
+s208 Triana 8 (2025): seto alto; casa 2pl blanca
+s209 Cuatrovientos 2: calle de casas viejas 1-2pl encaladas con zócalo de ladrillo/plaqueta; tapia almagra; tapia blanca con arco de entrada
+## sorozabal (Barrio de los músicos norte: P. Sorozábal, J. Rodrigo, E. Arrieta)
+s210 P. Sorozábal 13: tapia blanca 1.3m + seto recortado; chalets 1pl/2pl blancos tejado teja; acera baldosa roja
+s211 (C/ Mairena del Aljarafe): solar con matorral
+s212 J. Rodrigo 21: tapia blanca 1.5m, cocheras con portón seccional azul y gris y tejadillo; pareados 2pl blanco y ocre-amarillo #e0b65a con tejado teja; reja blanca
+s213 J. Rodrigo 3: chalet 2pl blanco con ojo de buey, tejado teja; murete ladrillo + seto; puerta chapa verde agua; borde con campo
+s214 E. Arrieta 6: murete ladrillo beis en espiga 1m + reja forja verde oscuro + seto ciprés alto; cancela chapa gris; pilares ladrillo
+s215 E. Arrieta 16: murete ladrillo beis-rosado en espiga + seto ciprés; chalet 2pl blanco con toldo
+s216 P. Sorozábal 17: tapia blanca encalada 1.2m + seto, portada blanca con arco, puerta chapa gris; chalet 2pl crema-salmón #e8c0a0 con toldo rojo
+s217 J. Rodrigo 16: tapia crema-beige #e3d0b4 de remate ondulado + seto; portada con arco; chalet 2pl crema con mirador
+s218 P. Sorozábal 2: murete de mampostería de piedra + reja de barrotes de forja gris-blanca, pilares de ladrillo rústico con bola; chalet 1pl blanco tejado teja con remate de alero de teja
+s219 E. Arrieta 12: murete ladrillo en espiga + pilares ladrillo, chapa verde oscuro; buganvilla
+s220 R. Chapí 10: tapia blanca encalada rugosa 1m + chapa grecada verde oscuro #2f5a40, puerta chapa verde; casa 1pl blanca con tejado teja y cornisa
+s221 C/ Mairena del Aljarafe: muro de bloque crema 1.5m con seto ciprés alto encima (borde norte); murete ladrillo
+## aves (C/ Colibrí, Alondra, Ruiseñor, Mirlo — urbanización en triángulo junto a Ctra. Coria)
+s222 Colibrí 6: tapias blancas con aplacado de pizarra/piedra marrón, puertas de lamas gris y marrón #8a6a60, pérgolas metálicas de cocheras; minimapa "Francisco de poloa..."
+s223 Ctra. Coria: tapia de bloque crema #e0d2b0 larga 2m; arbolado; chalet al fondo
+s224 Colibrí 22: murete ladrillo amarillo visto 1m + cañizo/estacas, pilares ladrillo con bola; casa 1pl blanca con farolillos
+s225 Alondra 3: seto denso y enredaderas sobre tapia; puerta de forja
+s226 Ruiseñor 10: murete ladrillo beis visto 1m + reja negra + seto, pilares ladrillo con remate; chalet 1pl blanco tejado teja
+s227 Colibrí 7: tapia blanca 1.4m + lamas/empalizada blanca de PVC encima; chalet 1-2pl blanco tejado teja
+s228 Cruz del Sur 13: tapia de bloque split arena-ocre #d6b48a 2m con remate de teja, puerta madera; casas 1pl tejado teja
+s229 Mirlo 36: seto alto continuo, portada blanca
+s230 Mirlo 3: murete ladrillo amarillo visto + reja con malla de ocultación verde, pilares de ladrillo; casa 1pl blanca/crema tejado teja
+s231 Ctra Coria (aves): pirul/arbolado en cuneta, sin casas
+## gelves_norte (Gelves: Av. América/México, C/ Ibiza, Menorca, Miguel Hernández; según Google término de Gelves)
+s232 (Gelves): adosados 2pl blancos con frontón triangular, rejas, tapia blanca 1.6m con puertas chapa marrón y gris; acera con bordillo amarillo
+s233 Menorca 13: adosados 2pl blancos con recercados/cornisa gris, rejas negras, alero teja; valla de lamas verticales negras/blancas sobre murete blanco
+s234 Av. México 60: tapia blanca 1.6m con buganvillas; chalet 2pl blanco tejado teja
+s235 Av. América 50: chalets/pareados 2pl blancos con cornisa teja y aleros almagra, buhardillas; tapia blanca + setos; casa almagra al lado
+s236 (Gelves, 2025): bloques de viviendas 4pl blancos con cuerpos de ladrillo naranja-rojo #c8603a y gris; planta baja plaqueta; plaza de baldosa
+s238 Miguel Hernández 4: adosados 2pl crema-amarillo #ecc98a con frontón, tapia del mismo color 1.8m, puertas chapa verde oscuro
+s239 SE-657: tapia blanca larga con zócalo de mampostería de pizarra oscura; arbolado y buganvilla
+s240 Ibiza 84: adosados 2pl alternando blanco y amarillo-ocre #e8b860, cornisa con alero teja, cancela de lamas blancas, aplacado de piedra en pilares; zócalo
+s241 Brasil 55: tapia blanca 1.2m + seto alto; chalets 2pl blancos
+s242 Ibiza 76: adosados 2pl blancos y crema #f0dcae, molduras, alero teja, balcones; murete blanco con zócalo de ladrillo + reja negra
+s243 SE-657: avenida con adosados 2pl blancos y almagra al fondo; tapias blancas
+## sur_corredor (Camino La Manta / "Villa Albur", parcelación rural al sur)
+s244 (Coria): tapia amarilla-ocre #e0b050 con ojos de buey de rejilla, zócalo ladrillo rojo en espiga, pilares ladrillo, cancela forja negra; casa con azotea y balaustrada; caminos de tierra
+s245: olivar y camino de tierra
+s246 Cam. la Manta: setos de ciprés
+s247: tapia de bloque crema-amarillo #d9bf80 2m con pilares rematados, portón de chapa ondulada galvanizada con marco rojo; nave/casa blanca
+s248 (Coria): murete almagra #9a3a30 + malla; pilares ladrillo rojo con remate; cancela de chapa con letras "M M"; casa ocre al fondo
+s249 Cam. la Manta (Coria): tapia blanca encalada 2m, pilar de ladrillo; casa 2pl blanca tejado teja
+s250: olivar (sin edificios en la vista)
+s251 (Coria): tapia vieja enfoscada desconchada beige con celosía de bloque calado, malla con tela verde; casa ocre-amarilla
+s252/s254 polígono: naves de panel blanco/gris lisas; portones seccionales blancos con marco gris oscuro, ventanas marco rojo
+s253 C/ Progreso 25: naves de bloque crema y bloque gris sin pintar con chapa verde, portones marrón; murete de bloque crema con verja negra
+s255 OV013306/07 (C/ Tecnología 20): igual que p13: nave blanca "J.C.T." (óvalo crema con letras marrón-ocre), portones rojos #c8302a, valla roja; nave vecina blanca con rótulo gris "...NESTRE" (Funestre?) y portada gris
+s256 (C/ Francia 840): nave de bloque gris-beige sin pintar 2pl con ventanas, portón blanco
+s257 OV014371 (C/ Prosperidad 6 / Av. Industria 2): edificio de oficinas 3pl revestido de panel azul marino #1f2a4a con antepechos de panel rojo #d02a2a, rótulo blanco "distribuciones mylar" y logo rojo circular; bajo de bloque crema. A la izda edificio gris oscuro con letras blancas "...FIT" (gimnasio "BodyFit Center" según Google), muro cortina de vidrio
+s259 (C/ Alemania): Panificadora Lepanto (rótulo blanco sobre banda roja, nave blanca con franjas rojas); a la dcha cartel "DELTA S.L. VENDE NAVE 342 m²"
+s260 OV013320 (C/ Artesanía 2): nave panel gris con zócalo crema y verjas azul marino (misma que p45; furgoneta Techopanel)
+s261 (C/ Suiza): edificio curvo gris con ventanas verticales (AND & OR)
+s262 (C/ Bélgica): nave de revoco gris claro con pilastras y grafitis, ventana con reja
+s263 LIDAR00020 (C/ Tecnología 7): ESTRUCTURA DE HORMIGÓN SIN TERMINAR de 2-3 plantas (pilares y forjados desnudos, esperas de hierro), pancarta; caseta blanca delante
+s264 (C/ Suiza): edificio de oficinas con bandas de plaqueta negra y revoco gris claro, ventanas con lamas (AND & OR)
+s265 OV013313? (C/ Artesanía 10): nave gris y edificio cúbico gris con ventanal; palmeras; tapia bloque crema con verja
+s266 OV013309 (C/ Prosperidad): edificio de oficinas 4pl revoco blanco-gris con bandas de ventanas y rótulos pequeños; bajos con escaparates vinilados "Cabas" (blanco sobre morado/azul #5a4a8a) — concesionario; letras "EDIFICIO ..." en relieve gris
+s267 OV013311 (C/ Francia 832): edificio ocre con torre cilíndrica (Roca), oficinas gris-azul "mundosurf" (rótulo azul) al fondo
+## diamantino (C/ Diamantino García, Pablo Iglesias, José Díaz, Manuel Azaña — Urb. Las Escobanas)
+s268 Pablo Iglesias 16 (2025): murete de bloque split crema 0.8m + chapa grecada verde oscuro #2f4a3a 1.2m; chalets 2pl ocre-amarillo y blanco con tejado teja; farol clásico
+s269 Guadalén 1: chapa grecada verde oscuro sobre murete gris, pilares ladrillo; casas 1pl tejado teja y blancas
+s270 Manuel Azaña 1 (2008): murete de bloque crema + valla de lamas/brezo marrón; chalet 2pl almagra-rojo #b8483e con pérgola; pareado rosa al fondo
+s271 José Díaz 1: murete de bloque blanco + valla de malla electrosoldada verde con tela; pistas deportivas con malla a la dcha; pareados almagra al fondo
+s272 Manuel Azaña 28: tapia blanca con zócalo y pilares almagra #a8302a, portón chapa negro; pareados 2pl ocre con tejado teja
+s273 José Díaz 15: seto ciprés alto sobre murete; chalet 2pl crema-salmón #e6c4a0 con contraventanas blancas y tejado teja
+s274 José Díaz 2 (2025): calle con pareados 2pl almagra #c05448, rosa y crema, tejado teja; valla malla electrosoldada verde con tela sobre murete de bloque; acera gris con bordillo amarillo
+s275 Diamantino García 4: murete de bloque split blanco + enredadera; pilares bloque con tejadillo de teja; chalets/pareados 2pl blanco, ocre y almagra
+s276 Ctra Almensilla: pistas deportivas con malla verde (Polideportivo/pistas de pádel?) tras matorral
+s277 Diamantino García 11: tapia de bloque split blanco 1.2m + paños de lamas marrón-gris, pilares; pareados 2pl blanco y crema-ocre #e6c88a con alero teja
+s279 SE-40 (carramolos): pantalla acústica blanca con grafitis; autovía
+## carramolos: casi todas SIN PANORAMA (caminos interiores); solo SE-40 con pantallas acústicas blancas y grafiti
+## jardinillo (Mairena del Aljarafe: C/ Jardín, Las Tuyas, Av. Almendral, Urb. Java)
+s286 Jardín 10: tapia blanca lisa 2m con ventana enrejada; chalet 2pl de ladrillo beis visto/piedra con tejado teja y aleros de madera; pilar de ladrillo
+s287 Las Tuyas 5: tapia ocre-amarilla #dcb86a 1m + chapa lisa negra/verde muy oscuro; portón chapa negro; árboles
+s288 Urb. Java: seto alto sobre murete blanco; chalet 1-2pl blanco tejado teja
+s289 Av. Almendral 1: tapia ladrillo rojo visto 2m con pilastras, puerta chapa gris; chalet 2pl ocre-amarillo #e0a850 con ladrillo visto y terraza
+s290 Urb. Java: seto ciprés alto
+s291 Jardín 16: tapia ladrillo rojo visto en espiga abajo + paños enfoscados blancos con remate curvo, pilares ladrillo con bola blanca; portada con tejadillo de teja y portón chapa negro; chalet 2pl blanco
+s292 Jardín 5: tapia con aplacado de piedra/porcelánico gris-beige claro + murete blanco; casa 1pl blanca tejado teja; reja blanca
+s293/s294 SE-655 (Urb. Java): talud de tierra con arbustos; chalets blancos con almenas/torreón en alto
+s295 Urb. Java: murete blanco 1m + brezo/cañizo marrón 1m; chalet blanco tejado teja con buhardilla
+## puebla_rio_ctra (junto a la SE-660 / Ctra. Sevilla–La Puebla; "Finca Gandía")
+s296: solar con hierba alta; naves/edificio gris oscuro bajo al fondo y palmeras; minimapa "Finca Gandía"
+s299/s302 (puebla_rio_ctra): llanura con solares de hierba, naves aisladas de panel gris-blanco y bloque, palmeras washingtonia alineadas; valla publicitaria "...RAMAT" rojo hacia SE-40
+s300 (2025): entrada a recinto con valla de barrotes azul y caseta; naves al fondo; palmeras
+## ctra_mairena (SE-3303 Ctra. Mairena–Palomares; Google: Mairena)
+s304 SE-3303 45: camino de tierra, nave de bloque/ladrillo rojo sin enlucir 1pl con malla, caravana; campo
+s305 Ctra Mairena-Palomares 21: seto alto + muro bloque blanco
+s306 SE-3303 49: casetas 1pl encaladas blancas, malla con tela verde, nave de chapa gris con portón ladrillo; caravana; patio de tierra
+s307 SE-3303 25: arboleda densa (pinos)
+s308 SE-3303 20: casa rural vieja 1pl encalada blanca con tejado de uralita/chapa, cuadras con vallas de madera, malla; olivar
+s309 SE-3303 23: casa 1pl encalada blanca con pilastras y recercados amarillo-albero #e0b040 y remates de bola; rejas
+## verdejana (C/ Loma Verdejana, C/ Andalucía, Pdte. Borbolla — adosados de promoción al SE del casco)
+s310 Loma Verdejana 56: adosados 2pl blancos con recercados, impostas y cornisa ALMAGRA #b8402e, alero teja, rejas/balcón forja; zócalo de plaqueta/ladrillo; cancelas y valla de lamas verticales gris oscuro #4a4a48 sobre murete; setos
+s311 Av. Coria 64: tapia almagra-rojo #b8402e con remates ondulados (curvas) y celosía blanca, portada con tejadillo, cancela forja negra (recinto: "Hogar/centro"?); a la dcha edificio de ladrillo en construcción; palmeras
+s312 Loma Verdejana 62: mismo muro almagra ondulado + reja negra, escalinata; edificio almagra con cubierta inclinada (recinto público); solar
+s313 Andalucía 8: casa 2pl encalada blanca con zócalo de ladrillo visto rojo, portada con cenefa de azulejo rojo/negro, recercados de ladrillo; balcón forja; farol
+s314 Andalucía 45: adosados 2pl blancos con recercados almagra y zócalo almagra; alero teja
+s315 Pdte. Borbolla 12: adosados 2pl blancos con cornisa, impostas y recercados almagra #b8402e, alero teja; cancelas lamas gris oscuro; pérgola; pilares de ladrillo/piedra
+## valle_verde (Mairena: C/ Valle Verde, Los Bejaranos, Cañada de la Viña; junto a Hotel Simón Verde)
+s316 Cañada de la Viña 44: chalets 2pl blancos con entramado de madera oscura y tejado teja; cochera con portón seccional blanco; tapia blanca baja + seto; puerta chapa verde; acera adoquín
+s317 Los Bejaranos 15: tapia blanca 2m con hiedra, portón chapa gris
+s318 Valle Verde 10: murete ladrillo rojo visto + reja + seto ciprés, pilares ladrillo; chalet 2pl blanco
+s319 Av. Porzuna: chalet 2pl amarillo-albero #e8c050 con recercados ocre; tapia amarilla con pilares almagra #b05030 y reja; palmeras
+s320 Los Bejaranos 13: tapia ladrillo rojo visto 2m con pilastras; casa 1pl almagra-terracota con almenas
+s321 Valle Verde 18: casa blanca con portón azul; pérgola blanca; tapia blanca
+## extra diseminado (v)
+v0 OV007503 (SE-3301 ~500,390): huerta con malla y estacas, caseta/caravana blanca; cañaveral
+v1 OV001295 (Ctra. Coria ~40,2040): rastrojo, valla de malla verde de recinto (depuradora/instalación) al fondo; no se ve edificio cerca
+v3 OV006670 (Urb. Mampela, 2025): seto y campo; sin edificio visible
+v4 OV008369 (H. Machado 30): tapia blanca encalada + chapa verde oscuro, casa 1pl blanca con teja
+v5 OV009096 (Ntro P. Jesús 61): pareado 2pl blanco con cornisa gris y teja, entre pareados almagra; tapia bloque split crema con reja gris
+v6 OV013276 (SE-3301 ~1400,1100): cañaveral, campo
+v7 OV013286 (SE-660): gasolinera ERG: marquesina blanca con franja azul y logotipo rojo-azul, tienda; cañaveral
+v8 OV014035 (Gelves, 2022): naves blancas, camiones, casas blancas; camino de tierra con verja
+v9 OV014376 (Gelves): bloque de viviendas 4-5pl blanco/gris con bandas de ventanas y valla de malla sobre murete de hormigón
+w0 (Manzanilla 9 desde la calle): viviendas almagra con bandas crema, cubierta plana con pérgola (modelo A) — el olivar de s169 era otra parcela; OV010006-08 EXISTEN
+w1 LIDAR00061 (ene 2025): campo de hierba con valla publicitaria "odoo"; no se ve edificio a 13 m
