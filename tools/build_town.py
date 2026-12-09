@@ -305,7 +305,10 @@ def build_public(parcels, roads):
     built = unary_union(pp).buffer(0.32, join_style=2).buffer(-0.30, join_style=2)
     # se calcula sobre el recorte ampliado EDGE m y se recorta al final (sin bordillo falso en el borde)
     big = box(-HALF - EDGE, -HALF - EDGE, HALF + EDGE, HALF + EDGE)
-    pub_big = big.difference(built)
+    # solo cuenta como espacio público lo que queda ENTRE parcelas (a < 25 m de alguna): donde aún no hay
+    # parcelas descargadas no se inventan aceras
+    zone = built.buffer(40, resolution=2).buffer(-15, resolution=2)
+    pub_big = big.difference(built).intersection(zone)
     public = _clean(pub_big.intersection(crop), 4.0)
     core = pub_big.buffer(-SIDEWALK, join_style=2)
     strips, thin = [], []

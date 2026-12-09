@@ -279,6 +279,21 @@ function buildRoadGraph(town, R, collider) {
         return { x: (a.x + 2 * p.x + b.x) / 4, z: (a.z + 2 * p.z + b.z) / 4 };
       });
     }
+    // coche aparcado invadiendo el carril (p. ej. en un cruce): buscar hueco lateral y rodearlo
+    let shifted = false;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i]; probe.x = p.x; probe.z = p.z;
+      if (!collider.resolve(probe, 1.0)) continue;
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)], d = norm(b.x - a.x, b.z - a.z);
+      for (const o of [0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.5, -2.5, 3, -3]) {
+        const x = p.x - d.z * o, z = p.z + d.x * o; probe.x = x; probe.z = z;
+        if (R.at(x, z) === 2 && !collider.resolve(probe, 1.0)) { p.x = x; p.z = z; shifted = true; break; }
+      }
+    }
+    if (shifted) pts = pts.map((p, i) => {
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+      return { x: (a.x + 2 * p.x + b.x) / 4, z: (a.z + 2 * p.z + b.z) / 4 };
+    });
     for (const p of pts) { probe.x = p.x; probe.z = p.z; if (collider.resolve(probe, 0.95)) { p.x = probe.x; p.z = probe.z; } }
     // recorte en los cruces para dejar sitio a las curvas de enlace
     const trimAt = (end) => {
@@ -942,7 +957,8 @@ export function init(ctx) {
           continue;
         }
         // un coche viene rápido hacia mí: apartarse corriendo
-        if (sv > 5 && lo < 0 && -lo < sv * 1.7 + 4 && Math.abs(la) < m.halfW + 1.6 && p.state !== 'flee' && (p.role === 'walk' || m.player)) {
+        const ahead = sv >= 0 ? lo : -lo;                    // distancia por delante en el sentido de la marcha
+        if (Math.abs(sv) > 4.5 && ahead > 0 && ahead < Math.abs(sv) * 1.7 + 4 + m.halfL && Math.abs(la) < m.halfW + 1.6 && p.state !== 'flee' && (p.role === 'walk' || m.player)) {
           const sg = Math.sign(la || (rand() - 0.5));
           p.fleeX = -fz * sg; p.fleeZ = fx * sg; p.state = 'flee'; p.timer = 1.2 + rand() * 0.6; p.v = Math.max(p.v, 2.5);
           if (m.player && rand() < 0.5) emit('panic', { x: p.x, z: p.z });
@@ -1089,7 +1105,7 @@ export function init(ctx) {
   }
 
   // ------------------------------------------------------------ vehículos: conducción
-  const _pt = { x: 0, z: 0, dx: 0, dz: 0 }, _pt2 = { x: 0, z: 0, dx: 0, dz: 0 };
+  const _pt = { x: 0, z: 0, dx: 0, dz: 0 }, _pt2 = { x: 0, z: 0, dx: 0, dz: 0 }, _pt3 = { x: 0, z: 0, dx: 0, dz: 0 };
   const obstacles = [];
   function updateVehicle(v, dt) {
     const fx = Math.sin(v.h), fz = -Math.cos(v.h);
@@ -1114,6 +1130,8 @@ export function init(ctx) {
     // obstáculos en la trayectoria (la trayectoria puede ir desplazada v.off m a la izquierda al esquivar)
     const look = 8 + v.v * 2.2;
     let blocker = null, bLa = 0, bLo = 0;
+    pointAt(v, v.s, _pt3);
+    const curLat = (v.x - _pt3.x) * _pt3.dz - (v.z - _pt3.z) * _pt3.dx;     // desplazamiento lateral real ahora (+ izquierda)
     for (const o of obstacles) {
       if (o.ref === v) continue;
       const dx = o.x - v.x, dz = o.z - v.z;
@@ -1123,7 +1141,7 @@ export function init(ctx) {
       if (v.ghost > 0 && o.veh) continue;
       pointAt(v, v.s + lo, _pt);
       const lx = _pt.dz, lz = -_pt.dx, la = (o.x - _pt.x) * lx + (o.z - _pt.z) * lz;
-      const lat = Math.abs(la - v.off);
+      const lat = Math.abs(la - (curLat + (v.off - curLat) * clamp((lo - v.halfL) / 7, 0, 1)));
       const oncoming = o.veh && Math.cos(o.h - v.h) < -0.4;
       const thr = oncoming ? v.halfW + 0.6 : v.halfW + o.r + 0.35;
       if (lat > thr) continue;
@@ -1132,12 +1150,12 @@ export function init(ctx) {
       if (va < vt) { vt = va; limit = o.kind; blocker = o; bLa = la; bLo = lo; }
     }
     // obstáculo quieto (el jugador, su coche aparcado, alguien en el suelo): esperar, pitar y rodearlo
-    const passable = blocker && Math.abs(blocker.v) < 0.4 && (blocker.kind === 'jugador' || blocker.still);
-    if (passable && v.v < 0.6) v.waitT += dt; else if (!blocker) v.waitT = 0;
-    if (passable && v.waitT > 2.5 && v.offT === 0) {
-      const need = v.halfW + blocker.r + 0.6;
+    if (blocker && v.v < 0.6) v.waitT += dt; else if (!blocker) v.waitT = 0;
+    const passable = blocker && Math.abs(blocker.v) < 0.4 && (blocker.veh ? blocker.kind === 'jugador' : blocker.still || (blocker.kind === 'jugador' && v.waitT > 3));
+    if (passable && v.offT === 0 && (v.waitT > 2.5 || bLo > v.halfL + blocker.r + 7)) {
+      const need = v.halfW + blocker.r + (blocker.veh ? 1.2 : 0.6);
       for (const cand of [bLa + need, bLa - need]) {
-        if (Math.abs(cand) > 4.2) continue;
+        if (Math.abs(cand) > 4.6) continue;
         let ok = true;
         for (const t of [bLo - 4, bLo, bLo + 4]) {
           pointAt(v, v.s + t, _pt2);
@@ -1145,7 +1163,7 @@ export function init(ctx) {
           const c = R.at(probe.x, probe.z);
           if (c === 3 || c === 4 || collider.resolve(probe, v.halfW + 0.1)) { ok = false; break; }
         }
-        if (ok) { v.offT = cand; v.passS = v.s + bLo + v.halfL + 5; break; }
+        if (ok) { v.offT = cand; v.passS = v.s + bLo + v.halfL + (blocker.veh ? 8 : 4); break; }
       }
       v.waitT = 0;
     }
@@ -1271,25 +1289,37 @@ export function init(ctx) {
   // ------------------------------------------------------------ bucle
   const stats = { ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length };
   let frame = 0, msAcc = 0, msN = 0;
+  // reservas de objetos para no generar basura en cada fotograma
+  const obsPool = [], movPool = []; let nObs = 0, nMov = 0;
+  function addObs(x, z, h, v, r, kind, veh, ped, still, ref) {
+    const o = obsPool[nObs] || (obsPool[nObs] = {}); nObs++;
+    o.x = x; o.z = z; o.h = h; o.v = v; o.r = r; o.kind = kind; o.veh = veh; o.ped = ped; o.still = still; o.ref = ref;
+    obstacles.push(o);
+  }
+  function addMov(x, z, h, v, halfL, halfW, ref, pl) {
+    const o = movPool[nMov] || (movPool[nMov] = {}); nMov++;
+    o.x = x; o.z = z; o.h = h; o.v = v; o.halfL = halfL; o.halfW = halfW; o.ref = ref; o.player = pl;
+    movers.push(o);
+  }
   function update(dt) {
     const tA = performance.now();
     dt = Math.min(dt, 0.05); frame++; simT += dt;
     const night = ctx.ambience?.night ?? 0, fewer = night > 0.6;
     const px = ps.mode === 'coche' ? ps.car.x : ps.x, pz = ps.mode === 'coche' ? ps.car.z : ps.z;
     // --- obstáculos para el tráfico y vehículos en movimiento para los peatones
-    obstacles.length = 0; movers.length = 0;
+    obstacles.length = 0; movers.length = 0; nObs = 0; nMov = 0;
     const c = ps.car;
-    const pCar = { x: c.x, z: c.z, h: c.heading, v: c.speed, r: 1.0, kind: 'jugador', veh: true, ref: null, halfL: 2.05, halfW: 0.9, player: true };
     // el coche del jugador como 3 puntos a lo largo de la carrocería
-    for (const o of [-1.4, 0, 1.4]) obstacles.push({ ...pCar, x: c.x + Math.sin(c.heading) * o, z: c.z - Math.cos(c.heading) * o });
-    if (ps.mode === 'coche') movers.push({ x: c.x, z: c.z, h: c.heading, v: c.speed, halfL: 2.05, halfW: 0.9, player: true });
-    else obstacles.push({ x: ps.x, z: ps.z, h: ps.heading, v: 0, r: 0.4, kind: 'jugador', ped: true });
+    for (const o of [-1.4, 0, 1.4]) addObs(c.x + Math.sin(c.heading) * o, c.z - Math.cos(c.heading) * o, c.heading, c.speed, 1.0, 'jugador', true, false, false, null);
+    if (ps.mode === 'coche') addMov(c.x, c.z, c.heading, c.speed, 2.05, 0.9, null, true);
+    else addObs(ps.x, ps.z, ps.heading, 0, 0.4, 'jugador', false, true, false, null);
     for (const v of vehicles) if (v.active) {
       const fx = Math.sin(v.h), fz = -Math.cos(v.h), off = v.halfL * 0.6;
-      for (const o of v.tp.moto ? [0] : [-off, off]) obstacles.push({ x: v.x + fx * o, z: v.z + fz * o, h: v.h, v: v.v, r: v.tp.moto ? 0.9 : v.halfW + 0.1, kind: 'veh', veh: true, ref: v });
-      movers.push({ x: v.x, z: v.z, h: v.h, v: v.v, halfL: v.halfL, halfW: v.halfW, ref: v });
+      if (v.tp.moto) addObs(v.x, v.z, v.h, v.v, 0.9, 'veh', true, false, false, v);
+      else for (const o of [-off, off]) addObs(v.x + fx * o, v.z + fz * o, v.h, v.v, v.halfW + 0.1, 'veh', true, false, false, v);
+      addMov(v.x, v.z, v.h, v.v, v.halfL, v.halfW, v, false);
     }
-    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) obstacles.push({ x: p.x, z: p.z, h: p.h, v: p.v, r: p.state === 'down' ? 0.9 : 0.35, kind: 'peaton', ped: true, still: p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat' });
+    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) addObs(p.x, p.z, p.h, p.v, p.state === 'down' ? 0.9 : 0.35, 'peaton', false, true, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat', null);
 
     // --- peatones
     nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
