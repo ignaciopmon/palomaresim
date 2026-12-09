@@ -6,9 +6,10 @@
 //   startMission(id)    — arranca un encargo por id (ver list())
 //   abort()             — abandona el encargo en curso
 //   list()              — [{ id, kind, title, x, z }]  · active — encargo en curso (o null)
+//   publica sus marcadores (encargos disponibles / objetivo actual) en ctx.hud.setMarkers([{ x, z, tipo, color, etiqueta, grupo }])
 //   tiles               — coleccionables [{ id, name, x, z, got }]
 //
-// Controles: entrar en una columna de luz inicia el encargo · J diario · en el diario: 1–9 marca en el GPS,
+// Controles: entrar en un anillo de luz inicia el encargo · J diario · en el diario: 1–9 marca en el GPS,
 //            Retroceso abandona el encargo en curso · Esc cierra.
 //
 // Todos los puntos salen de los datos (portales, POIs, plazas y calles con nombre dentro de ±meta.half),
@@ -253,6 +254,7 @@ export function init(ctx) {
   function toast(html, cls = '') {
     const t = el('div', 'ms-toast ' + cls, toastsEl, html);
     while (toastsEl.children.length > 4) toastsEl.firstChild.remove();
+    layT = 0;   // remaquetar (obstáculos de la etiqueta de destino)
     setTimeout(() => t.classList.add('is-out'), 3400);
     setTimeout(() => t.remove(), 3900);
   }
@@ -266,6 +268,7 @@ export function init(ctx) {
       dCur = dq.shift(); dT = dCur.dur;
       dialogEl.innerHTML = `<div class="ms-dlg-who">${esc(dCur.who)}</div><div class="ms-dlg-txt">${esc(dCur.text)}</div>`;
       dialogEl.classList.remove('is-off'); dialogEl.classList.remove('is-pop'); void dialogEl.offsetWidth; dialogEl.classList.add('is-pop');
+      layT = 0;
     }
   }
   function flash(color = '#ffd35a') {
@@ -319,49 +322,69 @@ export function init(ctx) {
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
     iconCache.set(k, t); return t;
   }
-  const colGeo = new THREE.CylinderGeometry(1, 1, 1, 40, 1, true); colGeo.translate(0, 0.5, 0);
-  const ringGeo = new THREE.RingGeometry(0.86, 1, 64); ringGeo.rotateX(-Math.PI / 2);
+  // Marcador: anillo fino en el suelo + haz de luz estrecho (cartel cilíndrico que mira a la cámara,
+  // con el centro brillante y bordes suaves, que se desvanece con la altura) + icono flotante.
+  // Se ve de lejos (el haz y el icono crecen con la distancia) y casi desaparece de cerca (< 8 m).
+  const beamGeo = new THREE.PlaneGeometry(2, 1); beamGeo.translate(0, 0.5, 0);
+  const ringGeo = new THREE.RingGeometry(0.9, 1, 72); ringGeo.rotateX(-Math.PI / 2);
   const discGeo = new THREE.CircleGeometry(1, 48); discGeo.rotateX(-Math.PI / 2);
   const colVS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`;
-  const colFS = `varying vec2 vUv; uniform vec3 uC; uniform float uT, uA;
-    void main(){ float a = pow(1.0 - vUv.y, 1.7); float b = 0.72 + 0.28 * sin(vUv.y * 22.0 - uT * 3.2);
-      float edge = 0.55 + 0.45 * pow(abs(sin(vUv.x * 3.14159 * 6.0 + uT * 0.6)), 6.0);
-      gl_FragColor = vec4(uC * (0.75 + 0.5 * b), a * uA * b * edge); }`;
+  const beamFS = `varying vec2 vUv; uniform vec3 uC; uniform float uT, uA;
+    void main(){ float cx = (vUv.x - 0.5) * 2.0; float core = exp(-cx * cx * 7.0);
+      float fade = pow(1.0 - vUv.y, 1.25) * smoothstep(0.0, 0.04, vUv.y);
+      float shimmer = 0.85 + 0.15 * sin(vUv.y * 18.0 - uT * 2.4);
+      gl_FragColor = vec4(mix(uC, vec3(1.0), core * 0.35), core * fade * shimmer * uA); }`;
   const discFS = `varying vec2 vUv; uniform vec3 uC; uniform float uT, uA;
-    void main(){ float r = length(vUv - 0.5) * 2.0; float w = fract(r * 1.6 - uT * 0.9);
-      float a = smoothstep(1.0, 0.85, r) * (0.18 + 0.5 * pow(w, 5.0)); gl_FragColor = vec4(uC, a * uA); }`;
-  function addMat(fs, color, alpha) {
+    void main(){ float r = length(vUv - 0.5) * 2.0; float w = fract(r * 1.2 - uT * 0.6);
+      float a = smoothstep(1.0, 0.9, r) * (0.06 + 0.22 * pow(w, 6.0)); gl_FragColor = vec4(uC, a * uA); }`;
+  // el haz va con mezcla normal (la aditiva no se ve contra fachadas encaladas a pleno sol)
+  function addMat(fs, color, alpha, additive = true) {
     return new THREE.ShaderMaterial({
       uniforms: { uC: { value: new THREE.Color(color) }, uT: T, uA: { value: alpha } }, vertexShader: colVS, fragmentShader: fs,
-      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
+      transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending, side: THREE.DoubleSide, toneMapped: false, fog: false,
     });
   }
-  // marcador: columna de luz + disco con ondas + anillos + icono flotante
+  // o: { x, z, r (radio de activación), ring (radio visual del anillo), color, icon, height, iconY, iconSize }
   function makeMarker(o) {
-    const { x, z, r = 4, color = COL.encargo, icon = 'star', height = 16, iconY = 4.2 } = o;
-    const g = new THREE.Group(); g.position.set(x, hy(x, z) + 0.12, z); g.userData = { r, phase: Math.random() * 6 };
-    const col = new THREE.Mesh(colGeo, addMat(colFS, color, 0.85)); col.scale.set(r * 0.55, height, r * 0.55); col.renderOrder = 5;
-    const disc = new THREE.Mesh(discGeo, addMat(discFS, color, 1)); disc.scale.setScalar(r); disc.renderOrder = 4;
-    const rm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.9, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
-    const ring = new THREE.Mesh(ringGeo, rm); ring.scale.setScalar(r); ring.position.y = 0.05;
-    const ring2 = new THREE.Mesh(ringGeo, rm.clone()); ring2.scale.setScalar(r * 0.6); ring2.position.y = 0.6;
-    g.add(col, disc, ring, ring2);
+    const { x, z, r = 3, color = COL.encargo, icon = 'star', height = 14, iconY = 3.2 } = o;
+    const ringR = o.ring || Math.min(r, 2.6);
+    const g = new THREE.Group(); g.position.set(x, hy(x, z) + 0.06, z);
+    g.userData = { r, ringR, height, phase: Math.random() * 6, iconSize: o.iconSize || 1.5 };
+    const beam = new THREE.Mesh(beamGeo, addMat(beamFS, color, 0.55, false)); beam.scale.set(0.6, height, 1); beam.renderOrder = 5;
+    const disc = new THREE.Mesh(discGeo, addMat(discFS, color, 1)); disc.scale.setScalar(ringR); disc.renderOrder = 4;
+    const rm = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.85, depthWrite: false, toneMapped: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(ringGeo, rm); ring.scale.setScalar(ringR); ring.position.y = 0.04; ring.renderOrder = 4;
+    // onda que se abre por el suelo desde el centro
+    const ring2 = new THREE.Mesh(ringGeo, rm.clone()); ring2.position.y = 0.05; ring2.renderOrder = 4;
+    g.add(beam, disc, ring, ring2);
     if (icon) {
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(icon, color), toneMapped: false, depthWrite: false }));
-      sp.scale.setScalar(o.iconSize || 2.3); sp.position.y = iconY; sp.renderOrder = 6; g.add(sp); g.userData.sp = sp; g.userData.iconY = iconY;
+      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: iconTex(icon, color), toneMapped: false, depthWrite: false, transparent: true }));
+      sp.scale.setScalar(g.userData.iconSize); sp.position.y = iconY; sp.renderOrder = 6; g.add(sp); g.userData.sp = sp; g.userData.iconY = iconY;
     }
-    g.userData.ring = ring; g.userData.ring2 = ring2; g.userData.col = col;
+    g.userData.ring = ring; g.userData.ring2 = ring2; g.userData.beam = beam; g.userData.disc = disc;
     scene.add(g); return g;
   }
+  const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
   function animMarker(g, t, dim = 1) {
-    const u = g.userData, p = t + u.phase;
-    u.ring.scale.setScalar(u.r * (1 + 0.06 * Math.sin(p * 3)));
-    u.ring2.position.y = 0.3 + ((p * 0.8) % 1) * 3.2; u.ring2.material.opacity = (1 - ((p * 0.8) % 1)) * 0.8 * dim;
-    // si el jugador está dentro de la columna, se atenúa para no teñir toda la pantalla
-    const pp = ppos(), dn = Math.hypot(pp.x - g.position.x, pp.z - g.position.z), near = clamp((dn - u.r * 0.3) / (u.r * 2.5), 0.12, 1);
-    u.col.material.uniforms.uA.value = 0.85 * dim * near;
-    g.children[1].material.uniforms.uA.value = 0.5 + 0.5 * near;
-    if (u.sp) { u.sp.position.y = u.iconY + Math.sin(p * 2) * 0.25; u.sp.material.opacity = dim; }
+    const u = g.userData, p = t + u.phase, cp = camera.position;
+    const dx = cp.x - g.position.x, dz = cp.z - g.position.z, dCam = Math.hypot(dx, dz, cp.y - g.position.y);
+    u.ring.scale.setScalar(u.ringR * (1 + 0.03 * Math.sin(p * 3)));
+    const k = (p * 0.55) % 1;
+    u.ring2.scale.setScalar(u.ringR * (0.25 + 0.75 * k)); u.ring2.material.opacity = (1 - k) * 0.5 * dim;
+    // haz: mira a la cámara (solo gira en vertical), más ancho y alto de lejos, casi invisible de cerca
+    const near = 0.04 + 0.96 * smooth(3, 12, dCam);
+    const w = Math.max(0.6, dCam * 0.009), h = Math.max(u.height, dCam * 0.13);
+    u.beam.rotation.y = Math.atan2(dx, dz); u.beam.scale.set(w, h, 1);
+    u.beam.material.uniforms.uA.value = (0.55 + 0.3 * smooth(60, 250, dCam)) * dim * near;
+    u.disc.material.uniforms.uA.value = 0.6 + 0.4 * near;
+    u.ring.material.opacity = 0.85 * dim;
+    if (u.sp) {
+      // icono: tamaño casi constante en pantalla de lejos; se aparta y se apaga si la cámara está encima
+      const s = u.iconSize * clamp(0.45 + dCam * 0.025, 0.6, 5);
+      u.sp.scale.setScalar(s);
+      u.sp.position.y = u.iconY + s * 0.35 + Math.sin(p * 2) * 0.15;
+      u.sp.material.opacity = dim * (0.1 + 0.9 * smooth(5, 12, dCam));
+    }
   }
   function disposeMarker(g) {
     if (!g) return; scene.remove(g);
@@ -928,7 +951,7 @@ export function init(ctx) {
 
   // ════════════════════════════════════════════════════ marcadores de inicio
   for (const d of defs) {
-    d.marker = makeMarker({ x: d.start.x, z: d.start.z, r: 3.4, color: COL[d.kind], icon: ICON_OF[d.kind], height: 22, iconY: 4.6, iconSize: 2.6 });
+    d.marker = makeMarker({ x: d.start.x, z: d.start.z, r: 2.8, ring: 2.5, color: COL[d.kind], icon: ICON_OF[d.kind], height: 16, iconY: 3.0, iconSize: 1.6 });
     d.armed = true;
   }
 
@@ -966,7 +989,8 @@ export function init(ctx) {
       p.marker = null;
       if (p.hidden || p.done) return;
       if (s.seq && i > s.pts.findIndex(q => !q.done) + 1) return;
-      p.marker = makeMarker({ x: p.x, z: p.z, r: p.r, color: p.color ?? COL[active.def.kind], icon: p.icon === undefined ? 'house' : p.icon, height: p.small ? 5 : p.cp ? 26 : 18, iconY: p.small ? 2.2 : 4.4, iconSize: p.small ? 1.4 : 2.3 });
+      p.marker = makeMarker({ x: p.x, z: p.z, r: p.r, ring: p.cp ? p.r : Math.min(p.r, p.small ? 1.4 : 2.6), color: p.color ?? COL[active.def.kind], icon: p.icon === undefined ? 'house' : p.icon,
+        height: p.small ? 5 : p.cp ? 20 : 16, iconY: p.small ? 1.8 : 3.0, iconSize: p.small ? 1.0 : 1.6 });
       active.markers.push(p.marker);
     });
   }
@@ -1152,15 +1176,110 @@ export function init(ctx) {
       const cx = W / 2, cy = Hh / 2; let vx = sx - cx, vy = sy - cy; if (behind && vy < 1) vy = Math.max(vy, Hh * 0.1);
       const k = Math.min((W / 2 - mx) / Math.abs(vx || 1e-6), (Hh / 2 - my) / Math.abs(vy || 1e-6));
       sx = cx + vx * k; sy = cy + vy * k;
-      if (sx < 300 && sy < 250) sx = 300;   // no tapar el panel del encargo
-      labelEl.querySelector('.ms-target-arrow').style.transform = `rotate(${Math.atan2(vy, vx)}rad)`;
+      labelArrow.style.transform = `rotate(${Math.atan2(vy, vx)}rad)`;
     }
+    const isR = off && sx > W * 0.66, isL = off && sx < W * 0.34;
     labelEl.classList.toggle('is-edge', off);
-    labelEl.classList.toggle('is-r', off && sx > W * 0.66); labelEl.classList.toggle('is-l', off && sx < W * 0.34);
-    labelEl.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
+    labelEl.classList.toggle('is-r', isR); labelEl.classList.toggle('is-l', isL);
     const txt = `${tgt.label ? esc(tgt.label) + ' · ' : ''}<b>${fmtD(d)}</b>`;
-    const te = labelEl.querySelector('.ms-target-txt'); if (te._t !== txt) { te._t = txt; te.innerHTML = txt; }
+    if (labelTxt._t !== txt) { labelTxt._t = txt; labelTxt.innerHTML = txt; labelTxt._w = labelTxt.offsetWidth || labelTxt._w || 160; }
+    // que no se monte sobre el diálogo, el minimapa, los paneles…: se desplaza en vertical
+    [sx, sy] = avoidObstacles(sx, sy, off, isR, isL, labelTxt._w || 160);
+    labelEl.style.transform = `translate(${sx.toFixed(0)}px, ${sy.toFixed(0)}px)`;
     labelEl.classList.remove('is-off');
+  }
+  const labelArrow = labelEl.querySelector('.ms-target-arrow'), labelTxt = labelEl.querySelector('.ms-target-txt');
+  // caja que ocupa la etiqueta (con su flecha) para un ancla (sx, sy), según cómo se pinta en CSS
+  function labelBox(sx, sy, edge, isR, isL, w) {
+    const h = 22;
+    if (!edge) return [sx - w / 2, sy - 8 - h, w, h];
+    if (isR) return [sx - 18 - w, sy - Math.max(h, 24) / 2, w + 30, 24];
+    if (isL) return [sx - 12, sy - 12, w + 30, 24];
+    return [sx - Math.max(w, 24) / 2, sy - 12, Math.max(w, 24), h + 30];
+  }
+  // Busca el desplazamiento vertical más pequeño que deja la etiqueta libre de obstáculos
+  // (candidatos: justo encima o debajo de cada obstáculo con el que choca, en cadena).
+  function avoidObstacles(sx, sy, edge, isR, isL, w) {
+    const Hh = innerHeight, Wd = innerWidth, M = 6;
+    const hitAt = (x, y) => {
+      const [bx, by, bw, bh] = labelBox(x, y, edge, isR, isL, w);
+      if (by < 4 || by + bh > Hh - 4 || bx < 4 || bx + bw > Wd - 4) return { off: true };
+      return obstacles.find(o => bx < o.r + M && bx + bw > o.l - M && by < o.b + M && by + bh > o.t - M) || null;
+    };
+    {   // primero, dentro de la pantalla
+      const [bx, by, bw, bh] = labelBox(sx, sy, edge, isR, isL, w);
+      if (bx < 4) sx += 4 - bx; else if (bx + bw > Wd - 4) sx -= bx + bw - (Wd - 4);
+      if (by < 4) sy += 4 - by; else if (by + bh > Hh - 4) sy -= by + bh - (Hh - 4);
+    }
+    const first = hitAt(sx, sy);
+    if (!first || first.off) return [sx, sy];
+    const tried = new Set(), queue = [sy];
+    let best = null;
+    for (let n = 0; n < 24 && queue.length; n++) {
+      const y = queue.shift(), key = Math.round(y);
+      if (tried.has(key)) continue; tried.add(key);
+      const h = hitAt(sx, y);
+      if (!h) { if (best === null || Math.abs(y - sy) < Math.abs(best - sy)) best = y; continue; }
+      if (h.off) continue;
+      const [, by, , bh] = labelBox(sx, y, edge, isR, isL, w);
+      queue.push(y + (h.t - M - 1 - (by + bh)), y + (h.b + M + 1 - by));
+    }
+    if (best !== null) return [sx, best];
+    // sin hueco vertical: hacia el centro de la pantalla, en horizontal
+    for (let dx = 40; dx < Wd / 2; dx += 40) for (const x of [sx + dx, sx - dx]) if (!hitAt(x, sy)) return [x, sy];
+    return [sx, sy];
+  }
+
+  // ════════════════════════════════════════════════════ maquetación: diálogo, indicación y obstáculos
+  // Se mide la interfaz (HUD incluido) cada 0,25 s: así nada se solapa a ningún tamaño de ventana.
+  let obstacles = [];
+  const rectOf = (e) => {
+    if (!e || e.classList.contains('is-off') || e.classList.contains('is-hidden')) return null;
+    const r = e.getBoundingClientRect();
+    return r.width > 0 && r.height > 0 ? { l: r.left, t: r.top, r: r.right, b: r.bottom } : null;
+  };
+  function layoutUI() {
+    const W = innerWidth, Hh = innerHeight;
+    const q = (s) => document.querySelector(s);
+    const mm = rectOf(q('.hud-minimap')), rc = rectOf(q('.hud-right'));
+    const L = mm ? mm.r + 12 : 12, R = rc ? rc.l - 12 : W - 12;
+    const WANT = 560, MIN = 320;
+    let w, cx, bottom = 18;
+    const sym = 2 * Math.min(W / 2 - L, R - W / 2);
+    if (sym >= MIN) { w = Math.min(WANT, sym); cx = W / 2; }
+    else if (R - L >= MIN) { w = Math.min(WANT, R - L); cx = (L + R) / 2; }
+    else {   // no cabe entre minimapa y panel derecho: por encima de ambos
+      w = Math.min(WANT, W - 24); cx = W / 2;
+      bottom = Math.max(mm ? Hh - mm.t : 0, rc ? Hh - rc.t : 0) + 10;
+    }
+    dialogEl.style.width = `${Math.round(w)}px`; dialogEl.style.left = `${Math.round(cx)}px`; dialogEl.style.bottom = `${bottom}px`;
+    const dlgOn = !dialogEl.classList.contains('is-off');
+    const pb = dlgOn ? bottom + dialogEl.offsetHeight + 16 : bottom + 8;
+    promptEl.style.left = `${Math.round(cx)}px`; promptEl.style.bottom = `${Math.round(pb)}px`;
+    promptEl.style.maxWidth = `${Math.round(Math.max(w, Math.min(W - 24, R - L)))}px`;
+    // avisos: que no bajen hasta el panel derecho
+    const tt = toastsEl.getBoundingClientRect().top, lim = (rc ? rc.t : Hh) - 10 - tt;
+    toastsEl.style.maxHeight = `${Math.max(60, lim)}px`;
+    while (toastsEl.children.length > 1 && toastsEl.scrollHeight > Math.max(60, lim)) toastsEl.firstChild.remove();
+    obstacles = [mm, rc, rectOf(dialogEl), rectOf(promptEl), rectOf(statusEl), rectOf(trackEl), rectOf(toastsEl), rectOf(q('.hud-top .hud-plaque')), rectOf(q('.hud-top .hud-near'))].filter(Boolean);
+  }
+
+  // ════════════════════════════════════════════════════ marcadores para el minimapa y el mapa grande (ctx.hud.setMarkers)
+  const cssCol = (c) => '#' + (c >>> 0).toString(16).padStart(6, '0');
+  let markersSig = '';
+  function publishMarkers() {
+    if (!ctx.hud?.setMarkers) return;
+    const list = [];
+    if (active) {
+      const run = active, s = run.stages[run.si];
+      if (s) for (const q of activePts()) if (!q.hidden) list.push({ x: q.x, z: q.z, tipo: 'objetivo', color: cssCol(q.color ?? COL[run.def.kind]), etiqueta: q.label || run.def.title, grupo: KIND_NAME[run.def.kind] });
+    } else {
+      for (const d of defs) list.push({ x: d.start.x, z: d.start.z, tipo: gpsDef === d ? 'gps' : 'encargo', color: cssCol(COL[d.kind]), etiqueta: d.title, grupo: KIND_NAME[d.kind] });
+    }
+    const sig = list.map(m => `${m.x.toFixed(1)},${m.z.toFixed(1)},${m.tipo},${m.etiqueta}`).join('|');
+    if (sig === markersSig) return;
+    markersSig = sig;
+    try { ctx.hud.setMarkers(list); } catch (e) { console.warn('missions: setMarkers', e); }
   }
 
   // ════════════════════════════════════════════════════ diario (J)
@@ -1205,11 +1324,11 @@ export function init(ctx) {
   }, true);
 
   // ════════════════════════════════════════════════════ bucle
-  let uiT = 0, mapCheck = 0;
+  let uiT = 0, mapCheck = 0, layT = 0;
   renderStatus();
   if (!state.seen) {
     state.seen = true; save();
-    setTimeout(() => toast('<b>Encargos del pueblo</b><br><small>Entra en las columnas de luz para empezar. J abre el diario.</small>'), 2500);
+    setTimeout(() => toast('<b>Encargos del pueblo</b><br><small>Entra en los anillos de luz para empezar. J abre el diario.</small>'), 2500);
   }
 
   function update(dt) {
@@ -1223,6 +1342,8 @@ export function init(ctx) {
     updateGuide(dt);
     updateDialog(dt);
     uiT -= dt;
+    layT -= dt;
+    if (layT <= 0) { layT = 0.12; try { layoutUI(); } catch (e) { console.warn('missions: layout', e); } publishMarkers(); }
     if (uiT <= 0) {
       uiT = 0.1; renderTrack();
       if (moneyShown !== `${state.money}|${state.rep}|${state.tiles.length}`) { moneyShown = `${state.money}|${state.rep}|${state.tiles.length}`; renderStatus(); }

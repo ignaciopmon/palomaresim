@@ -1304,7 +1304,7 @@ export function init(ctx) {
     probe.x = v.x; probe.z = v.z;
     if (collider.resolve(probe, v.halfW * 0.9)) { v.x = probe.x; v.z = probe.z; }
     // muy fuera de la ruta (tras un choque) o atasco eterno: reaparecer en otro sitio
-    if (dist > 25 || (v.stall > (limit === 'jugador' ? 10 : 30) && (!visible(v.x, v.z, 0.2) || v.stall > 60))) v.active = false;
+    if (dist > 25 || (v.stall > (limit === 'jugador' ? 10 : 30) && (!visible(v.x, v.z, 0.2) || v.stall > (limit === 'jugador' ? 14 : 60)))) v.active = false;
   }
 
   function vehicleVsPlayer(v, dt) {
@@ -1322,7 +1322,7 @@ export function init(ctx) {
         // velocidades relativas a lo largo de la normal (de v hacia el jugador)
         const pvx = cfx * c.speed, pvz = cfz * c.speed, vvx = fx * v.v, vvz = fz * v.v;
         const closing = (vvx - pvx) * nx + (vvz - pvz) * nz;
-        const kp = ps.mode === 'coche' ? 0.55 : 0.3;
+        const kp = ps.mode === 'coche' ? 0.35 : 0.3;
         c.x += nx * depth * kp; c.z += nz * depth * kp; v.x -= nx * depth * (1 - kp); v.z -= nz * depth * (1 - kp);
         if (closing > 0.6) {
           // choque: el jugador pierde velocidad en la normal, el NPC frena en seco

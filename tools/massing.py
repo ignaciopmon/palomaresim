@@ -28,7 +28,7 @@ def _poly_from_mask(m, x0, z0, res):
     if rect.area > 0 and g.area / rect.area > 0.76: g = rect
     return g
 
-def massing(blds, ground, RAW, OX, OY, HALF, res=1.25):
+def massing(blds, ground, RAW, OX, OY, HALF, roads=(), res=1.25):
     fn = os.path.join(RAW, 'mdsn_e025.tif')
     if not os.path.exists(fn): return []
     t = tifffile.TiffFile(fn); a = t.asarray().astype(np.float32); p = t.pages[0]
@@ -44,7 +44,14 @@ def massing(blds, ground, RAW, OX, OY, HALF, res=1.25):
         for part in b['parts']:
             if len(part['p']) >= 3: d.polygon([((x + HALF) / res, (z + HALF) / res) for x, z in part['p']], fill=255)
     near = ndi.binary_dilation(np.asarray(cat) > 0, iterations=int(6 / res))
-    mask = (E >= 2.5) & ~near
+    # las calles reales (ejes de OSM) nunca quedan tapadas por un volumen provisional
+    rd = Image.new('L', (n, n), 0); dr = ImageDraw.Draw(rd)
+    W = {'secondary': 9, 'tertiary': 8.5, 'residential': 7.5, 'unclassified': 7.5, 'living_street': 7, 'service': 5.5, 'pedestrian': 5, 'footway': 3, 'track': 4}
+    for r_ in roads:
+        w = W.get(r_['k'])
+        if w and len(r_['p']) >= 2:
+            dr.line([((x + HALF) / res, (z + HALF) / res) for x, z in r_['p']], fill=255, width=max(1, int(round(w / res))))
+    mask = (E >= 2.5) & ~near & ~(np.asarray(rd) > 0)
     mask = ndi.binary_closing(ndi.binary_opening(mask, iterations=1), iterations=1)
     lab, nl = ndi.label(mask)
     out = []

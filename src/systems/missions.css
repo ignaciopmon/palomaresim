@@ -31,11 +31,11 @@
   background-color: var(--c-cream);
 }
 
-/* ─────────────────────────────── estado (arriba-izquierda, bajo fps/reloj) */
+/* ─────────────────────────────── estado (arriba-derecha; arriba-izquierda quedan fps/reloj y el encargo) */
 .ms-status {
   position: absolute;
-  top: 36px;
-  left: 12px;
+  top: 10px;
+  right: 12px;
   min-width: 176px;
   padding: 6px 10px 7px;
   color: var(--c-cobalt);
@@ -44,7 +44,7 @@
   border-radius: 3px;
   box-shadow: inset 0 0 0 2px var(--c-cream), inset 0 0 0 3px rgba(29, 63, 148, 0.55), 0 2px 8px rgba(0, 0, 0, 0.35);
   font-variant-numeric: tabular-nums;
-  transform-origin: left top;
+  transform-origin: right top;
 }
 .ms-status.is-bump { animation: ms-bump 0.45s ease-out; }
 @keyframes ms-bump { 0% { transform: scale(1); } 35% { transform: scale(1.07); } 100% { transform: scale(1); } }
@@ -95,7 +95,7 @@
 /* ─────────────────────────────── seguimiento del encargo */
 .ms-track {
   position: absolute;
-  top: 112px;
+  top: 36px;
   left: 12px;
   width: 268px;
   padding: 8px 10px 9px;
@@ -180,11 +180,12 @@
 .ms-tag-carrera { background: #6fa0ff; }
 .ms-tag-encargo { background: #ff7ab3; }
 
-/* ─────────────────────────────── avisos (derecha, bajo los créditos) */
+/* ─────────────────────────────── avisos (derecha, bajo el dinero; la altura la limita missions.js) */
 .ms-toasts {
   position: absolute;
   top: 84px;
   right: 12px;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
@@ -207,14 +208,15 @@
 .ms-toast.is-out { opacity: 0; transform: translateX(20px); }
 @keyframes ms-in { from { transform: translateX(40px); } to { transform: none; } }
 
-/* ─────────────────────────────── diálogos (abajo-centro) */
+/* ─────────────────────────────── diálogos (abajo-centro; posición y anchura las ajusta missions.js
+   para que quepa entre el minimapa y el panel derecho) */
 .ms-dialog {
   position: absolute;
   left: 50%;
-  bottom: 26px;
+  bottom: 18px;
   transform: translateX(-50%);
   width: min(560px, calc(100vw - 560px));
-  min-width: 300px;
+  max-width: calc(100vw - 24px);
   padding: 16px 16px 10px;
   background: rgba(14, 18, 26, 0.8);
   border: 1px solid var(--c-line);
@@ -254,8 +256,10 @@
   color: var(--c-cobalt);
   background: var(--c-cream);
   border: 2px solid var(--c-cobalt);
-  border-radius: 999px;
-  white-space: nowrap;
+  border-radius: 16px;
+  width: max-content;
+  text-align: center;
+  text-wrap: balance;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
   transition: opacity 0.2s, visibility 0.2s;
 }

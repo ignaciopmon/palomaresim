@@ -185,6 +185,15 @@ export function buildParked(town, groundHeight, collider) {
             const qx = x + dx * a + nx * b, qz = z + dz * a + nz * b;
             if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
           }
+          if (!ok) continue;
+          // ancho libre junto al coche: al menos 3 m de calzada sin edificios hacia el centro de la calle
+          for (const t of [-L / 2, 0, L / 2]) {
+            for (const w of [0.4, 1.2, 2.0, 2.8, 3.1]) {
+              const qx = x + dx * t - nx * sd * (HW + w), qz = z + dz * t - nz * sd * (HW + w);
+              if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+            }
+            if (!ok) break;
+          }
           if (!ok || nearCar(x, z, 5.0)) continue;
           if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
           // en el sentido de la marcha del carril (derecha) o, en calles de un sentido, el de la vía

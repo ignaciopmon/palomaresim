@@ -46,7 +46,23 @@ export function makeCollider(segs, cell = 12) {
     if (out) out.id = bid;
     return Math.sqrt(best);
   }
-  return { resolve, clearance, segs };
+  // ¿cruza el tramo (x0,z0)→(x1,z1) algún muro? (para no atravesar tapias por empujones externos)
+  function crosses(x0, z0, x1, z1) {
+    const i0 = Math.floor(Math.min(x0, x1) / cell), i1 = Math.floor(Math.max(x0, x1) / cell);
+    const j0 = Math.floor(Math.min(z0, z1) / cell), j1 = Math.floor(Math.max(z0, z1) / cell);
+    const dx = x1 - x0, dz = z1 - z0;
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = grid.get(key(i, j)); if (!a) continue;
+      for (const id of a) {
+        const s = segs[id], ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
+        if (Math.abs(den) < 1e-12) continue;
+        const wx = s[0] - x0, wz = s[1] - z0, t = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
+        if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+      }
+    }
+    return false;
+  }
+  return { resolve, clearance, crosses, segs };
 }
 
 export function pointInPoly(x, z, p) {

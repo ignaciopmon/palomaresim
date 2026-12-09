@@ -399,14 +399,14 @@ def main():
     h, n = build_heights()
     ground = make_sampler(h, n)
     blds = build_buildings(ground)
+    roads, areas, walls, trees, pois = build_osm()
     try:      # donde aún no hay huellas de Catastro: volúmenes provisionales del LiDAR
         from massing import massing
-        extra = massing(blds, ground, RAW, OX, OY, HALF) if N > 2 else []
+        extra = massing(blds, ground, RAW, OX, OY, HALF, roads) if N > 2 else []
         print(f'volúmenes LiDAR provisionales: {len(extra)} edificios, {sum(len(b["parts"]) for b in extra)} partes')
         blds += extra
     except Exception as e:
         print('sin volúmenes LiDAR:', e)
-    roads, areas, walls, trees, pois = build_osm()
     build_ortho()
     parcels = build_parcels()
     pools = build_pools()

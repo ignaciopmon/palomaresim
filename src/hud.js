@@ -1,7 +1,17 @@
-// HUD de Palomaresim: minimapa, placa de calle, velocímetro, ayuda y mapa grande.
-// API: createHud(town) -> { update(state), toggleMap(open?), mapOpen, element, dispose() }
+// HUD de Palomaresim: minimapa, placa de calle, velocímetro, ayuda, mapa grande y pantalla de inicio.
+// API: createHud(town) -> {
+//   update(state), toggleMap(open?), mapOpen, element, dispose(),
+//   setMarkers(lista)   — marcadores para minimapa y mapa grande: [{ x, z, tipo, color, etiqueta, grupo? }]
+//                         tipo: 'objetivo' (destino actual) | 'gps' (encargo marcado) | cualquier otro (encargo disponible)
+//   toggleHelp(show?)   — muestra / oculta la ayuda de controles (F1; se recuerda en localStorage)
+//   stats()             — { minimapMs, bigMs, tiles } para medir el coste
+// }
 // Coordenadas locales en metros: x = Este, z = Sur (norte = -z).
 // heading en radianes: 0 = mirando al norte (-z), positivo hacia el este.
+//
+// El mapa se pinta por teselas perezosas (pirámide de niveles a 0,25…16 px de dispositivo por metro,
+// teselas de 512 px cacheadas con un LRU). El minimapa y el mapa grande comparten la caché; mientras
+// una tesela no está lista se dibuja la del nivel más grueso disponible, así nunca hay huecos.
 import './hud.css';
 
 /* ------------------------------------------------------------------ estilo */
@@ -40,6 +50,7 @@ const AREA_STYLE = {
 
 // Anchura en metros y orden de pintado por tipo de vía.
 const ROAD_STYLE = {
+  primary: { w: 10, z: 6, major: true },
   secondary: { w: 9, z: 5, major: true },
   tertiary: { w: 8, z: 4, major: true },
   residential: { w: 6, z: 3 },
@@ -83,11 +94,36 @@ const MM_SCALE_FOOT = 1.3; // px CSS por metro a pie
 const MM_SCALE_CAR = 0.8; // px CSS por metro a velocidad alta en coche
 const NEAR_M = 40; // radio para "cerca de"
 const STREET_MAX_M = 45; // distancia máxima a una vía para rotularla
-const GRID = 25; // celda de la rejilla espacial (m)
+const GRID = 25; // celda de la rejilla espacial de calles (m)
+const BUCKET = 100; // celda de la rejilla espacial de geometría para las teselas (m)
+
+// Teselas: pirámide de niveles en px de dispositivo por metro; cada tesela mide TILE_PX (+ borde).
+const LEVELS = [0.25, 0.5, 1, 2, 4, 8, 16];
+const TILE_PX = 512;
+const TILE_PAD = 2;
+const TILE_MAX = 48; // LRU (sin contar el nivel 0, que se queda siempre): ~1 MB por tesela
+const BIG_MAX_S = 8; // zoom máximo del mapa grande (px CSS por metro)
+
+const HELP_ROWS = [
+  [['W', 'A', 'S', 'D'], 'o flechas: mover'],
+  [['Mayús'], 'correr'],
+  [['Ratón'], 'cámara (clic: capturar)'],
+  [['F'], 'entrar / salir del coche'],
+  [['Espacio'], 'freno de mano'],
+  [['H'], 'claxon'],
+  [['M'], 'mapa grande'],
+  [['J'], 'diario de encargos'],
+  [['T'], 'avanzar la hora (Mayús: atrás)'],
+  [['G'], 'calidad gráfica'],
+  [['N'], 'sonido sí / no'],
+  [['F1'], 'ocultar esta ayuda'],
+];
+const HELP_KEY = 'palomaresim.ayuda';
 
 /* ---------------------------------------------------------------- utilidades */
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const fmtDist = (d) => (d < 1000 ? `${Math.round(d / 5) * 5} m` : `${(d / 1000).toFixed(1).replace('.', ',')} km`);
 
 function el(tag, cls, text) {
   const e = document.createElement(tag);
@@ -142,6 +178,15 @@ function polyCentroid(p) {
   return [cx / (3 * a), cz / (3 * a)];
 }
 
+function bbox(p) {
+  let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+  for (const q of p) {
+    if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0];
+    if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1];
+  }
+  return [x0, z0, x1, z1];
+}
+
 // "Calle Virgen del Rocío" -> { type: 'Calle', name: 'Virgen del Rocío' }
 const STREET_TYPES = /^(Calle|Callejón|Avenida|Plaza|Plazuela|Paseo|Camino|Carretera|Travesía|Ronda|Glorieta|Pasaje|Barriada|Urbanización|Cuesta)\s+(.+)$/i;
 function splitStreet(n) {
@@ -165,16 +210,32 @@ function prepare(town) {
 
   const areas = (town.areas || [])
     .filter((a) => a.p && a.p.length >= 3)
-    .map((a) => ({ k: a.k, n: a.n || '', p: a.p, area: polyArea(a.p), c: polyCentroid(a.p) }))
+    .map((a) => ({ k: a.k, n: a.n || '', p: a.p, area: polyArea(a.p), c: polyCentroid(a.p), bb: bbox(a.p) }))
     .sort((a, b) => b.area - a.area);
 
   const roads = (town.roads || [])
     .filter((r) => r.p && r.p.length >= 2 && r.p.some(near))
-    .map((r) => ({ k: r.k, n: r.n || '', p: r.p, st: ROAD_STYLE[r.k] || ROAD_DEFAULT }))
+    .map((r) => ({ k: r.k, n: r.n || '', p: r.p, st: ROAD_STYLE[r.k] || ROAD_DEFAULT, bb: bbox(r.p) }))
     .sort((a, b) => a.st.z - b.st.z);
 
   const buildings = [];
-  for (const b of town.buildings || []) for (const part of b.parts || []) if (part.p && part.p.length >= 3) buildings.push(part.p);
+  for (const b of town.buildings || []) for (const part of b.parts || []) if (part.p && part.p.length >= 3) buildings.push({ p: part.p, bb: bbox(part.p) });
+
+  // Rejilla espacial de geometría (índices ordenados como en las listas: así se respeta el orden de pintado).
+  const buckets = new Map();
+  const addBucket = (type, idx, bb, m) => {
+    const i0 = Math.floor((bb[0] - m) / BUCKET), i1 = Math.floor((bb[2] + m) / BUCKET);
+    const j0 = Math.floor((bb[1] - m) / BUCKET), j1 = Math.floor((bb[3] + m) / BUCKET);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const key = i + ',' + j;
+      let b = buckets.get(key);
+      if (!b) buckets.set(key, (b = { a: [], r: [], b: [] }));
+      b[type].push(idx);
+    }
+  };
+  areas.forEach((a, i) => addBucket('a', i, a.bb, 2));
+  roads.forEach((r, i) => addBucket('r', i, r.bb, 8));
+  buildings.forEach((b, i) => addBucket('b', i, b.bb, 1));
 
   const seen = new Set();
   const pois = [];
@@ -239,12 +300,32 @@ function prepare(town) {
     for (const p of lines) {
       let len = 0;
       for (let i = 0; i + 1 < p.length; i++) len += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
-      chains.push({ n, text: shortStreet(n), p, len, z });
+      chains.push({ n, text: shortStreet(n), p, len, z, bb: bbox(p) });
     }
   }
   chains.sort((a, b) => b.z - a.z || b.len - a.len);
 
-  return { half, areas, roads, buildings, pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
+  return { half, areas, roads, buildings, buckets, pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
+}
+
+// Selección de geometría que toca un rectángulo, en orden de pintado.
+function makeGatherer(D) {
+  const sa = new Uint32Array(D.areas.length), sr = new Uint32Array(D.roads.length), sb = new Uint32Array(D.buildings.length);
+  let stamp = 0;
+  return (x0, z0, x1, z1) => {
+    stamp++;
+    const A = [], R = [], B = [];
+    const i0 = Math.floor(x0 / BUCKET), i1 = Math.floor(x1 / BUCKET), j0 = Math.floor(z0 / BUCKET), j1 = Math.floor(z1 / BUCKET);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const b = D.buckets.get(i + ',' + j);
+      if (!b) continue;
+      for (const k of b.a) if (sa[k] !== stamp) { sa[k] = stamp; A.push(k); }
+      for (const k of b.r) if (sr[k] !== stamp) { sr[k] = stamp; R.push(k); }
+      for (const k of b.b) if (sb[k] !== stamp) { sb[k] = stamp; B.push(k); }
+    }
+    A.sort((a, b) => a - b); R.sort((a, b) => a - b);
+    return { areas: A.map((k) => D.areas[k]), roads: R.map((k) => D.roads[k]), buildings: B.map((k) => D.buildings[k].p) };
+  };
 }
 
 /* ------------------------------------------------------------ dibujo del mapa */
@@ -254,9 +335,9 @@ function tracePoly(ctx, p) {
   for (let i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
 }
 
-// Dibuja la base del mapa. El contexto ya debe estar transformado a metros
-// (1 unidad = 1 m); `s` = píxeles de dispositivo por metro, para trazos mínimos.
-function drawBase(ctx, D, s) {
+// Dibuja la base del mapa (selección `S` de áreas, vías y edificios). El contexto ya debe estar
+// transformado a metros (1 unidad = 1 m); `s` = píxeles de dispositivo por metro, para trazos mínimos.
+function drawBase(ctx, D, S, s) {
   const h = D.half;
   const px = (n) => n / s;
   ctx.save();
@@ -266,7 +347,7 @@ function drawBase(ctx, D, s) {
   ctx.fillStyle = COL.ground;
   ctx.fillRect(-h, -h, 2 * h, 2 * h);
 
-  for (const a of D.areas) {
+  for (const a of S.areas) {
     const c = AREA_STYLE[a.k];
     if (!c) continue;
     ctx.beginPath();
@@ -285,20 +366,21 @@ function drawBase(ctx, D, s) {
   ctx.lineCap = 'round';
   // Carcasas y relleno, de menor a mayor categoría.
   for (let pass = 0; pass < 2; pass++) {
-    for (const r of D.roads) {
+    for (const r of S.roads) {
       const st = r.st;
       if (st.dash) {
         if (pass === 0) continue;
+        if (s < 0.6) continue; // a escala de pueblo entero, los caminos solo ensucian
         ctx.setLineDash(st.dash === 'track' ? [px(7), px(5)] : [px(3), px(3.5)]);
         ctx.lineCap = 'butt';
         ctx.strokeStyle = st.dash === 'track' ? COL.track : COL.path;
         ctx.lineWidth = Math.max(st.w * 0.55, px(1.3));
       } else if (pass === 0) {
         ctx.strokeStyle = st.major ? COL.roadMajorCasing : COL.roadCasing;
-        ctx.lineWidth = Math.max(st.w, px(2)) + px(2.2);
+        ctx.lineWidth = Math.max(st.w, px(st.major ? 2.6 : 2)) + px(s < 1 ? 1.4 : 2.2);
       } else {
         ctx.strokeStyle = st.major ? COL.roadMajor : COL.road;
-        ctx.lineWidth = Math.max(st.w, px(2));
+        ctx.lineWidth = Math.max(st.w, px(st.major ? 2.6 : 2));
       }
       ctx.beginPath();
       tracePoly(ctx, r.p);
@@ -311,9 +393,9 @@ function drawBase(ctx, D, s) {
   ctx.strokeStyle = COL.buildingEdge;
   ctx.lineWidth = Math.min(Math.max(0.3, px(0.8)), px(1.6));
   ctx.beginPath();
-  for (const p of D.buildings) { tracePoly(ctx, p); ctx.closePath(); }
+  for (const p of S.buildings) { tracePoly(ctx, p); ctx.closePath(); }
   ctx.fill();
-  ctx.stroke();
+  if (s >= 0.9) ctx.stroke();
   ctx.restore();
 }
 
@@ -374,6 +456,158 @@ function drawArrow(ctx, size) {
   ctx.stroke();
   ctx.fillStyle = COL.cobalt;
   ctx.fill();
+}
+
+// Marcador de encargo / objetivo centrado en (x, y), en píxeles CSS.
+function drawMarker(ctx, m, x, y, r, t) {
+  const col = m.color || '#ff5fa2';
+  ctx.save();
+  if (m.tipo === 'objetivo') {
+    const k = (t * 0.9) % 1;
+    ctx.beginPath();
+    ctx.arc(x, y, r * (1.2 + 1.3 * k), 0, Math.PI * 2);
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = col;
+    ctx.globalAlpha = 1 - k;
+    ctx.stroke();
+    ctx.globalAlpha = 1;
+    // rombo
+    ctx.beginPath();
+    ctx.moveTo(x, y - r * 1.25); ctx.lineTo(x + r, y); ctx.lineTo(x, y + r * 1.25); ctx.lineTo(x - r, y);
+    ctx.closePath();
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r * 0.28);
+    ctx.strokeStyle = '#fff';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.3, 0, Math.PI * 2);
+    ctx.fillStyle = '#fff';
+    ctx.fill();
+  } else {
+    ctx.beginPath();
+    ctx.arc(x, y, r, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r * 0.3);
+    ctx.strokeStyle = m.tipo === 'gps' ? '#ffd35a' : '#fff';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(x, y, r * 0.34, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(16,20,26,0.75)';
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+/* --------------------------------------------------------- caché de teselas */
+
+function createTileCache(D) {
+  const half = D.half;
+  const gather = makeGatherer(D);
+  const lru = new Map(); // key -> tile (orden = uso)
+  const pinned = new Map(); // nivel 0: siempre en memoria
+  let rendered = 0, renderMs = 0;
+
+  const worldOf = (li) => TILE_PX / LEVELS[li];
+  const countOf = (li) => Math.ceil((2 * half) / worldOf(li));
+
+  function render(li, tx, tz) {
+    const t0 = performance.now();
+    const p = LEVELS[li], W = worldOf(li);
+    const x0 = -half + tx * W, z0 = -half + tz * W;
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = TILE_PX + 2 * TILE_PAD;
+    const c = cv.getContext('2d');
+    c.fillStyle = COL.outside;
+    c.fillRect(0, 0, cv.width, cv.height);
+    c.setTransform(p, 0, 0, p, TILE_PAD - x0 * p, TILE_PAD - z0 * p);
+    const m = TILE_PAD / p + 1;
+    drawBase(c, D, gather(x0 - m, z0 - m, x0 + W + m, z0 + W + m), p / 1.3);
+    rendered++;
+    renderMs += performance.now() - t0;
+    return { cv, li, tx, tz, x0, z0, W };
+  }
+
+  // Devuelve la tesela; la pinta si hace falta y queda tiempo (deadline en ms de performance.now()).
+  function get(li, tx, tz, deadline) {
+    const key = li + ':' + tx + ':' + tz;
+    if (li === 0) {
+      let t = pinned.get(key);
+      if (!t) pinned.set(key, (t = render(li, tx, tz)));
+      return t;
+    }
+    let t = lru.get(key);
+    if (t) { lru.delete(key); lru.set(key, t); return t; }
+    if (deadline == null || performance.now() > deadline) return null;
+    t = render(li, tx, tz);
+    lru.set(key, t);
+    while (lru.size > TILE_MAX) {
+      const [k, old] = lru.entries().next().value;
+      lru.delete(k);
+      old.cv.width = old.cv.height = 0; // libera memoria ya
+    }
+    return t;
+  }
+
+  function blit(ctx, t, clipTo) {
+    // 1 px de solape con las vecinas (su contenido es idéntico en el borde): sin costuras al rotar.
+    const o = 1, p = LEVELS[t.li];
+    if (clipTo) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(clipTo[0], clipTo[1], clipTo[2], clipTo[2]);
+      ctx.clip();
+    }
+    ctx.drawImage(t.cv, TILE_PAD - o, TILE_PAD - o, TILE_PX + 2 * o, TILE_PX + 2 * o, t.x0 - o / p, t.z0 - o / p, t.W + (2 * o) / p, t.W + (2 * o) / p);
+    if (clipTo) ctx.restore();
+  }
+
+  // Pinta el rectángulo de mundo [x0,x1]×[z0,z1] con teselas del nivel li en un contexto ya
+  // transformado a metros. Devuelve cuántas teselas faltaban (se dibujó un nivel más grueso).
+  function draw(ctx, li, x0, z0, x1, z1, deadline) {
+    const W = worldOf(li), n = countOf(li);
+    const tx0 = clamp(Math.floor((x0 + half) / W), 0, n - 1), tx1 = clamp(Math.floor((x1 + half) / W), 0, n - 1);
+    const tz0 = clamp(Math.floor((z0 + half) / W), 0, n - 1), tz1 = clamp(Math.floor((z1 + half) / W), 0, n - 1);
+    if (x1 < -half || z1 < -half || x0 > half || z0 > half) return 0;
+    // de dentro hacia fuera: las del centro primero si el tiempo se acaba
+    const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+    const list = [];
+    for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) {
+      const mx = -half + (tx + 0.5) * W, mz = -half + (tz + 0.5) * W;
+      list.push([tx, tz, (mx - cx) ** 2 + (mz - cz) ** 2]);
+    }
+    list.sort((a, b) => a[2] - b[2]);
+    let missing = 0;
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    for (const [tx, tz] of list) {
+      const t = get(li, tx, tz, deadline);
+      if (t) { blit(ctx, t); continue; }
+      missing++;
+      const ox = -half + tx * W, oz = -half + tz * W;
+      for (let j = li - 1; j >= 0; j--) {
+        const Wj = worldOf(j);
+        const ptx = Math.floor((ox + W / 2 + half) / Wj), ptz = Math.floor((oz + W / 2 + half) / Wj);
+        const pt = j === 0 ? get(0, ptx, ptz) : lru.get(j + ':' + ptx + ':' + ptz);
+        if (pt) { blit(ctx, pt, [ox, oz, W]); break; }
+      }
+    }
+    return missing;
+  }
+
+  // Nivel cuyo detalle cubre `need` px de dispositivo por metro.
+  function levelFor(need) {
+    for (let i = 0; i < LEVELS.length; i++) if (LEVELS[i] >= need) return i;
+    return LEVELS.length - 1;
+  }
+
+  function warm() {
+    const n = countOf(0);
+    for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) get(0, tx, tz);
+  }
+
+  return { draw, levelFor, warm, stats: () => ({ cached: lru.size + pinned.size, rendered, renderMs: +renderMs.toFixed(1) }) };
 }
 
 /* --------------------------------------------------- texto a lo largo de vías */
@@ -492,7 +726,10 @@ function layoutAlong(ctx, pts, text, mid, widthCache) {
 export function createHud(town) {
   const D = prepare(town || {});
   const half = D.half;
+  const tiles = createTileCache(D);
   const dprNow = () => clamp(window.devicePixelRatio || 1, 1, 3);
+  const sources = (town && town.meta && town.meta.sources) || [];
+  const Q = new URLSearchParams(location.search);
 
   /* ---------------------------------------------------------------- DOM */
   const root = el('div', 'hud');
@@ -532,69 +769,58 @@ export function createHud(town) {
   const modeSpd = el('span', 'hud-mode-spd', '');
   modeEl.append(modeDot, modeTxt, modeSpd);
 
-  const help = el('div', 'hud-help');
-  const helpRows = [
-    [['W', 'A', 'S', 'D'], 'o flechas: mover'],
-    [['Mayús'], 'correr'],
-    [['F'], 'entrar / salir del coche'],
-    [['Ratón'], 'cámara'],
-    [['M'], 'mapa grande'],
-  ];
-  for (const [keys, txt] of helpRows) {
-    const row = el('div', 'hud-help-row');
-    const ks = el('span', 'hud-keys');
-    for (const k of keys) ks.append(el('kbd', null, k));
-    row.append(ks, el('span', 'hud-help-txt', txt));
-    help.append(row);
-  }
-  right.append(speedo, modeEl, help);
+  const helpRowsEl = (cls) => {
+    const box = el('div', cls);
+    for (const [keys, txt] of HELP_ROWS) {
+      const row = el('div', 'hud-help-row');
+      const ks = el('span', 'hud-keys');
+      for (const k of keys) ks.append(el('kbd', null, k));
+      row.append(ks, el('span', 'hud-help-txt', txt));
+      box.append(row);
+    }
+    return box;
+  };
+  const help = helpRowsEl('hud-help');
+  const helpChip = el('div', 'hud-help-chip');
+  helpChip.innerHTML = '<kbd>F1</kbd> controles';
+  const credits = el('div', 'hud-credits', sources.length ? 'Datos: Catastro · IGN · OpenStreetMap' : '');
+  right.append(speedo, modeEl, help, helpChip, credits);
 
-  // Créditos y FPS
-  const sources = (town && town.meta && town.meta.sources) || [];
-  const credits = el('div', 'hud-credits');
-  if (sources.length) {
-    credits.append(el('span', 'hud-credits-h', 'Datos'));
-    for (const s of sources) credits.append(el('span', null, s));
-  }
   const fpsEl = el('div', 'hud-fps is-hidden');
 
-  root.append(top, mmWrap, right, credits, fpsEl);
+  root.append(top, mmWrap, right, fpsEl);
 
   // Mapa grande
   const big = el('div', 'hud-map');
   big.setAttribute('role', 'dialog');
   big.setAttribute('aria-label', 'Mapa');
   const bigBase = el('canvas', 'hud-map-base');
+  const bigLab = el('canvas', 'hud-map-lab');
   const bigOver = el('canvas', 'hud-map-over');
   const bigHead = el('div', 'hud-map-head');
   const bigTitle = el('div', 'hud-plaque hud-map-title');
   bigTitle.append(el('div', 'hud-plaque-type', 'Mapa'), el('div', 'hud-plaque-name', ((town && town.meta && town.meta.name) || 'Mapa').split(/\s+[—–-]\s+/)[0]));
   bigHead.append(bigTitle);
   const bigHint = el('div', 'hud-map-hint');
-  bigHint.innerHTML = '<kbd>M</kbd> / <kbd>Esc</kbd> cerrar &nbsp;·&nbsp; rueda: zoom &nbsp;·&nbsp; arrastrar: mover';
+  bigHint.innerHTML = '<kbd>M</kbd> cerrar · rueda o <kbd>+</kbd>/<kbd>−</kbd>: zoom · arrastrar: mover · <kbd>C</kbd> centrar';
+  const bigTools = el('div', 'hud-map-tools');
+  const mkBtn = (txt, title, fn) => {
+    const b = el('button', 'hud-map-btn', txt);
+    b.type = 'button';
+    b.title = title;
+    b.addEventListener('pointerdown', (e) => e.stopPropagation());
+    b.addEventListener('click', (e) => { e.stopPropagation(); fn(); });
+    bigTools.append(b);
+    return b;
+  };
+  const bigLegend = el('div', 'hud-map-legend');
   const bigCredits = el('div', 'hud-map-credits', sources.join(' · '));
-  big.append(bigBase, bigOver, bigHead, bigHint, bigCredits);
+  big.append(bigBase, bigLab, bigOver, bigHead, bigHint, bigTools, bigLegend, bigCredits);
 
   document.body.append(root, big);
 
-  /* ------------------------------------------- mapa pre-renderizado (offscreen) */
+  /* ----------------------------------------------------------- estado */
   let dpr = dprNow();
-  // Resolución del mapa completo: suficiente para el minimapa al dpr actual, máx. 4 px/m.
-  const ppm = Math.min(clamp(Math.ceil(MM_SCALE_FOOT * dpr * 1.5), 2, 4), 6000 / (2 * half));   // tope de memoria en mapas grandes
-  const off = document.createElement('canvas');
-  off.width = off.height = Math.round(2 * half * ppm);
-  {
-    const c = off.getContext('2d');
-    c.setTransform(ppm, 0, 0, ppm, half * ppm, half * ppm);
-    drawBase(c, D, ppm);
-  }
-
-  function sizeMinimap() {
-    mm.width = mm.height = Math.round(MM_SIZE * dpr);
-  }
-  sizeMinimap();
-
-  /* --------------------------------------------------------------- estado */
   const st = { x: 0, z: 0, heading: 0, speed: 0, mode: 'pie' };
   let mmScale = MM_SCALE_FOOT;
   let lastT = 0;
@@ -607,6 +833,29 @@ export function createHud(town) {
   let lastQuery = -1e9;
   let lastQx = 1e9, lastQz = 1e9;
   let fpsAcc = 0, fpsN = 0, fpsT = 0;
+  let markers = [];
+  let frames = 0;
+  const perf = { mm: 0, big: 0 };
+
+  function sizeMinimap() {
+    mm.width = mm.height = Math.round(MM_SIZE * dpr);
+  }
+  sizeMinimap();
+  // nivel grueso (pueblo entero) en cuanto haya un hueco: es el respaldo de todas las teselas
+  setTimeout(() => { try { tiles.warm(); } catch (e) { console.warn('hud: teselas', e); } }, 0);
+
+  /* ------------------------------------------------------------- ayuda (F1) */
+  let helpOn = true;
+  try {
+    const v = localStorage.getItem(HELP_KEY);
+    if (v === '0') helpOn = false;
+  } catch (_) { /* sin localStorage */ }
+  function toggleHelp(v) {
+    helpOn = v == null ? !helpOn : !!v;
+    root.classList.toggle('is-help-off', !helpOn);
+    try { localStorage.setItem(HELP_KEY, helpOn ? '1' : '0'); } catch (_) { /* sin localStorage */ }
+  }
+  root.classList.toggle('is-help-off', !helpOn);
 
   /* ------------------------------------------------------ calle y cercanía */
   function nearestStreet(x, z) {
@@ -631,7 +880,7 @@ export function createHud(town) {
   function nearestPlace(x, z) {
     let best = null, bd = NEAR_M;
     for (const a of D.namedAreas) {
-      if (Math.abs(a.c[0] - x) > 700 || Math.abs(a.c[1] - z) > 700) continue;
+      if (x < a.bb[0] - bd || x > a.bb[2] + bd || z < a.bb[1] - bd || z > a.bb[3] + bd) continue;
       const d = distToPoly(x, z, a.p);
       if (d < bd) { bd = d; best = { n: a.n, d, inside: d === 0 }; }
     }
@@ -674,6 +923,7 @@ export function createHud(town) {
 
   /* --------------------------------------------------------------- minimapa */
   function drawMinimap() {
+    const t0 = performance.now();
     const c = mmCtx;
     const C = MM_SIZE / 2;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -690,7 +940,7 @@ export function createHud(town) {
     c.fill();
     c.restore();
 
-    // Mapa rotado
+    // Mapa rotado, por teselas (nivel fijo para el dpr: nítido a pie, algo sobremuestreado en coche)
     c.save();
     c.beginPath();
     c.arc(C, C, MM_R, 0, Math.PI * 2);
@@ -699,29 +949,32 @@ export function createHud(town) {
     c.fillRect(0, 0, MM_SIZE, MM_SIZE);
     c.translate(C, C);
     c.rotate(-st.heading);
-    c.scale(mmScale, mmScale); // ahora 1 unidad = 1 m, origen en el jugador
+    c.scale(mmScale, mmScale);
+    c.translate(-st.x, -st.z); // ahora 1 unidad = 1 m en coordenadas del mundo
     const r = MM_R / mmScale + 2;
-    const x0 = Math.max(-half, st.x - r), x1 = Math.min(half, st.x + r);
-    const z0 = Math.max(-half, st.z - r), z1 = Math.min(half, st.z + r);
-    if (x1 > x0 && z1 > z0) {
-      c.imageSmoothingEnabled = true;
-      c.imageSmoothingQuality = 'high';
-      c.drawImage(off, (x0 + half) * ppm, (z0 + half) * ppm, (x1 - x0) * ppm, (z1 - z0) * ppm, x0 - st.x, z0 - st.z, x1 - x0, z1 - z0);
-    }
+    const li = tiles.levelFor(MM_SCALE_FOOT * dpr * 1.15);
+    // presupuesto: hasta 2,5 ms por frame para pintar teselas nuevas (normalmente 0)
+    const missing = tiles.draw(c, li, st.x - r, st.z - r, st.x + r, st.z + r, t0 + 2.5);
+    // precarga del anillo de alrededor si sobra tiempo y no falta nada en pantalla
+    if (!missing) tiles.draw(prefetchCtx, li, st.x - r - 90, st.z - r - 90, st.x + r + 90, st.z + r + 90, t0 + 1.5);
     c.restore();
 
-    // POIs (siempre derechos)
+    // POIs y marcadores (siempre derechos)
     const cs = Math.cos(-st.heading), sn = Math.sin(-st.heading);
+    const toMM = (x, z) => {
+      const dx = (x - st.x) * mmScale, dz = (z - st.z) * mmScale;
+      return [dx * cs - dz * sn, dx * sn + dz * cs];
+    };
     c.save();
     c.beginPath();
     c.arc(C, C, MM_R, 0, Math.PI * 2);
     c.clip();
+    const edge = MM_R - 9;
     for (const p of D.pois) {
       if (!p.st) continue;
-      const dx = (p.x - st.x) * mmScale, dz = (p.z - st.z) * mmScale;
-      let sx = dx * cs - dz * sn, sy = dx * sn + dz * cs;
+      if (Math.abs(p.x - st.x) > 400 || Math.abs(p.z - st.z) > 400) { if (p.st.rank !== 1) continue; }
+      let [sx, sy] = toMM(p.x, p.z);
       const d = Math.hypot(sx, sy);
-      const edge = MM_R - 9;
       if (d > edge) {
         if (p.st.rank !== 1) continue;
         sx *= edge / d; sy *= edge / d; // hito lejano: anclado al borde
@@ -729,6 +982,27 @@ export function createHud(town) {
       } else {
         drawPoi(c, p.st, C + sx, C + sy, p.st.rank === 1 ? 8 : 6.5, 1);
       }
+    }
+    const tt = performance.now() / 1000;
+    for (const m of markers) {
+      let [sx, sy] = toMM(m.x, m.z);
+      const d = Math.hypot(sx, sy);
+      const goal = m.tipo === 'objetivo' || m.tipo === 'gps';
+      if (d > edge - 2) {
+        if (!goal) continue;
+        const k = (edge - 2) / d;
+        sx *= k; sy *= k;
+        // flechita hacia fuera
+        c.save();
+        c.translate(C + sx, C + sy);
+        c.rotate(Math.atan2(sy, sx));
+        c.beginPath();
+        c.moveTo(11, 0); c.lineTo(4, -5); c.lineTo(4, 5); c.closePath();
+        c.fillStyle = m.color || '#ffd35a';
+        c.fill();
+        c.restore();
+      }
+      drawMarker(c, m, C + sx, C + sy, goal ? 6 : 4.5, tt);
     }
     c.restore();
 
@@ -766,30 +1040,38 @@ export function createHud(town) {
     c.textAlign = 'center';
     c.textBaseline = 'middle';
     c.fillText('N', nx, ny + 0.5);
+    const dt = performance.now() - t0;
+    perf.mm = perf.mm ? perf.mm * 0.9 + dt * 0.1 : dt;
   }
+  // contexto "nulo" para la precarga: solo pinta teselas en la caché, no dibuja nada
+  const prefetchCtx = {
+    save() {}, restore() {}, beginPath() {}, rect() {}, clip() {}, drawImage() {},
+    set imageSmoothingEnabled(v) {}, set imageSmoothingQuality(v) {},
+  };
 
   /* ------------------------------------------------------------ mapa grande */
   let mapOpen = false;
   const view = { cx: 0, cz: 0, s: 1, w: 0, h: 0, fit: 1 };
-  let baseDirty = false;
-  let rafBase = 0;
+  const labView = { cx: 0, cz: 0, s: 1 };
+  let baseDirty = false, labDirty = false, labT = 0, rafBig = 0, hover = null;
+  const TOP_PAD = 64, BOT_PAD = 44;
 
   function fitScale() {
-    return Math.min(view.w - 32, view.h - 104) / (2 * half);
+    return Math.min((view.w - 40) / (2 * half), (view.h - TOP_PAD - BOT_PAD - 16) / (2 * half));
   }
 
   function sizeBig() {
     dpr = dprNow();
     view.w = window.innerWidth;
     view.h = window.innerHeight;
-    for (const cv of [bigBase, bigOver]) {
+    for (const cv of [bigBase, bigLab, bigOver]) {
       cv.width = Math.round(view.w * dpr);
       cv.height = Math.round(view.h * dpr);
       cv.style.width = view.w + 'px';
       cv.style.height = view.h + 'px';
     }
-    view.fit = Math.max(0.2, fitScale());
-    view.s = clamp(view.s, view.fit, 6);
+    view.fit = Math.max(0.05, fitScale());
+    view.s = clamp(view.s, view.fit, BIG_MAX_S);
     clampView();
   }
 
@@ -801,12 +1083,27 @@ export function createHud(town) {
     view.cz = clamp(view.cz, -mz, mz);
   }
 
-  const w2s = (x, z) => [(x - view.cx) * view.s + view.w / 2, (z - view.cz) * view.s + view.h / 2 + 14];
-  const s2w = (sx, sy) => [(sx - view.w / 2) / view.s + view.cx, (sy - view.h / 2 - 14) / view.s + view.cz];
+  const OY = (TOP_PAD - BOT_PAD) / 2; // el centro útil está algo más abajo que el de la pantalla
+  const w2s = (x, z) => [(x - view.cx) * view.s + view.w / 2, (z - view.cz) * view.s + view.h / 2 + OY];
+  const s2w = (sx, sy) => [(sx - view.w / 2) / view.s + view.cx, (sy - view.h / 2 - OY) / view.s + view.cz];
 
-  function requestBase() {
+  function invalidate(labelsToo) {
     baseDirty = true;
-    if (!rafBase) rafBase = requestAnimationFrame(() => { rafBase = 0; if (mapOpen && baseDirty) { drawBig(); drawBigOverlay(); } });
+    if (labelsToo) { labDirty = true; labT = performance.now() + 140; }
+    if (!rafBig) rafBig = requestAnimationFrame(bigFrame);
+  }
+
+  function bigFrame() {
+    rafBig = 0;
+    if (!mapOpen) return;
+    const now = performance.now();
+    if (baseDirty) drawBigBase(now);
+    if (labDirty) {
+      if (now >= labT) drawLabels();
+      else placeLabelLayer();
+    }
+    drawBigOverlay();
+    if (baseDirty || labDirty) rafBig = requestAnimationFrame(bigFrame);
   }
 
   function haloText(c, text, x, y) {
@@ -814,20 +1111,22 @@ export function createHud(town) {
     c.fillText(text, x, y);
   }
 
-  function drawBig() {
-    baseDirty = false;
+  function drawBigBase(now) {
+    const t0 = performance.now();
     const c = bigBase.getContext('2d');
     const s = view.s;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = COL.outside;
     c.fillRect(0, 0, view.w, view.h);
-
     const o = w2s(0, 0);
     c.save();
     c.translate(o[0], o[1]);
     c.scale(s, s);
-    drawBase(c, D, s * dpr);
+    const a0 = s2w(0, 0), a1 = s2w(view.w, view.h);
+    const li = tiles.levelFor(s * dpr);
+    const missing = tiles.draw(c, li, a0[0], a0[1], a1[0], a1[1], now + 9);
     c.restore();
+    baseDirty = missing > 0;
 
     // Marco del área jugable
     const a = w2s(-half, -half), b = w2s(half, half);
@@ -837,8 +1136,30 @@ export function createHud(town) {
     c.lineWidth = 1;
     c.strokeStyle = COL.cobalt;
     c.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6);
+    const dt = performance.now() - t0;
+    perf.big = perf.big ? perf.big * 0.8 + dt * 0.2 : dt;
+  }
 
-    // Zona de rotulación = intersección del pueblo con la pantalla
+  // Mientras se arrastra o se hace zoom, la capa de rótulos se mueve con CSS (gratis) y se
+  // recompone al parar.
+  function placeLabelLayer() {
+    const k = view.s / labView.s;
+    const ox = view.w / 2, oy = view.h / 2 + OY;
+    const tx = (labView.cx - view.cx) * view.s + ox - ox * k;
+    const ty = (labView.cz - view.cz) * view.s + oy - oy * k;
+    bigLab.style.transform = `translate(${tx.toFixed(1)}px, ${ty.toFixed(1)}px) scale(${k.toFixed(4)})`;
+  }
+
+  function drawLabels() {
+    labDirty = false;
+    labView.cx = view.cx; labView.cz = view.cz; labView.s = view.s;
+    bigLab.style.transform = '';
+    const c = bigLab.getContext('2d');
+    const s = view.s;
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, view.w, view.h);
+    const a = w2s(-half, -half), b = w2s(half, half);
+    // Zona de rotulación = intersección del pueblo con la pantalla (sin la cabecera)
     const vx0 = Math.max(a[0], 0) + 4, vy0 = Math.max(a[1], 0) + 4;
     const vx1 = Math.min(b[0], view.w) - 4, vy1 = Math.min(b[1], view.h) - 4;
     c.save();
@@ -850,30 +1171,29 @@ export function createHud(town) {
     c.lineJoin = 'round';
     c.textBaseline = 'middle';
 
-    // POIs con nombre
+    // POIs con nombre (umbral de zoom por categoría)
     const poiFs = clamp(10.5 + (s - 1) * 0.9, 10.5, 13.5);
     const drawn = [];
     for (let i = D.pois.length - 1; i >= 0; i--) { // hitos primero
       const p = D.pois[i];
       if (!p.st) continue;
       if (Math.abs(p.x) > half || Math.abs(p.z) > half) continue;
+      const rank = p.st.rank;
+      if ((rank === 2 && s < 0.45) || (rank === 3 && s < 0.9)) continue;
       const q = w2s(p.x, p.z);
       if (q[0] < vx0 - 20 || q[0] > vx1 + 20 || q[1] < vy0 - 20 || q[1] > vy1 + 20) continue;
-      const rank = p.st.rank;
       const r = rank === 1 ? 9 : rank === 2 ? 7.5 : 6;
-      const minS = rank === 1 ? 0 : rank === 2 ? 0 : view.fit * 1.35;
-      drawn.push([p, q, r]);
+      if (rank > 1 && occ.hit(q[0], q[1], r)) continue;
+      drawn.push([p, q, r, rank === 1 || (rank === 2 && s >= 0.9) || (rank === 3 && s >= 2)]);
       occ.add(q[0], q[1], r + 1);
-      p._label = s >= minS;
     }
     for (const [p, q, r] of drawn) drawPoi(c, p.st, q[0], q[1], r, 1);
-    for (const [p, q, r] of drawn) {
-      if (!p._label) continue;
+    for (const [p, q, r, lab] of drawn) {
+      if (!lab) continue;
       const bold = p.st.rank === 1;
       c.font = `${bold ? 700 : 600} ${poiFs.toFixed(1)}px ${SYS_FONT}`;
       const w = c.measureText(p.n).width;
       const hgt = poiFs + 4;
-      // Probar a la derecha, izquierda, debajo y encima
       const opts = [
         [q[0] + r + 4, q[1] - hgt / 2],
         [q[0] - r - 4 - w, q[1] - hgt / 2],
@@ -893,15 +1213,17 @@ export function createHud(town) {
       }
     }
 
-    // Plazas y parques
+    // Plazas y parques (si caben en pantalla)
     const areaFs = clamp(10 + (s - 1) * 0.9, 10, 13);
     c.font = `italic 600 ${areaFs.toFixed(1)}px ${SYS_FONT}`;
     const seenArea = new Set();
     for (const ar of D.namedAreas) {
       if (seenArea.has(ar.n)) continue;
       if (Math.abs(ar.c[0]) > half || Math.abs(ar.c[1]) > half) continue;
-      const q = w2s(ar.c[0], ar.c[1]);
       const w = c.measureText(ar.n).width, hgt = areaFs + 4;
+      const span = Math.max(ar.bb[2] - ar.bb[0], ar.bb[3] - ar.bb[1]) * s;
+      if (span < w * 0.5 && s < 1.6) continue;
+      const q = w2s(ar.c[0], ar.c[1]);
       const bx = q[0] - w / 2, by = q[1] - hgt / 2;
       if (bx < vx0 || bx + w > vx1 || by < vy0 || by + hgt > vy1) continue;
       if (occ.hitBox(bx, by, w, hgt)) continue;
@@ -914,8 +1236,8 @@ export function createHud(town) {
       haloText(c, ar.n, bx, q[1]);
     }
 
-    // Nombres de calles a lo largo de las vías
-    const fs = clamp(9.5 + (s - 1) * 1.1, 9.5, 14);
+    // Nombres de calles a lo largo de las vías: las principales siempre; las demás según el zoom
+    const fs = clamp(10 + (s - 1) * 1.1, 10, 14);
     c.font = `600 ${fs.toFixed(1)}px ${SYS_FONT}`;
     c.textAlign = 'center';
     c.lineWidth = 3;
@@ -924,16 +1246,20 @@ export function createHud(town) {
     const widths = new Map();
     const gr = fs * 0.52;
     const placedNames = new Map(); // nombre -> centros ya colocados
+    const w0 = s2w(0, 0), w1 = s2w(view.w, view.h);
     for (const ch of D.chains) {
+      const minS = ch.z >= 4 ? 0 : ch.z === 3 ? 0.5 : ch.z === 2 ? 1.4 : 2.6;
+      if (s < minS) continue;
+      if (ch.bb[2] < w0[0] || ch.bb[0] > w1[0] || ch.bb[3] < w0[1] || ch.bb[1] > w1[1]) continue;
+      const textW = c.measureText(ch.text).width;
+      if (ch.len * s < textW + 8) continue;
       const sp = ch.p.map((p) => w2s(p[0], p[1]));
       for (const run of clipLine(sp, vx0, vy0, vx1, vy1)) {
         const total = pathSampler(run).total;
-        const textW = c.measureText(ch.text).width;
         if (total < textW + 8) continue;
         const n = Math.max(1, Math.floor(total / (textW + 420)));
         for (let i = 0; i < n; i++) {
           const mid = (total * (i + 0.5)) / n;
-          // probar el centro y desplazamientos laterales
           const span = Math.min(total / n / 2 - textW / 2, 160);
           const tries = span > 20 ? [0, -span * 0.5, span * 0.5, -span, span] : [0];
           for (const off of tries) {
@@ -961,16 +1287,94 @@ export function createHud(town) {
       }
     }
     c.restore();
+  }
 
-    // Escala gráfica
+  function drawBigOverlay() {
+    const c = bigOver.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.clearRect(0, 0, view.w, view.h);
+    const tt = performance.now() / 1000;
+    const s = view.s;
+
+    // Marcadores: encargos, luego GPS, luego objetivo
+    const order = { objetivo: 3, gps: 2 };
+    const list = markers.slice().sort((a, b) => (order[a.tipo] || 1) - (order[b.tipo] || 1));
+    const labels = [];
+    for (const m of list) {
+      let q = w2s(m.x, m.z);
+      const goal = m.tipo === 'objetivo' || m.tipo === 'gps';
+      // zona libre de la interfaz del mapa (título, herramientas, leyenda, escala, créditos)
+      const ex0 = 34, ex1 = view.w - 84, ey0 = TOP_PAD + 14, ey1 = view.h - 96;
+      const out = q[0] < ex0 || q[0] > ex1 || q[1] < ey0 || q[1] > ey1;
+      if (out && !goal) continue;
+      if (out) {
+        // pegado al borde con flecha
+        const cx = (ex0 + ex1) / 2, cy = (ey0 + ey1) / 2;
+        const vx = q[0] - cx, vy = q[1] - cy;
+        const k = Math.min((ex1 - ex0) / 2 / Math.abs(vx || 1e-6), (ey1 - ey0) / 2 / Math.abs(vy || 1e-6));
+        q = [cx + vx * k, cy + vy * k];
+        c.save();
+        c.translate(q[0], q[1]);
+        c.rotate(Math.atan2(vy, vx));
+        c.beginPath();
+        c.moveTo(20, 0); c.lineTo(10, -7); c.lineTo(10, 7); c.closePath();
+        c.fillStyle = m.color || '#ffd35a';
+        c.fill();
+        c.restore();
+      }
+      const r = goal ? 8 : clamp(4 + s * 2, 5, 7.5);
+      drawMarker(c, m, q[0], q[1], r, tt);
+      const show = m.etiqueta && (goal || hover === m || s >= 1.6);
+      if (show) labels.push([m, q, r, goal || hover === m, goal ? m.etiqueta + ' · ' + fmtDist(Math.hypot(m.x - st.x, m.z - st.z)) : m.etiqueta]);
+    }
+    // Jugador
+    const p = w2s(st.x, st.z);
+    c.save();
+    c.translate(p[0], p[1]);
+    c.beginPath();
+    c.arc(0, 0, 17, 0, Math.PI * 2);
+    c.fillStyle = 'rgba(29,63,148,0.18)';
+    c.fill();
+    c.lineWidth = 1.5;
+    c.strokeStyle = 'rgba(29,63,148,0.55)';
+    c.stroke();
+    c.rotate(st.heading);
+    c.shadowColor = 'rgba(0,0,0,0.35)';
+    c.shadowBlur = 3;
+    drawArrow(c, 10);
+    c.restore();
+
+    // Rótulos de marcadores (cajita crema, como la etiqueta de destino del juego)
+    c.font = `600 12px ${SYS_FONT}`;
+    c.textBaseline = 'middle';
+    c.textAlign = 'left';
+    const boxes = [];
+    for (const [, q, r, strong, text] of labels.reverse()) {
+      const w = c.measureText(text).width + 14, h = 20;
+      let bx = clamp(q[0] - w / 2, 6, view.w - w - 6), by = q[1] - r - 8 - h;
+      if (by < TOP_PAD) by = q[1] + r + 8;
+      if (!strong && boxes.some((o) => bx < o[0] + o[2] && bx + w > o[0] && by < o[1] + o[3] && by + h > o[1])) continue;
+      boxes.push([bx, by, w, h]);
+      c.fillStyle = strong ? '#fbf6e6' : 'rgba(251,246,230,0.88)';
+      c.strokeStyle = COL.cobalt;
+      c.lineWidth = strong ? 2 : 1;
+      c.beginPath();
+      c.roundRect ? c.roundRect(bx, by, w, h, 3) : c.rect(bx, by, w, h);
+      c.fill();
+      c.stroke();
+      c.fillStyle = COL.cobalt;
+      c.fillText(text, bx + 7, by + h / 2 + 0.5);
+    }
+
+    // Escala gráfica (abajo a la izquierda)
     const targetPx = 120;
-    const steps = [10, 20, 25, 50, 100, 200, 250, 500];
-    let m = steps[0];
-    for (const v of steps) if (v * s <= targetPx) m = v;
-    const bw = m * s, bx = 20, by = view.h - 26;
+    const steps = [5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
+    let mStep = steps[0];
+    for (const v of steps) if (v * s <= targetPx) mStep = v;
+    const bw = mStep * s, bx = 22, by = view.h - 16;
     c.fillStyle = 'rgba(18,22,29,0.72)';
     c.beginPath();
-    c.roundRect ? c.roundRect(bx - 10, by - 24, bw + 20, 36, 6) : c.rect(bx - 10, by - 24, bw + 20, 36);
+    c.roundRect ? c.roundRect(bx - 10, by - 24, bw + 20, 32, 6) : c.rect(bx - 10, by - 24, bw + 20, 32);
     c.fill();
     c.strokeStyle = '#fff';
     c.lineWidth = 1.5;
@@ -981,10 +1385,10 @@ export function createHud(town) {
     c.font = `600 11px ${SYS_FONT}`;
     c.textAlign = 'center';
     c.textBaseline = 'alphabetic';
-    c.fillText(m + ' m', bx + bw / 2, by - 8);
+    c.fillText(mStep >= 1000 ? mStep / 1000 + ' km' : mStep + ' m', bx + bw / 2, by - 8);
 
-    // Rosa de norte
-    const rx = view.w - 44, ry = 50;
+    // Rosa de norte (arriba a la derecha)
+    const rx = view.w - 40, ry = 38;
     c.beginPath();
     c.arc(rx, ry, 22, 0, Math.PI * 2);
     c.fillStyle = 'rgba(18,22,29,0.72)';
@@ -1000,25 +1404,35 @@ export function createHud(town) {
     c.fillText('N', rx, ry + 8);
   }
 
-  function drawBigOverlay() {
-    const c = bigOver.getContext('2d');
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.clearRect(0, 0, view.w, view.h);
-    const q = w2s(st.x, st.z);
-    c.save();
-    c.translate(q[0], q[1]);
-    c.beginPath();
-    c.arc(0, 0, 17, 0, Math.PI * 2);
-    c.fillStyle = 'rgba(29,63,148,0.18)';
-    c.fill();
-    c.lineWidth = 1.5;
-    c.strokeStyle = 'rgba(29,63,148,0.55)';
-    c.stroke();
-    c.rotate(st.heading);
-    c.shadowColor = 'rgba(0,0,0,0.35)';
-    c.shadowBlur = 3;
-    drawArrow(c, 10);
-    c.restore();
+  function zoomAt(f, sx, sy) {
+    const before = s2w(sx, sy);
+    view.s = clamp(view.s * f, view.fit, BIG_MAX_S);
+    const after = s2w(sx, sy);
+    view.cx += before[0] - after[0];
+    view.cz += before[1] - after[1];
+    clampView();
+    invalidate(true);
+  }
+  function centerOnPlayer() {
+    view.s = Math.max(view.s, 1.2);
+    view.cx = st.x; view.cz = st.z;
+    clampView();
+    invalidate(true);
+  }
+  mkBtn('+', 'Acercar (+)', () => zoomAt(1.6, view.w / 2, view.h / 2 + OY));
+  mkBtn('−', 'Alejar (−)', () => zoomAt(1 / 1.6, view.w / 2, view.h / 2 + OY));
+  mkBtn('◎', 'Centrar en mí (C)', centerOnPlayer);
+  mkBtn('⤢', 'Ver todo el pueblo', () => { view.s = view.fit; view.cx = 0; view.cz = 0; clampView(); invalidate(true); });
+
+  function renderLegend() {
+    const groups = new Map();
+    for (const m of markers) {
+      const key = m.tipo === 'objetivo' ? 'Objetivo' : m.tipo === 'gps' ? 'GPS' : m.grupo || 'Encargo';
+      if (!groups.has(key)) groups.set(key, { color: m.color, tipo: m.tipo });
+    }
+    let html = '<span class="hud-lg"><i class="hud-lg-me"></i>Tú</span>';
+    for (const [k, g] of groups) html += `<span class="hud-lg"><i class="${g.tipo === 'objetivo' ? 'hud-lg-goal' : ''}" style="--c:${g.color}"></i>${k}</span>`;
+    bigLegend.innerHTML = html;
   }
 
   function toggleMap(open) {
@@ -1027,29 +1441,28 @@ export function createHud(town) {
     mapOpen = want;
     big.classList.toggle('is-open', mapOpen);
     root.classList.toggle('is-map-open', mapOpen);
+    hover = null;
     if (mapOpen) {
       if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
       sizeBig();
       view.s = view.fit;
       view.cx = 0; view.cz = 0;
       clampView();
-      drawBig();
+      renderLegend();
+      drawBigBase(performance.now() + 40); // primera vez: algo más de margen para teselas
+      drawLabels();
       drawBigOverlay();
-    }
+      if (baseDirty && !rafBig) rafBig = requestAnimationFrame(bigFrame);
+    } else if (rafBig) { cancelAnimationFrame(rafBig); rafBig = 0; }
   }
 
   // Interacción del mapa grande
   let drag = null;
   function onWheel(e) {
     e.preventDefault();
-    const before = s2w(e.clientX, e.clientY);
-    const f = Math.exp(-clamp(e.deltaY, -240, 240) * 0.0022);
-    view.s = clamp(view.s * f, view.fit, 6);
-    const after = s2w(e.clientX, e.clientY);
-    view.cx += before[0] - after[0];
-    view.cz += before[1] - after[1];
-    clampView();
-    requestBase();
+    e.stopPropagation(); // que la rueda no aleje también la cámara del juego
+    const dy = e.deltaMode === 1 ? e.deltaY * 32 : e.deltaY;
+    zoomAt(Math.exp(-clamp(dy, -240, 240) * 0.0022), e.clientX, e.clientY);
   }
   function onDown(e) {
     if (e.button !== 0) return;
@@ -1058,45 +1471,169 @@ export function createHud(town) {
     try { big.setPointerCapture(e.pointerId); } catch (_) { /* puntero sintético */ }
   }
   function onMove(e) {
-    if (!drag) return;
+    if (!drag) {
+      // marcador bajo el ratón: muestra su nombre
+      let best = null, bd = 14;
+      for (const m of markers) {
+        const q = w2s(m.x, m.z);
+        const d = Math.hypot(q[0] - e.clientX, q[1] - e.clientY);
+        if (d < bd) { bd = d; best = m; }
+      }
+      if (best !== hover) { hover = best; drawBigOverlay(); }
+      return;
+    }
     view.cx -= (e.clientX - drag.x) / view.s;
     view.cz -= (e.clientY - drag.y) / view.s;
     drag.x = e.clientX; drag.y = e.clientY;
     clampView();
-    requestBase();
+    invalidate(true);
   }
   function onUp() {
     drag = null;
     big.classList.remove('is-drag');
   }
+  function onDbl(e) { zoomAt(2, e.clientX, e.clientY); }
   big.addEventListener('wheel', onWheel, { passive: false });
   big.addEventListener('pointerdown', onDown);
   big.addEventListener('pointermove', onMove);
   big.addEventListener('pointerup', onUp);
   big.addEventListener('pointercancel', onUp);
+  big.addEventListener('dblclick', onDbl);
   big.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  /* ------------------------------------------------------- pantalla de inicio */
+  let start = null;
+  if (!Q.has('cam') && Q.get('nostart') !== '1') {
+    try { start = createStart(); } catch (e) { console.warn('hud: inicio', e); start = null; }
+  }
+
+  function createStart() {
+    const box = el('div', 'hud-start');
+    const card = el('div', 'hud-start-card');
+    const kicker = el('div', 'hud-start-kicker', 'Aljarafe · Sevilla');
+    const h1 = el('h1', 'hud-start-title');
+    h1.innerHTML = 'PalomareSim <span>— Palomares del Río</span>';
+    const sub = el('p', 'hud-start-sub', 'El pueblo real, calle a calle, para recorrerlo a pie o en coche y hacer encargos a los vecinos.');
+    const prog = el('div', 'hud-start-prog');
+    const bar = el('i');
+    prog.append(bar);
+    const state = el('div', 'hud-start-state', 'Preparando el pueblo…');
+    const play = el('button', 'hud-start-play', 'Jugar');
+    play.type = 'button';
+    play.disabled = true;
+    const ctrlH = el('div', 'hud-start-h', 'Controles');
+    const ctrl = helpRowsEl('hud-start-help');
+    const cred = el('div', 'hud-start-credits');
+    if (sources.length) {
+      cred.append(el('div', 'hud-start-h', 'Datos'));
+      for (const s of sources) cred.append(el('div', null, s));
+    }
+    card.append(kicker, h1, sub, prog, state, play, ctrlH, ctrl, cred);
+    box.append(card);
+    document.body.append(box);
+
+    let target = 0.55, shown = 0.35, ready = false, raf = 0, closed = false;
+    const t0 = performance.now();
+    const setReady = () => {
+      if (ready) return;
+      ready = true;
+      target = 1;
+      play.disabled = false;
+      state.textContent = 'Listo. Pulsa Jugar o Intro.';
+      box.classList.add('is-ready');
+      try { play.focus({ preventScroll: true }); } catch (_) { /* nada */ }
+    };
+    const tick = () => {
+      raf = 0;
+      if (closed) return;
+      const el2 = performance.now() - t0;
+      if (!ready) {
+        if (window.__game) { target = Math.max(target, 0.85); state.textContent = 'Preparando gráficos…'; }
+        else { target = Math.max(target, Math.min(0.82, 0.55 + el2 / 60000)); state.textContent = 'Cargando sistemas del juego…'; }
+        if (frames >= 1) { target = Math.max(target, 0.95); }
+        if (frames >= 3) setReady();
+        if (el2 > 45000) setReady(); // nunca bloquear: si algo falla, se puede jugar igual
+      }
+      shown += (target - shown) * 0.12;
+      bar.style.transform = `scaleX(${shown.toFixed(3)})`;
+      if (!closed && (shown < 0.999 || !ready)) raf = requestAnimationFrame(tick);
+    };
+    // rAF puede ir a 1 fps mientras se compilan sombreadores: también con temporizador
+    const iv = setInterval(() => { if (!raf) tick(); }, 250);
+    tick();
+
+    const close = () => {
+      if (closed) return;
+      closed = true;
+      clearInterval(iv);
+      if (raf) cancelAnimationFrame(raf);
+      box.classList.add('is-out');
+      setTimeout(() => box.remove(), 400);
+      const cv = document.getElementById('c');
+      try { if (cv && cv.requestPointerLock) cv.requestPointerLock(); } catch (_) { /* nada */ }
+    };
+    play.addEventListener('click', (e) => { e.stopPropagation(); if (ready) close(); });
+    box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    box.addEventListener('pointerdown', (e) => e.stopPropagation());
+    return {
+      get open() { return !closed; },
+      key(e) {
+        if (ready && (e.key === 'Enter' || e.code === 'Space' || e.code === 'NumpadEnter')) close();
+      },
+      close,
+      dispose() { closed = true; clearInterval(iv); box.remove(); },
+    };
+  }
+
+  /* ---------------------------------------------------------------- teclado */
+  // En captura: mientras está la pantalla de inicio no llega ninguna tecla al juego.
+  function onKeyCapture(e) {
+    if (start && start.open) {
+      if (e.key === 'F1') e.preventDefault();
+      start.key(e);
+      if (e.code === 'Space' || e.key === 'Enter') e.preventDefault();
+      e.stopImmediatePropagation();
+    }
+  }
   function onKey(e) {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
     const t = e.target;
     if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
-    if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
+    if (e.key === 'F1' || e.code === 'F1') {
+      e.preventDefault();
+      if (!e.repeat) toggleHelp();
+    } else if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') {
       if (!e.repeat) toggleMap();
     } else if (e.key === 'Escape' && mapOpen) {
       toggleMap(false);
+    } else if (mapOpen) {
+      if (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') zoomAt(1.4, view.w / 2, view.h / 2 + OY);
+      else if (e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'Minus') zoomAt(1 / 1.4, view.w / 2, view.h / 2 + OY);
+      else if (e.code === 'KeyC' && !e.repeat) centerOnPlayer();
     }
   }
   function onResize() {
     const d = dprNow();
     if (d !== dpr) { dpr = d; sizeMinimap(); drawMinimap(); }
-    if (mapOpen) { sizeBig(); drawBig(); drawBigOverlay(); }
+    if (mapOpen) { sizeBig(); invalidate(true); labT = 0; }
   }
+  window.addEventListener('keydown', onKeyCapture, true);
   window.addEventListener('keydown', onKey);
   window.addEventListener('resize', onResize);
+
+  /* -------------------------------------------------------------- marcadores */
+  function setMarkers(list) {
+    markers = (Array.isArray(list) ? list : [])
+      .filter((m) => m && Number.isFinite(m.x) && Number.isFinite(m.z))
+      .map((m) => ({ x: m.x, z: m.z, tipo: m.tipo || 'encargo', color: m.color || '#ff5fa2', etiqueta: m.etiqueta || '', grupo: m.grupo || '' }));
+    if (hover && !markers.some((m) => m.x === hover.x && m.z === hover.z)) hover = null;
+    if (mapOpen) { renderLegend(); drawBigOverlay(); }
+  }
 
   /* ----------------------------------------------------------------- update */
   function update(state) {
     if (state) {
+      frames++;
       if (Number.isFinite(state.x)) st.x = state.x;
       if (Number.isFinite(state.z)) st.z = state.z;
       if (Number.isFinite(state.heading)) st.heading = state.heading;
@@ -1154,9 +1691,11 @@ export function createHud(town) {
   }
 
   function dispose() {
+    window.removeEventListener('keydown', onKeyCapture, true);
     window.removeEventListener('keydown', onKey);
     window.removeEventListener('resize', onResize);
-    if (rafBase) cancelAnimationFrame(rafBase);
+    if (rafBig) cancelAnimationFrame(rafBig);
+    if (start) start.dispose();
     root.remove();
     big.remove();
   }
@@ -1166,8 +1705,14 @@ export function createHud(town) {
   return {
     update,
     toggleMap,
+    toggleHelp,
+    setMarkers,
     dispose,
     element: root,
     get mapOpen() { return mapOpen; },
+    get helpOpen() { return helpOn; },
+    get startOpen() { return !!(start && start.open); },
+    closeStart() { if (start) start.close(); },
+    stats: () => ({ minimapMs: +perf.mm.toFixed(2), bigMs: +perf.big.toFixed(2), tiles: tiles.stats(), markers: markers.length }),
   };
 }

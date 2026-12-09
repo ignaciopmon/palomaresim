@@ -152,7 +152,8 @@ export async function loadTerrain(meta, renderer, town) {
 
   // faldón exterior para que el borde del recorte no se vea cortado en seco
   const skirt = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x8f9a6c, roughness: 1 }));
-  skirt.rotation.x = -Math.PI / 2; skirt.position.y = 8;
+  let hMin = Infinity; for (let k = 0; k < h.length; k += 7) if (h[k] < hMin) hMin = h[k];
+  skirt.rotation.x = -Math.PI / 2; skirt.position.y = hMin - 1.5;     // siempre por debajo del terreno real
   group.add(skirt);
 
   // tesela que cubre un punto (para texturizar tejados con su ortofoto)
