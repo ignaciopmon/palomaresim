@@ -5,3 +5,4 @@ __pycache__
 *.tmp
 data/raw_full
 wip
+public/data_full

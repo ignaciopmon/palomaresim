@@ -254,6 +254,7 @@ function buildRoadGraph(town, R, collider) {
   // carriles dirigidos con desplazamiento a la derecha según el ancho real de la calzada
   const lanes = [];
   const probe = { x: 0, z: 0 };
+  const dropped = [];
   function makeLane(e, fwd) {
     const raw = fwd ? e.pts : e.pts.slice().reverse();
     const from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
@@ -271,11 +272,14 @@ function buildRoadGraph(town, R, collider) {
     const sm = offs.map((_, i) => { let s = 0, n = 0; for (let j = i - 2; j <= i + 2; j++) if (j >= 0 && j < offs.length) { s += offs[j]; n++; } return s / n; });
     let pts = S.map((s, i) => ({ x: s.x - s.dz * sm[i], z: s.z + s.dx * sm[i] }));
     // apartarse de coches aparcados y muros
-    for (const p of pts) { probe.x = p.x; probe.z = p.z; if (collider.resolve(probe, 1.05)) { p.x = probe.x; p.z = probe.z; } }
-    pts = pts.map((p, i) => {
-      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
-      return { x: (a.x + 2 * p.x + b.x) / 4, z: (a.z + 2 * p.z + b.z) / 4 };
-    });
+    for (let it = 0; it < 3; it++) {
+      for (const p of pts) { probe.x = p.x; probe.z = p.z; if (collider.resolve(probe, 1.05)) { p.x = probe.x; p.z = probe.z; } }
+      pts = pts.map((p, i) => {
+        const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+        return { x: (a.x + 2 * p.x + b.x) / 4, z: (a.z + 2 * p.z + b.z) / 4 };
+      });
+    }
+    for (const p of pts) { probe.x = p.x; probe.z = p.z; if (collider.resolve(probe, 0.95)) { p.x = probe.x; p.z = probe.z; } }
     // recorte en los cruces para dejar sitio a las curvas de enlace
     const trimAt = (end) => {
       const n = end ? to : from; if (n.edges.length < 2) return 0;
@@ -284,6 +288,16 @@ function buildRoadGraph(town, R, collider) {
     const t0 = trimAt(false), t1 = trimAt(true);
     pts = trimPolyline(pts, t0, t1);
     if (pts.length < 2) return null;
+    // carril obstruido (tapia, coche aparcado en medio, edificio): se descarta
+    for (let i = 0; i + 1 < pts.length; i++) {
+      const L = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].z - pts[i].z), n = Math.max(1, Math.ceil(L));
+      for (let k = 0; k < n; k++) {
+        const x = lerp(pts[i].x, pts[i + 1].x, k / n), z = lerp(pts[i].z, pts[i + 1].z, k / n);
+        probe.x = x; probe.z = z; collider.resolve(probe, 0.75);
+        const c = R.at(x, z);
+        if (Math.hypot(probe.x - x, probe.z - z) > 0.3 || c === 3 || c === 4) { dropped.push([+x.toFixed(1), +z.toFixed(1), c, +Math.hypot(probe.x - x, probe.z - z).toFixed(2), e.name, e.k]); return null; }
+      }
+    }
     let s = 0; pts[0].s = 0;
     for (let i = 1; i < pts.length; i++) { s += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z); pts[i].s = s; }
     const L = pts.length;
@@ -320,9 +334,10 @@ function buildRoadGraph(town, R, collider) {
   const live = lanes.filter(l => comp[l.id] === best);
   for (const l of live) l.next = l.next.filter(m => comp[m.id] === best);
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
+  if (dropped.length) console.info(`npc: ${dropped.length} carriles descartados por obstáculos`);
   const buckets = new Buckets(40);
   for (const l of live) for (let i = 0; i + 1 < l.pts.length; i += 2) if (l.len - l.pts[i].s > 6) buckets.add(l.pts[i].x, l.pts[i].z, { lane: l, i });
-  return { lanes: live, nodes, edges, buckets };
+  return { lanes: live, nodes, edges, buckets, dropped };
 }
 function norm(x, z) { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; }
 function trimPolyline(pts, a, b) {

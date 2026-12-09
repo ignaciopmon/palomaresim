@@ -11,6 +11,7 @@ const systemMods = import.meta.glob('./systems/*.js');
 const load = async n => { try { return opt[`./${n}.js`] ? await opt[`./${n}.js`]() : null; } catch (e) { console.warn('módulo', n, e); return null; } };
 
 const Q = new URLSearchParams(location.search);
+const DATA = Q.get('d') || 'data';
 const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
@@ -35,10 +36,10 @@ const sc = sun.shadow.camera; sc.left = sc.bottom = -110; sc.right = sc.top = 11
 scene.add(sun, sun.target);
 
 async function start() {
-  const town = await (await fetch('data/town.json')).json();
-  let roofKinds = null; try { roofKinds = await (await fetch('data/roofs.json')).json(); } catch { /* sin clasificación de cubiertas */ }
-  let lidar = null; try { lidar = await (await fetch('data/heights.json')).json(); } catch { /* sin alturas LiDAR */ }
-  try { town.realTrees = await (await fetch('data/trees.json')).json(); } catch { /* sin detección de árboles */ }
+  const town = await (await fetch(DATA + '/town.json')).json();
+  let roofKinds = null; try { roofKinds = await (await fetch(DATA + '/roofs.json')).json(); } catch { /* sin clasificación de cubiertas */ }
+  let lidar = null; try { lidar = await (await fetch(DATA + '/heights.json')).json(); } catch { /* sin alturas LiDAR */ }
+  try { town.realTrees = await (await fetch(DATA + '/trees.json')).json(); } catch { /* sin detección de árboles */ }
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
   const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
   const terrain = await loadTerrain(town.meta, renderer, town);

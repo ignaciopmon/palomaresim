@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
 
 // Terreno real: MDT05 del IGN remuestreado a malla de 4 m + ortofoto PNOA.
 function detailTex(draw, size, aniso) {
@@ -53,7 +54,7 @@ function drawMask(town, x0, zN, S, px) {
 }
 
 export async function loadTerrain(meta, renderer, town) {
-  const buf = await (await fetch('data/heights.bin')).arrayBuffer();
+  const buf = await (await fetch(DATA + '/heights.bin')).arrayBuffer();
   const h = new Float32Array(buf);
   const n = meta.grid, cell = meta.cell, half = meta.half;
 
@@ -74,7 +75,7 @@ export async function loadTerrain(meta, renderer, town) {
   // Mapa grande: una vista general de baja resolución cubre todo; el detalle (ortofoto a 25 cm, máscaras)
   // se carga solo en las teselas cercanas al jugador y se libera al alejarse.
   const stream = !!meta.overview;
-  const overview = stream ? prep(await loader.loadAsync('data/overview.jpg')) : null;
+  const overview = stream ? prep(await loader.loadAsync(DATA + "/overview.jpg")) : null;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const tiles = [];
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
@@ -124,14 +125,14 @@ export async function loadTerrain(meta, renderer, town) {
 
   function ensure(t) {
     if (t.state) return; t.state = 1;
-    const tex = prep(loader.load(`data/ortho_${t.i}_${t.j}.jpg`, () => { if (t.state) { t.roofMat.map = tex; } }));          // original: tejados
+    const tex = prep(loader.load(`${DATA}/ortho_${t.i}_${t.j}.jpg`, () => { if (t.state) { t.roofMat.map = tex; } }));          // original: tejados
     const done = g => {
       if (t.state !== 1) { g.dispose(); return; }
       t.gtex = g; t.mat.map = g;
       if (town?.roadway) { t.mask = drawMask(town, t.x0, t.zN, S, stream ? 1024 : 2048); t.uni.uMask.value = t.mask; t.uni.uHi.value = 1; }
       t.state = 2;
     };
-    const gtex = prep(loader.load(`data/ground_${t.i}_${t.j}.jpg`, () => done(gtex), undefined, () => done(tex)));   // sin vehículos: suelo
+    const gtex = prep(loader.load(`${DATA}/ground_${t.i}_${t.j}.jpg`, () => done(gtex), undefined, () => done(tex)));   // sin vehículos: suelo
     t.tex = tex;
   }
   function release(t) {
