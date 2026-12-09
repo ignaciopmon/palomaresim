@@ -2514,7 +2514,7 @@ export async function init(ctx) {
       const entRing = j.outL.e.ring;
       const minor = !!j.sign || entRing || j.inL.rank < (j.node.maxIn || 0);
       let ok = true; jBlk = null;
-      if (j.sign === 'stop' && !j.stopped) {
+      if (j.sign === 'stop' && !j.stopped && !ovr) {
         if (v.v < 0.25 && (d < 2.2 || (d < 9 && v.stall > 1.5))) { j.stopT += dt; if (j.stopT > 0.9) j.stopped = true; }
         ok = false; v.jwhy = 'stop';
       }
@@ -3562,9 +3562,13 @@ export async function init(ctx) {
     if (v.mode !== 'drive' && v.mode !== 'hold') return;
     v.unstickT = simT + 12; stats.unstick++;
     for (const j of v.J) { const d = j.s0 - v.s; if (d < v.halfL * 0.3) continue; if (d > 50) break; if (rerouteAt(v, j)) { v.mode = 'drive'; v.holdFor = null; return; } break; }
-    if (v.wk === 'L' || v.mode === 'hold') { v.ovrT = simT + 4; if (v.mode === 'hold') { v.mode = 'drive'; v.holdFor = null; v.offT = 0; v.passS = v.s; } return; }
+    if ((v.wk === 'L' || v.mode === 'hold') && !(v.ovrN > 1 && simT - v.ovrLast < 40)) {
+      v.ovrN = simT - (v.ovrLast || -1e9) < 40 ? (v.ovrN || 0) + 1 : 1; v.ovrLast = simT;
+      v.ovrT = simT + 4; if (v.mode === 'hold') { v.mode = 'drive'; v.holdFor = null; v.offT = 0; v.passS = v.s; } return;
+    }
+    // (bloqueado físicamente —por un coche, un muro, alguien a pie— o pasar no ha servido): recular unos metros
     const w = v.wf;
-    if (w && !(w.npcV && w.stall < 1)) { if (!behindOf(v) && !inRing(v) && startReverse(v, v.s - 6 - v.halfL, v.line ? 'veto' : 'cortada')) return; }
+    if (!w || !(w.npcV && w.stall < 1)) { if (!inRing(v) && startReverse(v, v.s - 6 - v.halfL, v.line ? 'veto' : 'cortada')) return; }
     if (w && !w.npcV && !(w.yieldReq > 0)) w.yieldReq = 7;
   }
 
@@ -3659,7 +3663,7 @@ export async function init(ctx) {
         // solo se recolocan fuera de la vista y lejos (> 120 m); el autobús con el jugador dentro, nunca
         const far = d > 240 && (!visible(v.x, v.z, 0.15) || d > 340);
         // último recurso (las maniobras no han bastado): se recoloca, pero solo fuera de la vista
-        const stuck = v.mode !== 'parked' && v.mode !== 'deliver' && v.mode !== 'bus' && v.stall > (v.tp.bus ? 55 : 40) && d > 30 && !visible(v.x, v.z, 0.25);
+        const stuck = v.mode !== 'parked' && v.mode !== 'deliver' && v.mode !== 'bus' && v.stall > (v.tp.bus ? 55 : 40) && d > 25 && !visible(v.x, v.z, 0.25);
         if ((far || stuck) && !(v.bus && v.bus.rider)) { if (stuck && !far) stats.respawn++; releaseAll(v); corClear(v); v.active = false; if (v.bus) { v.line = null; v.bus.vb = null; } }
       }
       if (!v.active && v.tp.bus) { renderBusExtra(v); continue; }

@@ -1804,6 +1804,472 @@
    "floors": 2,
    "grilles": "forja",
    "conf": 2
+  },
+  "0547831QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.2,
+   "trim": "#a8553a",
+   "floors": 1,
+   "conf": 2,
+   "note": "tapia/nave encalada con pilastras y zócalo de ladrillo"
+  },
+  "0547830QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 1.2,
+   "floors": 1,
+   "conf": 2
+  },
+  "0748806QB6304N": {
+   "missing": true,
+   "fence": {
+    "type": "tapia",
+    "color": "#b9bcbf",
+    "h": 2.0,
+    "gate": "ninguna"
+   },
+   "conf": 2,
+   "note": "solar vallado con chapa de obra"
+  },
+  "0748807QB6304N": {
+   "wall": "#d9c7a8",
+   "wallMat": "ladrillo_amarillo",
+   "floors": 2,
+   "conf": 2,
+   "note": "medianera de ladrillo amarillo con restos de casa derribada"
+  },
+  "0547829QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#8a5a4a",
+   "plinthMat": "azulejo",
+   "plinthH": 0.9,
+   "floors": 1,
+   "grilles": "forja",
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "peto ornamental blanco; azulejo marrón y azul en zócalo"
+  },
+  "0748808QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#8c8f92",
+   "plinthMat": "granito",
+   "plinthH": 0.6,
+   "floors": 2,
+   "door": "metal",
+   "doorColor": "#efefea",
+   "balcony": "forja",
+   "shop": "CARNICERÍA RAFAEL UCLÉS",
+   "shopKind": "tienda",
+   "conf": 3
+  },
+  "0547827QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#b06a48",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.8,
+   "trim": "#b03a2e",
+   "floors": 1,
+   "door": "madera",
+   "doorColor": "#2f5a3e",
+   "windows": "madera",
+   "grilles": "forja",
+   "roofEdge": "cornisa",
+   "conf": 3,
+   "note": "cornisa almagra; carpintería verde"
+  },
+  "0648120QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": null,
+   "trim": "#b03a2e",
+   "floors": 2,
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#e8e6e0",
+   "balcony": "forja",
+   "roofEdge": "cornisa",
+   "shop": "+ Q Wapa",
+   "shopKind": "otro",
+   "conf": 3,
+   "note": "línea almagra sobre el zócalo y cornisa almagra; rótulo negro"
+  },
+  "0648113QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a5513a",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.8,
+   "floors": 1,
+   "conf": 1
+  },
+  "0648114QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#dedbd5",
+   "plinthMat": "plaqueta",
+   "plinthH": 1.0,
+   "floors": 2,
+   "door": "metal",
+   "doorColor": "#2f5a48",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "zócalo de mármol blanco veteado"
+  },
+  "0648119QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#e0b060",
+   "floors": 3,
+   "door": "madera",
+   "doorColor": "#7a4a2a",
+   "balcony": "forja",
+   "roofEdge": "cornisa",
+   "conf": 2
+  },
+  "0648117QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.9,
+   "trim": "#2f4f9a",
+   "floors": 2,
+   "door": "metal",
+   "doorColor": "#4a4d50",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "recercados de azulejo azul; celosía cerámica blanca en el zócalo"
+  },
+  "0648118QB6304N": {
+   "wall": "#f4f2ec",
+   "floors": 3,
+   "shop": "CAJA RURAL",
+   "shopKind": "banco",
+   "conf": 3
+  },
+  "0748815QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.9,
+   "floors": 1,
+   "door": "madera",
+   "doorColor": "#4a5250",
+   "garage": false,
+   "grilles": "forja",
+   "roofEdge": "alero_teja",
+   "conf": 3,
+   "note": "peto con barandilla sobre alero; nº 5"
+  },
+  "0646705QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#7a5a50",
+   "plinthMat": "granito",
+   "plinthH": 0.8,
+   "floors": 2,
+   "door": "madera",
+   "doorColor": "#6b4426",
+   "garage": true,
+   "garageColor": "#2a2c2e",
+   "balcony": "forja",
+   "conf": 2
+  },
+  "0746809QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#8c8a88",
+   "plinthMat": "granito",
+   "plinthH": 0.9,
+   "floors": 1,
+   "door": "metal",
+   "doorColor": "#8c8f92",
+   "grilles": "plana",
+   "conf": 3
+  },
+  "0646706QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#e2ddd2",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "door": "metal",
+   "doorColor": "#efefea",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3
+  },
+  "0746813QB6304N": {
+   "wall": "#f4f2ec",
+   "floors": 1,
+   "garage": true,
+   "garageColor": "#7a4a30",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "peto de balaustres"
+  },
+  "0646708QB6304N": {
+   "wall": "#e9e0cc",
+   "wallMat": "ladrillo",
+   "floors": 1,
+   "fence": {
+    "type": "tapia",
+    "color": "#e9e0cc",
+    "h": 2.0,
+    "gate": "ninguna"
+   },
+   "conf": 2,
+   "note": "tapia larga de ladrillo pintado crema"
+  },
+  "0746816QB6304N": {
+   "wall": "#d8c4a6",
+   "plinth": "#7a4a3a",
+   "plinthMat": "pintado",
+   "plinthH": 1.0,
+   "trim": "#f4f2ec",
+   "floors": 1,
+   "door": "metal",
+   "doorColor": "#efefea",
+   "grilles": "forja",
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "peto de balaustres blancos"
+  },
+  "0646710QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#b03a2e",
+   "floors": 1,
+   "roofEdge": "peto",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#c9a06a",
+    "h": 1.6,
+    "gate": "forja",
+    "gateColor": "#2a2c2e"
+   },
+   "conf": 2,
+   "note": "friso de azulejo rojo bajo el peto; malla verde en la verja"
+  },
+  "0746821QB6304N": {
+   "wall": "#a9bde0",
+   "plinth": "#3f5d8a",
+   "plinthMat": "azulejo",
+   "plinthH": 0.3,
+   "trim": "#f4f2ec",
+   "floors": 1,
+   "door": "madera",
+   "doorColor": "#8a4a2a",
+   "garage": false,
+   "grilles": "forja",
+   "roofEdge": "peto",
+   "conf": 3,
+   "note": "azul claro con recercados y peto de balaustres blancos; tejadillos blancos sobre ventanas"
+  },
+  "LIDAR00027": {
+   "wall": "#c29a72",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#8a5a3a",
+   "conf": 3,
+   "note": "obra de ladrillo sin revestir; portones de chapa oxidados"
+  },
+  "0646711QB6304N": {
+   "wall": "#efede6",
+   "floors": 2,
+   "conf": 2,
+   "note": "tapia trasera desconchada"
+  },
+  "0846136QB6304N": {
+   "wall": "#e0b54a",
+   "trim": "#a83a2a",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "fence": {
+    "type": "tapia",
+    "color": "#ecd8b0",
+    "h": 1.6,
+    "gate": "chapa",
+    "gateColor": "#6b3a2a"
+   },
+   "conf": 3,
+   "note": "albero con zócalo de plaqueta marrón, recercado almagra y terraza de balaustres",
+   "plinth": "#7a5a48",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "balcony": "obra"
+  },
+  "0948104QB6304N": {
+   "wall": "#ecdcb0",
+   "plinth": "#8a5a3c",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 2
+  },
+  "0948103QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#2a2c2e",
+   "conf": 2
+  },
+  "0848504QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#b0603e",
+   "plinthMat": "ladrillo",
+   "plinthH": 0.9,
+   "trim": "#d9a441",
+   "floors": 2,
+   "windows": "aluminio_blanco",
+   "shutters": "persiana",
+   "shutterColor": "#eeeeea",
+   "grilles": "forja",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "zócalo de ladrillo en espiga; reja color óxido; impostas albero sobre huecos"
+  },
+  "0848503QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#2f5a3e",
+   "conf": 2
+  },
+  "0848604QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#6e6a66",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.9,
+   "floors": 2,
+   "garage": true,
+   "garageColor": "#2a2c2e",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "zócalo de pizarra gris"
+  },
+  "0848904QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "floors": 2,
+   "balcony": "forja",
+   "roofEdge": "cornisa",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#b5583c",
+    "h": 1.3,
+    "gate": "forja",
+    "gateColor": "#2a2c2e"
+   },
+   "conf": 3,
+   "note": "murete de azulejo terracota con rombos blancos; recercados albero"
+  },
+  "0848204QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#3a3c3f",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "fence": {
+    "type": "tapia",
+    "color": "#f4f2ec",
+    "h": 2.0,
+    "gate": "chapa",
+    "gateColor": "#4a4d50"
+   },
+   "conf": 3,
+   "note": "cornisa e impostas gris antracita; portón de chapa gris"
+  },
+  "0848304QB6304N": {
+   "wall": "#f4f2ec",
+   "plinth": "#9a5a3c",
+   "plinthMat": "plaqueta",
+   "plinthH": 0.6,
+   "trim": "#d9a441",
+   "floors": 2,
+   "roofEdge": "cornisa",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f4f2ec",
+    "h": 1.6,
+    "gate": "forja",
+    "gateColor": "#2f4a3a"
+   },
+   "conf": 3
+  },
+  "0848901QB6304N": {
+   "wall": "#f4f2ec",
+   "trim": "#d9a441",
+   "floors": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#f4f2ec",
+    "h": 1.8,
+    "gate": "forja",
+    "gateColor": "#2f4a3a"
+   },
+   "conf": 2
+  },
+  "OV007664": {
+   "wall": "#d6e2cc",
+   "trim": "#f4f2ec",
+   "floors": 2,
+   "balcony": "forja",
+   "fence": {
+    "type": "tapia",
+    "color": "#f4f2ec",
+    "h": 1.6,
+    "gate": "chapa",
+    "gateColor": "#efefea"
+   },
+   "conf": 2,
+   "note": "verde menta claro"
+  },
+  "OV007653": {
+   "wall": "#f4f2ec",
+   "trim": "#b03a2e",
+   "floors": 2,
+   "balcony": "forja",
+   "conf": 2
+  },
+  "OV007654": {
+   "wall": "#f4f2ec",
+   "wall2": "#f4f2ec",
+   "plinth": "#a8553a",
+   "plinthMat": "ladrillo",
+   "plinthH": 3.0,
+   "floors": 3,
+   "garage": true,
+   "garageColor": "#8c8f92",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "bajo de ladrillo visto con persianas metálicas grises (locales/cocheras)"
+  },
+  "OV007649": {
+   "wall": "#f4f2ec",
+   "plinth": "#c8a888",
+   "plinthMat": "plaqueta",
+   "plinthH": 3.0,
+   "floors": 3,
+   "garage": true,
+   "garageColor": "#6b4030",
+   "balcony": "forja",
+   "conf": 3,
+   "note": "bajo aplacado de piedra beige veteada"
+  },
+  "OV007651": {
+   "wall": "#eeede8",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "balcony": "forja",
+   "conf": 2,
+   "note": "ladrillo blanco vidriado; baranda granate"
+  },
+  "OV007650": {
+   "wall": "#f1ebdc",
+   "floors": 2,
+   "conf": 1
   }
  }
 }

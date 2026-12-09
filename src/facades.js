@@ -236,8 +236,11 @@ STYLES.forEach(finishStyle);
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
 const SURVEY_ZONES = ['lomas', 'casco'];          // las de detrás pisan a las de delante si repiten edificio
 const SURVEY = new Map();
+const SURVEY_P = new Map();                        // fichas por parcela catastral (vallas de Las Lomas, jardín…)
 let surveyState = 0;                               // 0 sin pedir, 1 pidiendo, 2 listo
 function ingestSurvey(json) {
+  const PP = json && json.parcels;
+  if (PP && typeof PP === 'object') for (const [id, f] of Object.entries(PP)) { if (f && typeof f === 'object') SURVEY_P.set(id, { ...(SURVEY_P.get(id) || {}), ...f }); }
   const B = json && json.buildings; if (!B || typeof B !== 'object') return;
   for (const [id, f] of Object.entries(B)) { if (!f || typeof f !== 'object') continue; const o = SURVEY.get(id); SURVEY.set(id, o ? { ...o, ...f } : f); }
 }
@@ -266,6 +269,8 @@ export function surveyOf(b, street) {
   const k = normStreet(street), fc = F.faces.find(o => o && normStreet(o.street) === k);
   return fc ? { ...F, ...fc } : F;
 }
+/** Ficha de una parcela catastral (apartado `parcels` del censo) o null. */
+export function surveyParcel(id) { ensureSurvey(); return SURVEY_P.get(id) || null; }
 /** Número de fichas cargadas. */
 export function surveyCount() { ensureSurvey(); return SURVEY.size; }
 const normStreet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(calle|c\.|c\/|avenida|av\.|avda\.?|plaza|pl\.|callejon)\s+/, '').replace(/\s+/g, ' ').trim();
@@ -1355,7 +1360,7 @@ function buildSurveyGrid(town) {
 }
 let surveyGridInfo = null;
 /** Estado del censo en el juego (para depurar): fichas, rejilla, estilos derivados. */
-export function surveyStats() { return { fichas: SURVEY.size, grid: surveyGridInfo, derived: [...derived.keys()], materials: cache.size }; }
+export function surveyStats() { return { fichas: SURVEY.size, parcelas: SURVEY_P.size, grid: surveyGridInfo, derived: [...derived.keys()], materials: cache.size }; }
 if (typeof window !== 'undefined') window.__survey = surveyStats;
 
 // ---------------------------------------------------------------- material

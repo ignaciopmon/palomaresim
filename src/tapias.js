@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
-import { surveyOf } from './facades.js';
+import { surveyOf, surveyParcel } from './facades.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
 //
@@ -329,6 +329,12 @@ export function buildTapias(town, groundHeight, opt = {}) {
         const nb = Math.max(1, Math.round(L));
         M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0, 0.52, nb, 0.52, nb, 0.98, 0, 0.98]);
       }
+      if (spec.hedge) {   // seto (ciprés) por dentro de la valla, asomando por encima
+        const wa = -h2 - 0.03, wb = -h2 - 0.8, ht = spec.hedgeH || Math.max(spec.H + (spec.rh || 0), 1.2) + 0.6, ga = G[k0] + ht, gb = G[k1] + ht, hc = spec.hedgeC || HEDGE;
+        W.quad(P(k0, wa, G[k0]), P(k1, wa, G[k1]), P(k1, wa, gb), P(k0, wa, ga), [nx, 0, nz], hc);
+        W.quad(P(k0, wa, ga), P(k1, wa, gb), P(k1, wb, gb), P(k0, wb, ga), [0, 1, 0], hc);
+        W.quad(P(k0, wb, G[k0]), P(k1, wb, G[k1]), P(k1, wb, gb), P(k0, wb, ga), [-nx, 0, -nz], hc);
+      }
       u += L;
     }
     if (!sink) return mask;
@@ -380,8 +386,11 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const putGate = (a, b, n, spec, hsh) => { gate(a, b, n, spec, hsh, null); cellAt(a[0], a[1]).jobs.push([1, a, b, n, spec, hsh]); };
 
   // ── censo: valla real de la parcela (ficha del edificio de la parcela o de los volúmenes que caen dentro) ──
+  const HEDGE = C(0x2f4a26);
   const HEXV = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? C(v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
   const fenceOf = q => {
+    const PF = surveyParcel(q.id)?.fence;                 // la ficha de la parcela manda (Las Lomas)
+    if (PF && typeof PF === 'object' && PF.type) { const b0 = surveyOf({ id: q.id }); return { ...PF, plinth: b0?.plinth }; }
     let F = surveyOf({ id: q.id });
     if (!F?.fence) for (const v of byId.get(q.id) || []) { const f2 = surveyOf(v.b); if (f2?.fence) { F = f2; break; } }
     const f = F?.fence; if (!f || typeof f !== 'object' || !f.type) return null;
@@ -390,13 +399,17 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const fenceSpec = (f, H, zoc, cope, calC, hsh) => {
     const h = +f.h > 0 ? Math.min(4, +f.h) : null, col = HEXV(f.color);
     const gateCol = HEXV(f.gateColor) || (f.gate === 'madera' ? C(0x6b4426) : null), gateReja = f.gate ? f.gate === 'forja' : undefined;
-    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true };
+    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true, hedge: f.hedge === true };
+    const baseC = HEXV(f.baseColor);
     const pz = typeof f.plinth === 'string' && /^#?[0-9a-f]{6}$/i.test(f.plinth.trim()) ? f.plinth.trim().replace(/^#?/, '#') : null;
     switch (f.type) {
-      case 'reja_sobre_murete': { const hh = h || 1.8, m = Math.max(0.4, Math.min(1.1, hh * 0.45)); return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: col || calC, iron: HEXV(f.gateColor) || C(0x1e1f21), target: false }; }
-      case 'malla': { const hh = h || 1.6; return { ...base, H: 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - 0.35), cal: calC, iron: col || C(0x5d6b5c), target: false }; }
-      case 'seto': return { ...base, t: 0.7, d0: 0.37, H: h || 1.5, zoc: null, cope: null, cal: col || C(0x3c5a2c), target: false };
-      default: return { ...base, H: h || H, zoc: pz, cal: col || calC };   // tapia
+      // con baseColor: color = reja, baseColor = murete; sin él (fichas del casco): color = murete
+      case 'reja_sobre_murete': { const hh = h || 1.8, m = Math.max(0.4, Math.min(1.1, hh * 0.45)); return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: baseC || col || calC, iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false }; }
+      case 'malla': { const hh = h || 1.6; return { ...base, H: 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - 0.35), cal: baseC || calC, iron: col || C(0x5d6b5c), target: false }; }
+      case 'seto':                                        // con baseColor: murete y seto detrás
+        if (baseC) return { ...base, H: 0.5, zoc: null, cal: baseC, hedge: true, hedgeH: h || 1.8, hedgeC: col, target: false };
+        return { ...base, t: 0.7, d0: 0.37, H: h || 1.5, zoc: null, cope: null, cal: col || C(0x3c5a2c), target: false };
+      default: return { ...base, H: h || H, zoc: baseC ? baseC : pz, cal: col || calC };   // tapia (baseColor = zócalo)
     }
   };
 
