@@ -363,8 +363,8 @@ function geoFicus() {
     xform(b, { t: [0, 2.3, 0], r: [tilt, a, 0] });
     parts.push(paint(b, '#9c968c'));
   }
-  const c = blob(2.0, 1, 160, '#183a1c', '#3a6b2c', 0.78, 0.08); c.translate(0, 4.1, 0); parts.push(c);
-  const c2 = blob(1.3, 1, 161, '#1c401f', '#447a31', 0.8, 0.1); c2.translate(0.4, 4.9, -0.3); parts.push(c2);
+  const c = blob(2.0, 1, 160, '#22482a', '#4d8538', 0.78, 0.08); c.translate(0, 4.1, 0); parts.push(c);
+  const c2 = blob(1.3, 1, 161, '#264d2b', '#56903e', 0.8, 0.1); c2.translate(0.4, 4.9, -0.3); parts.push(c2);
   return mergeTree(parts);
 }
 

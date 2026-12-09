@@ -327,7 +327,9 @@ function emitFaces(F, E, s, top, out, opt, others) {
       let mxn = -(Q[1] - P[1]) / ln, mzn = (Q[0] - P[0]) / ln; if ((cx - mx) * mxn + (cz - mz) * mzn < 0) { mxn = -mxn; mzn = -mzn; }
       const w = 0.15, P2 = [P[0] + mxn * w, P[1] + mzn * w], Q2 = [Q[0] + mxn * w, Q[1] + mzn * w];
       const yP = top + s * dP + 0.075, yQ = top + s * dQ + 0.075, yP2 = top + s * dPl(pl, P2[0], P2[1]) + 0.02, yQ2 = top + s * dPl(pl, Q2[0], Q2[1]) + 0.02;
-      const nn = [nrm[0] * 0.6, nrm[1] * 0.6 + 0.4, nrm[2] * 0.6], l2 = Math.hypot(...nn), cc = [col[0] * 1.3, col[1] * 1.24, col[2] * 1.18];
+      // normal casi vertical: la pieza de remate es curva y coge luz por los dos lados (si siguiera al faldón,
+      // la mitad en sombra saldría casi negra)
+      const nn = [nrm[0] * 0.22, nrm[1] * 0.22 + 0.78, nrm[2] * 0.22], l2 = Math.hypot(...nn), cc = [col[0] * 1.22, col[1] * 1.17, col[2] * 1.12];
       const v0 = (P[0] * (Q[0] - P[0]) + P[1] * (Q[1] - P[1])) / ln / 2, v1 = v0 + ln / 2;
       quad(TD, [[P[0], yP, P[1]], [Q[0], yQ, Q[1]], [Q2[0], yQ2, Q2[1]], [P2[0], yP2, P2[1]]], [nn[0] / l2, nn[1] / l2, nn[2] / l2], [0.0625, v0, 0.0625, v1, 0.082, v1, 0.082, v0], cc, false);
     }
@@ -428,7 +430,9 @@ export function pitchedRoof(ring, holes, top, ctx, out, opt) {
 }
 // Último recurso para plantas raras (no ortogonales, no convexas, con patios): la cubierta es la distancia
 // al muro libre más cercano × pendiente, muestreada en una malla de 0,8 m recortada al alero.
+export const GRID_ROOFS = [];          // cubiertas resueltas con malla (para depurar: id:parte)
 function gridRoof(R, holes, top, ctx, out, opt, ob, sMax, hMax) {
+  if (!opt.lod && GRID_ROOFS.length < 2000) GRID_ROOFS.push(opt.seed);
   const n = R.length, info = [];
   for (let i = 0; i < n; i++) info.push(ctx.side(R[i], R[(i + 1) % n], null));
   let free = []; for (let i = 0; i < n; i++) if (info[i] !== 'party') free.push([R[i], R[(i + 1) % n]]);
@@ -471,6 +475,19 @@ function gridRoof(R, holes, top, ctx, out, opt, ob, sMax, hMax) {
     TJ.idx.push(o, o + 1, o + 2);
   };
   const WH = (u, v) => { const w = W(u, v); w.push(H(w[0], w[1])); return w; };
+  // celda completa: si cruza una cumbrera o limatesa (el centro se aparta de la media de las esquinas) se parte
+  // en cuatro, hasta dos veces: la arista queda viva sin densificar todo el faldón
+  const cell = (a0, a1, b0, b1, c00, c10, c11, c01, depth) => {
+    const am = (a0 + a1) / 2, bm = (b0 + b1) / 2, m = WH(am, bm), hm = m[2];
+    if (!opt.lod && depth < 2 && Math.abs((c00[2] + c10[2] + c11[2] + c01[2]) / 4 - hm) > 0.04) {
+      const e0 = WH(am, b0), e1 = WH(a1, bm), e2 = WH(am, b1), e3 = WH(a0, bm);
+      cell(a0, am, b0, bm, c00, e0, m, e3, depth + 1); cell(am, a1, b0, bm, e0, c10, e1, m, depth + 1);
+      cell(am, a1, bm, b1, m, e1, c11, e2, depth + 1); cell(a0, am, bm, b1, e3, m, e2, c01, depth + 1);
+      return;
+    }
+    const d1 = Math.abs((c00[2] + c11[2]) / 2 - hm), d2 = Math.abs((c10[2] + c01[2]) / 2 - hm);
+    if (d1 <= d2) { tri(c00, c10, c11); tri(c00, c11, c01); } else { tri(c00, c10, c01); tri(c10, c11, c01); }
+  };
   // E en el marco local
   const EL = E.map(q => { const x = q[0] - ob.c[0], z = q[1] - ob.c[1]; return [x * ux[0] + z * ux[1], x * vx[0] + z * vx[1]]; });
   let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9; for (const q of EL) { u0 = Math.min(u0, q[0]); u1 = Math.max(u1, q[0]); v0 = Math.min(v0, q[1]); v1 = Math.max(v1, q[1]); }
@@ -483,9 +500,7 @@ function gridRoof(R, holes, top, ctx, out, opt, ob, sMax, hMax) {
     let pc = clip(clip(clip(clip(EL, 1, 0, -a0), -1, 0, a1), 0, 1, -b0), 0, -1, b1);
     if (pc.length < 3) continue; const pa = area(pc); if (Math.abs(pa) < 1e-4) continue;
     if (pc.length === 4 && Math.abs(Math.abs(pa) - gu * gv) < 1e-4) {
-      const c00 = node(i, j), c10 = node(i + 1, j), c11 = node(i + 1, j + 1), c01 = node(i, j + 1), m = WH((a0 + a1) / 2, (b0 + b1) / 2);
-      const hm = m[2], d1 = Math.abs((c00[2] + c11[2]) / 2 - hm), d2 = Math.abs((c10[2] + c01[2]) / 2 - hm);
-      if (d1 <= d2) { tri(c00, c10, c11); tri(c00, c11, c01); } else { tri(c00, c10, c01); tri(c10, c11, c01); }
+      cell(a0, a1, b0, b1, node(i, j), node(i + 1, j), node(i + 1, j + 1), node(i, j + 1), 0);
     } else {
       const V = pc.map(q => new THREE.Vector2(q[0], q[1])), T = THREE.ShapeUtils.triangulateShape(V, []), PW = pc.map(q => WH(q[0], q[1]));
       for (const t of T) tri(PW[t[0]], PW[t[1]], PW[t[2]]);

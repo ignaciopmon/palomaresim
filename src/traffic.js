@@ -149,9 +149,11 @@ export function buildParked(town, groundHeight, collider, avoid) {
   const probe = { x: 0, z: 0 };
   const STEP = 5.6;                                   // plaza de aparcamiento en línea
   for (const r of roads) {
-    if (r.k !== 'residential') continue;
+    const ri = town.roads.indexOf(r), SP = town.streetSpec;   // ficha de la calle (censo): aparcamiento real
+    const pk0 = SP?.specOf?.(ri, r.p[0][0], r.p[0][1])?.parking;
+    if (r.k !== 'residential' && !(pk0 === 'linea' || pk0 === 'línea')) continue;
     const seed = hash(r.p[0][0], r.p[0][1], 1);
-    if (seed < 0.12) continue;                        // alguna calle sin coches
+    if (seed < 0.12 && !pk0) continue;                // alguna calle sin coches (si no hay ficha)
     const density = 0.35 + 0.35 * hash(r.p[0][0], r.p[0][1], 2);
     let carry = STEP * hash(r.p[0][0], r.p[0][1], 3);
     for (let i = 0; i + 1 < r.p.length; i++) {
@@ -162,6 +164,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
       for (; s < len; s += STEP) {
         const cx = ax + dx * s, cz = az + dz * s;
         if (!inRoad(cx, cz) || nearJunction(cx, cz, 13)) continue;
+        if (SP) { const pk = SP.specOf?.(ri, cx, cz)?.parking; if (pk === 'ninguno') continue; }
         // bordillos a ambos lados
         const dR = roadEdges.ray(cx, cz, nx, nz, 9), dL = roadEdges.ray(cx, cz, -nx, -nz, 9);
         const wid = dR + dL; if (wid < 5.4 || wid > 13) continue;

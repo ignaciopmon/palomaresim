@@ -46,7 +46,7 @@ const TYPES = {
 };
 const SET_TYPE = { papelera: 'papelera', pilona: 'pilona', bolardo: 'bolardo', contenedor: 'contenedor', banco: 'banco', fernandina: 'fernandina', baculo: 'baculo' };
 const SIGN_KINDS = { pasoPeatones: ['cuadrada', 0.6], cedaPaso: ['ceda', 0.8], stop: ['stop', 0.6], direccionProhibida: ['circular', 0.6], espejos: null };
-const TRUNK = { naranjo: 0.13, morera: 0.2, olivo: 0.2, pino: 0.2, palmera: 0.24 };
+const TRUNK = { naranjo: 0.13, morera: 0.2, olivo: 0.2, pino: 0.2, palmera: 0.24, ficus: 0.22, jacaranda: 0.2, cipres: 0.18 };
 
 export function init(ctx) {
   const { THREE, scene, camera, terrain, player, collider, renderer } = ctx;
@@ -96,13 +96,14 @@ export function init(ctx) {
     return ref;
   }
   // CellSet: posición y giro desde su matriz fuente
-  for (const [name, type] of Object.entries(SET_TYPE)) {
+  for (const name of Object.keys(sets)) {
+    const type = SET_TYPE[name] || (/^farolVilla/.test(name) ? 'fernandina' : null); if (!type) continue;   // faroles villa: se derriban como la fernandina
     const s = sets[name]; if (!s?.M || !s.pos) continue;
     const n = s.pos.length / 2;
     for (let i = 0; i < n; i++) {
       const e = s.M.subarray(i * 16, i * 16 + 16);
       const yaw = Math.atan2(-e[2], e[0]);
-      addProp(type, e[12], e[14], yaw, { set: s, id: i, far: SET_TYPE[name] === 'fernandina' || name === 'baculo' ? farIdx.get(Math.round(e[12] * 10) + ',' + Math.round(e[14] * 10)) : undefined });
+      addProp(type, e[12], e[14], yaw, { set: s, id: i, far: type === 'fernandina' || name === 'baculo' ? farIdx.get(Math.round(e[12] * 10) + ',' + Math.round(e[14] * 10)) : undefined });
     }
   }
   // piezas fusionadas (posición del índice de depuración [x, z, yaw])

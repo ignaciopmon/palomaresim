@@ -543,32 +543,43 @@ export function buildStreet(o) {
   const specOf = SPEC.specOf;
   const recs = o.treeRecs || [];
   const pickSp = (sp, x, z) => sp.species[sp.species.length > 1 ? Math.floor(h2(x, z, 55) * sp.species.length) : 0];
+  // al jardín más cercano (copa de jardín que vuela sobre la acera) o fuera
+  const toGarden = t => {
+    let to = null;
+    for (let d = 0.8; d <= 5 && !to; d += 0.6) for (let a = 0; a < 12; a++) {
+      const x = t.x + Math.cos(a * Math.PI / 6) * d, z = t.z + Math.sin(a * Math.PI / 6) * d;
+      if (inParcel(x, z) && !inBuilding(x, z, 0.5) && pEdges.dist(x, z, 0.7) > 0.6) { to = [x, z]; break; }
+    }
+    if (to) { t.x = to[0]; t.z = to[1]; t.y = gh(to[0], to[1]) - 0.06; tGrid.addPoint(to[0], to[1]); cnt('arbolesAlJardin'); }
+    else { t.drop = true; cnt('arbolesQuitados'); }
+  };
+  const treeSideOf = new Map();    // vía con arbolado a un solo lado → lado (1 | -1) con más árboles detectados
   if (SPEC.count && recs.length && o.retype) {
+    const oneSide = [];
     for (const t of recs) {
       if (!inBounds(t.x, t.z, 1) || inParcel(t.x, t.z) || partAt(t.x, t.z)) continue;
       const ar = areaAt(t.x, t.z); if (ar && ar.k !== 'plaza') continue;       // parques y jardines: su propio arbolado
       const n = nearestRoad(t.x, t.z, 14); if (!n) continue;
       const r = roads[n.ri]; if (n.d > hwOf(r) + 7) continue;
       const sp = specOf(n.ri, t.x, t.z); if (!sp) continue;
-      if (sp.noTrees && !ar) {
-        let to = null;
-        for (let d = 0.8; d <= 5 && !to; d += 0.6) for (let a = 0; a < 12; a++) {
-          const x = t.x + Math.cos(a * Math.PI / 6) * d, z = t.z + Math.sin(a * Math.PI / 6) * d;
-          if (inParcel(x, z) && !inBuilding(x, z, 0.5) && pEdges.dist(x, z, 0.7) > 0.6) { to = [x, z]; break; }
-        }
-        if (to) { t.x = to[0]; t.z = to[1]; t.y = gh(to[0], to[1]) - 0.06; tGrid.addPoint(to[0], to[1]); cnt('arbolesAlJardin'); }
-        else { t.drop = true; cnt('arbolesQuitados'); }
-        continue;
-      }
+      if (sp.noTrees && !ar) { toGarden(t); continue; }
       if (sp.species) { o.retype(t, pickSp(sp, t.x, t.z)); cnt('arbolesSegunCalle'); }
+      if (sp.treeSide === 'un_lado' && !ar) {
+        const sd = (t.x - n.px) * -n.dz + (t.z - n.pz) * n.dx >= 0 ? 1 : -1;
+        oneSide.push([t, n.ri, sd]); treeSideOf.set(n.ri, (treeSideOf.get(n.ri) || 0) + sd);
+      }
     }
+    // la acera sin arbolado: lo que se detectó en ella son copas de los jardines
+    for (const [t, ri, sd] of oneSide) if (sd !== ((treeSideOf.get(ri) || 1) >= 0 ? 1 : -1)) toGarden(t);
+  }
+  if (SPEC.count && recs.length && o.retype) {
     // huecos de la alineación
     if (o.addTree) roads.forEach((r, ri) => {
       const list = samples[ri]; if (!list?.length || !SPEC.byRoad[ri]) return;
       const next = [list[0].s + 4, list[0].s + 4];
       for (const smp of list) {
         const sp = specOf(ri, smp.x, smp.z); if (!sp?.species || !sp.treeSpacing || sp.noTrees) continue;
-        const one = sp.treeSide === 'un_lado' ? (h2(r.p[0][0], r.p[0][1], 56) < 0.5 ? 1 : -1) : 0;
+        const one = sp.treeSide === 'un_lado' ? (treeSideOf.has(ri) ? (treeSideOf.get(ri) >= 0 ? 1 : -1) : h2(r.p[0][0], r.p[0][1], 56) < 0.5 ? 1 : -1) : 0;
         for (const sd of [1, -1]) {
           const k = sd === 1 ? 0 : 1;
           if ((one && sd !== one) || smp.s < next[k]) continue;
@@ -711,7 +722,7 @@ export function buildStreet(o) {
     occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'baculo' ? 'baculos' : 'fernandinas');
   };
   // farola de pie en la acera del lado sd; true si cabe
-  const LAMP_OFF = { baculo: 0.45, poste: 0.35, villa: 0.45, fernandina: 0.5 }, LAMP_W = { baculo: 1.15, poste: 0.9, villa: 1.2, fernandina: 1.35 };
+  const LAMP_OFF = { baculo: 0.45, poste: 0.35, villa: 0.45, fernandina: 0.5 }, LAMP_W = { baculo: 1.15, poste: 0.9, villa: 1.0, fernandina: 1.0 };
   const tryPost = (kind, smp, sd, r, color, ri) => {
     const S = smp.side[sd === 1 ? 0 : 1], P = sidewalkPt(smp, sd, LAMP_OFF[kind], r);
     if (P.w >= LAMP_W[kind] && okSpot(P.x, P.z, 0.35, 0.3, 0.45) && !tGrid.near(P.x, P.z, 1.8) && !crossOcc.near(P.x, P.z, 3)) {
@@ -734,7 +745,7 @@ export function buildStreet(o) {
   };
   const wallLamps = [];
   roads.forEach((r, ri) => {
-    const list = samples[ri]; if (!list?.length || r.k === 'service' || r.k === 'pedestrian' || r.k === 'track') return;
+    const list = samples[ri]; if (!list?.length || ((r.k === 'service' || r.k === 'pedestrian' || r.k === 'track') && !SPEC.byRoad[ri]?.lamp)) return;   // vías de servicio con ficha (Avda. del Aljarafe) sí
     const avenue = (r.k === 'secondary' || r.k === 'tertiary' || r.k === 'primary');
     let side = h2(r.p[0][0], r.p[0][1], 40) < 0.5 ? 1 : -1;
     let next = list[0].s + 8 * h2(r.p[0][0], r.p[0][1], 41);
@@ -759,7 +770,6 @@ export function buildStreet(o) {
             if (kind !== 'pared' && mode !== 'fachada' && tryPost(kind, smp, sd, r, sp.lampColor, ri)) { placed = true; break; }
             if ((kind === 'pared' || mode === 'fachada' || narrow) && addWallLamp(smp, S)) { placed = true; break; }
           }
-          if (mode === 'dos_lados' && placed && alts === groups[0]) continue;
         }
         if (placed) { next = smp.s + SP; side = -side; }
         continue;

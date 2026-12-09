@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { pointInPoly } from './collide.js';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
-import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor } from './roofs.js';
+import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor, GRID_ROOFS } from './roofs.js';
 
 export const FLOOR_H = 3.1;
 
@@ -41,6 +41,7 @@ function roofStyle(b) {
 // volumen y la cubierta: tipo de cubierta, color de la teja, color de los hastiales, plantas, solares vacíos y
 // porches. Se piden al importar el módulo (antes que town.json termine de llegar); si aún no están cuando se
 // levantan los edificios, se leen en síncrono. Las zonas que no existen se ignoran.
+const PORCH_ALL = typeof location !== 'undefined' && /[?&]porches=1/.test(location.search);   // depuración: porche de teja aunque la fachada traiga el suyo
 const FAC = Object.values(import.meta.glob('./facades.js', { eager: true }))[0] || null;   // solo lectura: colores de fachada
 const SV_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
 const SV_FILES = ['lomas', 'perfiles_lomas', 'casco', 'resto'];      // las de detrás pisan a las de delante
@@ -64,6 +65,17 @@ const pickD = (L, u) => {                             // L: [[valor, peso], …]
   let a = u * t; for (const e of L) { if (!Array.isArray(e)) continue; a -= +e[1] || 0; if (a < 0) return e[0]; }
   return L[L.length - 1][0];
 };
+// verosimilitud de lo que dice la ortofoto (roofs.json) para cada tipo de remate, medida con las fichas de
+// conf ≥ 2 de Las Lomas y el casco: la mitad de los tejados de teja salen «azotea» en la ortofoto (tejas oscuras o
+// sucias), pero casi ninguna azotea con peto sale «teja». Entre los «azotea», el color separa algo: pardo-rojizo
+// y no muy claro → teja; gris o claro → azotea.
+function orthoLik(edge, k0, col) {
+  const P1 = edge === 'alero_teja' ? 0.5 : edge === 'peto' ? 0.12 : 0.3;
+  if (k0 === 1) return P1;
+  let lr = 1;
+  if (col) { const rb = col[0] - col[2], lum = (col[0] + col[1] + col[2]) / 3; lr = rb >= 16 && lum < 160 ? 3 : rb <= 8 || lum >= 164 ? 0.3 : 1; }
+  return (1 - P1) * (edge === 'alero_teja' ? lr : 1);
+}
 const probOf = v => {                                  // probabilidad de un perfil: número o [[true, w], [false, w]]
   if (typeof v === 'number') return v;
   if (!Array.isArray(v)) return 0;
@@ -160,9 +172,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // ---- censo: solares vacíos fuera (sin volumen ni colisión; f = 0 para que nadie más los trate como edificio)
   try { FAC?.prepareSurvey?.(town); } catch (e) { /* sin censo de fachadas */ }
   const rec = surveyIndex(town);
-  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, hastialColor: 0 };
-  const SVL = { plantas: [], tipo: [] };       // detalle para depurar (window.__bldSurvey)
-  if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL };
+  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, porchFachada: 0, hastialColor: 0 };
+  const SVL = { plantas: [], tipo: [], porches: [] };       // detalle para depurar (window.__bldSurvey)
+  if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL, GRID_ROOFS };
   for (const b of town.buildings) {
     const r = rec(b); if (!r?.missing || r.conf < 2) continue;
     for (const p of b.parts) if (p.f > 0) { p.f0 = p.f; p.f = 0; }
@@ -183,9 +195,11 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
         let edge;
         if (r.ficha) { if (r.conf >= 2 || k0 === undefined) edge = r.roofEdge; }
         else if (r.roofEdgeD) {
-          // perfil: se sortea por id (o por hilera si es uniforme), pesando lo que dice la ortofoto (acierta ~3 de cada 4)
-          const L = r.uniform || k0 === undefined ? r.roofEdgeD : r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * (e[0] === 'cornisa' ? 0.5 : (e[0] === 'alero_teja') === (k0 === 1) ? 0.75 : 0.25)]);
-          edge = pickD(L, h01(r.key, 54));
+          // perfil: se sortea por id (o por hilera si es uniforme). La ortofoto, cuando la hay, manda salvo en un
+          // caso: «azotea» de color pardo-rojizo, que según las fichas es casi siempre teja oscura o sucia (contrastado
+          // con Street View: los cambios de tipo contra la ortofoto fuera de ese caso salían mal 3 de cada 4)
+          if (k0 === undefined) edge = pickD(r.roofEdgeD, h01(r.key, 54));
+          else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col)]), h01(r.key, 54));
         }
         if (edge === 'alero_teja') o.kind = 1;
         else if (edge === 'peto') o.kind = 0;
@@ -329,7 +343,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     if (PORCH.has(b)) return PORCH.get(b);
     let res = null;
     const r = rec(b);
-    const want = r && b.use === 'residential' && (r.ficha ? r.porch === 1 : r.porch >= 0.5 && h01(r.key, 55) < r.porch);
+    let want = r && b.use === 'residential' && (r.ficha ? r.porch === 1 : r.porch >= 0.5 && h01(r.key, 55) < r.porch);
+    // si su estilo de fachada ya trae porche (facade3d lo levanta: losa y dos pilares), no se duplica
+    if (want && !PORCH_ALL) { try { if (FAC?.facadeStyle?.(b)?.ground?.includes('porch')) { want = false; SV.porchFachada++; } } catch (e) { /* */ } }
     const parcel = want && parcelOf(b);
     if (parcel) {
       // cuerpo principal: el de más superficie (chalets y pareados: ≤ 2 plantas, < 320 m²)
@@ -368,7 +384,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
         }
       }
     }
-    if (res) SV.porches++;
+    if (res) { SV.porches++; SVL.porches.push(b.id); }
     PORCH.set(b, res);
     return res;
   }
@@ -495,9 +511,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (!geo) continue;
       roofOf(b, pi, part, top, geo, false);
     }
-    const P = porchOf(b);
-    if (P && out) for (const c of P.cols) for (let k = 0; k < 4; k++) out.segs.push([c[k][0], c[k][1], c[(k + 1) % 4][0], c[(k + 1) % 4][1]]);
-    if (P && geo) emitPorch(b, P, geo, wc);
+    // porche: se decide al construir el detalle (ya con los estilos de fachada agrupados) y sin colisión
+    const P = geo && porchOf(b);
+    if (P) emitPorch(b, P, geo, wc);
   }
   // cubierta de un cuerpo (detallada, o simplificada para el volumen lejano con lod = true)
   // tono de la teja: color del censo (ficha o perfil) si lo hay, si no el de la ortofoto
