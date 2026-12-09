@@ -7,12 +7,54 @@ function area(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const 
 
 // Edificios del Catastro: cada "parte" se levanta según su nº de plantas.
 // Tejados texturizados con la ortofoto real; fachadas vía wallMaterial().
+// ---- tejados de teja a dos aguas (cuerpos clasificados como teja en la ortofoto) ----
+function tejaTexture() {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  g.fillStyle = '#8a5a3c'; g.fillRect(0, 0, S, S);
+  const cols = 8, w = S / cols, rows = 6, h = S / rows; let seed = 7;
+  const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < cols; i++) for (let j = 0; j < rows; j++) {
+    const v = 0.82 + rnd() * 0.36, gr = g.createLinearGradient(i * w, 0, (i + 1) * w, 0);
+    const col = k => `rgb(${178 * v * k | 0},${112 * v * k | 0},${74 * v * k | 0})`;
+    gr.addColorStop(0, col(0.55)); gr.addColorStop(0.5, col(1.08)); gr.addColorStop(1, col(0.55));
+    g.fillStyle = gr; g.fillRect(i * w, j * h, w, h - 2);
+    g.fillStyle = 'rgba(40,22,12,.55)'; g.fillRect(i * w, j * h + h - 3, w, 3);
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; return t;
+}
+// rectángulo orientado de área mínima: {c:[x,z], u:[x,z] (eje largo), v:[x,z], hu, hv}
+function obb(p) {
+  let best = null;
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    if (l < 0.5) continue;
+    const ux = dx / l, uz = dz / l; let u0 = 1e9, u1 = -1e9, v0 = 1e9, v1 = -1e9;
+    for (const q of p) { const U = q[0] * ux + q[1] * uz, V = -q[0] * uz + q[1] * ux; u0 = Math.min(u0, U); u1 = Math.max(u1, U); v0 = Math.min(v0, V); v1 = Math.max(v1, V); }
+    const A = (u1 - u0) * (v1 - v0);
+    if (!best || A < best.A) best = { A, ux, uz, u0, u1, v0, v1 };
+  }
+  if (!best) return null;
+  let { ux, uz, u0, u1, v0, v1 } = best; let hu = (u1 - u0) / 2, hv = (v1 - v0) / 2; const cu = (u0 + u1) / 2, cv = (v0 + v1) / 2;
+  const c = [cu * ux - cv * uz, cu * uz + cv * ux]; let u = [ux, uz], v = [-uz, ux];
+  if (hv > hu) { [u, v] = [v, [-u[0], -u[1]]]; [hu, hv] = [hv, hu]; }
+  return { c, u, v, hu, hv, A: best.A };
+}
+function clipHalf(p, c, v, sign) {         // Sutherland–Hodgman contra la línea de cumbrera
+  const out = [], d = q => sign * ((q[0] - c[0]) * v[0] + (q[1] - c[1]) * v[1]);
+  for (let i = 0; i < p.length; i++) {
+    const a = p[i], b = p[(i + 1) % p.length], da = d(a), db = d(b);
+    if (da >= 0) out.push(a);
+    if ((da > 0 && db < 0) || (da < 0 && db > 0)) { const t = da / (da - db); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); }
+  }
+  return out;
+}
 const PRETIL = 0.8;   // peto de las azoteas
 export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) {
   const group = new THREE.Group();
   const walls = new Map();          // material -> {pos,uv,nor,idx}
   const roofs = new Map();          // tile -> {pos,uv,idx}
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
+  const TJ = { pos: [], uv: [], col: [], idx: [] };   // tejados de teja
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
   // rejilla de volúmenes para detectar muros medianeros (pegados a otro cuerpo edificado)
@@ -79,7 +121,41 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) 
         }
       });
       if (skip) continue;
-      // tejado
+      // tejado de teja a dos aguas cuando la forma del cuerpo lo permite
+      if (roofKinds?.[b.id]?.[pi] === 1 && !part.h) {
+        const ob = obb(part.p), ar = Math.abs(area(part.p));
+        if (ob && ob.hv >= 1.6 && ob.hv <= 7.5 && ar / ob.A > 0.72) {
+          const rise = Math.min(2.3, ob.hv * 0.46);
+          const hgt = q => Math.max(0, rise * (1 - Math.abs((q[0] - ob.c[0]) * ob.v[0] + (q[1] - ob.c[1]) * ob.v[1]) / ob.hv));
+          let hs = 0; for (let k = 0; k < b.id.length; k++) hs = (hs * 31 + b.id.charCodeAt(k) + pi * 7) >>> 0;
+          const tn = 0.78 + (hs % 100) / 100 * 0.4, tr = tn * (0.95 + (hs >> 8) % 10 / 100), tg = tn * 0.97, tb = tn * (0.9 + (hs >> 12) % 12 / 100);
+          for (const sign of [1, -1]) {
+            const half = clipHalf(part.p, ob.c, ob.v, sign); if (half.length < 3) continue;
+            const cont = half.map(q => new THREE.Vector2(q[0], q[1])), tris = THREE.ShapeUtils.triangulateShape(cont, []), o = TJ.pos.length / 3;
+            for (const q of half) {
+              TJ.pos.push(q[0], top + 0.04 + hgt(q), q[1]);
+              TJ.uv.push(((q[0] - ob.c[0]) * ob.u[0] + (q[1] - ob.c[1]) * ob.u[1]) / 1.6, ((q[0] - ob.c[0]) * ob.v[0] + (q[1] - ob.c[1]) * ob.v[1]) / 1.8);
+              TJ.col.push(tr, tg, tb);
+            }
+            for (const t of tris) {
+              const A = cont[t[0]], B = cont[t[1]], C = cont[t[2]], cr = (B.x - A.x) * (C.y - A.y) - (B.y - A.y) * (C.x - A.x);
+              if (cr > 0) TJ.idx.push(o + t[0], o + t[2], o + t[1]); else TJ.idx.push(o + t[0], o + t[1], o + t[2]);
+            }
+            // hastiales: cierre vertical entre el muro y el faldón
+            for (let i = 0; i < half.length; i++) {
+              const a = half[i], c = half[(i + 1) % half.length], ha = hgt(a), hc = hgt(c);
+              if (ha < 0.03 && hc < 0.03) continue;
+              const o2 = WB.pos.length / 3, dx = c[0] - a[0], dz = c[1] - a[1], l = Math.hypot(dx, dz) || 1;
+              WB.pos.push(a[0], top, a[1], c[0], top, c[1], c[0], top + hc, c[1], a[0], top + ha, a[1]);
+              WB.uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+              const s2 = area(half) > 0 ? 1 : -1; for (let k = 0; k < 4; k++) WB.nor.push(s2 * dz / l, 0, -s2 * dx / l);
+              WB.idx.push(o2, o2 + 1, o2 + 2, o2, o2 + 2, o2 + 3, o2, o2 + 2, o2 + 1, o2, o2 + 3, o2 + 2);
+            }
+          }
+          continue;
+        }
+      }
+      // tejado plano con la ortofoto real
       const cx = part.p.reduce((s, p) => s + p[0], 0) / part.p.length, cz = part.p.reduce((s, p) => s + p[1], 0) / part.p.length;
       const tile = terrain.tileAt(cx, cz);
       let R = roofs.get(tile); if (!R) roofs.set(tile, R = { pos: [], uv: [], idx: [] });
@@ -104,6 +180,15 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) 
     g.setAttribute('uv', new THREE.Float32BufferAttribute(W.uv, 2));
     g.setIndex(W.idx);
     const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true; group.add(m);
+  }
+  if (TJ.idx.length) {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute(TJ.pos, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(TJ.uv, 2));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(TJ.col, 3));
+    g.setIndex(TJ.idx); g.computeVertexNormals();
+    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tejaTexture(), vertexColors: true, roughness: .9, side: THREE.DoubleSide }));
+    m.castShadow = m.receiveShadow = true; group.add(m);
   }
   for (const [tile, R] of roofs) {
     const g = new THREE.BufferGeometry();

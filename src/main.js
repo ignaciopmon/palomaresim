@@ -74,6 +74,8 @@ async function start() {
   }
   window.__game = { town, player, terrain, scene, camera, renderer, ctx, systems };
 
+  // ?cam=x,altura,z,tx,talt,tz → cámara libre fija (capturas y depuración)
+  const freeCam = Q.get('cam')?.split(',').map(Number);
   const clock = new THREE.Clock(); let fps = 60;
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05); fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
@@ -83,6 +85,7 @@ async function start() {
     props?.updateProps?.(dt, camera);
     for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn(e); } } }
     hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps });
+    if (freeCam) { camera.position.set(freeCam[0], terrain.height(freeCam[0], freeCam[2]) + freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], terrain.height(freeCam[3], freeCam[5]) + freeCam[4], freeCam[5]); }
     renderer.render(scene, camera);
   });
 }

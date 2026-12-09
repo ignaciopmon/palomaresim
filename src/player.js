@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { makePerson, animatePerson, makeCar, animateCar, CAR_COLORS, CAR_DIMS } from './models.js';
+import { curbSpot } from './traffic.js';
 
 // Convención: heading 0 = norte (-z), positivo hacia el este (+x).
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -20,7 +21,9 @@ const CAR = {
   wheelBase: CAR_DIMS.wheelBase,
 };
 // círculos que aproximan la carrocería (desplazamiento longitudinal, radio)
-const CAR_CIRCLES = [[1.38, 0.86], [0.45, 0.9], [-0.45, 0.9], [-1.38, 0.86]];
+// (longitudinal, lateral, radio): tres grandes en el eje + cuatro pequeños en las esquinas
+const CAR_CIRCLES = [[1.2, 0, 0.86], [0, 0, 0.88], [-1.2, 0, 0.86],
+  [1.72, 0.56, 0.32], [1.72, -0.56, 0.32], [-1.72, 0.56, 0.32], [-1.72, -0.56, 0.32]];
 
 export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   const person = makePerson(); scene.add(person);
@@ -59,15 +62,16 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   // Devuelve la normal media de contacto (o null).
   function pushCar(c) {
     let nx = 0, nz = 0, any = false;
-    for (let it = 0; it < 2; it++) {
+    for (let it = 0; it < 3; it++) {
       const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
       let tx = 0, tz = 0, rot = 0, n = 0;
-      for (const [o, r] of CAR_CIRCLES) {
-        const q = { x: c.x + fx * o, z: c.z + fz * o }, ox = q.x, oz = q.z;
+      for (const [o, l, r] of CAR_CIRCLES) {
+        const q = { x: c.x + fx * o - fz * l, z: c.z + fz * o + fx * l }, ox = q.x, oz = q.z;
         if (!collider.resolve(q, r)) continue;
         const dx = q.x - ox, dz = q.z - oz;
         tx += dx; tz += dz; n++;
-        rot += (fx * o * dz - fz * o * dx) / (o * o + 1.6);      // par = r × F
+        const ax_ = fx * o - fz * l, az_ = fz * o + fx * l;
+        rot += (ax_ * dz - az_ * dx) / (o * o + l * l + 1.6);   // par = r × F
         nx += dx; nz += dz; any = true;
       }
       if (!n) break;
@@ -134,8 +138,19 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   }
 
   // ------------------------------------------------------------ actualización
+  // el coche se deja junto al bordillo más cercano (town llega por spawn.town o window.__game)
+  let carPlaced = false;
+  function placeCar() {
+    const town = spawn.town || globalThis.__game?.town; if (!town) return;
+    carPlaced = true;
+    if (spawn.car) Object.assign(st.car, spawn.car);
+    else { try { const p = curbSpot(town, spawn.x, spawn.z, collider); if (p) Object.assign(st.car, p); } catch (e) { console.warn(e); } }
+    st.car.y = terrain.height(st.car.x, st.car.z);
+  }
+
   function update(dt) {
     now += dt;
+    if (!carPlaced && st.mode === 'pie') placeCar();
     const fwd = ax('KeyW', 'ArrowUp') - ax('KeyS', 'ArrowDown'), side = ax('KeyD', 'ArrowRight') - ax('KeyA', 'ArrowLeft');
     if (st.mode === 'pie') {
       const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
@@ -239,9 +254,15 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (Math.abs(c.vl) < 0.01) c.vl = 0;
     const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), rx = -fz, rz = fx;
     const ox = c.x, oz = c.z;
-    c.x += (fx * c.speed + rx * c.vl) * dt; c.z += (fz * c.speed + rz * c.vl) * dt;
-    // --- colisiones: resbalar a lo largo del muro, perdiendo la componente normal
-    const n = pushCar(c);
+    // --- avance en subpasos (sin atravesar muros a alta velocidad) con colisiones
+    const mx = (fx * c.speed + rx * c.vl) * dt, mz = (fz * c.speed + rz * c.vl) * dt;
+    const nSub = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.25));
+    let n = null;
+    for (let i = 0; i < nSub; i++) {
+      c.x += mx / nSub; c.z += mz / nSub;
+      const ni = pushCar(c); if (ni) n = ni;
+    }
+    // resbalar a lo largo del muro, perdiendo la componente normal
     if (n) {
       const vx = fx * c.speed + rx * c.vl, vz = fz * c.speed + rz * c.vl, vn = vx * n.x + vz * n.z;
       if (vn < 0) {
