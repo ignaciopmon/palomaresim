@@ -11,6 +11,7 @@ export const SURF = {
   tierra: { id: 3, name: 'tierra', mu: 0.7, rr: 0.05, dust: 1, rough: 0.6 },
   hierba: { id: 4, name: 'hierba', mu: 0.6, rr: 0.06, dust: 0.5, rough: 0.5 },
 };
+const COBBLE = new Set([20, 23, 130, 350, 439, 505, 664, 759, 792, 1237]);   // índices de vía adoquinada (gclass.json → cobbleRoads)
 const CORE = [30, 10], CORE_R = 200;           // casco histórico (adoquín), como terrain.js
 
 function polyIndex(polys, cell) {
@@ -49,6 +50,17 @@ export function makeSurface(town) {
         }
     }
   }
+  function cobbled(x, z) {   // calles adoquinadas reales (las mismas que pinta el suelo: gclass.json)
+    const L = sgrid.get(Math.floor(x / SC) * 100003 + Math.floor(z / SC)); if (!L) return false;
+    for (const s of L) {
+      if (!s[6]) continue;
+      const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
+      let t = ((x - s[0]) * dx + (z - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const ex = x - s[0] - dx * t, ez = z - s[1] - dz * t, w = s[4] + 2;
+      if (ex * ex + ez * ez < w * w) return true;
+    }
+    return false;
+  }
   function axis(x, z) {   // 0: nada, 1: asfalto, 2: camino de tierra
     const L = sgrid.get(Math.floor(x / SC) * 100003 + Math.floor(z / SC)); if (!L) return 0;
     let res = 0;
@@ -62,7 +74,7 @@ export function makeSurface(town) {
   }
   // clase: 0 calzada, 1 acera/plaza, 2 fuera (campo); y el material
   function at(x, z) {
-    if (inRoad(x, z)) return (x - CORE[0]) ** 2 + (z - CORE[1]) ** 2 < CORE_R * CORE_R ? SURF.adoquin : SURF.asfalto;
+    if (inRoad(x, z)) return cobbled(x, z) ? SURF.adoquin : SURF.asfalto;
     if (inWalk(x, z) || paved(x, z)) return SURF.acera;
     const a = axis(x, z);
     if (a === 1) return SURF.asfalto;
