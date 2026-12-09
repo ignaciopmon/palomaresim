@@ -123,7 +123,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       let spot = null;
       for (const [a, b] of cands) { spot = freeSpot(c.x + rx * a + fx * b, c.z + rz * a + fz * b, 0.4); if (spot) break; }
       if (!spot) return;                        // atrapado: no se puede bajar aquí
-      st.mode = 'pie'; person.visible = true; c.speed = 0; c.vl = 0; c.steer = 0; c.braking = true;
+      st.mode = 'pie'; person.visible = true; c.speed = 0; c.vl = 0; c.steer = 0; c.braking = false;
       st.x = spot.x; st.z = spot.z; st.heading = h; walkV = 0;
     }
   }
@@ -132,13 +132,13 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   // ------------------------------------------------------------ cámara: oclusión con muros
   const probe = { x: 0, z: 0 };
   function camClear(tx, ty, tz, px, py, pz, d) {
-    // recorre el rayo en planta; un muro corta si el rayo pasa por debajo de ~10 m sobre el suelo
-    const steps = Math.ceil(d / 0.45);
-    for (let i = 2; i <= steps; i++) {
+    // recorre el rayo en planta cada 0.25 m; un muro corta si el rayo pasa por debajo de ~10 m sobre el suelo
+    const steps = Math.ceil(d / 0.25);
+    for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = tx + (px - tx) * t, z = tz + (pz - tz) * t, y = ty + (py - ty) * t;
       if (y - terrain.height(x, z) > 10.5) continue;
       probe.x = x; probe.z = z;
-      if (collider.resolve(probe, 0.28)) return Math.max(1.2, d * t - 0.55);
+      if (collider.resolve(probe, 0.3)) return Math.max(0.3, d * t - 0.45);
     }
     return d;
   }
@@ -222,6 +222,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const px = tx + dirX * camD, pz = tz + dirZ * camD;
     camera.position.set(px, Math.max(ty + sp2 * camD, terrain.height(px, pz) + 0.4), pz);
     camera.lookAt(tx, ty + (inCar ? 0.2 : 0), tz);
+    if (!inCar) person.visible = camD > 0.75;          // cámara pegada a la cabeza: ocultar el cuerpo
   }
 
   function driveCar(dt, fwd, side) {
