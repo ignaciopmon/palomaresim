@@ -21,9 +21,14 @@ const CAR = {
   wheelBase: CAR_DIMS.wheelBase,
 };
 // círculos que aproximan la carrocería (desplazamiento longitudinal, radio)
-// (longitudinal, lateral, radio): tres grandes en el eje + cuatro pequeños en las esquinas
-const CAR_CIRCLES = [[1.2, 0, 0.86], [0, 0, 0.88], [-1.2, 0, 0.86],
-  [1.72, 0.56, 0.32], [1.72, -0.56, 0.32], [-1.72, 0.56, 0.32], [-1.72, -0.56, 0.32]];
+// (longitudinal, lateral, radio): perímetro de círculos pequeños + tres interiores
+const CAR_CIRCLES = (() => {
+  const out = [[1.1, 0, 0.7], [0, 0, 0.7], [-1.1, 0, 0.7]];
+  const O = CAR_DIMS.length / 2 - 0.3, Lt = CAR_DIMS.width / 2 - 0.3;
+  for (let i = 0; i <= 8; i++) { const o = -O + 2 * O * i / 8; out.push([o, Lt, 0.3], [o, -Lt, 0.3]); }
+  for (let i = 1; i < 3; i++) { const l = -Lt + 2 * Lt * i / 3; out.push([O, l, 0.3], [-O, l, 0.3]); }
+  return out;
+})();
 
 export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   const person = makePerson(); scene.add(person);
@@ -62,20 +67,21 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   // Devuelve la normal media de contacto (o null).
   function pushCar(c) {
     let nx = 0, nz = 0, any = false;
+    const q = { x: 0, z: 0 };
     for (let it = 0; it < 3; it++) {
-      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
-      let tx = 0, tz = 0, rot = 0, n = 0;
+      let moved = false;
       for (const [o, l, r] of CAR_CIRCLES) {
-        const q = { x: c.x + fx * o - fz * l, z: c.z + fz * o + fx * l }, ox = q.x, oz = q.z;
-        if (!collider.resolve(q, r)) continue;
-        const dx = q.x - ox, dz = q.z - oz;
-        tx += dx; tz += dz; n++;
+        const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
         const ax_ = fx * o - fz * l, az_ = fz * o + fx * l;
-        rot += (ax_ * dz - az_ * dx) / (o * o + l * l + 1.6);   // par = r × F
-        nx += dx; nz += dz; any = true;
+        q.x = c.x + ax_; q.z = c.z + az_;
+        if (!collider.resolve(q, r)) continue;
+        const dx = q.x - c.x - ax_, dz = q.z - c.z - az_;
+        if (dx * dx + dz * dz < 1e-8) continue;
+        c.x += dx; c.z += dz;
+        c.heading += (ax_ * dz - az_ * dx) / (o * o + l * l + 2.5) * 0.5;   // par = r × F
+        nx += dx; nz += dz; any = moved = true;
       }
-      if (!n) break;
-      c.x += tx / n * 1.15; c.z += tz / n * 1.15; c.heading += rot / n * 0.8;
+      if (!moved) break;
     }
     if (!any) return null;
     const l = Math.hypot(nx, nz) || 1; return { x: nx / l, z: nz / l };

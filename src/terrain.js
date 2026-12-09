@@ -25,9 +25,17 @@ function drawPaving(g, S) {
   for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 176 + rnd() * 22 | 0; g.fillStyle = `rgb(${v},${v - 3},${v - 9})`; g.fillRect(c * w + 1.5, r * w + 1.5, w - 3, w - 3); }
   speckle(g, 9000, S, 0.05);
 }
+// texturas neutras (media ≈ 0.5) que se MULTIPLICAN por la ortofoto: dan nitidez sin perder el dibujo real
+function drawGrain(g, S) { g.fillStyle = '#808080'; g.fillRect(0, 0, S, S); speckle(g, 60000, S, 0.16); }
+function drawSlabs(g, S) {           // losas de plaza de 60 cm con junta
+  g.fillStyle = '#6a6a6a'; g.fillRect(0, 0, S, S);
+  const n = 4, w = S / n;
+  for (let r = 0; r < n; r++) for (let c = 0; c < n; c++) { const v = 122 + rnd() * 18 | 0; g.fillStyle = `rgb(${v},${v},${v})`; g.fillRect(c * w + 2, r * w + 2, w - 4, w - 4); }
+  speckle(g, 12000, S, 0.08);
+}
 function drawMask(town, x0, zN, S, px) {
   const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, px, px); g.globalCompositeOperation = 'lighter';
+  g.fillStyle = '#000'; g.fillRect(0, 0, px, px);
   const k = px / S;
   const fill = (polys, color) => {
     g.fillStyle = color;
@@ -37,7 +45,10 @@ function drawMask(town, x0, zN, S, px) {
       g.fill('evenodd');
     }
   };
-  fill(town.roadway, '#f00'); fill(town.sidewalks, '#0f0'); fill(town.pools, '#00f');
+  // clases: acera = verde, plaza = amarillo, calzada = rojo, piscina = azul
+  fill(town.sidewalks, '#0f0');
+  fill((town.areas || []).filter(a => a.k === 'plaza' || a.k === 'playground'), '#ff0');
+  fill(town.roadway, '#f00'); fill(town.pools, '#00f');
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
@@ -58,7 +69,7 @@ export async function loadTerrain(meta, renderer, town) {
   const T = meta.tiles, S = meta.tile, seg = S / cell;
   const orthoTex = [];
   const aniso = renderer.capabilities.getMaxAnisotropy();
-  const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso);
+  const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso), grain = detailTex(drawGrain, 512, aniso), slabs = detailTex(drawSlabs, 512, aniso);
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
     const tex = loader.load(`data/ortho_${i}_${j}.jpg`);
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
@@ -77,9 +88,9 @@ export async function loadTerrain(meta, renderer, town) {
       // calzada y aceras nítidas (polígonos derivados de las parcelas de Catastro) sobre la ortofoto
       const mask = drawMask(town, x0, zN, S, 2048);
       mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving },
+        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs },
           uTile: { value: new THREE.Vector3(x0, zN, S) } });
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving; uniform vec3 uTile;')
+        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile;')
           .replace('#include <map_fragment>', `#include <map_fragment>
           {
             vec3 mk = texture2D(uMask, vMapUv).rgb;
@@ -89,8 +100,13 @@ export async function loadTerrain(meta, renderer, town) {
             float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
             vec3 road = mix(texture2D(uAsphalt, w / 3.0).rgb, texture2D(uCobble, w / 2.0).rgb, core) * tone;
             vec3 side = texture2D(uPaving, w / 1.6).rgb * tone;
-            diffuseColor.rgb = mix(diffuseColor.rgb, side, smoothstep(.35, .65, mk.g));
-            diffuseColor.rgb = mix(diffuseColor.rgb, road, smoothstep(.35, .65, mk.r));
+            float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
+            float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
+            vec3 ortho = diffuseColor.rgb;
+            diffuseColor.rgb = ortho * (0.55 + 0.9 * texture2D(uGrain, w / 1.7).r) ;                    // patios, solares y campo
+            diffuseColor.rgb = mix(diffuseColor.rgb, ortho * 2.0 * texture2D(uSlabs, w / 2.4).rgb, fPlaza); // plazas: dibujo real + despiece de losas
+            diffuseColor.rgb = mix(diffuseColor.rgb, side, fSide);
+            diffuseColor.rgb = mix(diffuseColor.rgb, road, fRoad);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
           }`);
       };
