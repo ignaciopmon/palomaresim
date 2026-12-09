@@ -52,6 +52,7 @@ function shade(hex, k) {
 
 // ---------------------------------------------------------------- estilos
 const BLACK_IRON = '#17181a';
+const RELIEF_3D = true; // src/systems/facade3d.js pone balcones y rejas de verdad
 
 // kind: 'res' | 'retail' | 'ind' | 'pub'
 // ground / upper: tipo de elemento en cada uno de los 4 módulos
@@ -343,7 +344,7 @@ function drawWindow(G, S, R, o = {}) {
   drawSashes(G, S, x, y, w, h, 2, !S.modern);
   drawPersiana(G, S, x + 0.03, y + 0.03, w - 0.06, h - 0.06, o.blind ?? 0);
   drawRecess(G, x, y, w, h);
-  if (o.reja) drawBars(G, x - 0.1, y - 0.1, w + 0.2, h + 0.22);
+  if (o.reja && !RELIEF_3D) drawBars(G, x - 0.1, y - 0.1, w + 0.2, h + 0.22);
 }
 
 function drawGeraniums(G, R, x, y, n) {
@@ -381,6 +382,8 @@ function drawBalcony(G, S, R, o = {}) {
   rough(G, 0.7, x, y, w, 0.5);
   drawPersiana(G, S, x + 0.03, y + 0.03, w - 0.06, h - 0.06, o.blind ?? 0.3);
   drawRecess(G, x, y, w, h);
+  if (o.flowers) drawGeraniums(G, R, bx + 0.25, y, 2 + Math.floor(R() * 3));
+  if (RELIEF_3D) return;
   // sombra arrojada por la losa y la baranda
   fill(G, 'rgba(0,0,0,0.10)', bx + 0.06, y, bw, 0.9);
   // losa
@@ -673,10 +676,6 @@ function paintStyle(G, S, R) {
           : { reja: !S.modern, blind: R() < 0.75 ? 0.25 + R() * 0.75 : 0 });
       } else if (kind === 'door') {
         drawDoor(G, S, R, { fan: !S.modern && R() < 0.6 });
-        // farol / número de azulejo junto a la puerta
-        fill(G, '#f1efe6', 2.72, 1.75, 0.2, 0.2);
-        fill(G, '#2a5c9a', 2.74, 1.77, 0.16, 0.16);
-        fill(G, '#f1efe6', 2.78, 1.81, 0.08, 0.08);
       } else if (kind === 'bigdoor') {
         drawDoor(G, S, R, { w: 1.7, h: 2.6, leaves: 2, fan: true });
       } else if (kind === 'garage') {
@@ -769,6 +768,11 @@ function buildMaterial(idx) {
 
 /** Número de variantes de fachada (materiales compartidos como máximo). */
 export const FACADE_VARIANTS = STYLES.length;
+
+/** Estilo completo (disposición de huecos por módulo, colores) para colocar relieve 3D encima de la textura. */
+export function facadeStyle(building) {
+  return STYLES[styleIndex(building)];
+}
 
 /** Índice de variante (0..FACADE_VARIANTS-1), determinista por id/use/year. */
 export function facadeVariant(building) {
