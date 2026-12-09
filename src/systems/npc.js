@@ -380,8 +380,18 @@ function buildRoadGraph(town, R, collider, SX) {
   const NEED = 1.2, PR = 4, PS = 0.25, PN = Math.round(PR / PS) * 2 + 1, prof = new Uint8Array(PN);
   const isHard = c => c === 3 || c === 4;
   // rango [lo, hi] de desplazamientos laterales (+ = derecha) donde la huella cabe sin tocar nada duro
+  // distancia a la primera tapia/muro del colisionador en la dirección (dx,dz), hasta PR (bisección)
+  function wallDist(x, z, dx, dz) {
+    if (!collider.crosses(x, z, x + dx * PR, z + dz * PR)) return PR + 1;
+    let a = 0, b = PR;
+    for (let it = 0; it < 4; it++) { const m = (a + b) / 2; if (collider.crosses(x, z, x + dx * m, z + dz * m)) b = m; else a = m; }
+    return a;
+  }
   function lateralRange(x, z, nx, nz, out) {
     for (let k = 0; k < PN; k++) { const t = -PR + k * PS; prof[k] = R.at(x + nx * t, z + nz * t); }
+    // las tapias y muros cuentan como obstáculo duro en el perfil
+    const wr = wallDist(x, z, nx, nz), wl = wallDist(x, z, -nx, -nz);
+    for (let k = 0; k < PN; k++) { const t = -PR + k * PS; if ((t > 0 && t >= wr) || (t < 0 && -t >= wl)) prof[k] = 3; }
     // intervalos libres de obstáculos duros; nos quedamos con el factible más cercano a 0
     let best = null, bd = 1e9;
     for (let k = 0; k < PN;) {
@@ -1232,6 +1242,14 @@ export async function init(ctx) {
   const BL = { lines: [], stops: [], log: [] };
   const muniRing = busData?.muni || null;
   const inMuni = (x, z) => !muniRing || pointInPoly(x, z, muniRing);
+  const borderD = (x, z) => {
+    if (!muniRing) return 1e9; let b = 1e9;
+    for (let i = 0, n = muniRing.length; i < n; i++) {
+      const [ax, az] = muniRing[i], [bx, bz] = muniRing[(i + 1) % n], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      const t = clamp(((x - ax) * dx + (z - az) * dz) / L2, 0, 1); b = Math.min(b, Math.hypot(x - ax - dx * t, z - az - dz * t));
+    }
+    return b;
+  };
   const BHL = 5.8, BHW = 1.25;
   const laneBusC = new Map(), transBusC = new Map();
   function laneOkBus(l) {
@@ -1330,120 +1348,130 @@ export async function init(ctx) {
     let best = null, bs = 1e9;
     for (const q of laneG.near(x, z, maxD, [])) {
       const l = q.l, a = l.pts[q.i], b = l.pts[q.i + 1], L = Math.hypot(b.x - a.x, b.z - a.z) || 1, ux = (b.x - a.x) / L, uz = (b.z - a.z) / L;
-      const dot = ux * dx + uz * dz; if (dot < 0.5) continue;
+      const dot = ux * dx + uz * dz; if (dot < 0.5 || (right && l.e.ring)) continue;
       let t = ((x - a.x) * ux + (z - a.z) * uz); const tc = clamp(t, 0, L);
       const lat = (x - a.x) * -uz + (z - a.z) * ux;
       if (right && lat < -0.5) continue;
       const dist = Math.hypot(x - a.x - ux * tc, z - a.z - uz * tc);
-      const sc = dist + (1 - dot) * 6 + (laneOkBus(l) ? 0 : 400) + (laneOut(l) < 30 ? 0 : 40) + (right && lat > 9 ? 20 : 0);
+      // las paradas, en un tramo recto y largo (nunca en una glorieta ni en un trocito de cruce)
+      const sc = dist + (1 - dot) * 6 + (laneOkBus(l) ? 0 : 400) + (laneOut(l) < 30 ? 0 : 40) + (right && lat > 9 ? 20 : 0) + (right && l.len < 6 ? 12 : 0);
       const s = a.s + tc;
-      const ss = clamp(s, Math.min(3, l.len / 2), Math.max(l.len - 3, l.len / 2));
+      const lo = Math.min(right ? 0.5 : 3, l.len / 2), hi = Math.max(l.len - (right ? 0.5 : 3), l.len / 2);
+      const ss = clamp(s, lo, hi);
       if (sc < bs) { bs = sc; best = { l, s: ss, i: q.i, x: a.x + ux * tc, z: a.z + uz * tc, lat, sc }; }
     }
     return best;
   }
   const osmStops = (town.pois || []).filter(p => p.k === 'bus_stop');
   for (const LD of busData?.lines || []) {
-    const W = [];
-    LD.dirs.forEach((D, di) => {
-      const P = D.pts; if (!P || P.length < 2) return;
-      // entrada desde fuera del término: el primer punto de dentro
-      if (D.in) { let k = 0; while (k < P.length - 1 && !inMuni(P[k][0], P[k][1])) k++; k = Math.min(k + 1, P.length - 2); const pr = projPoly(P, P[k][0], P[k][1], 0); W.push({ kind: 'entrada', di, x: pr.x, z: pr.z, pk: pr.k, dx: pr.dx, dz: pr.dz }); }
-      let k0 = 0;
-      for (const st of D.stops) {
-        const pr = projPoly(P, st.p[0], st.p[1], Math.max(0, k0 - 1));
-        // marquesina de OpenStreetMap junto a la parada real (mismo lado): se para a su altura
-        let shelter = null;
-        for (const o of osmStops) { const lat = (o.p[0] - pr.x) * -pr.dz + (o.p[1] - pr.z) * pr.dx; if (Math.hypot(o.p[0] - st.p[0], o.p[1] - st.p[1]) < 28 && lat > 0) shelter = o; }
-        const sp = shelter ? shelter.p : st.p;
-        W.push({ kind: 'parada', di, x: sp[0], z: sp[1], pk: pr.k, dx: pr.dx, dz: pr.dz, stop: { id: st.id, name: st.n, x: st.p[0], z: st.p[1], shelter: !!shelter, sx: sp[0], sz: sp[1] } });
-        k0 = pr.k;
+    // 1) cada sentido: puntos de paso cada ~250 m a lo largo de la polilínea real (solo dentro del término)
+    const dirs = LD.dirs.map((D, di) => {
+      const P = D.pts || []; if (P.length < 2) return null;
+      let k0 = 0, k1 = P.length - 1;
+      if (D.in) { while (k0 < k1 && !inMuni(P[k0][0], P[k0][1])) k0++; k0 = Math.min(k0 + 1, k1); }
+      if (D.out) { while (k1 > k0 && !inMuni(P[k1][0], P[k1][1])) k1--; k1 = Math.max(k1 - 1, k0); }
+      const via = []; let acc = 1e9;
+      for (let k = k0; k <= k1; k++) {
+        if (k > k0) acc += Math.hypot(P[k][0] - P[k - 1][0], P[k][1] - P[k - 1][1]);
+        if (acc < 250 && k !== k1) continue;
+        const [x, z] = P[k], q = P[Math.min(k + 1, P.length - 1)], pq = P[Math.max(k - 1, 0)], dd = norm(q[0] - pq[0], q[1] - pq[1]);
+        const sn = snapWay(x, z, dd.x, dd.z, false, 26);
+        if (sn && sn.sc < 40) { via.push({ di, pk: k, l: sn.l, s: sn.s, x, z }); acc = 0; }
       }
-      if (D.out) { let k = P.length - 1; while (k > 0 && !inMuni(P[k][0], P[k][1])) k--; k = Math.max(k - 1, 1); const pr = projPoly(P, P[k][0], P[k][1], Math.max(0, k0 - 1)); W.push({ kind: 'salida', di, x: pr.x, z: pr.z, pk: pr.k, dx: pr.dx, dz: pr.dz }); }
-    });
-    // encajar cada punto de paso en un carril
-    const WW = [];
-    for (const w of W) {
-      const sn = snapWay(w.x, w.z, w.dx, w.dz, w.kind === 'parada');
-      if (!sn || sn.sc > 60) { BL.log.push(`${LD.id}: sin carril para ${w.kind} ${w.stop?.name || ''} (${w.x.toFixed(0)}, ${w.z.toFixed(0)})`); continue; }
-      w.l = sn.l; w.s = sn.s; w.i = sn.i; WW.push(w);
-    }
-    if (WW.length < 3) { BL.log.push(`${LD.id}: recorrido sin puntos suficientes`); continue; }
-    // vueltas en los extremos: del último punto de un sentido al primero del otro, SIN salir del término (por
-    // una glorieta o una manzana por la que quepa el autobús). Si desde el límite no hay manera, se da la
-    // vuelta antes: se quitan la salida/entrada y, si hace falta, las paradas pegadas al límite.
-    const legLanes = new Map();
-    for (let guard = 0; guard < 12; guard++) {
-      let changed = false;
-      for (let i = 0; i < WW.length && !changed; i++) {
-        const A = WW[i], B = WW[(i + 1) % WW.length];
-        if (A.di === B.di) continue;
-        const r = busLeg(A.l, B.l, null, true);
-        const lenOf = L => L.reduce((a, l) => a + l.len, 0);
-        if (r && lenOf(r) > 700 && WW.length > 5) {
-          // vuelta muy larga (p. ej. desde una parada pegada al límite): ¿y si se da antes, en una glorieta?
-          const pa = WW[(i - 1 + WW.length) % WW.length], nb = WW[(i + 2) % WW.length];
-          const rA = pa.di === A.di ? busLeg(pa.l, A.l, null) : null, rB = nb.di === B.di ? busLeg(B.l, nb.l, null) : null;
-          if (rA && rB) {
-            const base = lenOf(r) + lenOf(rA) + lenOf(rB);
-            const opts = [[[i], busLeg(pa.l, B.l, null, true), lenOf(rB)], [[(i + 1) % WW.length], busLeg(A.l, nb.l, null, true), lenOf(rA)], [[i, (i + 1) % WW.length], busLeg(pa.l, nb.l, null, true), 0]];
-            const o = opts.find(([, rr, extra]) => rr && lenOf(rr) + extra + 150 < 0.6 * base);
-            if (o) {
-              BL.log.push(`${LD.id}: vuelta antes del límite (sin ${o[0].map(k => WW[k].stop?.name || WW[k].kind).join(' / ')}): ${(lenOf(o[1]) + o[2]).toFixed(0)} m en vez de ${base.toFixed(0)} m`);
-              for (const k of o[0].sort((a, b) => b - a)) WW.splice(k, 1);
-              legLanes.clear(); changed = true; continue;
-            }
+      return via.length ? { di, D, P, via } : null;
+    }).filter(Boolean);
+    if (!dirs.length) { BL.log.push(`${LD.id}: sin recorrido encajable`); continue; }
+    if (ctx.query?.get('buslog')) for (const A of dirs) BL.log.push(`  sentido ${A.di + 1}: ` + A.via.map(w => `(${w.x.toFixed(0)},${w.z.toFixed(0)})→#${w.l.ix}${w.l.e.ring ? 'R' : ''}@${w.s.toFixed(0)}/${w.l.len.toFixed(0)}`).join(' '));
+    const lenOf = L => L.reduce((a, l) => a + l.len, 0);
+    // 2) vueltas en los extremos: del último punto de un sentido al primero del siguiente, SIN salir del término
+    //    (glorieta o manzana por la que quepa el autobús). Si desde el límite no se puede, se da la vuelta antes
+    //    (se recortan los extremos); si la vuelta sale muy larga, también se prueba a darla antes.
+    const turns = [];
+    for (let k = 0; k < dirs.length; k++) {
+      const A = dirs[k], B = dirs[(k + 1) % dirs.length];
+      let r = null, guard = 0;
+      while (guard++ < 14 && A.via.length > 1 && B.via.length > 1) {
+        r = busLeg(A.via[A.via.length - 1].l, B.via[0].l, null, true);
+        if (ctx.query?.get('buslog')) { const ea = A.via[A.via.length - 1], eb = B.via[0]; BL.log.push(`  vuelta ${A.di + 1}→${B.di + 1}: (${ea.x.toFixed(0)},${ea.z.toFixed(0)}) ${ea.l.e.name || '-'}#${ea.l.ix} ok=${laneOkBus(ea.l)} → (${eb.x.toFixed(0)},${eb.z.toFixed(0)}) ${eb.l.e.name || '-'}#${eb.l.ix} ok=${laneOkBus(eb.l)}: ${r ? lenOf(r).toFixed(0) + ' m' : 'no'}`); }
+        if (r && lenOf(r) > 650) {
+          const alt = [[1, 0], [0, 1], [1, 1], [2, 1], [1, 2], [2, 2]].map(([na, nb]) => {
+            if (A.via.length - na < 2 || B.via.length - nb < 2) return null;
+            const rr = busLeg(A.via[A.via.length - 1 - na].l, B.via[nb].l, null, true); if (!rr) return null;
+            const saved = (na ? Math.hypot(A.via[A.via.length - 1].x - A.via[A.via.length - 1 - na].x, A.via[A.via.length - 1].z - A.via[A.via.length - 1 - na].z) : 0) + (nb ? Math.hypot(B.via[0].x - B.via[nb].x, B.via[0].z - B.via[nb].z) : 0);
+            return { na, nb, rr, cost: lenOf(rr) + saved * 2 };
+          }).filter(Boolean).sort((p, q) => p.cost - q.cost)[0];
+          if (alt && alt.cost < lenOf(r) - 100) {
+            BL.log.push(`${LD.id}: la vuelta del sentido ${A.di + 1} se da antes del límite (${lenOf(alt.rr).toFixed(0)} m en vez de ${lenOf(r).toFixed(0)} m)`);
+            A.via.length -= alt.na; B.via.splice(0, alt.nb); r = alt.rr; break;
           }
         }
-        if (r) { legLanes.set(A, r); continue; }
-        // quitar el que esté más cerca del límite (primero salida/entrada, luego paradas)
-        const ia = i, ib = (i + 1) % WW.length, cand = [];
-        if (A.kind !== 'parada') cand.push(ia); if (B.kind !== 'parada') cand.push(ib);
-        if (!cand.length) {
-          const pa = WW[(i - 1 + WW.length) % WW.length], nb = WW[(i + 2) % WW.length];
-          if (busLeg(A.l, nb.l, null, true)) cand.push(ib);
-          else if (busLeg(pa.l, B.l, null, true)) cand.push(ia);
-          else cand.push(laneOut(A.l) >= laneOut(B.l) ? ia : ib);
-        }
-        const drop = cand[0];
-        BL.log.push(`${LD.id}: la vuelta no cabe dentro del término desde ${WW[drop].stop?.name || WW[drop].kind}: se da antes`);
-        WW.splice(drop, 1); legLanes.clear(); changed = true;
+        if (r) break;
+        // recortar el extremo más cercano al límite
+        const ea = A.via[A.via.length - 1], eb = B.via[0];
+        if (borderD(ea.x, ea.z) <= borderD(eb.x, eb.z)) A.via.pop(); else B.via.shift();
       }
-      if (!changed) break;
+      if (!r) { BL.log.push(`${LD.id}: no hay dónde dar la vuelta tras el sentido ${A.di + 1}`); turns.push(null); continue; }
+      turns.push(r);
     }
-    // tramos entre puntos de paso consecutivos (pasillo = trozo de la polilínea real; la vuelta, libre)
-    const loop = [WW[0].l]; WW[0].li = 0;
-    let ok = true;
-    for (let i = 0; i < WW.length; i++) {
-      const A = WW[i], B = WW[(i + 1) % WW.length];
-      let lanesAB;
-      if (A.l === B.l && B.s > A.s + 2 && i + 1 < WW.length) lanesAB = [];
-      else {
-        let corr = null;
-        if (A.di === B.di) { const P = LD.dirs[A.di].pts; corr = makeCorr(P.slice(Math.max(0, A.pk - 1), Math.min(P.length, B.pk + 3))); }
-        lanesAB = legLanes.get(A) || busLeg(A.l, B.l, corr);
-        if (!lanesAB) { BL.log.push(`${LD.id}: sin camino de ${A.stop?.name || A.kind} a ${B.stop?.name || B.kind}`); ok = false; break; }
-        if (ctx.query?.get('buslog')) { let len = 0, out = 0; for (const l of lanesAB) { len += l.len; out += laneOut(l); } BL.log.push(`  tramo ${A.stop?.name || A.kind} → ${B.stop?.name || B.kind}: ${lanesAB.length} carriles, ${len.toFixed(0)} m, ${out.toFixed(0)} m fuera`); }
+    if (turns.some(t => !t)) continue;
+    // 3) ciclo completo: cada sentido por su pasillo (trozo de polilínea entre puntos de paso) + vuelta
+    const loop = [dirs[0].via[0].l]; let ok = true;
+    const range = [];
+    for (let k = 0; k < dirs.length && ok; k++) {
+      const A = dirs[k]; range[k] = { from: loop.length - 1 };
+      for (let j = 0; j + 1 < A.via.length; j++) {
+        const u = A.via[j], w = A.via[j + 1];
+        if (u.l === w.l && w.s > u.s + 1) continue;
+        const r = busLeg(u.l, w.l, makeCorr(A.P.slice(Math.max(0, u.pk - 1), Math.min(A.P.length, w.pk + 2))));
+        if (!r) { BL.log.push(`${LD.id}: sin camino en el sentido ${A.di + 1} cerca de (${w.x.toFixed(0)}, ${w.z.toFixed(0)})`); ok = false; break; }
+        for (const l of r) loop.push(l);
       }
-      if (i + 1 < WW.length) { for (const l of lanesAB) loop.push(l); B.li = loop.length - 1; }
-      else { for (let k = 0; k < lanesAB.length - 1; k++) loop.push(lanesAB[k]); }    // el último cierra el ciclo en loop[0]
+      range[k].to = loop.length - 1;
+      const T = turns[k];
+      range[k].toT = range[k].to + Math.max(0, T.length - 1);          // (las paradas pueden caer ya en la vuelta)
+      if (k + 1 < dirs.length) for (const l of T) loop.push(l);
+      else for (let m = 0; m < T.length - 1; m++) loop.push(T[m]);              // cierra el ciclo en loop[0]
     }
     if (!ok) continue;
-    // longitudes acumuladas, paradas y sentido (para el letrero) a lo largo del ciclo
+    // 4) paradas reales sobre el recorrido de su sentido (a la derecha, a ≤ 30 m); con marquesina de OSM al lado, a su altura
     const s0 = [0]; for (let j = 0; j < loop.length; j++) s0.push(s0[j] + loop[j].len + 6);
     const line = { id: LD.id, ref: LD.ref || LD.id, name: LD.name, loop, s0, len: s0[loop.length], stops: [], dirs: LD.dirs.map(D => D.dest), signAt: [] };
-    for (const w of WW) {
-      if (w.kind === 'parada') {
-        const l = loop[w.li], p = l.pts[Math.min(l.pts.length - 1, w.i + 1)];
-        const st = { ...w.stop, line, li: w.li, s: w.s, ls: s0[w.li] + w.s, di: w.di, lane: l, rc: l.pts[w.i].rc, id: BL.stops.length };
-        line.stops.push(st); BL.stops.push(st);
+    dirs.forEach((A, k) => {
+      let cur = range[k].from;
+      line.signAt.push({ li: range[k].from, di: A.di });
+      const place = (x, z, maxD) => {
+        let best = null, bd = maxD;
+        for (let j = cur; j <= Math.min(range[k].toT, loop.length - 1); j++) {
+          const l = loop[j]; if (l.e.ring) continue;
+          for (let i = 0; i + 1 < l.pts.length; i++) {
+            const p = l.pts[i], q = l.pts[i + 1], L = q.s - p.s || 1e-6, ux = (q.x - p.x) / L, uz = (q.z - p.z) / L;
+            const t = clamp((x - p.x) * ux + (z - p.z) * uz, 0, L), d = Math.hypot(x - p.x - ux * t, z - p.z - uz * t), lat = (x - p.x) * -uz + (z - p.z) * ux;
+            if (lat < -0.5 && d > 2) continue;
+            if (d < bd) { bd = d; best = { j, i, s: p.s + t, l, lat }; }
+          }
+        }
+        return best;
+      };
+      for (const st of A.D.stops) {
+        // marquesina de OpenStreetMap junto a la parada del Consorcio y a la derecha del recorrido: se para a su altura
+        let shelter = null, best = null;
+        for (const o of osmStops) {
+          if (Math.hypot(o.p[0] - st.p[0], o.p[1] - st.p[1]) > 28) continue;
+          const b = place(o.p[0], o.p[1], 16); if (b && b.lat > 0.5) { shelter = o; best = b; }
+        }
+        if (!best) best = place(st.p[0], st.p[1], 32);
+        const [x, z] = shelter ? shelter.p : st.p;
+        if (!best) { BL.log.push(`${LD.id}: parada «${st.n}» fuera del recorrido dentro del término (se omite)`); continue; }
+        cur = best.j;
+        const l = best.l;
+        const stop = { id: BL.stops.length, cid: st.id, name: st.n, x: st.p[0], z: st.p[1], shelter: !!shelter, sx: x, sz: z, line, li: best.j, s: best.s, ls: s0[best.j] + best.s, di: A.di, lane: l, rc: l.pts[best.i].rc };
+        line.stops.push(stop); BL.stops.push(stop);
       }
-    }
+    });
     line.stops.sort((a, b) => a.ls - b.ls);
     // cabecera real dentro del término (p. ej. la gasolinera de Pozoblanco): ahí el autobús descansa un poco
     LD.dirs.forEach((D, di) => { if (!D.in) { const st = line.stops.find(q => q.di === di); if (st) st.layover = 50; } });
-    // el letrero cambia al terminar cada sentido (tras su última parada / salida)
-    for (let di = 0; di < LD.dirs.length; di++) { const ws = WW.filter(w => w.di === di); if (ws.length) line.signAt.push({ li: ws[0].li, di }); }
+    // el letrero cambia al empezar cada sentido
     line.signAt.sort((a, b) => a.li - b.li);
     line.byLi = new Map(); for (const st of line.stops) { let L = line.byLi.get(st.li); if (!L) line.byLi.set(st.li, L = []); L.push(st); }
     // horario: velocidad comercial ~26 km/h y ~16 s por parada; autobuses repartidos cada 6–10 min
@@ -1772,7 +1800,7 @@ export async function init(ctx) {
     if (v.line) {
       // autobús de línea: tramo del ciclo y paradas que trae este carril
       v.lsegs.push({ s: sL, li: v.liApp, s0: lane.pts[i0].s });
-      for (const st of v.line.byLi.get(v.liApp) || []) if (st.s > lane.pts[i0].s + 1) v.bus.queue.push({ s: base + st.s, st });
+      for (const st of v.line.byLi.get(v.liApp) || []) if (i0 === 0 || st.s > lane.pts[i0].s + 0.5) v.bus.queue.push({ s: base + st.s, st });
     }
     v.last = lane;
   }
@@ -2992,7 +3020,8 @@ export async function init(ctx) {
       case 'board': {
         // subir al autobús por la puerta delantera
         const v = p.busV;
-        if (!v || !v.active || v.mode !== 'bus' || v.bus.doors < 0.5) { p.state = 'busq'; break; }
+        if (!v || !v.active || v.mode !== 'bus') { p.busSt = null; p.busV = null; resume(p); break; }
+        if (v.bus.doors < 0.5) { walkPose(p, 0, dt); break; }
         const d = doorPt(v, true, 0.5), dd = Math.hypot(d.x - p.x, d.z - p.z);
         if (dd < 0.45) { p.active = false; p.busSt = null; p.busV = null; v.bus.on++; break; }
         speed = Math.min(L.speed, dd * 2 + 0.4);
