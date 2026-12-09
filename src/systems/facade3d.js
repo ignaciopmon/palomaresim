@@ -312,7 +312,7 @@ export function init(ctx) {
   // cualquiera de los dos puede ser null (se hornean por separado)
   function emitFace(f, cell, T) {
     const SF = surveyOf(f.b, f.street);
-    if (SF?.missing) return;                                // en la realidad ahí no hay casa: sin decorado
+    if (SF?.missing || f.b.surveyMissing) return;                                // en la realidad ahí no hay casa: sin decorado
     const S = facadeStyle(f.b), Pl = palette(f.b, S, SF);
     const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len, nx = f.nx, nz = f.nz;
     const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2;
@@ -450,12 +450,12 @@ export function init(ctx) {
     // tejadillo de chapa. Lo pide la ficha (balcony, porch, nota) o, sin ficha, se sortea con poca probabilidad.
     const note = SF && !SF.synth ? String(SF.note || '') : '';
     const urb = S.fam !== 'casco' && S.fam !== 'bloque' && S.kind === 'res';
-    const styleBal = S.upper.some(u => /^(balcony|balwin|winbal|glasswL)$/.test(u));
+    const styleBal = (S.upper || []).some(u => /^(balcony|balwin|winbal|glasswL)$/.test(u));
     const fakeObra = urb && Pl.balc === 'obra' && !styleBal;        // la textura no trae balconera: peto delante de la ventana
     const RA = rnd(strHash(f.b.id) ^ 0x51ed27);
     const toldo = urb && (/toldo/i.test(note) ? 0.9 : SF?.synth || !SF ? 0.12 : 0.06);
     const pavesK = /pav[eé]s/i.test(note) ? 1 + Math.floor(RA() * 2) : 0;     // ventanas de pavés en la fachada
-    const carport = urb && (SF?.porch === true || /cochera[^.;]{0,30}(chapa|cubierta|p[eé]rgola)|p[eé]rgola|tejadillo de chapa/i.test(note) || (!note && RA() < 0.22));
+    const carport = urb && (/cochera[^.;]{0,30}(chapa|cubierta|p[eé]rgola)|p[eé]rgola|tejadillo de chapa/i.test(note) || (!note && RA() < 0.22));
     const carportC = /verde/i.test(note) ? '#3f6a46' : /madera/i.test(note) ? '#5a3f2c' : /blanc/i.test(note) ? '#e6e4de' : RA() < 0.5 ? '#9a9ea0' : '#e6e4de';
     let nPaves = 0, carDone = false;
     const balDone = new Set();
@@ -662,12 +662,16 @@ export function init(ctx) {
       if (!freeOut(t - w / 2, t + w / 2, dd + 0.02)) dd = 0.02;
       ironP(t, dd, yb, w, h, false, plain); if (dd > 0.03) { ironP(t - w / 2, dd / 2, yb, dd, h, true, plain); ironP(t + w / 2, dd / 2, yb, dd, h, true, plain); }
     }
-    function porch(t, y0) {                                 // porche del chalet: losa y dos pilares si hay sitio
+    function porch(t, y0) {                                 // porche del chalet: tejadillo de teja a un agua sobre dos pilares
       if (!cell) return;
+      // con ficha o perfil, solo si lo pide (porch true); sin censo, la regla del estilo
+      if (SF && SF.porch !== true) return;
       const deep = 1.8, ok = [[-1.4, deep + 0.2], [1.4, deep + 0.2], [0, deep + 0.3]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
-      const yt = y0 + 2.75, D = ok ? deep : 0.8;
-      box(t, D / 2, yt, 2.9, 0.16, D, C(ok ? '#a8603f' : '#e8e6df'));
-      box(t, D / 2, yt - 0.1, 2.8, 0.05, D - 0.1, C('#d8d4c8'), true);
+      const D = ok ? deep : 0.8, yh = y0 + 3.0, yl = y0 + 2.6, a = Math.atan2(yh - yl, D), Lr = Math.hypot(D, yh - yl) + 0.25;
+      box(t, D / 2 + 0.1, (yh + yl) / 2, 3.0, 0.07, Lr, C('#a8603f'), false, a);                          // faldón de teja
+      for (let x = -1.42; x < 1.45; x += 0.16) box(t + x, D / 2 + 0.12, (yh + yl) / 2 + 0.05, 0.08, 0.05, Lr, C(x * 7 % 2 < 1 ? '#9a5236' : '#b0603e'), true, a);   // canales y cobijas
+      box(t, D + 0.15, yl - 0.07, 3.0, 0.06, 0.1, C('#8f4a30'), true);                                // borde del alero
+      box(t, D / 2, yl - 0.14, 2.8, 0.05, D - 0.1, C('#d8d4c8'), true);                               // techo del porche
       if (!ok) return;
       for (const s of [-1, 1]) box(t + s * 1.25, D - 0.12, y0 + 1.36, 0.18, 2.72, 0.18, Cm(Pl.wall, 0.95));
       box(t, D / 2, y0 + 0.04, 2.9, 0.08, D, C('#b3735a'));                               // solería del porche

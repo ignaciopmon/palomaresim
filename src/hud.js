@@ -114,6 +114,7 @@ const HELP_ROWS = [
   [['C'], 'mirar atrás'],
   [['H'], 'claxon'],
   [['P'], 'reparar el coche (parado)'],
+  [['F'], 'junto a un coche ajeno: forzarlo o bajar al conductor (robar)'],
   [['R'], 'desatascar (vuelve a la calle)'],
   [['M'], 'mapa grande'],
   [['J'], 'diario de encargos'],
@@ -785,6 +786,48 @@ export function createHud(town) {
   const speedoArc = speedo.querySelector('.hud-speedo-arc');
   const speedoNum = speedo.querySelector('.hud-speedo-num');
 
+  // estado del coche (discreto: solo aparece con daños) y salud del jugador (solo si no está al 100 %)
+  const carEl = el('div', 'hud-car is-hidden');
+  carEl.innerHTML = '<div class="hud-car-row"><span class="hud-car-lbl">Motor</span><span class="hud-car-bar"><b></b></span></div>'
+    + '<div class="hud-car-row"><span class="hud-car-lbl">Chapa</span><span class="hud-car-bar"><b></b></span></div><div class="hud-car-txt"></div>';
+  const [carMotor, carBody] = carEl.querySelectorAll('.hud-car-bar b'), carTxt = carEl.querySelector('.hud-car-txt');
+  const lifeEl = el('div', 'hud-life is-hidden');
+  lifeEl.innerHTML = '<span class="hud-life-ico">♥</span><span class="hud-car-bar"><b></b></span>';
+  const lifeBar = lifeEl.querySelector('b');
+  let shownDano = -1, shownLife = -1, shownKO = false;
+  const koEl = el('div', 'hud-ko'); koEl.innerHTML = '<div>Pierdes el conocimiento…</div>'; document.body.appendChild(koEl);
+  function updateStatus() {
+    const ps = globalThis.__game?.player?.state; if (!ps) return;
+    const car = st.mode === 'coche' ? ps.car : null, D = car?.dano;
+    const sig = D ? D.ver * 1000 + (D.calado ? 1 : 0) + Math.round(D.motor * 50) : -2;
+    if (sig !== shownDano) {
+      shownDano = sig;
+      const hurt = D && (D.golpes > 0 || D.motor < 1);
+      carEl.classList.toggle('is-hidden', !hurt);
+      if (hurt) {
+        const body = Math.max(0, 1 - (D.crush.f + D.crush.r + D.crush.l + D.crush.d) / 1.2);
+        carMotor.style.width = Math.round(D.motor * 100) + '%'; carBody.style.width = Math.round(body * 100) + '%';
+        carMotor.className = D.motor < 0.3 ? 'is-bad' : D.motor < 0.65 ? 'is-warn' : '';
+        carBody.className = body < 0.4 ? 'is-bad' : body < 0.75 ? 'is-warn' : '';
+        const list = [];
+        if (D.calado) list.push('motor parado'); else if (D.motor < 0.35) list.push('el motor falla'); else if (D.motor < 0.7) list.push('pierde agua');
+        const fl = D.ruedas.filter(r => !r).length; if (fl) list.push(fl > 1 ? fl + ' pinchazos' : 'pinchazo');
+        if (Math.abs(D.dir) > 0.015) list.push(D.dir > 0 ? 'tira a la dcha.' : 'tira a la izda.');
+        if (D.faros[0] + D.faros[1] < 2) list.push(D.faros[0] + D.faros[1] ? 'un faro roto' : 'sin faros');
+        if (D.parabrisas) list.push('parabrisas roto');
+        carTxt.textContent = list.slice(0, 3).join(' · ') + (list.length ? ' — P: reparar' : '');
+      }
+    }
+    const ko = (ps.ko || 0) > 0;
+    if (ko !== shownKO) { shownKO = ko; koEl.classList.toggle('is-on', ko); }
+    const life = Math.round(ps.salud ?? 100);
+    if (life !== shownLife) {
+      shownLife = life;
+      lifeEl.classList.toggle('is-hidden', life >= 100);
+      lifeBar.style.width = life + '%'; lifeBar.className = life < 30 ? 'is-bad' : life < 60 ? 'is-warn' : '';
+    }
+  }
+
   const modeEl = el('div', 'hud-mode');
   const modeDot = el('span', 'hud-mode-dot');
   const modeTxt = el('span', 'hud-mode-txt', 'A pie');
@@ -806,7 +849,7 @@ export function createHud(town) {
   const helpChip = el('div', 'hud-help-chip');
   helpChip.innerHTML = '<kbd>F1</kbd> controles';
   const credits = el('div', 'hud-credits', sources.length ? 'Datos: Catastro · IGN · OpenStreetMap' : '');
-  right.append(speedo, modeEl, help, helpChip, credits);
+  right.append(speedo, modeEl, carEl, lifeEl, help, helpChip, credits);
 
   const fpsEl = el('div', 'hud-fps is-hidden');
 
@@ -1701,6 +1744,8 @@ export function createHud(town) {
         modeSpd.textContent = kmh > 0 ? kmh + ' km/h' : '';
       }
     }
+
+    updateStatus();
 
     if (state && Number.isFinite(state.fps)) {
       fpsAcc += state.fps; fpsN++;

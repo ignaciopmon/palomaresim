@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import { makePerson, animatePerson, makeCar, animateCar, CAR_COLORS, CAR_DIMS } from './models.js';
 import { curbSpot } from './traffic.js';
 import { makeSurface, SURF } from './fisica-suelo.js';
+import { obbContact } from './collide.js';
+import { newDano, impacto, danoGlobal, efectos, reparar } from './danos-coche.js';
 
 // Convención: heading 0 = norte (-z), positivo hacia el este (+x). En el sistema del coche:
 // "o" = longitudinal (+ adelante), "l" = lateral (+ derecha); yawRate > 0 = gira a la derecha.
@@ -14,6 +16,9 @@ const G = 9.81;
 // deslizamiento y círculo de fricción) + caja con 3 grados de libertad verticales (altura, cabeceo,
 // balanceo) sobre 4 muelle-amortiguadores. Las cargas de las ruedas salen de los muelles, así que la
 // transferencia de peso (frenar, acelerar, girar, aterrizar) cambia el agarre de cada eje.
+// Choques: sólido rígido 2D (masa e inercia reales) contra muros, mobiliario, coches aparcados, el tráfico y
+// otros coches sueltos: impulso en el punto de contacto con restitución baja (la chapa se deforma) y rozamiento
+// de Coulomb; la energía que se pierde en cada golpe la absorbe la carrocería (danos-coche.js).
 export const CAR = {
   m: 1250,               // kg
   Iz: 2150,              // inercia de guiñada (kg·m²)
@@ -52,27 +57,66 @@ function tireCurve(x) {
   if (x < 1) return x * (2 - x);
   return 1 - (1 - CAR.slide) * Math.min(1, (x - 1) / 2);
 }
+// masa e inercia de los vehículos del tráfico según su tipo (npc.js)
+export function npcMass(v) {
+  const tp = v.tp || {};
+  if (tp.bus) return { m: 11500, I: 11500 * (4 * v.halfL * v.halfL + 4 * v.halfW * v.halfW) / 12 };
+  if (tp.moto) return { m: 230, I: 60 };
+  if (tp.tractor) return { m: 3200, I: 5200 };
+  if (tp.patrol || v.type === 'patrol') return { m: 1350, I: 2300 };
+  const m = v.type === 'van' ? 1900 : 1250;
+  return { m, I: m * (4 * v.halfL * v.halfL + 4 * v.halfW * v.halfW) / 12 };
+}
 
 // personaje a pie
 const WALK = { walk: 2.4, run: 6.5, acc: 12, dec: 16, air: 3, jump: 4.7, step: 0.36, r: 0.32 };
 
 export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   const person = makePerson(); scene.add(person);
-  const car = makeCar(CAR_COLORS[0]); scene.add(car);
   const h0 = spawn.heading || 0;
+  const cars = [];                     // coches físicos sueltos: el del jugador, robados, abandonados
+  let carSeq = 0;
+  function makeFreeCar(color, x, z, heading, opts = {}) {
+    const mesh = makeCar(color, { damage: true }); scene.add(mesh);
+    const c = {
+      id: carSeq++, color, mesh, owned: !!opts.owned, stolen: !!opts.stolen, from: opts.from || null,
+      x, z, heading, speed: 0, steer: 0, vl: 0, yawRate: 0, braking: false, hit: 0, y: terrain.height(x, z), pitch: 0, roll: 0,
+      vy: 0, pv: 0, rv: 0, air: false, airT: 0, dmg: 0, surf: 'asfalto', slipF: 0, slipR: 0, spin: 0, lock: false, accLong: 0, accLat: 0, slope: 0,
+      load: [0, 0, 0, 0], drive: CAR.drive, dano: opts.dano || newDano(), surfT: 0, t: 0, lastUse: 0, alarm: 0,
+      wst: WHEELS.map(([o, l]) => ({ o, l, g: null, gv: 0, F: 0, off: 0, cls: -1, bump: 0, bs: 0, surf: SURF.asfalto, s: 0, comp: 0 })),
+    };
+    c.dmg = danoGlobal(c.dano);
+    // cuerpo en el colisionador: el tráfico, los peatones y la cámara lo ven como un obstáculo más
+    c.body = opts.body || collider.addBody?.('suelto' + c.id, x, z, heading, HL + 0.05, HWD + 0.03);
+    if (c.body) { c.body.free = c; c.body.m = undefined; if (opts.body) collider.moveBody(c.body, x, z, heading); }
+    cars.push(c);
+    return c;
+  }
+  function syncBody(c) {
+    const b = c.body; if (!b) return;
+    if (b.x !== c.x || b.z !== c.z || b.h !== c.heading) collider.moveBody(b, c.x, c.z, c.heading);
+  }
+  // quitar un coche suelto del mundo (los abandonados lejos, para no acumularlos)
+  function removeFreeCar(c) {
+    if (c === st.car) return false;
+    const i = cars.indexOf(c); if (i < 0) return false;
+    cars.splice(i, 1); scene.remove(c.mesh); collider.removeBody?.(c.body);
+    c.mesh.traverse(o => { if (o.isMesh) o.geometry?.dispose?.(); });
+    c.removed = true; api.onRemove?.(c);
+    return true;
+  }
   const st = {
     mode: 'pie', x: spawn.x, z: spawn.z, heading: h0, speed: 0,
-    car: {
-      x: spawn.x + 4, z: spawn.z + 2, heading: h0, speed: 0, steer: 0, vl: 0, yawRate: 0, braking: false, hit: 0, y: 0, pitch: 0, roll: 0,
-      vy: 0, pv: 0, rv: 0, air: false, airT: 0, dmg: 0, surf: 'asfalto', slipF: 0, slipR: 0, spin: 0, lock: false, accLong: 0, accLat: 0, slope: 0,
-      load: [0, 0, 0, 0], drive: CAR.drive,
-    },
+    car: null,
     camYaw: h0, camPitch: 0.28, camDist: 6, walkT: 0,
     y: 0, vy: 0, air: false, vx: 0, vz: 0, stun: 0, shake: 0, lookBack: false,
+    salud: 100, saludT: 0, rag: null, cojera: 0, golpeDV: 0, ko: 0,
   };
+  st.car = makeFreeCar(CAR_COLORS[0], spawn.x + 4, spawn.z + 2, h0, { owned: true });
   st.y = terrain.height(st.x, st.z);
-  const api = { surfOverride: null };  // surfOverride: forzar un firme (pruebas)
-  const events = [];                   // impactos, chispas, golpes: los consume src/systems/fisica.js
+  const api = { surfOverride: null, cars, makeFreeCar, removeFreeCar };  // surfOverride: forzar un firme (pruebas)
+  Object.defineProperty(api, 'car', { get: () => st.car.mesh });
+  const events = [];                   // impactos, chispas, golpes: los consumen danos.js y fisica.js
   const emit = e => { if (events.length < 64) events.push(e); };
   const keys = new Set();
   let lastMouse = -1e9, now = 0, camD = st.camDist, jumpQ = false;
@@ -98,6 +142,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     lastMouse = now;
   });
   addEventListener('wheel', e => { st.camDist = clamp(st.camDist * (e.deltaY > 0 ? 1.1 : 0.9), 2.5, 40); }, { passive: true });
+  const gctx = () => globalThis.__game?.ctx;
 
   // ------------------------------------------------------------ suelo (tipo de firme) — se crea al tener el pueblo
   let surface = null;
@@ -108,19 +153,90 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     return surface.at(x, z);
   }
 
+  // ------------------------------------------------------------ choques: impulso entre dos sólidos 2D
+  // A y B: { m, I, x, z, vx, vz, w } (B con m = Infinity es fijo). n: normal de B hacia A en el punto (px,pz).
+  // Devuelve { j, vn, vt, dE } (impulso normal, velocidad de acercamiento, de roce y energía disipada).
+  const RES = { j: 0, vn: 0, vt: 0, dE: 0, jt: 0 };
+  function solveContact(A, B, px, pz, nx, nz, e, mu) {
+    const rAx = px - A.x, rAz = pz - A.z, rBx = px - B.x, rBz = pz - B.z;
+    const vax = A.vx - A.w * rAz, vaz = A.vz + A.w * rAx, vbx = B.vx - B.w * rBz, vbz = B.vz + B.w * rBx;
+    const rvx = vax - vbx, rvz = vaz - vbz, vn = rvx * nx + rvz * nz;
+    RES.j = 0; RES.vn = vn; RES.vt = 0; RES.dE = 0; RES.jt = 0;
+    if (vn >= -0.02) return RES;
+    const iA = 1 / A.m, iB = Number.isFinite(B.m) ? 1 / B.m : 0, iIA = 1 / A.I, iIB = Number.isFinite(B.I) ? 1 / B.I : 0;
+    const kA = rAx * nz - rAz * nx, kB = rBx * nz - rBz * nx;
+    const invM = iA + kA * kA * iIA + iB + kB * kB * iIB;
+    const j = -(1 + e) * vn / invM;
+    const tx = -nz, tz = nx, vt = rvx * tx + rvz * tz;
+    const kAt = rAx * tz - rAz * tx, kBt = rBx * tz - rBz * tx;
+    const invMt = iA + kAt * kAt * iIA + iB + kBt * kBt * iIB;
+    const jt = clamp(-vt / invMt, -mu * j, mu * j);
+    const Jx = nx * j + tx * jt, Jz = nz * j + tz * jt;
+    const ke = b => (Number.isFinite(b.m) ? 0.5 * b.m * (b.vx * b.vx + b.vz * b.vz) + 0.5 * b.I * b.w * b.w : 0);
+    const E0 = ke(A) + ke(B);
+    A.vx += Jx * iA; A.vz += Jz * iA; A.w += (rAx * Jz - rAz * Jx) * iIA;
+    B.vx -= Jx * iB; B.vz -= Jz * iB; B.w -= (rBx * Jz - rBz * Jx) * iIB;
+    RES.j = j; RES.jt = jt; RES.vt = vt; RES.dE = Math.max(0, E0 - ke(A) - ke(B));
+    return RES;
+  }
+  // cuerpo rígido del coche en coordenadas de mundo (y vuelta)
+  const BA = { m: CAR.m, I: CAR.Iz, x: 0, z: 0, vx: 0, vz: 0, w: 0 }, BB = { m: 0, I: 0, x: 0, z: 0, vx: 0, vz: 0, w: 0 };
+  function bodyFromCar(c, B) {
+    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+    B.m = CAR.m; B.I = CAR.Iz; B.x = c.x; B.z = c.z; B.vx = fx * c.speed - fz * c.vl; B.vz = fz * c.speed + fx * c.vl; B.w = c.yawRate;
+    return B;
+  }
+  function carFromBody(c, B) {
+    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+    c.speed = B.vx * fx + B.vz * fz; c.vl = B.vx * -fz + B.vz * fx; c.yawRate = clamp(B.w, -5, 5);
+  }
+  // punto y dirección de mundo → sistema del coche (lo, la)
+  function toLocal(c, px, pz, out) {
+    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = px - c.x, dz = pz - c.z;
+    out.lo = dx * fx + dz * fz; out.la = dx * -fz + dz * fx; return out;
+  }
+  const _L = { lo: 0, la: 0 };
+  // daño por un golpe: E (J) en el punto (px,pz), empujado en la dirección (nx,nz) de mundo
+  function damageCar(c, px, pz, nx, nz, E, opts) {
+    if (!c?.dano || E < 300) return 0;
+    toLocal(c, px, pz, _L);
+    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+    const d = impacto(c.dano, _L.lo, _L.la, nx * fx + nz * fz, nx * -fz + nz * fx, E, opts);
+    c.dmg = danoGlobal(c.dano);
+    return d;
+  }
+  api.damageCar = damageCar;
+
   // ------------------------------------------------------------ colisiones del coche
   // Resuelve los círculos de la carrocería contra muros, coches aparcados (cuerpos móviles) y obstáculos
-  // (mobiliario, troncos); corrige la posición y luego aplica un impulso en el punto de contacto (rebote
-  // + giro inducido). Devuelve true si hubo contacto.
-  const hitsBuf = [], q = { x: 0, z: 0 }, carOpt = { mask: 1, hits: hitsBuf };
-  const agg = { w: 0, px: 0, pz: 0, nx: 0, nz: 0, circle: null, tree: false };
+  // (mobiliario, troncos); corrige la posición y luego aplica un impulso en el punto de contacto.
+  const hitsBuf = [], q = { x: 0, z: 0 }, carOpt = { mask: 1, hits: hitsBuf, skipFree: true };
+  const agg = { w: 0, px: 0, pz: 0, nx: 0, nz: 0, circle: null, seg: -1, dmax: 0 };
   const bodyAgg = new Map();
+  // contorno de colisión que encoge con la chapa hundida (si no, quedaría un hueco entre el morro arrugado y
+  // el muro): cada círculo retrocede lo que se ha hundido su zona
+  const OMAX = HL - 0.3, LMAX = HWD - 0.3;
+  function circlesFor(c) {
+    const D = c.dano;
+    if (c.circV === D.ver && c.circ) return c.circ;
+    const k = D.crush;
+    c.circ = CAR_CIRCLES.map(([o, l, r]) => {
+      let o2 = o, l2 = l;
+      if (o > 0.6) o2 -= Math.min(k.f, 0.7) * clamp((o - 0.6) / (OMAX - 0.6), 0, 1);
+      if (o < -0.6) o2 += Math.min(k.r, 0.7) * clamp((-o - 0.6) / (OMAX - 0.6), 0, 1);
+      if (l > 0.2) l2 -= Math.min(k.d, 0.35) * clamp((l - 0.2) / (LMAX - 0.2), 0, 1);
+      if (l < -0.2) l2 += Math.min(k.l, 0.35) * clamp((-l - 0.2) / (LMAX - 0.2), 0, 1);
+      return [o2, l2, r];
+    });
+    c.circV = D.ver;
+    return c.circ;
+  }
   function pushCar(c, impulses = true) {
     let any = false;
-    agg.w = agg.px = agg.pz = agg.nx = agg.nz = 0; agg.circle = null; bodyAgg.clear();
+    agg.w = agg.px = agg.pz = agg.nx = agg.nz = agg.dmax = 0; agg.circle = null; agg.seg = -1; bodyAgg.clear();
     for (let it = 0; it < 3; it++) {
       let moved = false;
-      for (const [o, l, r] of CAR_CIRCLES) {
+      for (const [o, l, r] of circlesFor(c)) {
         const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
         const ax_ = fx * o - fz * l, az_ = fz * o + fx * l;
         q.x = c.x + ax_; q.z = c.z + az_;
@@ -128,19 +244,22 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         if (!collider.resolve(q, r, carOpt)) continue;
         const dx = q.x - c.x - ax_, dz = q.z - c.z - az_;
         if (dx * dx + dz * dz < 1e-8) continue;
-        // el punto de contacto, antes de corregir: borde del círculo en la dirección de la normal
         for (const hh of hitsBuf) {
           const px = c.x + ax_ - hh.nx * r, pz = c.z + az_ - hh.nz * r, w = hh.d + 1e-3;
+          if (hh.body?.free) continue;
           if (hh.body) {
             let B = bodyAgg.get(hh.body); if (!B) bodyAgg.set(hh.body, B = { w: 0, px: 0, pz: 0, nx: 0, nz: 0 });
             B.w += w; B.px += px * w; B.pz += pz * w; B.nx += hh.nx * w; B.nz += hh.nz * w;
           } else {
             agg.w += w; agg.px += px * w; agg.pz += pz * w; agg.nx += hh.nx * w; agg.nz += hh.nz * w;
             if (hh.circle) agg.circle = hh.circle;
+            if (hh.seg >= 0 && hh.d > agg.dmax) { agg.dmax = hh.d; agg.seg = hh.seg; }
           }
         }
-        c.x += dx; c.z += dz;
-        c.heading += (ax_ * dz - az_ * dx) / (o * o + l * l + 2.5) * 0.3;   // ayuda a deslizar en esquinas
+        // corrección de posición repartida entre traslación y giro (como un pseudo-impulso en el punto)
+        const k2 = o * o + l * l, sh = k2 / (k2 + 2.2);
+        c.x += dx * (1 - sh * 0.5); c.z += dz * (1 - sh * 0.5);
+        c.heading += (ax_ * dz - az_ * dx) / (k2 + 2.2) * 0.5;
         any = moved = true;
       }
       if (!moved) break;
@@ -149,59 +268,60 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (agg.w > 0) {
       const nl = Math.hypot(agg.nx, agg.nz) || 1;
       const ref = agg.circle?.ref;
-      contactImpulse(c, agg.px / agg.w, agg.pz / agg.w, agg.nx / nl, agg.nz / nl, null, ref ? (ref.kind || 'obstaculo') : 'muro', ref);
+      contactStatic(c, agg.px / agg.w, agg.pz / agg.w, agg.nx / nl, agg.nz / nl, ref ? (ref.kind || 'obstaculo') : 'muro', ref, agg.seg);
     }
     for (const [b, B] of bodyAgg) {
       const nl = Math.hypot(B.nx, B.nz) || 1;
-      contactImpulse(c, B.px / B.w, B.pz / B.w, B.nx / nl, B.nz / nl, b, 'aparcado', null);
+      contactParked(c, B.px / B.w, B.pz / B.w, B.nx / nl, B.nz / nl, b);
     }
     return any;
   }
 
-  // el coche no debe aparecer dentro de un muro
-  { const c = st.car; for (let k = 0; k < 4; k++) pushCar(c, false); }
-  st.car.y = terrain.height(st.car.x, st.car.z);
-
-  // velocidad del coche en mundo y en un punto
-  const V = { x: 0, z: 0 };
-  function worldVel(c) {
-    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
-    V.x = fx * c.speed - fz * c.vl; V.z = fz * c.speed + fx * c.vl; return V;
-  }
-  function setWorldVel(c, vx, vz) {
-    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
-    c.speed = vx * fx + vz * fz; c.vl = vx * -fz + vz * fx;
-  }
-  // impulso en el punto (px,pz) con normal n (hacia fuera del obstáculo); b: cuerpo móvil (coche aparcado)
-  function contactImpulse(c, px, pz, nx, nz, b, kind, ref) {
-    const v = worldVel(c);
-    const dx = px - c.x, dz = pz - c.z;
-    let vpx = v.x - c.yawRate * dz, vpz = v.z + c.yawRate * dx;
-    let bdx = 0, bdz = 0;
-    if (b) { bdx = px - b.x; bdz = pz - b.z; vpx -= b.vx - b.w * bdz; vpz -= b.vz + b.w * bdx; }
-    const vn = vpx * nx + vpz * nz;
-    if (vn >= -0.05) return 0;
-    const kn = -dz * nx + dx * nz, kb = b ? -bdz * nx + bdx * nz : 0;
-    const invM = 1 / CAR.m + kn * kn / CAR.Iz + (b ? 1 / b.m + kb * kb / b.I : 0);
-    const e = -vn > 3 ? (b ? 0.18 : 0.25) : 0.05;
-    const j = -(1 + e) * vn / invM;
-    // rozamiento en la tangente (limitado por Coulomb)
-    const tx = -nz, tz = nx, vt = vpx * tx + vpz * tz;
-    const kt = -dz * tx + dx * tz, kbt = b ? -bdz * tx + bdx * tz : 0;
-    const invMt = 1 / CAR.m + kt * kt / CAR.Iz + (b ? 1 / b.m + kbt * kbt / b.I : 0);
-    const mu = b ? 0.3 : 0.35;
-    const jt = clamp(-vt / invMt, -mu * j, mu * j);
-    const Jx = nx * j + tx * jt, Jz = nz * j + tz * jt;
-    setWorldVel(c, v.x + Jx / CAR.m, v.z + Jz / CAR.m);
-    c.yawRate += (-dz * Jx + dx * Jz) / CAR.Iz;
-    c.yawRate = clamp(c.yawRate, -4, 4);
-    if (b) { b.vx -= Jx / b.m; b.vz -= Jz / b.m; b.w -= (-bdz * Jx + bdx * Jz) / b.I; b.awake = true; }
-    const imp = -vn;
-    c.hit = Math.max(c.hit, imp);
-    if (imp > 4) c.dmg = Math.min(1, c.dmg + (imp - 4) * (b ? 0.012 : kind === 'arbol' ? 0.02 : 0.016));
-    emit({ type: 'impacto', kind, x: px, z: pz, y: c.y + 0.5, nx, nz, v: imp, vt: Math.abs(vt), body: b, ref });
-    if (imp > 1.5) st.shake = Math.min(1, st.shake + imp * 0.06);
+  // golpe contra algo fijo (muro, tapia, bolardo, árbol)
+  function contactStatic(c, px, pz, nx, nz, kind, ref, seg) {
+    bodyFromCar(c, BA); BB.m = Infinity; BB.I = Infinity; BB.x = px; BB.z = pz; BB.vx = BB.vz = BB.w = 0;
+    // la chapa se deforma: poco rebote a partir de unos km/h
+    const vn0 = -((BA.vx - BA.w * (pz - BA.z)) * nx + (BA.vz + BA.w * (px - BA.x)) * nz);
+    const e = vn0 > 3 ? 0.12 : 0.3, mu = kind === 'arbol' ? 0.5 : 0.4;
+    const r = solveContact(BA, BB, px, pz, nx, nz, e, mu);
+    if (!r.j) return 0;
+    carFromBody(c, BA);
+    const imp = -r.vn;
+    const narrow = kind !== 'muro';
+    hitEffects(c, imp, r.j / CAR.m);
+    damageCar(c, px, pz, nx, nz, r.dE * (narrow ? 0.9 : 0.95), { narrow, y: 0.5 });
+    emit({ type: 'impacto', kind, x: px, z: pz, y: c.y + 0.5, nx, nz, v: imp, vt: Math.abs(r.vt), E: r.dE, body: null, ref, seg, car: c });
     return imp;
+  }
+  // golpe contra un coche aparcado (cuerpo 2D de fisica.js): si es fuerte, el aparcado pasa a ser un coche
+  // suelto con su propia física y sus abolladuras
+  function contactParked(c, px, pz, nx, nz, b) {
+    bodyFromCar(c, BA);
+    BB.m = b.m || 1150; BB.I = b.I || 1800; BB.x = b.x; BB.z = b.z; BB.vx = b.vx; BB.vz = b.vz; BB.w = b.w;
+    const r = solveContact(BA, BB, px, pz, nx, nz, 0.15, 0.35);
+    if (!r.j) return 0;
+    carFromBody(c, BA);
+    b.vx = BB.vx; b.vz = BB.vz; b.w = BB.w; b.awake = true;
+    const imp = -r.vn;
+    hitEffects(c, imp, r.j / CAR.m);
+    damageCar(c, px, pz, nx, nz, r.dE * 0.5, { y: 0.55 });
+    emit({ type: 'impacto', kind: 'aparcado', x: px, z: pz, y: c.y + 0.5, nx, nz, v: imp, vt: Math.abs(r.vt), E: r.dE, body: b, ref: null, car: c });
+    // golpe serio: se convierte en coche suelto (con física completa y daños visibles)
+    if (r.dE > 2500 && !b.promoted) {
+      const fc = api.promoteParked?.(b);
+      if (fc) {
+        fc.speed = 0; fc.vl = 0;
+        const fx = Math.sin(fc.heading), fz = -Math.cos(fc.heading);
+        fc.speed = BB.vx * fx + BB.vz * fz; fc.vl = BB.vx * -fz + BB.vz * fx; fc.yawRate = BB.w;
+        damageCar(fc, px, pz, -nx, -nz, r.dE * 0.5, { y: 0.55 });
+      }
+    }
+    return imp;
+  }
+  function hitEffects(c, imp, dv) {
+    c.hit = Math.max(c.hit, imp);
+    const driven = c === st.car && st.mode === 'coche';
+    if (driven) { st.golpeDV = Math.max(st.golpeDV, Math.abs(dv)); if (imp > 1.5) st.shake = Math.min(1, st.shake + imp * 0.06); }
   }
 
   // mobiliario derribable: si el golpe supera su umbral, se arranca (pasa a cuerpo dinámico en fisica.js)
@@ -220,8 +340,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       if (d > ci.r + 0.08) continue;
       if (d < 1e-4) { nx = dx; nz = dz; d = Math.hypot(nx, nz) || 1; }
       nx /= d; nz /= d;
-      const v = worldVel(c), ox = px - c.x, oz = pz - c.z;
-      const vpx = v.x - c.yawRate * oz, vpz = v.z + c.yawRate * ox;
+      bodyFromCar(c, BA);
+      const ox = px - c.x, oz = pz - c.z;
+      const vpx = BA.vx - c.yawRate * oz, vpz = BA.vz + c.yawRate * ox;
       const closing = vpx * nx + vpz * nz;
       if (closing < ref.brk) continue;
       // impulso (el objeto, libre, sale despedido; el anclaje roba algo más al coche)
@@ -229,64 +350,224 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const invM = 1 / CAR.m + kn * kn / CAR.Iz + 1 / ref.m;
       const j = 1.15 * closing / invM + (ref.anchor || 0);
       const Jx = -nx * j, Jz = -nz * j;
-      setWorldVel(c, v.x + Jx / CAR.m, v.z + Jz / CAR.m);
-      c.yawRate = clamp(c.yawRate + (-oz * Jx + ox * Jz) / CAR.Iz, -4, 4);
+      BA.vx += Jx / CAR.m; BA.vz += Jz / CAR.m; BA.w = clamp(c.yawRate + (-oz * Jx + ox * Jz) / CAR.Iz, -4, 4);
+      carFromBody(c, BA);
       const vo = 1.15 * closing / invM / ref.m;
       ref.knock({ circle: ci, x: px, z: pz, vx: nx * vo + vpx * 0.12, vz: nz * vo + vpz * 0.12, vy: Math.min(6, 0.8 + closing * 0.22), closing, carVx: vpx, carVz: vpz });
       c.hit = Math.max(c.hit, Math.min(closing, (ref.anchor || 0) / 400 + closing * ref.m / (ref.m + CAR.m) * 2));
-      st.shake = Math.min(1, st.shake + 0.05 + closing * 0.01 * (ref.m / 100));
-      if (closing > 4 && ref.m > 60) c.dmg = Math.min(1, c.dmg + closing * ref.m * 2e-5);
+      if (c === st.car && st.mode === 'coche') st.shake = Math.min(1, st.shake + 0.05 + closing * 0.01 * (ref.m / 100));
+      // energía que se queda en la chapa: la del objeto arrancado + el anclaje
+      const E = 0.5 * (ref.m * CAR.m / (ref.m + CAR.m)) * closing * closing + (ref.anchor || 0) * closing * 0.5;
+      if (ref.m > 40) damageCar(c, px, pz, -nx, -nz, E, { narrow: true, y: 0.55 });
     }
   }
 
-  // separación peatón–coche (rectángulo orientado)
-  function pushOutOfCar(p, r) {
-    const c = st.car, fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
-    const dx = p.x - c.x, dz = p.z - c.z;
-    const lo = dx * fx + dz * fz, la = dx * -fz + dz * fx;      // longitudinal, lateral (+ = derecha)
-    const hl = CAR_DIMS.length / 2 + r, hw = CAR_DIMS.width / 2 + r;
-    if (Math.abs(lo) >= hl || Math.abs(la) >= hw) return false;
-    if (p.y != null && p.y > c.y + 1.45) return false;            // encima (saltando)
-    if (hl - Math.abs(lo) < hw - Math.abs(la)) {
-      const k = Math.sign(lo || 1) * hl - lo; p.x += fx * k; p.z += fz * k;
-    } else {
-      const k = Math.sign(la || 1) * hw - la; p.x += -fz * k; p.z += fx * k;
+  // ------------------------------------------------------------ choques coche–coche (OBB): tráfico, patrullas, sueltos
+  const OA = { x: 0, z: 0, h: 0, hl: HL, hw: HWD }, OB = { x: 0, z: 0, h: 0, hl: 0, hw: 0 }, CT = {};
+  const npcBody = (v, B) => {
+    const ms = npcMass(v), fx = Math.sin(v.h), fz = -Math.cos(v.h), sp = v.choque ? 0 : (v.v || 0);
+    B.m = ms.m; B.I = ms.I; B.x = v.x; B.z = v.z;
+    B.vx = fx * sp + (v.choque?.vx || 0); B.vz = fz * sp + (v.choque?.vz || 0); B.w = (v.choque ? v.choque.w : (v.yawRate || 0));
+    return B;
+  };
+  function otherVehicles() {
+    const out = otherBuf; out.length = 0;
+    const c = gctx();
+    for (const v of c?.npc?.vehicles || []) if (v.active) out.push(v);
+    for (const v of c?.policia?.patrullas || []) if (v.active) out.push(v);
+    return out;
+  }
+  const otherBuf = [];
+  // caja de un coche suelto con la chapa hundida descontada
+  function obbOf(c, O) {
+    const k = c.dano.crush, f = Math.min(k.f, 0.7), r = Math.min(k.r, 0.7), fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+    O.hl = HL - (f + r) / 2; O.hw = HWD - Math.min(k.l + k.d, 0.6) / 4;
+    O.x = c.x + fx * (r - f) / 2; O.z = c.z + fz * (r - f) / 2; O.h = c.heading;
+    return O;
+  }
+  function carCarPass(c, others) {
+    obbOf(c, OA);
+    let any = false;
+    // otros coches sueltos (ambos con la física completa)
+    for (const o of cars) {
+      if (o === c) continue;
+      if ((o.x - c.x) ** 2 + (o.z - c.z) ** 2 > 25) continue;
+      obbOf(o, OB);
+      if (!obbContact(OA, OB, CT)) continue;
+      // separar a medias
+      c.x += CT.nx * CT.depth * 0.5; c.z += CT.nz * CT.depth * 0.5; o.x -= CT.nx * CT.depth * 0.5; o.z -= CT.nz * CT.depth * 0.5;
+      bodyFromCar(c, BA); bodyFromCar(o, BB);
+      const r = solveContact(BA, BB, CT.px, CT.pz, CT.nx, CT.nz, 0.12, 0.35);
+      if (r.j) {
+        carFromBody(c, BA); carFromBody(o, BB); o.settled = 0; o.wake = 1;
+        hitEffects(c, -r.vn, r.j / CAR.m); o.hit = Math.max(o.hit, -r.vn);
+        damageCar(c, CT.px, CT.pz, CT.nx, CT.nz, r.dE * 0.5, { y: 0.55 });
+        damageCar(o, CT.px, CT.pz, -CT.nx, -CT.nz, r.dE * 0.5, { y: 0.55 });
+        emit({ type: 'impacto', kind: 'coche', x: CT.px, z: CT.pz, y: c.y + 0.55, nx: CT.nx, nz: CT.nz, v: -r.vn, vt: Math.abs(r.vt), E: r.dE, other: o, car: c });
+      }
+      any = true;
     }
-    return true;
+    // tráfico y patrullas
+    for (const v of others) {
+      if ((v.x - c.x) ** 2 + (v.z - c.z) ** 2 > (v.halfL + 3) ** 2) continue;
+      OB.x = v.x; OB.z = v.z; OB.h = v.h; OB.hl = v.halfL || 2.05; OB.hw = v.halfW || 0.9;
+      if (!obbContact(OA, OB, CT)) continue;
+      const ms = npcMass(v), share = ms.m / (ms.m + CAR.m);
+      // separar repartiendo según la masa (sin meter al otro en un muro)
+      c.x += CT.nx * CT.depth * share; c.z += CT.nz * CT.depth * share;
+      const ox = v.x - CT.nx * CT.depth * (1 - share), oz = v.z - CT.nz * CT.depth * (1 - share);
+      if (!collider.crosses(v.x, v.z, ox, oz)) { v.x = ox; v.z = oz; }
+      bodyFromCar(c, BA); npcBody(v, BB);
+      const r = solveContact(BA, BB, CT.px, CT.pz, CT.nx, CT.nz, 0.12, 0.35);
+      if (r.j) {
+        carFromBody(c, BA);
+        const imp = -r.vn;
+        hitEffects(c, imp, r.j / CAR.m);
+        // el otro: sale despedido según la física (su conductor ya no lo controla durante el golpe)
+        if (r.j / ms.m > 0.25 || imp > 1.2) startNpcCrash(v, BB);
+        const eMine = r.dE * (v.tp?.bus ? 0.8 : 0.5);
+        damageCar(c, CT.px, CT.pz, CT.nx, CT.nz, eMine, { y: 0.55 });
+        damageNpc(v, CT.px, CT.pz, -CT.nx, -CT.nz, r.dE - eMine);
+        emit({ type: 'impacto', kind: 'trafico', x: CT.px, z: CT.pz, y: c.y + 0.55, nx: CT.nx, nz: CT.nz, v: imp, vt: Math.abs(r.vt), E: r.dE, vehicle: v, car: c });
+        if (imp > 1.2) api.onTrafficCrash?.(v, imp, r.dE, c);
+      }
+      any = true;
+    }
+    return any;
+  }
+  // golpe a un vehículo del tráfico: su estado de daños (los mismos que el nuestro)
+  function damageNpc(v, px, pz, nx, nz, E) {
+    if (E < 300) return;
+    if (!v.dano) v.dano = newDano();
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h), dx = px - v.x, dz = pz - v.z;
+    // (el modelo de daños está pensado para un turismo: se escala el punto a sus medidas)
+    const sl = HL / (v.halfL || HL), sw = HWD / (v.halfW || HWD);
+    impacto(v.dano, (dx * fx + dz * fz) * sl, (dx * -fz + dz * fx) * sw, nx * fx + nz * fz, nx * -fz + nz * fx, E * (v.tp?.bus ? 0.4 : 1), { y: 0.55 });
+    v.dmg = danoGlobal(v.dano);
+  }
+  api.damageNpc = damageNpc;
+  // deslizamiento físico de un vehículo del tráfico tras un golpe (el conductor frena: neumáticos bloqueados)
+  function startNpcCrash(v, B) {
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h);
+    v.choque = { vx: B.vx, vz: B.vz, w: clamp(B.w, -4, 4), t: 0 };
+    v.v = 0; v.stun = Math.max(v.stun || 0, 2.5); v.braking = true;
+    void fx; void fz;
+  }
+  api.startNpcCrash = startNpcCrash;
+  const npcProbe = { x: 0, z: 0 }, npcHits = [], npcOpt = { hits: npcHits };
+  function stepNpcCrashes(dt) {
+    for (const v of otherVehicles()) {
+      const k = v.choque; if (!k) continue;
+      k.t += dt;
+      const sp = Math.hypot(k.vx, k.vz), mu = (v.tp?.moto ? 0.5 : 0.75) * G * dt;
+      if (sp <= mu) { k.vx = k.vz = 0; } else { k.vx -= k.vx / sp * mu; k.vz -= k.vz / sp * mu; }
+      const wd = 3.5 * dt; k.w = Math.abs(k.w) <= wd ? 0 : k.w - Math.sign(k.w) * wd;
+      let x = v.x + k.vx * dt, z = v.z + k.vz * dt; const h = wrap(v.h + k.w * dt);
+      // contra muros y aparcados: círculos a lo largo del eje
+      const fx = Math.sin(h), fz = -Math.cos(h), hl = (v.halfL || 2) - (v.halfW || 0.9) * 0.9;
+      for (const o of [-hl, 0, hl]) {
+        npcProbe.x = x + fx * o; npcProbe.z = z + fz * o; npcHits.length = 0;
+        if (!collider.resolve(npcProbe, (v.halfW || 0.9) * 0.95, npcOpt)) continue;
+        const dx = npcProbe.x - x - fx * o, dz = npcProbe.z - z - fz * o, l = Math.hypot(dx, dz);
+        x += dx; z += dz;
+        if (l > 1e-5) { const nx = dx / l, nz = dz / l, vn = k.vx * nx + k.vz * nz; if (vn < 0) { k.vx -= nx * vn * 1.15; k.vz -= nz * vn * 1.15; k.w *= 0.6; if (-vn > 3) damageNpc(v, x - nx, z - nz, nx, nz, 0.5 * npcMass(v).m * vn * vn); } }
+      }
+      if (!collider.crosses(v.x, v.z, x, z)) { v.x = x; v.z = z; }
+      v.h = h; v.v = 0; v.stun = Math.max(v.stun || 0, 0.5); v.braking = true;
+      if (v.sol) { v.sol.x = v.x; v.sol.z = v.z; v.sol.h = v.h; }
+      if ((sp < 0.05 && Math.abs(k.w) < 0.02) || k.t > 8) { v.choque = null; v.choqueFin = now; }
+    }
+  }
+
+  // separación peatón–coche (rectángulo orientado) contra cualquier coche suelto
+  function pushOutOfCars(p, r) {
+    let hit = false;
+    for (const c of cars) {
+      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+      const dx = p.x - c.x, dz = p.z - c.z;
+      if (dx * dx + dz * dz > 16) continue;
+      const lo = dx * fx + dz * fz, la = dx * -fz + dz * fx;      // longitudinal, lateral (+ = derecha)
+      const hl = HL + r, hw = HWD + r;
+      if (Math.abs(lo) >= hl || Math.abs(la) >= hw) continue;
+      if (p.y != null && p.y > c.y + 1.45) continue;            // encima (saltando)
+      if (hl - Math.abs(lo) < hw - Math.abs(la)) {
+        const k = Math.sign(lo || 1) * hl - lo; p.x += fx * k; p.z += fz * k;
+      } else {
+        const k = Math.sign(la || 1) * hw - la; p.x += -fz * k; p.z += fx * k;
+      }
+      hit = true;
+    }
+    return hit;
   }
 
   function freeSpot(x, z, r) {
     const p = { x, z }; collider.resolve(p, r, { mask: 1 });
-    return Math.hypot(p.x - x, p.z - z) < 0.15 ? p : null;
+    if (Math.hypot(p.x - x, p.z - z) >= 0.15) return null;
+    const p2 = { x, z }; if (pushOutOfCars(p2, r)) return null;
+    return p;
   }
 
   function resetCarVert(c) {
     c.vy = c.pv = c.rv = 0; c.pitch = c.roll = 0; c.air = false; c.airT = 0;
-    c.y = terrain.height(c.x, c.z); for (const w of wst) { w.g = null; w.bump = 0; w.cls = -1; }
+    c.y = terrain.height(c.x, c.z); for (const w of c.wst) { w.g = null; w.bump = 0; w.cls = -1; }
   }
 
-  function toggleCar() {
+  // ------------------------------------------------------------ coches aparcados → coches sueltos
+  // Un aparcado (instancia de traffic.js con cuerpo 2D en el colisionador) pasa a ser un coche suelto con su
+  // propia malla (para abollarse) y la física completa: tras un golpe serio o al robarlo. Conserva su color y
+  // su cuerpo del colisionador (que ahora mueve este coche).
+  api.promoteParked = b => {
+    if (!b || b.promoted) return b?.freeCar || null;
+    const info = gctx()?.fisica?.promote?.(b); if (!info) return null;
+    const c = makeFreeCar(info.color, b.x, b.z, b.h, { body: b });
+    b.promoted = true; b.freeCar = c; c.parked = true; c.from = 'aparcado';
+    c.speed = 0; c.vl = 0;
+    return c;
+  };
+  // ------------------------------------------------------------ subir y bajar (y robar: src/systems/robo.js)
+  // distancia al contorno de un coche suelto
+  function reachCar(c) {
+    const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = st.x - c.x, dz = st.z - c.z;
+    const lo = Math.abs(dx * fx + dz * fz) - HL, la = Math.abs(dx * -fz + dz * fx) - HWD;
+    return Math.hypot(Math.max(lo, 0), Math.max(la, 0));
+  }
+  function enterCar(c) {
+    if (st.rag) return false;
+    if (c !== st.car) { st.car = c; c.owned = true; }
+    st.mode = 'coche'; person.visible = false; st.camDist = Math.max(st.camDist, 7.5);
+    c.speed = 0; c.vl = 0; c.yawRate = 0; st.heading = c.heading; c.lastUse = now; c.settled = 0;
+    lastOk.cx = c.x; lastOk.cz = c.z;
+    api.onEnter?.(c);
+    return true;
+  }
+  api.enterCar = enterCar;
+  function exitCar(force = false) {
     const c = st.car;
+    if (!force && (Math.abs(c.speed) >= 3 || c.air)) return false;
+    const h = c.heading, rx = Math.cos(h), rz = Math.sin(h), fx = Math.sin(h), fz = -Math.cos(h);
+    // puerta del conductor (izquierda); si está bloqueada, derecha, delante o detrás
+    const cands = [[-1.45, 0.3], [1.45, 0.3], [0, 2.8], [0, -2.8], [-1.9, -1], [1.9, -1]];
+    let spot = null;
+    for (const [a, b] of cands) { spot = freeSpot(c.x + rx * a + fx * b, c.z + rz * a + fz * b, 0.4); if (spot) break; }
+    if (!spot) return false;                        // atrapado: no se puede bajar aquí
+    st.mode = 'pie'; person.visible = true; if (!force) { c.speed = 0; c.vl = 0; c.yawRate = 0; } c.steer = 0; c.braking = false;
+    st.x = spot.x; st.z = spot.z; st.heading = h; st.vx = st.vz = 0; st.vy = 0; st.air = false;
+    st.y = terrain.height(st.x, st.z);
+    lastOk.x = st.x; lastOk.z = st.z; c.lastUse = now;
+    api.onExit?.(c);
+    return true;
+  }
+  api.exitCar = exitCar;
+  function toggleCar() {
+    if (st.rag || st.ko > 0) return;
     if (st.mode === 'pie') {
-      // distancia al contorno del coche
-      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = st.x - c.x, dz = st.z - c.z;
-      const lo = Math.abs(dx * fx + dz * fz) - CAR_DIMS.length / 2, la = Math.abs(dx * -fz + dz * fx) - CAR_DIMS.width / 2;
-      if (Math.hypot(Math.max(lo, 0), Math.max(la, 0)) < 2.2 && st.y < c.y + 1.2) {
-        st.mode = 'coche'; person.visible = false; st.camDist = Math.max(st.camDist, 7.5);
-        c.speed = 0; c.vl = 0; c.yawRate = 0; st.heading = c.heading;
-      }
-    } else if (Math.abs(c.speed) < 3 && !c.air) {
-      const h = c.heading, rx = Math.cos(h), rz = Math.sin(h), fx = Math.sin(h), fz = -Math.cos(h);
-      // puerta del conductor (izquierda); si está bloqueada, derecha, delante o detrás
-      const cands = [[-1.45, 0.3], [1.45, 0.3], [0, 2.8], [0, -2.8], [-1.9, -1], [1.9, -1]];
-      let spot = null;
-      for (const [a, b] of cands) { spot = freeSpot(c.x + rx * a + fx * b, c.z + rz * a + fz * b, 0.4); if (spot) break; }
-      if (!spot) return;                        // atrapado: no se puede bajar aquí
-      st.mode = 'pie'; person.visible = true; c.speed = 0; c.vl = 0; c.yawRate = 0; c.steer = 0; c.braking = false;
-      st.x = spot.x; st.z = spot.z; st.heading = h; st.vx = st.vz = 0; st.vy = 0; st.air = false;
-      st.y = terrain.height(st.x, st.z);
-      lastOk.x = st.x; lastOk.z = st.z;
-    }
+      // el coche suelto más cercano al alcance (el propio entra sin más; los demás, a través de robo.js)
+      let best = null, bd = 2.2;
+      for (const c of cars) { const d = reachCar(c); if (d < bd && st.y < c.y + 1.2) { bd = d; best = c; } }
+      if (best && (best.owned || best === st.car || best.keys)) { enterCar(best); return; }
+      if (api.robo?.intentar?.(best)) return;        // coches ajenos: aparcados, del tráfico, sueltos
+      if (best) enterCar(best);
+    } else exitCar();
   }
   const ax = (a, b) => (keys.has(a) || keys.has(b) ? 1 : 0);
 
@@ -310,16 +591,17 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   let repairPts = null, repairCD = 0;
   function repair(auto) {
     const c = st.car;
-    if (c.dmg < 0.02) { if (!auto) notice('El coche está como nuevo', 1.6); return; }
+    if (c.dmg < 0.02 && c.dano.golpes === 0) { if (!auto) notice('El coche está como nuevo', 1.6); return; }
     if (Math.abs(c.speed) > 1) { if (!auto) notice('Para el coche para repararlo (<b>P</b>)', 1.8); return; }
-    c.dmg = 0;
+    reparar(c.dano); c.dmg = 0;
+    api.onRepair?.(c);
     notice(auto ? '<b>Taller:</b> coche reparado' : 'Coche reparado (chapa y pintura de urgencia)', 2.2);
   }
   function repairTick(dt) {
     repairCD -= dt;
-    if (repairCD > 0 || st.mode !== 'coche' || st.car.dmg < 0.05) return;
+    if (repairCD > 0 || st.mode !== 'coche' || (st.car.dmg < 0.05 && !st.car.dano.golpes)) return;
     repairCD = 0.5;
-    if (!repairPts) { const t = getTown(); repairPts = (t?.pois || []).filter(p => p.k === 'fuel' || p.k === 'car_wash').map(p => p.p); }
+    if (!repairPts) { const t = getTown(); repairPts = (t?.pois || []).filter(p => p.k === 'fuel' || p.k === 'car_wash' || p.k === 'car_repair').map(p => p.p); }
     for (const p of repairPts) if ((p[0] - st.car.x) ** 2 + (p[1] - st.car.z) ** 2 < 64 && Math.abs(st.car.speed) < 2) { repair(true); return; }
   }
 
@@ -368,7 +650,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     for (const b of town.buildings || []) for (const part of b.parts) {
       if (!(part.f > 0) || part.p.length < 3) continue;
       let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-      for (const q of part.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
+      for (const q2 of part.p) { x0 = Math.min(x0, q2[0]); x1 = Math.max(x1, q2[0]); z0 = Math.min(z0, q2[1]); z1 = Math.max(z1, q2[1]); }
       for (let i = Math.floor(x0 / BC); i <= Math.floor(x1 / BC); i++) for (let j = Math.floor(z0 / BC); j <= Math.floor(z1 / BC); j++) {
         const k = bkey(i, j); let L = bGrid.get(k); if (!L) bGrid.set(k, L = []); L.push(part.p);
       }
@@ -384,15 +666,18 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (collider.clearance) return collider.clearance(x, z, r + 0.5) >= r && !collider.circlesNear?.(x, z, r, nearBuf)?.length;
     const q2 = { x, z }; return !collider.resolve(q2, r);
   };
-  function carFits(x, z, h) {
+  function carFits(x, z, h, self) {
     const fx = Math.sin(h), fz = -Math.cos(h);
     for (const o of [-1.4, 0, 1.4]) { const px = x + fx * o, pz = z + fz * o; if (!clearAt(px, pz, 1.25) || inBuilding(px, pz)) return false; }
-    for (const v of globalThis.__game?.ctx?.npc?.vehicles || []) if (v.active && (v.x - x) ** 2 + (v.z - z) ** 2 < 4.5 ** 2) return false;
+    for (const v of otherVehicles()) if ((v.x - x) ** 2 + (v.z - z) ** 2 < 4.5 ** 2) return false;
+    for (const c of cars) if (c !== self && (c.x - x) ** 2 + (c.z - z) ** 2 < 4.5 ** 2) return false;
     return true;
   }
+  api.inBuilding = (x, z) => { if (!bGrid) rescueIndex(); return bGrid ? inBuilding(x, z) : false; };
   let lastRescue = null;
   function rescue() {
     if (!roadPts && !rescueIndex()) return;
+    if (st.rag) return;
     const inCar = st.mode === 'coche', c = st.car, x0 = inCar ? c.x : st.x, z0 = inCar ? c.z : st.z;
     if (inCar && Math.abs(c.speed) > 4) return;              // solo parado o casi
     // pulsar R otra vez en el mismo sitio (hueco cerrado): buscar cada vez más lejos
@@ -410,12 +695,12 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         const x = p.x - p.dz * off, z = p.z + p.dx * off;
         if (inCar) {
           let h = Math.atan2(p.dx, -p.dz); if (Math.cos(h - c.heading) < 0) h = wrap(h + Math.PI);
-          if (!carFits(x, z, h)) continue;
+          if (!carFits(x, z, h, c)) continue;
           Object.assign(c, { x, z, heading: h, speed: 0, vl: 0, yawRate: 0, steer: 0, hit: 0 });
           resetCarVert(c); st.x = x; st.z = z; st.heading = h; st.camYaw = h;
         } else {
           if (!clearAt(x, z, 0.5) || inBuilding(x, z)) continue;
-          const q2 = { x, z }; pushOutOfCar(q2, 0.4); if (Math.hypot(q2.x - x, q2.z - z) > 0.01) continue;
+          const q2 = { x, z }; pushOutOfCars(q2, 0.4); if (Math.hypot(q2.x - x, q2.z - z) > 0.01) continue;
           st.x = x; st.z = z; st.vx = st.vz = st.vy = 0; st.y = terrain.height(x, z); st.air = false;
         }
         lastOk.x = st.x; lastOk.z = st.z; lastOk.cx = c.x; lastOk.cz = c.z;
@@ -427,17 +712,58 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   }
 
   // ------------------------------------------------------------ cámara: oclusión con muros
-  const probe = { x: 0, z: 0 };
+  const probe = { x: 0, z: 0 }, camOpt = { skip: null };
   function camClear(tx, ty, tz, px, py, pz, d) {
+    camOpt.skip = st.mode === 'coche' ? st.car.body : null;
     // recorre el rayo en planta cada 0.25 m; un muro corta si el rayo pasa por debajo de ~10 m sobre el suelo
     const steps = Math.ceil(d / 0.25);
     for (let i = 1; i <= steps; i++) {
       const t = i / steps, x = tx + (px - tx) * t, z = tz + (pz - tz) * t, y = ty + (py - ty) * t;
       if (y - terrain.height(x, z) > 10.5) continue;
       probe.x = x; probe.z = z;
-      if (collider.resolve(probe, 0.3)) return Math.max(0.3, d * t - 0.45);
+      if (collider.resolve(probe, 0.3, camOpt)) return Math.max(0.3, d * t - 0.45);
     }
     return d;
+  }
+
+  // ------------------------------------------------------------ salud del jugador
+  // 0..100. Golpes en el coche (deceleración del choque), caídas y atropellos (src/systems/atropello.js) la
+  // bajan; se recupera despacio. A 0: se pierde el conocimiento y se despierta en el centro de salud.
+  function herir(n, causa = '') {
+    if (!(n > 0) || st.ko > 0) return;
+    st.salud = Math.max(0, st.salud - n); st.saludT = 0;
+    st.shake = Math.min(1, st.shake + Math.min(0.6, n * 0.02));
+    api.onHurt?.(n, causa);
+    if (st.salud <= 0) knockOut(causa);
+  }
+  api.herir = herir;
+  function knockOut(causa) {
+    st.ko = 3.5;                  // segundos de fundido a negro antes de despertar
+    api.onKO?.(causa);
+  }
+  function wakeUp() {
+    st.ko = 0;
+    const c = st.car;
+    if (st.mode === 'coche') { st.mode = 'pie'; person.visible = true; c.speed = c.vl = c.yawRate = 0; }
+    st.rag = null;
+    const spot = api.hospitalSpot?.() || { x: spawn.x, z: spawn.z };
+    st.x = spot.x; st.z = spot.z; st.vx = st.vz = st.vy = 0; st.air = false; st.y = terrain.height(st.x, st.z);
+    st.salud = 55; st.cojera = 1; lastOk.x = st.x; lastOk.z = st.z;
+    const cost = 150;
+    gctx()?.missions?.cobrar?.(-cost, 0, '');
+    notice(`<b>Te despiertas en el centro de salud</b><br><small>Contusiones y un buen susto. La atención de urgencias y el parte: ${cost} €.</small>`, 6);
+    api.onWake?.();
+  }
+  function healthTick(dt) {
+    st.saludT += dt;
+    if (st.golpeDV > 0) {
+      // deceleración brusca dentro del coche (cinturón y airbag: hasta ~25 km/h de golpe casi no pasa nada)
+      if (st.mode === 'coche' && st.golpeDV > 7) herir(Math.pow(st.golpeDV - 7, 1.6) * 1.6, 'choque');
+      st.golpeDV = 0;
+    }
+    if (st.ko > 0) { st.ko -= dt; if (st.ko <= 0) wakeUp(); return; }
+    if (st.saludT > 8 && st.salud < 100) st.salud = Math.min(100, st.salud + dt * 0.5);
+    st.cojera = Math.max(0, st.cojera - dt / 90) * (st.salud > 70 ? 0.999 : 1);
   }
 
   // ------------------------------------------------------------ actualización
@@ -461,20 +787,33 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   function guardPush() {
     if (!collider.crosses) return;
     const c = st.car;
-    if (st.mode === 'pie' && (st.x !== lastOk.x || st.z !== lastOk.z) && Math.hypot(st.x - lastOk.x, st.z - lastOk.z) < 3 && collider.crosses(lastOk.x, lastOk.z, st.x, st.z)) { st.x = lastOk.x; st.z = lastOk.z; }
+    if (st.mode === 'pie' && !st.rag && (st.x !== lastOk.x || st.z !== lastOk.z) && Math.hypot(st.x - lastOk.x, st.z - lastOk.z) < 3 && collider.crosses(lastOk.x, lastOk.z, st.x, st.z)) { st.x = lastOk.x; st.z = lastOk.z; }
     if ((c.x !== lastOk.cx || c.z !== lastOk.cz) && Math.hypot(c.x - lastOk.cx, c.z - lastOk.cz) < 3 && collider.crosses(lastOk.cx, lastOk.cz, c.x, c.z)) { c.x = lastOk.cx; c.z = lastOk.cz; }
   }
   // saneamiento: nada de NaN ni coches perdidos en el cielo o bajo tierra
-  function sane() {
-    const c = st.car;
+  function sane(c) {
     const bad = v => !Number.isFinite(v);
     if ([c.x, c.z, c.heading, c.speed, c.vl, c.yawRate, c.y, c.vy, c.pitch, c.roll, c.pv, c.rv].some(bad)) {
-      Object.assign(c, { x: Number.isFinite(lastOk.cx) ? lastOk.cx : st.x, z: Number.isFinite(lastOk.cz) ? lastOk.cz : st.z, heading: Number.isFinite(c.heading) ? c.heading : 0, speed: 0, vl: 0, yawRate: 0, steer: 0 });
+      const own = c === st.car;
+      Object.assign(c, { x: own && Number.isFinite(lastOk.cx) ? lastOk.cx : (Number.isFinite(c.px) ? c.px : st.x), z: own && Number.isFinite(lastOk.cz) ? lastOk.cz : (Number.isFinite(c.pz) ? c.pz : st.z), heading: Number.isFinite(c.heading) ? c.heading : 0, speed: 0, vl: 0, yawRate: 0, steer: 0 });
       resetCarVert(c);
     }
     const gy = terrain.height(c.x, c.z);
     if (c.y < gy - 0.6 || c.y > gy + 40) { c.y = gy; c.vy = 0; }
+  }
+  function sanePlayer() {
+    const bad = v => !Number.isFinite(v);
     if ([st.x, st.z, st.y, st.vx, st.vz, st.vy].some(bad)) { st.x = lastOk.x; st.z = lastOk.z; st.vx = st.vz = st.vy = 0; st.y = terrain.height(st.x, st.z); }
+  }
+
+  function poseCar(c, dt) {
+    const m = c.mesh;
+    m.position.set(c.x, c.y, c.z);
+    m.rotation.set(c.pitch, -c.heading, -c.roll, 'YXZ');
+    const driven = c === st.car && st.mode === 'coche';
+    animateCar(m, c.steer + (c.dano?.dir || 0) * 2, -(c.speed * dt) / CAR_DIMS.wheelR, c.braking && driven, driven && c.speed < -0.2);
+    const wh = m.userData.wheels;
+    if (wh) for (let i = 0; i < 4; i++) wh[i].pivot.position.y = CAR_DIMS.wheelR + c.wst[i].off - (c.dano.ruedas[i] ? 0 : 0.07);
   }
 
   function update(dt) {
@@ -482,26 +821,25 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     now += dt; noticeTick(dt);
     guardPush();
     if (!carPlaced && st.mode === 'pie') placeCar();
-    const fwd = ax('KeyW', 'ArrowUp') - ax('KeyS', 'ArrowDown'), side = ax('KeyD', 'ArrowRight') - ax('KeyA', 'ArrowLeft');
-    const c = st.car;
-    if (st.mode === 'pie') {
-      walk(dt, fwd, side);
-      // el coche sigue vivo aparcado (asienta la suspensión, puede rodar si lo empujan)
-      driveCar(dt, 0, 0, true);
-    } else {
-      driveCar(dt, fwd, side, keys.has('Space'));
-      repairTick(dt);
+    const ko = st.ko > 0;
+    const fwd = ko ? 0 : ax('KeyW', 'ArrowUp') - ax('KeyS', 'ArrowDown'), side = ko ? 0 : ax('KeyD', 'ArrowRight') - ax('KeyA', 'ArrowLeft');
+    const others = otherVehicles();
+    stepNpcCrashes(dt);
+    if (st.mode === 'pie') walk(dt, fwd, side);
+    for (const c of cars) {
+      const driven = c === st.car && st.mode === 'coche';
+      if (driven) { driveCar(c, dt, fwd, side, ko || keys.has('Space'), others); repairTick(dt); }
+      else driveCar(c, dt, 0, 0, true, others);     // los demás siguen vivos aparcados (asientan la suspensión, ruedan si los empujan)
+      sane(c);
+      syncBody(c);
+      if (driven || !c.asleep) poseCar(c, dt);
     }
-    sane();
-    // ---- coche: pose
-    car.position.set(c.x, c.y, c.z);
-    car.rotation.set(c.pitch, -c.heading, -c.roll, 'YXZ');
-    animateCar(car, c.steer, -(c.speed * dt) / CAR_DIMS.wheelR, c.braking, st.mode === 'coche' && c.speed < -0.2);
-    const wh = car.userData.wheels;
-    if (wh) for (let i = 0; i < 4; i++) wh[i].pivot.position.y = CAR_DIMS.wheelR + wst[i].off;
+    sanePlayer();
+    healthTick(dt);
+    const c = st.car;
 
     lastOk.x = st.x; lastOk.z = st.z; lastOk.cx = c.x; lastOk.cz = c.z;
-    person.position.set(st.x, st.y, st.z); person.rotation.y = -st.heading;
+    if (!st.rag) { person.position.set(st.x, st.y, st.z); person.rotation.y = -st.heading; }
 
     // ---- cámara en tercera persona con órbita
     const inCar = st.mode === 'coche';
@@ -509,12 +847,12 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       // detrás del coche, girando hacia la dirección de la marcha (no al dar marcha atrás)
       const v = c.speed;
       if (v > 1.0) st.camYaw += wrap(c.heading + Math.atan2(c.vl, Math.max(v, 4)) * 0.5 - st.camYaw) * Math.min(1, dt * (1.5 + v * 0.06));
-    } else if (!inCar && now - lastMouse > 2.5 && st.speed > 0.5 && !(fwd < 0 && !side)) {
+    } else if (!inCar && !st.rag && now - lastMouse > 2.5 && st.speed > 0.5 && !(fwd < 0 && !side)) {
       st.camYaw += wrap(st.heading - st.camYaw) * Math.min(1, dt * 0.6);
     }
     st.lookBack = keys.has('KeyC');
     const yaw = st.camYaw + (st.lookBack ? Math.PI : 0);
-    const eye = inCar ? 1.6 : 1.55;
+    const eye = inCar ? 1.6 : st.rag ? 0.6 : 1.55;
     const want = st.camDist + (inCar ? Math.max(0, c.speed) * 0.08 : 0);
     const cp = Math.cos(st.camPitch), sp2 = Math.sin(st.camPitch);
     const tx = inCar ? c.x : st.x, tz = inCar ? c.z : st.z, ty = (inCar ? c.y : st.y) + eye;
@@ -552,18 +890,46 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const top = terrain.height(ci.x, ci.z) + ci.h;
       if (top <= y + WALK.step && top > g && (ci.x - x) ** 2 + (ci.z - z) ** 2 < ci.r * ci.r) g = top;
     }
-    // techo del coche propio (aparcado)
-    const c = st.car, fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = x - c.x, dz = z - c.z;
-    if (Math.abs(dx * fx + dz * fz) < HL - 0.3 && Math.abs(dx * -fz + dz * fx) < HWD - 0.15) { const top = c.y + 1.5; if (top <= y + WALK.step) g = Math.max(g, top); }
+    // techo de un coche suelto
+    for (const c of cars) {
+      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = x - c.x, dz = z - c.z;
+      if (Math.abs(dx * fx + dz * fz) < HL - 0.3 && Math.abs(dx * -fz + dz * fx) < HWD - 0.15) { const top = c.y + 1.5; if (top <= y + WALK.step) g = Math.max(g, top); }
+    }
     return g;
   }
+  // choque a pie con los vecinos: contacto de verdad (se frena uno, se tambalea el otro), no empujones
+  const PED_R = 0.66;
+  function pedContacts(dt) {
+    const peds = gctx()?.npc?.pedestrians; if (!peds) return;
+    for (const p of peds) {
+      if (!p.active || p.state === 'sit' || p.rag) continue;
+      const dx = pp.x - p.x, dz = pp.z - p.z, d2 = dx * dx + dz * dz;
+      if (d2 >= PED_R * PED_R || d2 < 1e-8) continue;
+      if (st.y > (p.y ?? st.y) + 1.2) continue;
+      const d = Math.sqrt(d2), nx = dx / d, nz = dz / d;
+      // separar: el jugador no atraviesa a nadie ni lo arrastra
+      pp.x = p.x + nx * PED_R; pp.z = p.z + nz * PED_R;
+      // velocidad relativa hacia la persona (la suya, aproximada, sale de su rumbo y su paso)
+      const pvx = Math.sin(p.h || 0) * (p.v || 0), pvz = -Math.cos(p.h || 0) * (p.v || 0);
+      const vn = (st.vx - pvx) * nx + (st.vz - pvz) * nz;
+      if (vn < 0) {
+        // choque casi plástico entre dos personas: el que va más rápido pierde casi todo
+        const mP = 75, mQ = p.look?.child ? 30 : p.look?.elder ? 65 : 72;
+        const dv = -vn * mQ / (mP + mQ) * 1.25;
+        st.vx += nx * dv; st.vz += nz * dv;
+        if (-vn > 2.2) { st.stun = Math.max(st.stun, 0.25 + -vn * 0.06); st.shake = Math.min(1, st.shake + 0.08); }
+        api.onBump?.(p, -vn);
+      }
+    }
+  }
   function walk(dt, fwd, side) {
-    const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+    if (st.rag) { st.speed = 0; st.wpx = st.x; st.wpz = st.z; return; }  // muñeco: lo mueve atropello.js
+    const run = (keys.has('ShiftLeft') || keys.has('ShiftRight')) && st.cojera < 0.5;
     st.stun = Math.max(0, st.stun - dt);
     const ctl = st.stun > 0 ? 0.15 : 1;
     let tvx = 0, tvz = 0;
     if (fwd || side) {
-      const dir = st.camYaw + Math.atan2(side, fwd), sp = run ? WALK.run : WALK.walk;
+      const dir = st.camYaw + Math.atan2(side, fwd), sp = (run ? WALK.run : WALK.walk) * (1 - st.cojera * 0.45);
       tvx = Math.sin(dir) * sp; tvz = -Math.cos(dir) * sp;
       st.heading += wrap(dir - st.heading) * Math.min(1, dt * 10);
     }
@@ -575,8 +941,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     // salto
     if (jumpQ && !st.air && st.stun <= 0) { st.vy = WALK.jump; st.air = true; }
     jumpQ = false;
-    // empujones del tráfico: un coche que nos alcanza nos lanza (además del apartado de npc.js)
-    for (const v of globalThis.__game?.ctx?.npc?.vehicles || []) {
+    // atropellos: un vehículo que nos alcanza → src/systems/atropello.js (muñeco articulado); sin ese sistema,
+    // un empujón simple como antes
+    if (!api.onFootHit) for (const v of gctx()?.npc?.vehicles || []) {
       if (!v.active || Math.abs(v.v || 0) < 1.2 || (v.x - st.x) ** 2 + (v.z - st.z) ** 2 > 16) continue;
       const fx = Math.sin(v.h), fz = -Math.cos(v.h), dx = st.x - v.x, dz = st.z - v.z, lo = dx * fx + dz * fz, la = dx * -fz + dz * fx;
       if (Math.abs(lo) < (v.halfL || 2) + 0.55 && Math.abs(la) < (v.halfW || 0.9) + 0.55 && st.y < terrain.height(st.x, st.z) + 1.2) {
@@ -593,7 +960,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const gHere = terrain.height(st.x, st.z);
     pp.x = st.x + st.vx * dt; pp.z = st.z + st.vz * dt; pp.y = st.y;
     walkOpt.footY = st.y + 0.06; walkOpt.groundY = gHere;
-    collider.resolve(pp, WALK.r, walkOpt); pushOutOfCar(pp, WALK.r); collider.resolve(pp, WALK.r, walkOpt);
+    collider.resolve(pp, WALK.r, walkOpt); pushOutOfCars(pp, WALK.r); pedContacts(dt); collider.resolve(pp, WALK.r, walkOpt);
     bound(pp); edgeWarn(pp.x, pp.z, pp.x - st.x, pp.z - st.z, dt);
     const mvx = (pp.x - st.x) / dt, mvz = (pp.z - st.z) / dt;
     // perder la velocidad que el obstáculo ha absorbido
@@ -603,61 +970,75 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const g = support(st.x, st.z, st.y);
     if (st.air) {
       st.vy -= G * dt; st.y += st.vy * dt;
-      if (st.y <= g) { if (st.vy < -6) st.shake = Math.min(1, st.shake + 0.25); st.y = g; st.vy = 0; st.air = false; }
+      if (st.y <= g) {
+        if (st.vy < -6) st.shake = Math.min(1, st.shake + 0.25);
+        // caída desde altura: duele (a partir de ~2,5 m)
+        if (st.vy < -7) { herir(Math.pow(-st.vy - 7, 1.5) * 6, 'caida'); st.stun = Math.max(st.stun, 0.6); if (st.vy < -10.5) api.onFall?.(-st.vy); }
+        st.y = g; st.vy = 0; st.air = false;
+      }
     } else if (g < st.y - WALK.step) {             // borde: a caer
       st.air = true; st.vy = 0;
     } else st.y = g;                                // sigue el suelo (y sube escalones bajos)
     const hs = Math.hypot(st.vx, st.vz);
     st.walkT += dt * hs * 2.2;
     st.speed = hs < 0.05 ? 0 : hs;
+    person.userData.limp = st.cojera;
     animatePerson(person, dt, st.air ? Math.min(hs, 1) : st.speed);
     st.wpx = st.x; st.wpz = st.z;
   }
 
   // ------------------------------------------------------------ coche
-  // estado por rueda: suelo, golpe de bordillo, desplazamiento visual
-  const wst = WHEELS.map(([o, l]) => ({ o, l, g: null, gv: 0, F: 0, off: 0, cls: -1, bump: 0, bs: 0, surf: SURF.asfalto, s: 0 }));
   const surfBy = (s) => s === SURF.asfalto || s === SURF.adoquin ? 0 : s === SURF.acera ? 1 : 2;
   function wheelGround(c, w, fx, fz, rx, rz) {
     const x = c.x + fx * w.o + rx * w.l, z = c.z + fz * w.o + rz * w.l;
     let g = terrain.height(x, z);
     if (w.surf.rough) g += w.surf.rough * 0.003 * Math.sin(x * 2.9 + z * 0.7) * Math.sin(z * 3.3 - x * 0.9);
     if (w.bump) { const t = w.bs / 0.45; g += t < 1 ? w.bump * Math.sin(Math.PI * t) : 0; }
+    if (w.flat) g -= 0.07 + 0.01 * Math.sin(w.s * 9);                    // rueda pinchada: la llanta casi en el suelo
     return g;
   }
-  let surfT = 0;
   function updateSurfaces(c, dt, fx, fz, rx, rz) {
     // tipo de firme de cada rueda (~20 veces por segundo) y bordillos al pasar de calzada a acera
-    surfT -= dt;
-    const doSurf = surfT <= 0; if (doSurf) surfT = 0.05;
+    c.surfT -= dt;
+    const doSurf = c.surfT <= 0; if (doSurf) c.surfT = 0.05;
     let n = 0;
-    for (const w of wst) {
+    for (let i = 0; i < 4; i++) {
+      const w = c.wst[i];
+      w.flat = !c.dano.ruedas[i]; w.s += c.speed * dt;
       if (w.bump) { w.bs += Math.abs(c.speed) * dt; if (w.bs > 0.45) w.bump = 0; }
       if (!doSurf) continue;
       const x = c.x + fx * w.o + rx * w.l, z = c.z + fz * w.o + rz * w.l;
       w.surf = surfAt(x, z);
       const cls = surfBy(w.surf);
       if (w.cls >= 0 && cls !== w.cls && (cls <= 1 && w.cls <= 1) && Math.abs(c.speed) > 1.5) {
-        w.bump = cls === 1 ? 0.11 : -0.07; w.bs = 0;      // subir / bajar un bordillo
+        w.bump = cls === 1 ? 0.12 : -0.08; w.bs = 0;      // subir / bajar un bordillo de 12 cm
         n++;
+        // subir un bordillo rápido golpea la rueda (llanta y dirección)
+        if (cls === 1 && Math.abs(c.speed) > 11 && i < 2) { c.dano.dir = clamp(c.dano.dir + (w.l > 0 ? -1 : 1) * 0.004 * (Math.abs(c.speed) - 11), -0.09, 0.09); c.dano.ver++; }
+        if (cls === 1 && Math.abs(c.speed) > 17 && c.dano.ruedas[i]) { c.dano.ruedas[i] = 0; c.dano.ver++; c.dano.fx.push({ tipo: 'rueda', lo: w.o, la: w.l }); }
       }
       w.cls = cls;
     }
-    if (n && Math.abs(c.speed) > 6 && st.mode === 'coche') emit({ type: 'bordillo', x: c.x, z: c.z, v: Math.abs(c.speed) });
+    if (n && Math.abs(c.speed) > 6 && c === st.car && st.mode === 'coche') emit({ type: 'bordillo', x: c.x, z: c.z, v: Math.abs(c.speed) });
     // firme dominante (para el HUD / partículas / sonido)
-    c.surf = (wst[2].surf.mu <= wst[0].surf.mu ? wst[2].surf : wst[0].surf).name;
+    c.surf = (c.wst[2].surf.mu <= c.wst[0].surf.mu ? c.wst[2].surf : c.wst[0].surf).name;
   }
 
   // integra suspensión (vertical) y plano de un subpaso h
   const SUBH = 1 / 120;
-  function driveCar(dt, fwd, side, hand) {
-    const c = st.car;
-    const parked = st.mode !== 'coche';
+  function driveCar(c, dt, fwd, side, hand, others) {
+    const driven = c === st.car && st.mode === 'coche';
+    const parked = !driven;
+    const wst = c.wst;
+    c.t += dt;
     // reposo: coche aparcado quieto y asentado → no gastar nada
-    if (parked && Math.abs(c.speed) < 0.02 && Math.abs(c.vl) < 0.02 && Math.abs(c.yawRate) < 0.01 && !c.air && Math.abs(c.vy) < 0.01 && Math.abs(c.pv) < 0.01 && Math.abs(c.rv) < 0.01 && c.settled > 1) {
-      c.speed = c.vl = c.yawRate = 0; c.braking = false; c.hit = Math.max(0, c.hit - dt * 8); c.moved = 0; c.px = c.x; c.pz = c.z;
+    if (parked && Math.abs(c.speed) < 0.02 && Math.abs(c.vl) < 0.02 && Math.abs(c.yawRate) < 0.01 && !c.air && Math.abs(c.vy) < 0.01 && Math.abs(c.pv) < 0.01 && Math.abs(c.rv) < 0.01 && c.settled > 1 && !c.wake && c.px === c.x && c.pz === c.z && c.ph === c.heading) {
+      c.speed = c.vl = c.yawRate = 0; c.braking = false; c.hit = Math.max(0, c.hit - dt * 8); c.moved = 0; c.px = c.x; c.pz = c.z; c.ph = c.heading;
+      // aun quieto, si algo se le mete encima (otro coche suelto) se resuelve desde el otro
+      c.asleep = true;
       return;
     }
+    c.asleep = false; c.wake = 0;
     const ox = c.x, oz = c.z;
     // recolocado desde fuera (scripts, R, tráfico): no inventar golpes de suspensión
     {
@@ -668,6 +1049,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         for (const w of wst) w.g = null;
       }
     }
+    const ef = efectos(c.dano, c.t);
     // --- dirección: menos ángulo a más velocidad, contravolante natural (las ruedas se alinean con la marcha)
     const vAbs = Math.abs(c.speed);
     const beta = vAbs > 2 ? Math.atan2(c.vl, vAbs) : 0;
@@ -716,24 +1098,23 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       // ---------- plano: fuerzas por eje
       const vx = c.speed, vy = c.vl, r = c.yawRate;
       const FzF = wst[0].F + wst[1].F, FzR = wst[2].F + wst[3].F;
-      const dm = 1 - c.dmg * 0.08;
       // sensibilidad a la carga: el agarre por kN baja algo con la carga (estabiliza la transferencia)
       const FzF0 = CAR.m * G * CAR.b / (CAR.a + CAR.b), FzR0 = CAR.m * G - FzF0;
-      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * dm * clamp(1 - 0.12 * (FzF / FzF0 - 1), 0.8, 1.12);
-      const muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * dm * clamp(1 - 0.12 * (FzR / FzR0 - 1), 0.8, 1.12);
+      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * ef.muF * clamp(1 - 0.12 * (FzF / FzF0 - 1), 0.8, 1.12);
+      const muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * ef.muR * clamp(1 - 0.12 * (FzR / FzR0 - 1), 0.8, 1.12);
       const rr = (wst[0].surf.rr + wst[1].surf.rr + wst[2].surf.rr + wst[3].surf.rr) / 4;
       const rwd = c.drive !== 'FWD';
-      const muFz = ax => ax ? muR * FzR : muF * FzF;
-      // motor, freno, marcha atrás
+      const muFz = ax_ => ax_ ? muR * FzR : muF * FzF;
+      // motor, freno, marcha atrás (motor dañado: menos potencia, tirones; parado: nada)
       let Fd = 0, Fb = 0;
-      const pw = CAR.power * (1 - 0.5 * clamp((c.dmg - 0.55) / 0.45, 0, 1));
+      const pw = CAR.power * ef.power;
       if (fwd > 0) {
         if (vx < -0.5) { Fb = CAR.brakeF; c.braking = true; }
-        else Fd = Math.min(CAR.fEng, pw / Math.max(vx, 1)) * clamp((CAR.vMax - vx) / 2, 0, 1);
+        else Fd = Math.min(CAR.fEng * Math.min(1, ef.power * 1.3), pw / Math.max(vx, 1)) * clamp((CAR.vMax - vx) / 2, 0, 1);
       } else if (fwd < 0) {
         if (vx > 0.5) { Fb = CAR.brakeF; c.braking = true; }
-        else Fd = -CAR.fRev * clamp((CAR.vRev + vx) / 2, 0, 1);
-      } else if (Math.abs(vx) > 0.3) Fd = -Math.sign(vx) * (CAR.engBrake + CAR.engBrakeK * Math.abs(vx)) * (parked ? 0 : 1);
+        else Fd = -CAR.fRev * Math.min(1, ef.power * 1.5) * clamp((CAR.vRev + vx) / 2, 0, 1);
+      } else if (Math.abs(vx) > 0.3) Fd = -Math.sign(vx) * (CAR.engBrake + CAR.engBrakeK * Math.abs(vx)) * (parked || ef.dead ? 0 : 1);
       if (hand) c.braking = true;
       // fuerzas longitudinales por eje (frenos con ABS: limitados al agarre, sin invertir el sentido)
       const sv = Math.sign(vx) || 0;
@@ -745,8 +1126,8 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         if (Math.abs(FxR) > cR) FxR = Math.sign(FxR) * cR;
       }
       if (rwd) FxR += hand ? 0 : Fd; else FxF += Fd;
-      // dirección delantera: deriva en el sistema de la rueda
-      const dl = c.steer, cs = Math.cos(dl), sn = Math.sin(dl);
+      // dirección delantera (con la desviación de una dirección torcida): deriva en el sistema de la rueda
+      const dl = c.steer + ef.steer, cs = Math.cos(dl), sn = Math.sin(dl);
       const vyf = vy + CAR.a * r, uF = vx * cs + vyf * sn, wF = -vx * sn + vyf * cs;
       const vyr = vy - CAR.b * r;
       const vlow = 2.5;
@@ -789,11 +1170,12 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       let Fx = FxF * cs - FyF * sn + FxR;
       let Fy = FxF * sn + FyF * cs + FyR;
       const Mz = CAR.a * (FxF * sn + FyF * cs) - CAR.b * FyR;
-      // resistencias (rodadura sobre el suelo, aire) y pendiente
+      // resistencias (rodadura sobre el suelo, aire, ruedas pinchadas) y pendiente
       if (!air) {
-        Fx -= sv * rr * CAR.m * G * Math.min(1, Math.abs(vx) / 0.5);
+        Fx -= sv * (rr * CAR.m * G + ef.drag) * Math.min(1, Math.abs(vx) / 0.5);
         Fx -= CAR.m * G * Math.sin(slopeP);
         Fy -= CAR.m * G * Math.sin(slopeR);
+        Fy += ef.pull * Math.min(1, Math.abs(vx) / 6);
       }
       Fx -= CAR.cd * vx * Math.abs(vx); Fy -= CAR.cd * 2 * vy * Math.abs(vy);
       if (air) { Fx = -CAR.cd * vx * Math.abs(vx); Fy = 0; }
@@ -835,25 +1217,32 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const nMove = Math.max(1, Math.ceil(Math.hypot(mx, mz) / 0.25));
       for (let i = 0; i < nMove; i++) {
         c.x += mx / nMove; c.z += mz / nMove;
-        if (st.mode === 'coche' || Math.abs(c.speed) > 0.3) knockPass(c);
+        if (driven || Math.abs(c.speed) > 0.3) knockPass(c);
         if (pushCar(c)) hitAny = true;
+        if (carCarPass(c, others)) hitAny = true;
       }
       const nb = bound(c);
-      if (nb) { const v = worldVel(c), vn = v.x * nb.x + v.z * nb.z; if (vn < 0) setWorldVel(c, v.x - nb.x * vn * 1.2, v.z - nb.z * vn * 1.2); }
+      if (nb) { bodyFromCar(c, BA); const vn = BA.vx * nb.x + BA.vz * nb.z; if (vn < 0) { BA.vx -= nb.x * vn * 1.2; BA.vz -= nb.z * vn * 1.2; carFromBody(c, BA); } }
     }
     c.settled = (Math.abs(c.vy) < 0.01 && Math.abs(c.pv) < 0.01 && Math.abs(c.rv) < 0.01) ? (c.settled || 0) + dt : 0;
     c.slipF = slipF; c.slipR = slipR;
-    c.load = c.load || [0, 0, 0, 0]; for (let i = 0; i < 4; i++) c.load[i] = wst[i].F;
-    edgeWarn(c.x, c.z, Math.sin(c.heading) * c.speed, -Math.cos(c.heading) * c.speed, dt);
+    for (let i = 0; i < 4; i++) c.load[i] = wst[i].F;
+    if (driven) edgeWarn(c.x, c.z, Math.sin(c.heading) * c.speed, -Math.cos(c.heading) * c.speed, dt);
     if (!Number.isFinite(c.speed) || Math.abs(c.speed) > 60) c.speed = clamp(c.speed || 0, -60, 60);
     c.vl = clamp(c.vl, -30, 30);
     c.hit = Math.max(0, c.hit - dt * 8);
     if (!hitAny) c.hit = Math.max(0, c.hit - dt * 4);
-    if (!parked) { st.x = c.x; st.z = c.z; st.heading = c.heading; st.y = c.y; st.speed = Math.hypot(c.speed, c.vl); if (st.speed < 0.05) st.speed = 0; }
+    if (driven) { st.x = c.x; st.z = c.z; st.heading = c.heading; st.y = c.y; st.speed = Math.hypot(c.speed, c.vl); if (st.speed < 0.05) st.speed = 0; }
     c.moved = Math.hypot(c.x - ox, c.z - oz);
-    c.px = c.x; c.pz = c.z;
+    c.px = c.x; c.pz = c.z; c.ph = c.heading;
   }
 
-  Object.assign(api, { state: st, update, person, car, rescue, notice, events, CAR, SURF, repair, shake: a => { st.shake = Math.min(1, st.shake + a); }, surfAt });
+  Object.assign(api, {
+    state: st, update, person, rescue, notice, events, emit, CAR, SURF, repair, surfAt, herir, freeSpot, pushOutOfCars, reachCar, bodyFromCar, carFromBody, solveContact, now: () => now,
+    shake: a => { st.shake = Math.min(1, st.shake + a); },
+    resetCarVert,
+  });
+  // el coche inicial no debe aparecer dentro de un muro
+  { const c = st.car; for (let k = 0; k < 4; k++) pushCar(c, false); c.y = terrain.height(c.x, c.z); }
   return api;
 }

@@ -317,6 +317,8 @@ function synthFrom(pr, key, blockP = 0) {
   // la planta alta: las promociones son blancas o crema con los adornos de color
   if (pr._zoned && !pr._ind && hexOk(F.wall2)) { if (!hexOk(F.trim)) F.trim = F.wall2; F.wall2 = null; }
   if (typeof pr.garage === 'number') F.garage = h01(key, 'pgar') < pr.garage;
+  if (typeof pr.porch === 'number') F.porch = h01(key, 'pporch') < pr.porch;          // porche: sorteado por casa
+  else if (typeof pr.porch === 'boolean') F.porch = pr.porch;
   const ps = pickD(pr.plinthSet, h01(key, 'pplinth'));          // zócalo: color, material y altura vistos juntos
   if (Array.isArray(ps)) { F.plinth = ps[0]; if (ps[1] !== undefined) F.plinthMat = ps[1]; if (ps[2] != null) F.plinthH = ps[2]; }
   const fs = pickD(pr.fenceSet, h01(key, 'pfence'));

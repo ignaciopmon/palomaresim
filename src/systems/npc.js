@@ -1020,7 +1020,7 @@ export async function init(ctx) {
   const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
   const ps = player.state;
   const _nb = [], _nn = [], _vp = [], _dir = new THREE.Vector3();
-  let simT = 0;                                  // reloj de simulación (s)
+  let simT = 0, lastDt = 0.05;                   // reloj de simulación (s) y último paso
   const hourNow = () => { const h = ctx.ambience?.hour; return Number.isFinite(h) ? h : 10.5; };
 
   // ------------------------------------------------------------ densidad edificada (casco / urbanización / afueras)
@@ -1399,6 +1399,10 @@ export async function init(ctx) {
       const cl = [];
       for (const key of ['cor', 'corB']) if (l.e[key]) cl.push(l.e[key], l.fwd ? l.e[key + 's'] : -l.e[key + 's']);
       l.cl = cl.length ? cl : null;
+      // pasillo estrecho de doble sentido (no se cruzan dos coches): en la práctica los vecinos lo usan casi
+      // como de sentido único (un sentido por pasillo, el mismo en todos sus tramos) y el tráfico de paso va
+      // por las colectoras; el otro sentido sigue permitido pero casi no se elige
+      if (l.e.cor && l.e.cor.strict && (l.fwd ? l.e.cors : -l.e.cors) < 0) l.contra = true;
     } }
   // calles sin más salida que una media vuelta cerrada (el resto del cruce no tiene paso): se evitan
   // (y las que solo llevan a una de esas)
@@ -2125,6 +2129,57 @@ export async function init(ctx) {
     }
     return false;
   }
+  // Tramos estrechos para el autobús a lo largo de su recorrido (calzada < 6,8 m, varios cruces seguidos, p. ej.
+  // Calle Gelves): dos autobuses no se cruzan ahí. Se reservan enteros: el que llega con otro autobús dentro en
+  // sentido contrario espera antes de entrar, en la boca ancha del tramo, hasta que salga.
+  let busTr = null;
+  function busTramos() {
+    if (busTr) return busTr;
+    busTr = new Map();                       // arista → tramo { id, edges:Set, in: Map(bus → sentido) }
+    const narrow = l => l.wAvg < 6.8 && !l.e.ring;
+    let id = 0;
+    for (const line of BL.lines) {
+      const L = line.loop, n = L.length; if (!n) continue;
+      let k0 = 0; while (k0 < n && narrow(L[k0])) k0++;        // empezar en un tramo ancho
+      if (k0 === n) continue;
+      let cur = null;
+      for (let q = 1; q <= n; q++) {
+        const l = L[(k0 + q) % n];
+        if (!narrow(l)) { cur = null; continue; }
+        if (!cur) cur = { edges: new Set() };
+        cur.edges.add(l.e);
+        // unir con tramos ya hechos que compartan arista (el mismo tramo recorrido en el otro sentido)
+        const o = busTr.get(l.e);
+        if (o && o !== cur) { for (const e of cur.edges) o.edges.add(e); cur = o; }
+        for (const e of cur.edges) busTr.set(e, cur);
+      }
+    }
+    for (const t of new Set(busTr.values())) { t.id = id++; t.in = new Map(); }
+    return busTr;
+  }
+  // (cada autobús renueva su reserva en cada paso mientras está dentro o a < 12 m de la boca; quien llega y
+  // encuentra otro autobús dentro o comprometido, espera antes de la boca — salvo que vaya detrás en su sentido)
+  function busTramoWait(v) {
+    const T = busTramos(); if (!T.size) return null;
+    const cur = laneAt(v), tin = cur && T.get(cur.e);
+    if (tin) tin.in.set(v, { e: cur.e, fw: cur.fwd, t: simT });
+    for (let i = v.k; i < v.P.length; i++) {
+      const p = v.P[i], ds = p.s - v.s; if (ds > 70) break;
+      const l = p.lane; if (!l) continue;
+      const t = T.get(l.e); if (!t || t === tin) continue;
+      if (t.in.get(v)?.t > simT - 0.5) return null;                 // ya comprometido: adelante
+      for (const [o, r] of t.in) {
+        if (o === v) continue;
+        if (!o.active || simT - r.t > 1) { t.in.delete(o); continue; }
+        // (tras ~40 s esperando —el otro se ha quedado atascado dentro—, se entra igual: el veto de solapes y
+        // los pasillos siguen impidiendo el choque, y el atascado puede recular)
+        if (!(r.e === l.e && r.fw === l.fwd)) { if (v.v < 0.3) v.btW = (v.btW || 0) + lastDt; if (v.btW > 40) break; v.wf = o; v.wk = 'L'; return p.s - 3; }
+      }
+      if (ds - v.halfL < 12) { t.in.set(v, { e: l.e, fw: l.fwd, t: simT }); v.btW = 0; }
+      return null;
+    }
+    return null;
+  }
   function gapOk(v, j) {
     for (const o of TV) {
       if (o === v || !o.active || o.mode !== 'drive' || Math.abs(o.v) < 0.5) continue;      // los parados no amenazan: si arrancan, reservan antes
@@ -2212,6 +2267,7 @@ export async function init(ctx) {
       if (v.tp.tractor) x *= l.dens < 0.12 ? 3 : 0.15;
       if (l.e.k === 'living_street') x *= 0.2;
       if (l.contra) x *= 0.06;                                                  // calle estrecha a contramano «efectiva»
+      else if (l.narrow) x *= 0.5;                                              // mejor por las colectoras
       if (l.trap) x *= 0.03;                                                    // calle que acaba en media vuelta
       if (l.d0.x * v.last.d1.x + l.d0.z * v.last.d1.z < -0.5) x *= 0.12;        // giro muy cerrado (casi media vuelta)
       if (l.dens > 0.35 && !l.avenida && l.rank < 2) x *= 0.55;                 // casco: mejor por las avenidas
@@ -2294,6 +2350,7 @@ export async function init(ctx) {
         if (!initial && visible(p.x, p.z, 0.15)) return false;
         if (tp.tractor && q.lane.dens > 0.05) return false;
         if (tp.moto === undefined && q.lane.wAvg < 3.6) return false;
+        if (q.lane.contra && rand() < 0.85) return false;
         const cl = q.lane.cl; if (cl) for (let k = 0; k < cl.length; k += 2) if (!corFree(cl[k], cl[k + 1], v)) return false;
         if (q.lane.contra || q.lane.trap) return false;
         const q2 = q.lane.pts[q.i + 1];
@@ -2466,6 +2523,8 @@ export async function init(ctx) {
     let aMin = idm(v, v0, Infinity, 0, 0, 0); LEAD.o = null;
     for (const o of solids) {
       if (o.ref === v) continue;
+      // (el autobús no se queda esperando a quien le espera a él en el borde de la parada)
+      if (o.ped && v.line && (o.ref?.state === 'busq' || o.ref?.state === 'board')) continue;
       const dx = o.x - v.x, dz = o.z - v.z, rr = look + o.hl + 3; if (dx * dx + dz * dz > rr * rr) continue;
       if (dx * fx + dz * fz < -o.hl - 2) continue;
       if (!projectOnPath(v, o.x, o.z, look + o.hl + 2, _pr)) continue;
@@ -2656,6 +2715,7 @@ export async function init(ctx) {
         break;
       }
     }
+    if (!blocked && v.line) { const w = busTramoWait(v); if (w !== null && w > v.s - 1) { stopS = w; blocked = true; v.jwhy = 'tramoBus'; jb = v.wf; } }
     if (blocked) {
       const ac = idm(v, v0, stopS - v.s - v.halfL - 0.3, 0, 0.4, 0.5);
       if (ac < a) { a = ac; v.limit = 'cruce'; v.wf = jb; v.wk = 'L'; }
@@ -2683,7 +2743,10 @@ export async function init(ctx) {
       else if (ds < 32) {
         v.offT = v.plan.off; v.passS = v.plan.s + 1e5; v.blink = v.plan.off < -0.2 ? 1 : v.blink;
         const ac = idm(v, v0, ds + 0.3, 0, 0.2, 0.6); if (ac < a) { a = ac; v.limit = 'plan'; }
-        if (ds < 1.2 && v.v < 0.25 && Math.abs(v.off - v.offT) < 0.25) {
+        // (si no puede arrimarse del todo —algo al lado—, a los pocos segundos para donde está)
+        if (ds < 1.2 && v.v < 0.25) v.planW = (v.planW || 0) + dt; else v.planW = 0;
+        if (ds < 1.2 && v.v < 0.25 && (Math.abs(v.off - v.offT) < 0.25 || v.planW > 5)) {
+          v.planW = 0;
           v.mode = v.plan.mode; v.modeT = 0; v.parkT = v.plan.dur; v.v = 0;
           if (v.plan.st) { v.bus.queue.shift(); busArrive(v, v.plan.st); }
           v.plan = null;
@@ -2759,7 +2822,9 @@ export async function init(ctx) {
     // la ruta como término directo. Así no se recortan las esquinas (la persecución pura sí las recorta).
     const Ld = 2.4 + v.v * 0.42 + (tp.bus ? 2.0 : 0);
     pointAt(v, v.s + Ld, _pt);
-    const pre = 0.4 + v.v * 0.12;
+    // (referencia de rumbo y curvatura casi en el punto actual: solo se adelanta lo que tarda en responder la
+    // dirección; mirando más lejos se recortan las curvas por dentro y se pisa el bordillo)
+    const pre = 0.15 + v.v * 0.06;
     pointAt(v, v.s, _pt2); const h0 = Math.atan2(_pt2.dx, -_pt2.dz);
     const la = (v.x - _pt2.x) * _pt2.dz - (v.z - _pt2.z) * _pt2.dx;            // + = a la izquierda de la ruta
     const e = la - offAt(v, 0);
@@ -3692,7 +3757,7 @@ export async function init(ctx) {
 
   function update(dt) {
     const tA = performance.now();
-    dt = Math.min(dt, 0.05); frame++; simT += dt;
+    dt = Math.min(dt, 0.05); frame++; simT += dt; lastDt = dt;
     const night = ctx.ambience?.night ?? 0, fewer = night > 0.6;
     const px = ps.mode === 'coche' ? ps.car.x : ps.x, pz = ps.mode === 'coche' ? ps.car.z : ps.z;
     const c = ps.car;

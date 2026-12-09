@@ -1049,6 +1049,17 @@ export function poseLoco(a, P, dt, v, look) {
     P[BX(7)] += 0.06 * I; P[BX(8)] += 0.06 * I;
   }
   P[BX(3) + 1] += a.lookY * 0.35; P[BX(4) + 1] += a.lookY * 0.65; P[BX(4)] += a.lookP;
+  // cojera (tras un golpe o un atropello leve): la pierna derecha apenas carga, el cuerpo cae hacia ella y
+  // el tronco compensa hacia la buena
+  const lp = a.limp || 0;
+  if (lp > 0.01 && A > 0.05) {
+    const onBad = st[1] ? 1 : 0;
+    P[RO + 1] -= 0.035 * lp * A * onBad;
+    P[BX(12)] *= 1 - 0.45 * lp; P[BX(14)] *= 1 - 0.5 * lp;
+    P[BX(1) + 2] += (0.1 * onBad - 0.03) * lp * A; P[2] += 0.06 * lp * A * onBad;
+    P[BX(6)] *= 1 - 0.6 * lp; P[BX(6) + 2] += 0.1 * lp;
+    P[BX(4)] += 0.08 * lp * A * onBad;
+  }
   if (look.cane) {                                    // bastón en la derecha: el brazo acompaña
     P[BX(6)] = 0.3 + 0.12 * A * n; P[BX(6) + 2] = 0.12; P[BX(8)] = 0.42; P[BX(10)] = 0.15; P[BX(10) + 1] = -0.3;
   }
@@ -1102,6 +1113,34 @@ export function overlayFist(a, P, dt, w) {
   if (w < 0.01) return;
   mixTo(P, BX(6), 2.45, w); mixTo(P, BX(6) + 2, 0.25, w); mixTo(P, BX(8), 0.9 + 0.3 * Math.sin(a.t * 18), w); mixTo(P, BX(10), 0.4, w);
   P[BX(4)] -= 0.15 * w; P[BX(1)] += 0.05 * w;
+}
+// de rodillas (una en el suelo) atendiendo a alguien: manos hacia delante y abajo
+export function poseKneel(a, P, dt, look, reach = 1) {
+  zero(P, look); a.t += dt;
+  P[RO + 1] = 0.55; P[RO + 2] = 0.02;
+  P[BX(11)] = 1.45; P[BX(13)] = -1.5; P[BX(15)] = 0.05; P[BX(11) + 2] = -0.08;     // izquierda: pie delante
+  P[BX(12)] = 0.05; P[BX(14)] = -1.55; P[BX(16)] = 0.75; P[BX(12) + 2] = 0.06;      // derecha: rodilla en el suelo
+  const br = Math.sin(a.t * 1.7), wk = Math.sin(a.t * 2.3) * 0.12 * reach;
+  P[BX(1)] = 0.32 + 0.04 * br; P[BX(2)] = 0.18; P[BX(3)] = 0.1; P[BX(4)] = 0.35;
+  for (let s = 0; s < 2; s++) { const side = s ? 1 : -1; P[BX(5 + s)] = 0.9 * reach + (s ? wk : -wk); P[BX(5 + s) + 2] = side * 0.12; P[BX(7 + s)] = 0.55; P[BX(9 + s)] = 0.2; }
+}
+// teléfono en la oreja (mano derecha)
+export function overlayPhone(a, P, dt, w) {
+  if (w < 0.01) return;
+  mixTo(P, BX(6), 0.35, w); mixTo(P, BX(6) + 2, 0.55, w); mixTo(P, BX(8), 2.35, w); mixTo(P, BX(8) + 1, 0.3, w); mixTo(P, BX(10), 0.3, w); mixTo(P, BX(10) + 1, -0.6, w);
+  P[BX(4) + 2] += 0.08 * w;
+}
+// grabando con el móvil (dos manos delante, a la altura de la cara)
+export function overlayFilm(a, P, dt, w) {
+  if (w < 0.01) return;
+  for (let s = 0; s < 2; s++) { const side = s ? 1 : -1; mixTo(P, BX(5 + s), 1.05, w); mixTo(P, BX(5 + s) + 2, -side * 0.12, w); mixTo(P, BX(7 + s), 1.25, w); mixTo(P, BX(7 + s) + 1, side * 0.4, w); }
+  P[BX(4)] += 0.05 * w;
+}
+// manos a la cabeza (susto)
+export function overlayShock(a, P, dt, w) {
+  if (w < 0.01) return;
+  for (let s = 0; s < 2; s++) { const side = s ? 1 : -1; mixTo(P, BX(5 + s), 2.3, w); mixTo(P, BX(5 + s) + 2, side * 0.55, w); mixTo(P, BX(7 + s), 2.0, w); mixTo(P, BX(9 + s), 0.3, w); }
+  P[BX(4)] -= 0.12 * w; P[BX(1)] += 0.06 * w;
 }
 // tirado en el suelo (o volando tras el golpe)
 export function poseDown(a, P, dt, look, air) {
@@ -1159,6 +1198,25 @@ export function rootYXZ(R, x, y, z) {
 const xf = (b, x, y, z, out, k) => { const m = b * 12; out[k] = DM[m] * x + DM[m + 1] * y + DM[m + 2] * z + DM[m + 3]; out[k + 1] = DM[m + 4] * x + DM[m + 5] * y + DM[m + 6] * z + DM[m + 7]; out[k + 2] = DM[m + 8] * x + DM[m + 9] * y + DM[m + 10] * z + DM[m + 11]; };
 const _g = new Float32Array(6), _M9 = new Float32Array(9);
 // propMode: 0 nada, 1 bastón en la mano, 2 carrito, 3 bastón sentado (entre las manos)
+// cinemática directa: posiciones de las articulaciones (WT) y rotaciones de mundo (WR) de los 17 huesos
+function fk(R, tx, ty, tz, P, look) {
+  const S = look.S, g = look.g;
+  for (let b = 0; b < 17; b++) {
+    eulerXYZ(LM, P[b * 3], P[b * 3 + 1], P[b * 3 + 2]);
+    if (b === 0) {
+      mul3(WR, 0, R, 0, LM);
+      const ox = P[RO] * g, oy = P[RO + 1] * g, oz = P[RO + 2] * g;
+      WT[0] = tx + R[0] * ox + R[1] * oy + R[2] * oz; WT[1] = ty + R[3] * ox + R[4] * oy + R[5] * oz; WT[2] = tz + R[6] * ox + R[7] * oy + R[8] * oz;
+    } else {
+      const p = PAR[b], r = p * 9;
+      const dx = (REST[b * 3] - REST[p * 3]) * S[p * 3] * g, dy = (REST[b * 3 + 1] - REST[p * 3 + 1]) * S[p * 3 + 1] * g, dz = (REST[b * 3 + 2] - REST[p * 3 + 2]) * S[p * 3 + 2] * g;
+      WT[b * 3] = WT[p * 3] + WR[r] * dx + WR[r + 1] * dy + WR[r + 2] * dz;
+      WT[b * 3 + 1] = WT[p * 3 + 1] + WR[r + 3] * dx + WR[r + 4] * dy + WR[r + 5] * dz;
+      WT[b * 3 + 2] = WT[p * 3 + 2] + WR[r + 6] * dx + WR[r + 7] * dy + WR[r + 8] * dz;
+      mul3(WR, b * 9, WR, r, LM);
+    }
+  }
+}
 export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, groundY = 0, sit = 0) {
   const S = look.S, g = look.g;
   for (let b = 0; b < 17; b++) {
@@ -1278,6 +1336,7 @@ export function makeFigure(opts = {}) {
 export function animateFigure(root, dt, speed) {
   const u = root.userData, a = u.anim, look = u.look, T = a.tgt;
   if (!a) return;
+  a.limp = u.limp || 0;
   poseLoco(a, T, dt, speed, look);
   if (u.wave) {         // vecino esperando: saluda de vez en cuando
     u.clock += dt; const ph = u.clock % 5;
@@ -1286,5 +1345,301 @@ export function animateFigure(root, dt, speed) {
   }
   settle(a, 'loco', dt);
   writeBones(u.data, 0, I3, 0, 0, 0, a.pose, look, look.cane ? 1 : look.cart ? 2 : 0, 0);
+  u.tex.needsUpdate = true;
+}
+
+// ======================================================================= muñeco articulado (atropellos, caídas)
+// Partículas con restricciones (Verlet + proyección de posiciones): cabeza, cuello, pecho, pelvis, hombros,
+// codos, muñecas, caderas, rodillas, tobillos y punteras, con masas reales, articulaciones con topes (rodilla y
+// codo de bisagra, sin hiperextensión; cadera, columna y cuello con límites), contacto con el suelo (rozamiento),
+// con los muros del colisionador y con cajas móviles (coches: capó, parabrisas, techo). Al final, la pose se
+// vuelve a escribir como ángulos de los huesos del esqueleto de arriba, así que se dibuja con la misma malla.
+export const RJ = { pelvis: 0, chest: 1, neck: 2, head: 3, shL: 4, shR: 5, elL: 6, elR: 7, haL: 8, haR: 9, hipL: 10, hipR: 11, knL: 12, knR: 13, anL: 14, anR: 15, toL: 16, toR: 17 };
+const NJ = 18;
+const RMASS = [0.15, 0.2, 0.03, 0.08, 0.035, 0.035, 0.022, 0.022, 0.013, 0.013, 0.07, 0.07, 0.055, 0.055, 0.022, 0.022, 0.01, 0.01];
+const RRAD = [0.13, 0.14, 0.06, 0.11, 0.06, 0.06, 0.05, 0.05, 0.045, 0.045, 0.08, 0.08, 0.06, 0.06, 0.05, 0.05, 0.035, 0.035];
+// restricciones de distancia [a, b, rigidez]
+const RCON = [
+  [0, 10, 1], [0, 11, 1], [10, 11, 1], [0, 1, 0.9], [1, 4, 1], [1, 5, 1], [4, 5, 1], [1, 2, 1], [2, 3, 1],
+  [10, 4, 0.5], [11, 5, 0.5], [10, 5, 0.35], [11, 4, 0.35], [0, 4, 0.5], [0, 5, 0.5], [2, 4, 0.8], [2, 5, 0.8], [3, 4, 0.35], [3, 5, 0.35], [3, 1, 0.5],
+  [4, 6, 1], [6, 8, 1], [5, 7, 1], [7, 9, 1],
+  [10, 12, 1], [12, 14, 1], [14, 16, 1], [12, 16, 1], [11, 13, 1], [13, 15, 1], [15, 17, 1], [13, 17, 1],
+];
+// distancias mínimas [a, b, d] (topes: no doblarse del todo, piernas y brazos que no se atraviesan)
+const RMIN = [[10, 14, 0.28], [11, 15, 0.28], [4, 8, 0.12], [5, 9, 0.12], [12, 13, 0.1], [14, 15, 0.08], [3, 0, 0.5], [3, 10, 0.5], [3, 11, 0.5], [6, 0, 0.12], [7, 0, 0.12], [8, 3, 0.12], [9, 3, 0.12], [1, 12, 0.35], [1, 13, 0.35]];
+const _r3 = new Float64Array(3);
+export function makeRagdoll(look, R, tx, ty, tz, P) {
+  const g = look.g, n = NJ;
+  const x = new Float64Array(n * 3), xp = new Float64Array(n * 3), m = new Float64Array(n), im = new Float64Array(n);
+  fk(R, tx, ty, tz, P, look);
+  const J = (b, k) => WT[b * 3 + k];
+  const put = (i, b, ox = 0, oy = 0, oz = 0) => {   // articulación b + desplazamiento en el sistema de su hueso
+    const r = b * 9;
+    for (let k = 0; k < 3; k++) x[i * 3 + k] = J(b, k) + (WR[r + k * 3] * ox + WR[r + k * 3 + 1] * oy + WR[r + k * 3 + 2] * oz) * g;
+  };
+  put(0, 0); put(1, 2); put(2, 3); put(3, 4, 0, 0.09, -0.01);
+  put(4, 5); put(5, 6); put(6, 7); put(7, 8); put(8, 9, 0, -0.07, 0); put(9, 10, 0, -0.07, 0);
+  put(10, 11); put(11, 12); put(12, 13); put(13, 14); put(14, 15); put(15, 16); put(16, 15, 0, -0.05, -0.15); put(17, 16, 0, -0.05, -0.15);
+  const W = look.child ? 28 : look.teen ? 55 : 72 * (1 + (look.prm?.[13] || 0) * 0.3) * (look.female ? 0.88 : 1);
+  for (let i = 0; i < n; i++) { m[i] = RMASS[i] * W; im[i] = 1 / m[i]; }
+  xp.set(x);
+  const rest = RCON.map(([a, b]) => Math.hypot(x[a * 3] - x[b * 3], x[a * 3 + 1] - x[b * 3 + 1], x[a * 3 + 2] - x[b * 3 + 2]));
+  return { look, n, x, xp, m, im, rest, W, t: 0, rest_t: 0, asleep: false, contact: new Uint8Array(n), maxHit: 0, headHit: 0, carHit: 0, ground: 0 };
+}
+// fija la velocidad inicial (m/s) de todas las partículas
+export function ragdollVel(rd, vx, vy, vz, h = 1 / 120) {
+  for (let i = 0; i < rd.n; i++) { rd.xp[i * 3] = rd.x[i * 3] - vx * h; rd.xp[i * 3 + 1] = rd.x[i * 3 + 1] - vy * h; rd.xp[i * 3 + 2] = rd.x[i * 3 + 2] - vz * h; }
+}
+// Un paso. env: { ground(x,z) → y, walls(p:{x,z}, r, top) → bool (empuja p fuera), boxes: [{x,z,h,hl,hw,y0,vx,vz,w,top(lo,la)→y, J:{x,z,n}, mass}] }
+export function stepRagdoll(rd, h, env) {
+  const { x, xp, im, n } = rd;
+  const damp = rd.asleep ? 0 : 0.998;
+  // integración (Verlet)
+  for (let i = 0; i < n; i++) {
+    const k = i * 3;
+    const vx = (x[k] - xp[k]) * damp, vy = (x[k + 1] - xp[k + 1]) * damp, vz = (x[k + 2] - xp[k + 2]) * damp;
+    xp[k] = x[k]; xp[k + 1] = x[k + 1]; xp[k + 2] = x[k + 2];
+    x[k] += vx; x[k + 1] += vy - 9.81 * h * h; x[k + 2] += vz;
+  }
+  rd.contact.fill(0);
+  for (let it = 0; it < 6; it++) {
+    for (let c = 0; c < RCON.length; c++) {
+      const [a, b, st] = RCON[c], ka = a * 3, kb = b * 3;
+      const dx = x[kb] - x[ka], dy = x[kb + 1] - x[ka + 1], dz = x[kb + 2] - x[ka + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
+      const w = im[a] + im[b], f = (d - rd.rest[c]) / d / w * st;
+      x[ka] += dx * f * im[a]; x[ka + 1] += dy * f * im[a]; x[ka + 2] += dz * f * im[a];
+      x[kb] -= dx * f * im[b]; x[kb + 1] -= dy * f * im[b]; x[kb + 2] -= dz * f * im[b];
+    }
+    for (const [a, b, dm] of RMIN) {
+      const ka = a * 3, kb = b * 3, dx = x[kb] - x[ka], dy = x[kb + 1] - x[ka + 1], dz = x[kb + 2] - x[ka + 2], d = Math.hypot(dx, dy, dz) || 1e-6;
+      if (d >= dm * rd.look.g) continue;
+      const w = im[a] + im[b], f = (d - dm * rd.look.g) / d / w;
+      x[ka] += dx * f * im[a]; x[ka + 1] += dy * f * im[a]; x[ka + 2] += dz * f * im[a];
+      x[kb] -= dx * f * im[b]; x[kb + 1] -= dy * f * im[b]; x[kb + 2] -= dz * f * im[b];
+    }
+    hinges(rd);
+  }
+  collide(rd, h, env);
+  rd.t += h;
+}
+// bisagras: rodillas sin hiperextensión (la rodilla queda por delante de la línea cadera–tobillo) y codos al revés
+function hinges(rd) {
+  const x = rd.x;
+  // ejes del cuerpo: derecha (caderas), arriba (pelvis→pecho), delante = arriba × derecha
+  const rx = x[33] - x[30], ry = x[34] - x[31], rz = x[35] - x[32], rl = Math.hypot(rx, ry, rz) || 1;
+  const ux = x[3] - x[0], uy = x[4] - x[1], uz = x[5] - x[2], ul = Math.hypot(ux, uy, uz) || 1;
+  const Rx = rx / rl, Ry = ry / rl, Rz = rz / rl, Ux = ux / ul, Uy = uy / ul, Uz = uz / ul;
+  const Fx = Uy * Rz - Uz * Ry, Fy = Uz * Rx - Ux * Rz, Fz = Ux * Ry - Uy * Rx;
+  const fix = (top, mid, bot, sgn) => {
+    const kt = top * 3, km = mid * 3, kb = bot * 3;
+    const ax = x[kb] - x[kt], ay = x[kb + 1] - x[kt + 1], az = x[kb + 2] - x[kt + 2], al = Math.hypot(ax, ay, az) || 1;
+    const dx = ax / al, dy = ay / al, dz = az / al;
+    // dirección "delante" perpendicular al segmento
+    let px = Fx * sgn, py = Fy * sgn, pz = Fz * sgn; const dp = px * dx + py * dy + pz * dz; px -= dx * dp; py -= dy * dp; pz -= dz * dp;
+    const pl = Math.hypot(px, py, pz); if (pl < 0.2) return; px /= pl; py /= pl; pz /= pl;
+    const mx = (x[kt] + x[kb]) / 2, my = (x[kt + 1] + x[kb + 1]) / 2, mz = (x[kt + 2] + x[kb + 2]) / 2;
+    const e = (x[km] - mx) * px + (x[km + 1] - my) * py + (x[km + 2] - mz) * pz;
+    if (e >= 0.01) return;
+    const k = (0.01 - e) * 0.7;
+    x[km] += px * k; x[km + 1] += py * k; x[km + 2] += pz * k;
+    x[kt] -= px * k * 0.25; x[kt + 1] -= py * k * 0.25; x[kt + 2] -= pz * k * 0.25;
+    x[kb] -= px * k * 0.25; x[kb + 1] -= py * k * 0.25; x[kb + 2] -= pz * k * 0.25;
+  };
+  fix(10, 12, 14, 1); fix(11, 13, 15, 1);      // rodillas: hacia delante
+  fix(4, 6, 8, -1); fix(5, 7, 9, -1);          // codos: hacia atrás
+  // la cadera no se va muy atrás (extensión) ni la cabeza se dobla del todo hacia atrás
+  for (const [hip, kn] of [[10, 12], [11, 13]]) {
+    const kh = hip * 3, kk = kn * 3, tx = x[kk] - x[kh], ty = x[kk + 1] - x[kh + 1], tz = x[kk + 2] - x[kh + 2];
+    const tl = Math.hypot(tx, ty, tz) || 1, back = -(tx * Fx + ty * Fy + tz * Fz) / tl;
+    if (back > 0.45) { const k = (back - 0.45) * tl * 0.5; x[kk] += Fx * k; x[kk + 1] += Fy * k; x[kk + 2] += Fz * k; }
+  }
+  {
+    const kh = 9, kn = 6, tx = x[kh] - x[kn], ty = x[kh + 1] - x[kn + 1], tz = x[kh + 2] - x[kn + 2], tl = Math.hypot(tx, ty, tz) || 1;
+    const back = -(tx * Fx + ty * Fy + tz * Fz) / tl;
+    if (back > 0.6) { const k = (back - 0.6) * tl * 0.5; x[kh] += Fx * k; x[kh + 1] += Fy * k; x[kh + 2] += Fz * k; }
+  }
+}
+const _wp = { x: 0, z: 0 };
+function collide(rd, h, env) {
+  const { x, xp, n, im } = rd;
+  // cajas móviles (coches): la parte de arriba sigue el perfil del coche (paragolpes, capó, parabrisas, techo)
+  for (const B of env.boxes || []) {
+    const fx = Math.sin(B.h), fz = -Math.cos(B.h), rx = -fz, rz = fx;
+    for (let i = 0; i < n; i++) {
+      const k = i * 3, r = RRAD[i];
+      const dx = x[k] - B.x, dz = x[k + 2] - B.z;
+      const lo = dx * fx + dz * fz, la = dx * rx + dz * rz;
+      if (Math.abs(lo) > B.hl + r || Math.abs(la) > B.hw + r) continue;
+      const top = B.top(lo, la) + r, y = x[k + 1] - B.y0;
+      if (y > top || y < -0.2) continue;
+      // salida más corta: por arriba, por los lados o por delante/detrás
+      const pu = top - y, pf = B.hl + r - lo, pb = lo + B.hl + r, pr = B.hw + r - la, pl = la + B.hw + r;
+      let nx = 0, ny = 0, nz = 0, pen = pu;
+      ny = 1;
+      if (pf < pen) { pen = pf; nx = fx; ny = 0; nz = fz; }
+      if (pb < pen) { pen = pb; nx = -fx; ny = 0; nz = -fz; }
+      if (pr < pen) { pen = pr; nx = rx; ny = 0; nz = rz; }
+      if (pl < pen) { pen = pl; nx = -rx; ny = 0; nz = -rz; }
+      // velocidad del coche en ese punto
+      const cvx = B.vx - B.w * dz, cvz = B.vz + B.w * dx;
+      const vx = (x[k] - xp[k]) / h, vy = (x[k + 1] - xp[k + 1]) / h, vz = (x[k + 2] - xp[k + 2]) / h;
+      const rvx = vx - cvx, rvy = vy, rvz = vz - cvz, vn = rvx * nx + rvy * ny + rvz * nz;
+      x[k] += nx * pen; x[k + 1] += ny * pen; x[k + 2] += nz * pen;
+      if (vn < 0) {
+        // choque casi plástico + rozamiento con la chapa
+        const e = 0.12, mu = 0.45;
+        let nvx = rvx - nx * vn * (1 + e), nvy = rvy - ny * vn * (1 + e), nvz = rvz - nz * vn * (1 + e);
+        const tvx = nvx - nx * (nvx * nx + nvy * ny + nvz * nz), tvy = nvy - ny * (nvx * nx + nvy * ny + nvz * nz), tvz = nvz - nz * (nvx * nx + nvy * ny + nvz * nz);
+        const tl = Math.hypot(tvx, tvy, tvz), cut = Math.min(tl, mu * -vn * (1 + e));
+        if (tl > 1e-6) { nvx -= tvx / tl * cut; nvy -= tvy / tl * cut; nvz -= tvz / tl * cut; }
+        const ovx = nvx + cvx, ovy = nvy, ovz = nvz + cvz;
+        xp[k] = x[k] - ovx * h; xp[k + 1] = x[k + 1] - ovy * h; xp[k + 2] = x[k + 2] - ovz * h;
+        const dvx = ovx - vx, dvy = ovy - vy, dvz = ovz - vz, dv = Math.hypot(dvx, dvy, dvz);
+        // reacción sobre el coche (cantidad de movimiento que se lleva la persona)
+        if (B.J) { const mi = 1 / im[i]; B.J.x -= dvx * mi; B.J.z -= dvz * mi; B.J.n++; B.J.px += x[k]; B.J.pz += x[k + 2]; B.J.py += x[k + 1] - B.y0; }
+        rd.carHit = Math.max(rd.carHit, dv);
+        if (i === 3) { rd.headHit = Math.max(rd.headHit, dv); if (ny > 0.5 && B.J) B.J.head = Math.max(B.J.head || 0, dv); }
+        rd.maxHit = Math.max(rd.maxHit, dv);
+      }
+      rd.contact[i] = 2;
+    }
+  }
+  // muros (en planta) y suelo
+  for (let i = 0; i < n; i++) {
+    const k = i * 3, r = RRAD[i];
+    if (env.walls) {
+      _wp.x = x[k]; _wp.z = x[k + 2];
+      if (env.walls(_wp, r, x[k + 1])) {
+        const ex = _wp.x - x[k], ez = _wp.z - x[k + 2], el = Math.hypot(ex, ez) || 1;
+        const vx = (x[k] - xp[k]) / h, vz = (x[k + 2] - xp[k + 2]) / h, vn = (vx * ex + vz * ez) / el;
+        x[k] = _wp.x; x[k + 2] = _wp.z;
+        if (vn < 0) { const nx = ex / el, nz = ez / el; xp[k] = x[k] - (vx - nx * vn * 1.2) * h * 0.7; xp[k + 2] = x[k + 2] - (vz - nz * vn * 1.2) * h * 0.7; if (-vn > rd.maxHit) rd.maxHit = -vn; if (i === 3) rd.headHit = Math.max(rd.headHit, -vn); }
+      }
+    }
+    const gy = env.ground(x[k], x[k + 2]) + r;
+    if (x[k + 1] < gy) {
+      const vy = (x[k + 1] - xp[k + 1]) / h;
+      x[k + 1] = gy;
+      // rozamiento de Coulomb con el suelo (la ropa sobre el asfalto: μ ≈ 0,6)
+      const vx = (x[k] - xp[k]) / h, vz = (x[k + 2] - xp[k + 2]) / h, vt = Math.hypot(vx, vz);
+      const cut = Math.min(vt, 0.6 * Math.max(0, -vy) + 9.81 * 0.6 * h * 4);
+      const nvx = vt > 1e-6 ? vx - vx / vt * cut : 0, nvz = vt > 1e-6 ? vz - vz / vt * cut : 0;
+      xp[k] = x[k] - nvx * h; xp[k + 2] = x[k + 2] - nvz * h;
+      xp[k + 1] = x[k + 1] - Math.max(0, -vy * 0.15) * h;      // casi sin rebote
+      if (-vy > 1.5) { rd.maxHit = Math.max(rd.maxHit, -vy); if (i === 3) rd.headHit = Math.max(rd.headHit, -vy); }
+      rd.contact[i] = 1;
+    }
+  }
+}
+// energía cinética media (para saber cuándo se ha quedado quieto)
+export function ragdollSpeed(rd, h) {
+  let s = 0; for (let i = 0; i < rd.n * 3; i++) { const d = rd.x[i] - rd.xp[i]; s += d * d; }
+  return Math.sqrt(s / rd.n) / h;
+}
+export function ragdollCenter(rd, out = {}) { out.x = rd.x[0]; out.y = rd.x[1]; out.z = rd.x[2]; return out; }
+
+// ---- de partículas a ángulos de hueso
+const FR = new Float64Array(17 * 9);       // marcos de mundo por hueso (columnas X, Y, Z)
+function nrm(v) { const l = Math.hypot(v[0], v[1], v[2]) || 1; v[0] /= l; v[1] /= l; v[2] /= l; return v; }
+const _X = [0, 0, 0], _Y = [0, 0, 0], _Z = [0, 0, 0], _T = [0, 0, 0];
+function setFrame(b, X, Y) {
+  // ortonormaliza: Y manda, X se ajusta; Z = X × Y
+  nrm(Y); const d = X[0] * Y[0] + X[1] * Y[1] + X[2] * Y[2];
+  X[0] -= Y[0] * d; X[1] -= Y[1] * d; X[2] -= Y[2] * d;
+  if (Math.hypot(X[0], X[1], X[2]) < 1e-4) { X[0] = Y[1]; X[1] = -Y[0]; X[2] = 0; if (Math.hypot(X[0], X[1]) < 1e-4) { X[0] = 1; X[1] = 0; X[2] = 0; } }
+  nrm(X);
+  const Zx = X[1] * Y[2] - X[2] * Y[1], Zy = X[2] * Y[0] - X[0] * Y[2], Zz = X[0] * Y[1] - X[1] * Y[0];
+  const o = b * 9;
+  FR[o] = X[0]; FR[o + 3] = X[1]; FR[o + 6] = X[2];
+  FR[o + 1] = Y[0]; FR[o + 4] = Y[1]; FR[o + 7] = Y[2];
+  FR[o + 2] = Zx; FR[o + 5] = Zy; FR[o + 8] = Zz;
+}
+const colX = (b, out) => { const o = b * 9; out[0] = FR[o]; out[1] = FR[o + 3]; out[2] = FR[o + 6]; return out; };
+const sub = (x, a, b, out) => { out[0] = x[a * 3] - x[b * 3]; out[1] = x[a * 3 + 1] - x[b * 3 + 1]; out[2] = x[a * 3 + 2] - x[b * 3 + 2]; return out; };
+// hueso de bisagra (brazo/muslo): Y = −dirección del segmento; la flexión del siguiente decide Z
+function limbFrame(b, x, top, mid, bot, hintB, sgnZ) {
+  sub(x, top, mid, _Y); nrm(_Y);
+  const fx = x[bot * 3] - x[mid * 3], fy = x[bot * 3 + 1] - x[mid * 3 + 1], fz = x[bot * 3 + 2] - x[mid * 3 + 2], fl = Math.hypot(fx, fy, fz) || 1;
+  const d = (fx * _Y[0] + fy * _Y[1] + fz * _Y[2]) / fl;
+  const px = fx / fl - _Y[0] * d, py = fy / fl - _Y[1] * d, pz = fz / fl - _Y[2] * d, pl = Math.hypot(px, py, pz);
+  colX(hintB, _X);
+  if (pl > 0.2) {
+    // Z = sgnZ · perpendicular de la flexión; X = Y × Z
+    const Zx = px / pl * sgnZ, Zy = py / pl * sgnZ, Zz = pz / pl * sgnZ;
+    const Xx = _Y[1] * Zz - _Y[2] * Zy, Xy = _Y[2] * Zx - _Y[0] * Zz, Xz = _Y[0] * Zy - _Y[1] * Zx;
+    // transición suave hacia el eje de referencia cuando casi está recto
+    const w = Math.min(1, (pl - 0.2) / 0.25);
+    _X[0] = _X[0] * (1 - w) + Xx * w; _X[1] = _X[1] * (1 - w) + Xy * w; _X[2] = _X[2] * (1 - w) + Xz * w;
+  }
+  setFrame(b, _X, _Y);
+}
+function toEuler(M, o, P, b) {
+  // M: matriz local fila-mayor (9) → Euler XYZ (como eulerXYZ)
+  const m02 = clamp(M[o + 2], -1, 1);
+  P[b * 3 + 1] = Math.asin(m02);
+  if (Math.abs(m02) < 0.9999) { P[b * 3] = Math.atan2(-M[o + 5], M[o + 8]); P[b * 3 + 2] = Math.atan2(-M[o + 1], M[o]); }
+  else { P[b * 3] = Math.atan2(M[o + 7], M[o + 4]); P[b * 3 + 2] = 0; }
+}
+const LOC = new Float64Array(9);
+function localOf(Rp, op, b) {
+  // LOC = Rpᵀ · FR[b]
+  const o = b * 9;
+  for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) LOC[i * 3 + j] = Rp[op + i] * FR[o + j] + Rp[op + 3 + i] * FR[o + 3 + j] + Rp[op + 6 + i] * FR[o + 6 + j];
+}
+// Escribe en P (pose) los ángulos que reproducen el muñeco con la raíz (rx, ry, rz) y giro R (YXZ, solo yaw).
+export function ragdollPose(rd, P, R, rx, ry, rz) {
+  const x = rd.x, g = rd.look.g;
+  // pelvis: X = caderas, Y = pelvis→pecho
+  sub(x, 11, 10, _X); sub(x, 1, 0, _Y); setFrame(0, _X, _Y);
+  sub(x, 5, 4, _X); sub(x, 2, 1, _Y); setFrame(2, _X, _Y);
+  // columna: a medio camino
+  colX(0, _X); colX(2, _T); _X[0] += _T[0]; _X[1] += _T[1]; _X[2] += _T[2];
+  _Y[0] = FR[1] + FR[2 * 9 + 1]; _Y[1] = FR[4] + FR[2 * 9 + 4]; _Y[2] = FR[7] + FR[2 * 9 + 7]; setFrame(1, _X, _Y);
+  colX(2, _X); sub(x, 3, 2, _Y); setFrame(3, _X, _Y); colX(2, _X); sub(x, 3, 2, _Y); setFrame(4, _X, _Y);
+  // brazos: Z hacia delante de la flexión del codo (sgn −1), piernas: Z hacia atrás de la rodilla (+1)
+  limbFrame(5, x, 4, 6, 8, 2, -1); limbFrame(6, x, 5, 7, 9, 2, -1);
+  colX(5, _X); sub(x, 6, 8, _Y); setFrame(7, _X, _Y); colX(6, _X); sub(x, 7, 9, _Y); setFrame(8, _X, _Y);
+  colX(7, _X); sub(x, 6, 8, _Y); setFrame(9, _X, _Y); colX(8, _X); sub(x, 7, 9, _Y); setFrame(10, _X, _Y);
+  limbFrame(11, x, 10, 12, 14, 0, 1); limbFrame(12, x, 11, 13, 15, 0, 1);
+  colX(11, _X); sub(x, 12, 14, _Y); setFrame(13, _X, _Y); colX(12, _X); sub(x, 13, 15, _Y); setFrame(14, _X, _Y);
+  // pies: la puntera respecto al eje de la tibia
+  for (const [b, an, to, sh] of [[15, 14, 16, 13], [16, 15, 17, 14]]) {
+    colX(sh, _X);
+    const tx = x[to * 3] - x[an * 3], ty = x[to * 3 + 1] - x[an * 3 + 1], tz = x[to * 3 + 2] - x[an * 3 + 2];
+    const d = tx * _X[0] + ty * _X[1] + tz * _X[2]; let ux = tx - _X[0] * d, uy = ty - _X[1] * d, uz = tz - _X[2] * d; const ul = Math.hypot(ux, uy, uz) || 1; ux /= ul; uy /= ul; uz /= ul;
+    const a = -0.366, bb = -0.93, Wx = _X[1] * uz - _X[2] * uy, Wy = _X[2] * ux - _X[0] * uz, Wz = _X[0] * uy - _X[1] * ux;
+    _Y[0] = a * ux - bb * Wx; _Y[1] = a * uy - bb * Wy; _Y[2] = a * uz - bb * Wz;
+    setFrame(b, _X, _Y);
+  }
+  // ángulos locales
+  P.fill(0);
+  const Rr = new Float64Array(R);
+  localOf(Rr, 0, 0); toEuler(LOC, 0, P, 0);
+  for (let b = 1; b < 17; b++) { localOf(FR, PAR[b] * 9, b); toEuler(LOC, 0, P, b); }
+  // raíz: desplazamiento de la pelvis en el sistema de la raíz
+  const dx = x[0] - rx, dy = x[1] - ry, dz = x[2] - rz;
+  P[RO] = (R[0] * dx + R[3] * dy + R[6] * dz) / g; P[RO + 1] = (R[1] * dx + R[4] * dy + R[7] * dz) / g; P[RO + 2] = (R[2] * dx + R[5] * dy + R[8] * dz) / g;
+  return P;
+}
+// pose actual de una persona → punto de partida del muñeco (para npc: raíz con pitch/yaw/roll)
+export function ragdollFromPose(look, pose, x, y, z, pitch, yaw, roll) {
+  const R = rootYXZ(new Float32Array(9), pitch, yaw, roll);
+  return makeRagdoll(look, R, x, y, z, pose);
+}
+// en el suelo, ¿boca arriba? (el pecho mira hacia arriba)
+export function ragdollFaceUp(rd) {
+  const x = rd.x;
+  const rx = x[33] - x[30], ry = x[34] - x[31], rz = x[35] - x[32], ux = x[3] - x[0], uy = x[4] - x[1], uz = x[5] - x[2];
+  const Fy = uz * rx - ux * rz;     // componente vertical de (arriba × derecha) = delante
+  void ry; void uy;
+  return Fy > 0;
+}
+// (pruebas) posiciones de las articulaciones de una pose
+export function jointPositions(R, tx, ty, tz, P, look) { fk(R, tx, ty, tz, P, look); return Float64Array.from(WT); }
+// pose arbitraria (muñeco, levantarse…) en una figura suelta (jugador): R = giro de la raíz, (x,y,z) en el
+// sistema de la figura (si la figura está en el origen sin girar, coordenadas de mundo)
+export function writeFigurePose(root, P, R, x, y, z) {
+  const u = root.userData;
+  writeBones(u.data, 0, R, x, y, z, P, u.look, 0, y);
   u.tex.needsUpdate = true;
 }

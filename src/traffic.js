@@ -2,8 +2,10 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS } from './models.js';
 import { inPolygon } from './collide.js';
+import { streetSpecs } from './props-street.js';
 
-// Coches aparcados en línea junto al bordillo de las calles residenciales.
+// Coches aparcados en línea junto al bordillo de las calles residenciales (y en batería donde la ficha de la
+// calle lo dice).
 // Determinista (hash de la posición). Devuelve { group, segs, cars }:
 //   segs: segmentos [x1,z1,x2,z2] del contorno de cada coche (para makeCollider)
 //   cars: [{x,z,heading}]
@@ -147,10 +149,90 @@ export function buildParked(town, groundHeight, collider, avoid) {
 
   const L = CAR_DIMS.length + 0.1, HW = CAR_DIMS.width / 2;
   const probe = { x: 0, z: 0 };
+  const addCar = c => { placed.push(c); const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c); };
+  // Aparcamiento en batería (ficha de la calle: parking = batería): coches perpendiculares al bordillo, de
+  // frente, en plazas de ~2,5 m. Solo donde la calzada tiene fondo para el coche (≈ 4,5 m) y aún queda al lado
+  // un carril libre de ≥ 3,2 m; en calles muy anchas, a los dos lados.
+  const SLOT = 2.5, DEPTH = L + 0.3, FREE = 3.2;
+  let inWalkF = null; const inWalk = (x, z) => (inWalkF || (inWalkF = polyIndex(town.sidewalks || [], 25)))(x, z);
+  function batteryRoad(r, ri) {
+    const SP = town.streetSpec, dens = 0.62 + 0.25 * hash(r.p[0][0], r.p[0][1], 2);
+    const side0 = hash(r.p[0][0], r.p[0][1], 4) < 0.5 ? 1 : -1;
+    let carry = SLOT * hash(r.p[0][0], r.p[0][1], 3);
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+      const len = Math.hypot(bx - ax, bz - az); if (len < 1e-3) continue;
+      const dx = (bx - ax) / len, dz = (bz - az) / len, nx = -dz, nz = dx;
+      let s = carry;
+      for (; s < len; s += SLOT) {
+        const cx = ax + dx * s, cz = az + dz * s;
+        if (!inRoad(cx, cz) || nearJunction(cx, cz, 11)) continue;
+        if (SP.specOf?.(ri, cx, cz)?.parking !== 'bateria') continue;
+        const dR = roadEdges.ray(cx, cz, nx, nz, 14), dL = roadEdges.ray(cx, cz, -nx, -nz, 14), wid = dR + dL;
+        if (wid > 26) continue;
+        // sin fondo en la calzada (polígonos industriales: se aparca en la explanada delante de las naves, fuera
+        // de la calzada): de frente al bordillo, pero al otro lado, si todo el coche cabe en la acera/explanada
+        if (wid < DEPTH + FREE + 0.2) {
+          if (wid < FREE) continue;
+          for (const sd of [side0, -side0]) {
+            if (hash(cx, cz, 15 + sd) > dens) continue;
+            const curb = sd > 0 ? dR : dL, fx = nx * sd, fz = nz * sd;
+            let ok = true;
+            for (const t of [-SLOT / 2, 0, SLOT / 2]) { const c2 = roadEdges.ray(cx + dx * t, cz + dz * t, fx, fz, 14); if (Math.abs(c2 - curb) > 0.4) { ok = false; break; } }
+            if (!ok) continue;
+            const off = curb + 0.35 + L / 2, x = cx + fx * off, z = cz + fz * off;
+            for (const [a, b] of [[-L / 2, -HW], [-L / 2, HW], [L / 2, -HW], [L / 2, HW], [0, 0], [L / 2 + 1.2, 0], [L / 2 + 1.2, -HW], [L / 2 + 1.2, HW]]) {
+              const qx = x + fx * a - fz * b, qz = z + fz * a + fx * b;
+              if (!inWalk(qx, qz) || inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+            }
+            if (!ok || nearCar(x, z, 2.3)) continue;
+            if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
+            const heading = Math.atan2(fx, -fz) + (hash(x, z, 9) - 0.5) * 0.08 + (hash(x, z, 10) < 0.25 ? Math.PI : 0);
+            const c = { x, z, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], bat: true };
+            if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;
+            addCar(c); break;
+          }
+          continue;
+        }
+        const sides = wid >= 2 * DEPTH + FREE + 0.4 ? [1, -1] : [side0];
+        for (const sd of sides) {
+          if (hash(cx, cz, 15 + sd) > dens) continue;
+          const curb = sd > 0 ? dR : dL;
+          // bordillo recto a lo ancho de la plaza
+          let ok = true;
+          for (const t of [-SLOT / 2, 0, SLOT / 2]) { const c2 = roadEdges.ray(cx + dx * t, cz + dz * t, nx * sd, nz * sd, 14); if (Math.abs(c2 - curb) > 0.4) { ok = false; break; } }
+          if (!ok) continue;
+          const off = sd * (curb - DEPTH / 2 - 0.05), x = cx + nx * off, z = cz + nz * off;
+          // el coche: eje a lo largo de la normal (morro hacia el bordillo)
+          const fx = nx * sd, fz = nz * sd;
+          for (const [a, b] of [[-L / 2, -HW], [-L / 2, HW], [L / 2, -HW], [L / 2, HW], [0, 0]]) {
+            const qx = x + fx * a - fz * b, qz = z + fz * a + fx * b;
+            if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+          }
+          if (!ok) continue;
+          // carril libre detrás del coche (hacia el centro de la calle)
+          for (const t of [-HW, HW]) for (const w of [0.4, 1.2, 2.0, 2.8, FREE]) {
+            const qx = x - fx * (L / 2 + w) + dx * t, qz = z - fz * (L / 2 + w) + dz * t;
+            if (!inRoad(qx, qz) || inBuilding(qx, qz)) { ok = false; break; }
+          }
+          if (!ok || nearCar(x, z, 2.3)) continue;
+          if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
+          const heading = Math.atan2(fx, -fz) + (hash(x, z, 9) - 0.5) * 0.08 + (hash(x, z, 10) < 0.25 ? Math.PI : 0);   // alguno, de culo
+          const c = { x: x + fx * (hash(x, z, 8) - 0.5) * 0.3, z: z + fz * (hash(x, z, 8) - 0.5) * 0.3, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], bat: true };
+          if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;
+          addCar(c);
+        }
+      }
+      carry = s - len;
+    }
+  }
   const STEP = 5.6;                                   // plaza de aparcamiento en línea
+  // fichas de calle (censo): si aún no se han indexado, se indexan aquí (lectura síncrona ya en caché)
+  if (!town.streetSpec) { try { streetSpecs(town); } catch (e) { /* sin fichas */ } }
   for (const r of roads) {
     const ri = town.roads.indexOf(r), SP = town.streetSpec;   // ficha de la calle (censo): aparcamiento real
     const pk0 = SP?.specOf?.(ri, r.p[0][0], r.p[0][1])?.parking;
+    if (pk0 === 'bateria') { batteryRoad(r, ri); continue; }
     if (r.k !== 'residential' && !(pk0 === 'linea' || pk0 === 'línea')) continue;
     const seed = hash(r.p[0][0], r.p[0][1], 1);
     if (seed < 0.12 && !pk0) continue;                // alguna calle sin coches (si no hay ficha)
@@ -205,8 +287,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
           heading += (hash(x, z, 9) - 0.5) * 0.05;
           const c = { x: x + dx * (hash(x, z, 8) - 0.5) * 0.5, z: z + dz * (hash(x, z, 8) - 0.5) * 0.5, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)] };
           if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;   // hueco libre donde aparece el coche del jugador
-          placed.push(c);
-          const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c);
+          addCar(c);
         }
       }
       carry = s - len;

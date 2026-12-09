@@ -451,7 +451,17 @@ export function init(ctx) {
     for (const im of parkedMeshes) { im.setMatrixAt(b.car, _pm4); im.instanceMatrix.needsUpdate = true; }
   }
   const pProbe = { x: 0, z: 0 }, pHits = [], pOpt = { hits: pHits, skip: null };
+  // aparcado → coche suelto (player.promoteParked): se oculta su instancia y deja de moverlo este sistema
+  const ZERO4 = new THREE.Matrix4().makeScale(0, 0, 0);
+  function promote(b) {
+    if (!b || b.promoted || b.car == null) return null;
+    awake.delete(b); alarmCars.delete(b); b.awake = false; b.vx = b.vz = b.w = 0;
+    for (const im of parkedMeshes) { im.setMatrixAt(b.car, ZERO4); im.instanceMatrix.needsUpdate = true; }
+    b.promoted = true;
+    return { color: b.info?.color ?? 0xe9ebec, x: b.x, z: b.z, h: b.h };
+  }
   function stepParked(b, dt) {
+    if (b.promoted) { awake.delete(b); return; }
     // neumáticos frenados (marcha metida / freno de mano): fricción de deslizamiento
     const v = Math.hypot(b.vx, b.vz), dec = 0.75 * G * dt;
     if (v <= dec) { b.vx = b.vz = 0; } else { b.vx -= b.vx / v * dec; b.vz -= b.vz / v * dec; }
@@ -529,11 +539,11 @@ export function init(ctx) {
           if (e.v > 0.8) { alarm(b, e.v); alarmCars.add(b); b.bounce = Math.min(1, e.v / 6); b.rock = (b.rock || 0) + Math.min(1, e.v / 8) * (((b.car * 7) % 2) ? 1 : -1); }
         }
         // chispas al rozar (muros y coches) con velocidad tangencial
-        if ((e.kind === 'muro' || e.kind === 'aparcado') && e.vt > 2.5) {
+        if ((e.kind === 'muro' || e.kind === 'aparcado' || e.kind === 'coche' || e.kind === 'trafico') && e.vt > 2.5) {
           const k = Math.round(e.x * 2) + ',' + Math.round(e.z * 2);
           if (now - (sparkCD.get(k) || -1) > 0.04) {
             sparkCD.set(k, now);
-            const c = st.car, fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
+            const c = e.car || st.car, fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
             const vx = fx * c.speed, vz = fz * c.speed;
             parts.emit('chispa', clamp(e.vt * 0.7, 2, 10) | 0, e.x, c.y + 0.45, e.z, vx * 0.5 + e.nx * 1.5, 1.2, vz * 0.5 + e.nz * 1.5, 1.6);
           }
@@ -629,7 +639,7 @@ export function init(ctx) {
       }
       for (const ref of props) if (ref.state === 'doblado' && now - ref.t > RESPAWN_T * 2 && !seen(ref.x, ref.y + 1.5, ref.z, 4)) { unbend(ref); ref.state = 'fijo'; ref.saveM = null; }
       for (const b of pBodies) {
-        if (b.awake || now - b.lastHit < 60) continue;
+        if (b.promoted || b.awake || now - b.lastHit < 60) continue;
         if (Math.abs(b.x - b.x0) + Math.abs(b.z - b.z0) + Math.abs(b.h - b.h0) < 0.02) continue;
         if ((b.x - cx) ** 2 + (b.z - cz) ** 2 < 60 * 60 || seen(b.x, b.info?.y ?? terrain.height(b.x, b.z), b.z, 3) || seen(b.x0, terrain.height(b.x0, b.z0), b.z0, 3)) continue;
         collider.moveBody(b, b.x0, b.z0, b.h0); b.vx = b.vz = b.w = 0; b.bounce = b.rock = 0; placeParked(b);
@@ -645,7 +655,7 @@ export function init(ctx) {
   stats.init = Math.round(performance.now() - t0);
   console.info(`fisica: ${stats.props} piezas de mobiliario, ${nTrees} troncos, ${pBodies.length} coches aparcados empujables, init ${stats.init} ms`);
   return {
-    update, stats, props, bodies, parked: pBodies, particles: parts,
+    update, stats, props, bodies, parked: pBodies, particles: parts, promote, alarm: (b, v = 2) => { alarm(b, v); alarmCars.add(b); },
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     // depuración / pruebas
     knockNearest(x, z, v = 8) { let best = null, bd = 1e9; for (const r of props) { if (!r.knock || r.state === 'suelto') continue; const d = (r.x - x) ** 2 + (r.z - z) ** 2; if (d < bd) { bd = d; best = r; } } if (best) best.knock({ x: best.x, z: best.z, vx: v, vz: 0, vy: 2, closing: v }); return best; },

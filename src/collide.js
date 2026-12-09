@@ -9,7 +9,10 @@
 //    pide (opt.mask & 1): el tráfico y los peatones NPC siguen como antes; el jugador sí choca con ellos.
 //    Cada círculo puede llevar `h` (altura: se puede pasar por encima saltando) y `ref` (datos del dueño).
 //
-// resolve(p, r[, opt]) — empuja p={x,z} fuera; opt = { mask, hits: [], skip: cuerpo, footY, groundY }
+// resolve(p, r[, opt]) — empuja p={x,z} fuera; opt = { mask, hits: [], skip: cuerpo, skipFree, footY, groundY }
+//    skipFree: no cuentan los cuerpos de coches sueltos (body.free), que el coche del jugador resuelve aparte.
+// addBody/removeBody: cuerpos móviles creados después (coches sueltos: el del jugador, robados, abandonados),
+//    para que el tráfico, los peatones y la cámara los vean como obstáculo.
 //    hits recibe { nx, nz, d, body, circle, seg } por contacto (normal hacia fuera del obstáculo).
 //    footY/groundY: los obstáculos con altura conocida que queden por debajo de los pies se ignoran.
 export function makeCollider(segs, cell = 12) {
@@ -60,6 +63,7 @@ export function makeCollider(segs, cell = 12) {
   }
   function moveBody(b, x, z, h) {
     b.x = x; b.z = z; b.h = h;
+    if (b.removed) return;
     const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
     for (let k = 0; k < b.ids.length; k++) {
       const id = b.ids[k], s = segs[id], L = b.local[k];
@@ -101,7 +105,7 @@ export function makeCollider(segs, cell = 12) {
   const NOOPT = {};
   function resolve(p, r, opt = NOOPT) {
     let hit = false;
-    const hits = opt.hits, skip = opt.skip, mask = opt.mask | 0;
+    const hits = opt.hits, skip = opt.skip, mask = opt.mask | 0, skipFree = !!opt.skipFree;
     const above = opt.footY != null ? opt.footY - (opt.groundY ?? -1e9) : -1;   // altura de los pies sobre el suelo
     for (let it = 0; it < 3; it++) {
       const i0 = Math.floor((p.x - r) / cell), i1 = Math.floor((p.x + r) / cell);
@@ -112,6 +116,7 @@ export function makeCollider(segs, cell = 12) {
         for (let n = 0; n < a.length; n++) {
           const id = a[n], s = segs[id];
           if (skip && segBody[id] === skip) continue;
+          if (skipFree && segBody[id]?.free) continue;
           if (s.h != null && above > s.h) continue;          // muro bajo con altura conocida: se pasa por encima
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
           let t = ((p.x - s[0]) * dx + (p.z - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
@@ -175,7 +180,28 @@ export function makeCollider(segs, cell = 12) {
     }
     return false;
   }
-  return { resolve, clearance, crosses, segs, bodies, segBody, setBodyPose, moveBody, addCircle, removeCircle, restoreCircle, circlesNear, circles };
+  // cuerpo móvil nuevo (coches sueltos: el del jugador, robados…): rectángulo de esquinas achaflanadas
+  // (8 segmentos, como los aparcados) de semilargo hl y semiancho hw; h = altura (se puede saltar encima)
+  function addBody(tag, x, z, heading, hl, hw, height = 1.45) {
+    const fx = Math.sin(heading), fz = -Math.cos(heading), rx = -fz, rz = fx, ch = 0.35;
+    const P = [[-hw + ch, -hl], [hw - ch, -hl], [hw, -hl + ch], [hw, hl - ch], [hw - ch, hl], [-hw + ch, hl], [-hw, hl - ch], [-hw, -hl + ch]]
+      .map(([a, b]) => [x + rx * a - fx * b, z + rz * a - fz * b]);
+    const b = { id: bodies.length, tag, ids: [], local: null, x: 0, z: 0, h: 0, x0: 0, z0: 0, h0: 0, vx: 0, vz: 0, w: 0, awake: false, moved: false };
+    for (let i = 0; i < P.length; i++) {
+      const A = P[i], B = P[(i + 1) % P.length], s = [A[0], A[1], B[0], B[1]]; s.body = tag; s.h = height;
+      const id = segs.length; segs.push(s); segBody[id] = b; b.ids.push(id); index(id);
+    }
+    bodies.push(b); bodyByTag.set(tag, b);
+    setBodyPose(b, x, z, heading);
+    return b;
+  }
+  // retira un cuerpo móvil (sus segmentos dejan de existir para las colisiones)
+  function removeBody(b) {
+    if (!b || b.removed) return;
+    for (const id of b.ids) { unindex(id); segCells[id] = null; }
+    b.removed = true;
+  }
+  return { resolve, clearance, crosses, segs, bodies, segBody, setBodyPose, moveBody, addBody, removeBody, addCircle, removeCircle, restoreCircle, circlesNear, circles };
 }
 
 export function pointInPoly(x, z, p) {

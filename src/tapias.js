@@ -254,6 +254,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   let edges = [];
   let byId = new Map();
   for (const b of town.buildings) {
+    if (b.surveyMissing) continue;                    // solar (el censo dice que ahí no hay casa)
     for (const pa of b.parts) {
       if (!(pa.f > 0) || pa.p.length < 3) continue;
       const v = { p: pa.p, b, top: b.g1 + pa.f * 3.1 + 0.25 }; parts.push(v);

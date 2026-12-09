@@ -283,3 +283,99 @@ export function animateCar(car, steer, spinDelta, braking, reversing) {
   u.mats.tail.emissiveIntensity = braking ? 2.2 : 0.15;
   u.mats.rev.emissiveIntensity = reversing ? 1.5 : 0;
 }
+
+// ------------------------------------------------------------------ ambulancia (furgón de transporte sanitario)
+// Amarilla con banda de cuadros verdes y amarillos, rotativos azules y «AMBULANCIA» invertida en el frontal.
+function checkerTexture() {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 32; const g = c.getContext('2d');
+  for (let i = 0; i < 16; i++) for (let j = 0; j < 2; j++) { g.fillStyle = (i + j) % 2 ? '#1f8a3c' : '#f3d61c'; g.fillRect(i * 16, j * 16, 16, 16); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; return t;
+}
+function wordTexture(text, mirror) {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 96; const g = c.getContext('2d');
+  g.fillStyle = '#f3d61c'; g.fillRect(0, 0, 512, 96);
+  if (mirror) { g.translate(512, 0); g.scale(-1, 1); }
+  g.fillStyle = '#1f6b34'; g.font = 'bold 64px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, 256, 52);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+export function makeAmbulance() {
+  const g = new THREE.Group();
+  const yellow = new THREE.MeshStandardMaterial({ color: 0xf0d22a, roughness: 0.45, metalness: 0.1 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x1b252e, roughness: 0.08, metalness: 0.6 });
+  const trim = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.75 });
+  const tire = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.95 });
+  const rim = new THREE.MeshStandardMaterial({ color: 0xc9ccd0, roughness: 0.35, metalness: 0.7 });
+  const W = 2.04, L = 5.3, R = 0.36;
+  // perfil lateral (delante → arriba → atrás → abajo)
+  const prof = [[2.65, 0.38], [2.67, 0.95], [2.45, 1.12], [1.85, 1.2], [1.05, 2.02], [0.85, 2.04], [0.85, 2.56], [-2.65, 2.56], [-2.65, 0.38]];
+  g.add(new THREE.Mesh(profileGeo(prof, W, 0.06), yellow));
+  // parabrisas y ventanillas de la cabina
+  const ws = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, 1.0), glass); ws.position.set(0, 1.62, -1.44); ws.rotation.x = -Math.atan2(0.82, 0.8) + Math.PI; ws.rotation.y = Math.PI; g.add(ws);
+  for (const sd of [-1, 1]) {
+    const sw = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.6), glass); sw.position.set(sd * (W / 2 + 0.006), 1.55, -1.2); sw.rotation.y = sd * Math.PI / 2; g.add(sw);
+    // banda de cuadros
+    const tex = checkerTexture(); tex.repeat.set(2.2, 1);
+    const band = new THREE.Mesh(new THREE.PlaneGeometry(L - 0.2, 0.3), new THREE.MeshStandardMaterial({ map: tex, roughness: 0.5 }));
+    band.position.set(sd * (W / 2 + 0.008), 0.98, 0); band.rotation.y = sd * Math.PI / 2; g.add(band);
+    const word = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.42), new THREE.MeshStandardMaterial({ map: wordTexture('AMBULANCIA', sd > 0), roughness: 0.5 }));
+    word.position.set(sd * (W / 2 + 0.009), 1.85, 0.8); word.rotation.y = sd * Math.PI / 2; g.add(word);
+  }
+  const front = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.22), new THREE.MeshStandardMaterial({ map: wordTexture('AMBULANCIA', true), roughness: 0.5 }));
+  front.position.set(0, 1.05, -2.47); front.rotation.y = Math.PI; front.rotation.x = 0.3; g.add(front);
+  const rearTex = checkerTexture(); rearTex.repeat.set(1, 1);
+  const rear = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.2, 0.3), new THREE.MeshStandardMaterial({ map: rearTex, roughness: 0.5 })); rear.position.set(0, 1.0, 2.66); g.add(rear);
+  // puertas traseras (se abren al cargar la camilla)
+  const doors = [];
+  for (const sd of [-1, 1]) {
+    const pv = new THREE.Group(); pv.position.set(sd * (W / 2 - 0.02), 0.45, 2.67); g.add(pv);
+    const d = new THREE.Mesh(new THREE.BoxGeometry(W / 2 - 0.04, 2.0, 0.04), yellow); d.position.set(-sd * (W / 4 - 0.02), 1.0, 0); pv.add(d);
+    const wd = new THREE.Mesh(new THREE.PlaneGeometry(0.6, 0.45), glass); wd.position.set(-sd * (W / 4 - 0.02), 1.5, 0.025); pv.add(wd);
+    doors.push(pv);
+  }
+  // paragolpes, faros
+  const bf = new THREE.Mesh(new THREE.BoxGeometry(W, 0.22, 0.12), trim); bf.position.set(0, 0.45, -2.7); g.add(bf);
+  const head = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0xfff4d0, emissiveIntensity: 0.4, roughness: 0.2 });
+  for (const sd of [-1, 1]) { const h = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.16, 0.06), head); h.position.set(sd * 0.72, 0.86, -2.66); g.add(h); }
+  // rotativos azules (barra en la cabina y dos atrás)
+  const lens = [];
+  const bar = new THREE.Group(); bar.position.set(0, 2.62, -0.55); g.add(bar);
+  for (const sd of [-1, 1]) {
+    const m = new THREE.MeshBasicMaterial({ color: 0x0b1f55 }); lens.push(m);
+    const l = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.24), m); l.position.set(sd * 0.36, 0, 0); bar.add(l);
+    const m2 = new THREE.MeshBasicMaterial({ color: 0x0b1f55 }); lens.push(m2);
+    const l2 = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.16), m2); l2.position.set(sd * 0.85, 2.62, 2.5); g.add(l2);
+  }
+  // ruedas
+  const tireG = new THREE.CylinderGeometry(R, R, 0.26, 18, 1); tireG.rotateZ(Math.PI / 2);
+  const rimG = new THREE.CylinderGeometry(R * 0.6, R * 0.6, 0.265, 10, 1); rimG.rotateZ(Math.PI / 2);
+  const wheels = [];
+  for (const [sx, s] of [[-1, 1.75], [1, 1.75], [-1, -1.75], [1, -1.75]]) {
+    const pivot = new THREE.Group(); pivot.position.set(sx * (W / 2 - 0.16), R, -s); g.add(pivot);
+    const spin = new THREE.Group(); pivot.add(spin); spin.add(new THREE.Mesh(tireG, tire), new THREE.Mesh(rimG, rim));
+    wheels.push({ pivot, spin });
+  }
+  g.traverse(o => { if (o.isMesh) { o.castShadow = !o.material.map || o.material === yellow; o.receiveShadow = true; } });
+  g.userData = { wheels, lens, doors, halfL: L / 2, halfW: W / 2, wheelR: R };
+  return g;
+}
+
+// camilla con una persona tapada con una manta (vista desde fuera: respetuosa, sin detalles)
+export function makeStretcher(skin = 0xd4986f) {
+  const g = new THREE.Group();
+  const metal = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.4, metalness: 0.7 });
+  const pad = new THREE.MeshStandardMaterial({ color: 0x2c3e66, roughness: 0.8 });
+  const blanket = new THREE.MeshStandardMaterial({ color: 0xc8653a, roughness: 0.95 });
+  const skinM = new THREE.MeshStandardMaterial({ color: skin, roughness: 0.7 });
+  const frame = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.06, 1.95), metal); frame.position.y = 0.72; g.add(frame);
+  const mat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 1.9), pad); mat.position.y = 0.79; g.add(mat);
+  for (const sx of [-0.25, 0.25]) for (const sz of [-0.85, 0.85]) {
+    const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.62), metal); leg.position.set(sx, 0.4, sz); g.add(leg);
+    const wh = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.04, 10).rotateZ(Math.PI / 2), pad); wh.position.set(sx, 0.07, sz); g.add(wh);
+  }
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.2, 1.2, 4, 10).rotateX(Math.PI / 2), blanket); body.position.set(0, 0.93, 0.12); body.scale.set(1, 0.7, 1); g.add(body);
+  const headM = new THREE.Mesh(new THREE.SphereGeometry(0.11, 12, 10), skinM); headM.position.set(0, 0.95, -0.72); g.add(headM);
+  const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.06, 0.28), new THREE.MeshStandardMaterial({ color: 0xf2f2ee, roughness: 0.9 })); pillow.position.set(0, 0.86, -0.75); g.add(pillow);
+  g.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  g.userData = { body, head: headM };
+  return g;
+}

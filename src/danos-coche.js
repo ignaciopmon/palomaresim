@@ -31,6 +31,7 @@ export function newDano() {
     puertas: [0, 0], paragolpes: [0, 0], capo: 0,
     calado: false, energia: 0, golpes: 0,
     pend: [],                               // abolladuras por dibujar {lo, la, y, nlo, nla, ny, r, d}
+    hist: [],                               // todas las abolladuras (para rehacerlas en otra malla: coche robado)
     fx: [],                                 // efectos nuevos para sonido/partículas {tipo, lo, la}
     ver: 0,                                 // versión (cambia con cada daño: el HUD y la vista se refrescan)
   };
@@ -61,8 +62,9 @@ export function impacto(D, lo, la, nlo, nla, E, opts = {}) {
   const seed = opts.seed ?? (Math.abs(lo * 7.3 + la * 13.1 + E * 1e-3) % 1);
   // abolladura para la vista
   const y = opts.y ?? 0.55;
-  D.pend.push({ lo: clamp(lo, -HL, HL), la: clamp(la, -HW, HW), y, nlo, nla, ny: opts.ny ?? 0, r: opts.narrow ? 0.32 + dNew * 0.5 : 0.45 + dNew * 0.9, d: Math.min(0.5, dNew * (opts.narrow ? 1.25 : 1)) });
-  if (D.pend.length > 12) D.pend.shift();
+  const dent = { lo: clamp(lo, -HL, HL), la: clamp(la, -HW, HW), y, nlo, nla, ny: opts.ny ?? 0, r: opts.narrow ? 0.32 + dNew * 0.5 : 0.45 + dNew * 0.9, d: Math.min(0.5, dNew * (opts.narrow ? 1.25 : 1)) };
+  D.pend.push(dent); if (D.pend.length > 12) D.pend.shift();
+  D.hist.push(dent); if (D.hist.length > 40) D.hist.shift();
   const fx = t => { D.fx.push({ tipo: t, lo, la }); if (D.fx.length > 16) D.fx.shift(); };
   const corner = Math.abs(la) > HW * 0.35;
   if (zone === 'f') {
