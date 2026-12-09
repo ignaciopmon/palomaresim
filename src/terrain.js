@@ -52,29 +52,6 @@ function drawMask(town, x0, zN, S, px) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t;
 }
 
-// pasos de cebra reales (nodos highway=crossing de OSM): R = presencia, G = orientación de la calle (ángulo/π)
-function drawPaint(town, x0, zN, S, px) {
-  const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d');
-  g.fillStyle = '#000'; g.fillRect(0, 0, px, px); const k = px / S;
-  const drive = (town.roads || []).filter(r => ['secondary', 'tertiary', 'residential', 'unclassified', 'living_street', 'service'].includes(r.k));
-  for (const poi of town.pois || []) {
-    if (poi.k !== 'crossing') continue;
-    const [x, z] = poi.p; if (x < x0 - 10 || x > x0 + S + 10 || z < zN - 10 || z > zN + S + 10) continue;
-    let best = 1e9, ang = 0;
-    for (const r of drive) for (let i = 0; i + 1 < r.p.length; i++) {
-      const a = r.p[i], b = r.p[i + 1], dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
-      let t = ((x - a[0]) * dx + (z - a[1]) * dz) / l2; t = Math.max(0, Math.min(1, t));
-      const d = Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t);
-      if (d < best) { best = d; ang = Math.atan2(dz, dx); }
-    }
-    if (best > 6) continue;
-    const a01 = ((ang % Math.PI) + Math.PI) % Math.PI / Math.PI;
-    g.save(); g.translate((x - x0) * k, (z - zN) * k); g.rotate(ang);
-    g.fillStyle = `rgb(255,${Math.round(a01 * 255)},0)`; g.fillRect(-1.6 * k, -9 * k, 3.2 * k, 18 * k); g.restore();
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.NoColorSpace; t.magFilter = THREE.NearestFilter; t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; return t;
-}
-
 export async function loadTerrain(meta, renderer, town) {
   const buf = await (await fetch('data/heights.bin')).arrayBuffer();
   const h = new Float32Array(buf);
@@ -90,17 +67,20 @@ export async function loadTerrain(meta, renderer, town) {
   const group = new THREE.Group();
   const loader = new THREE.TextureLoader();
   const T = meta.tiles, S = meta.tile, seg = S / cell;
-  const orthoTex = [];
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso), grain = detailTex(drawGrain, 512, aniso), slabs = detailTex(drawSlabs, 512, aniso);
+  const prep = t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = aniso; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; return t; };
+
+  // Mapa grande: una vista general de baja resolución cubre todo; el detalle (ortofoto a 25 cm, máscaras)
+  // se carga solo en las teselas cercanas al jugador y se libera al alejarse.
+  const stream = !!meta.overview;
+  const overview = stream ? prep(await loader.loadAsync('data/overview.jpg')) : null;
+  const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
+  const tiles = [];
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
-    const tex = loader.load(`data/ortho_${i}_${j}.jpg`);            // original: tejados
-    const gtex = loader.load(`data/ground_${i}_${j}.jpg`, undefined, undefined, () => { gtex.image = tex.image; gtex.needsUpdate = true; });   // sin vehículos: suelo
-    gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = aniso; gtex.wrapS = gtex.wrapT = THREE.ClampToEdgeWrapping;
-    tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
-    tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     const x0 = -half + i * S, zN = half - (j + 1) * S;       // esquina noroeste de la tesela
-    orthoTex.push({ tex, x0, zN, i, j });
+    let low = blank;
+    if (overview) { low = overview.clone(); low.repeat.set(1 / T, 1 / T); low.offset.set(i / T, j / T); low.needsUpdate = true; }
     const g = new THREE.PlaneGeometry(S, S, seg, seg);
     const pos = g.attributes.position;
     for (let k = 0; k < pos.count; k++) {
@@ -108,52 +88,77 @@ export async function loadTerrain(meta, renderer, town) {
       pos.setXYZ(k, x, height(x, z), z);
     }
     g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ map: gtex, roughness: 1, metalness: 0 });
-    if (town?.roadway) {
-      // calzada y aceras nítidas (polígonos derivados de las parcelas de Catastro) sobre la ortofoto
-      const mask = drawMask(town, x0, zN, S, 2048), paint = drawPaint(town, x0, zN, S, 1024);
-      mat.onBeforeCompile = sh => {
-        Object.assign(sh.uniforms, { uMask: { value: mask }, uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uPaint: { value: paint }, uSlabs: { value: slabs },
-          uTile: { value: new THREE.Vector3(x0, zN, S) } });
-        sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs,uPaint; uniform vec3 uTile;')
-          .replace('#include <map_fragment>', `#include <map_fragment>
-          {
-            vec3 mk = texture2D(uMask, vMapUv).rgb;
-            vec2 w = vec2(uTile.x + vMapUv.x * uTile.z, uTile.y + (1.0 - vMapUv.y) * uTile.z);   // metros locales (x,z)
-            float lum = dot(diffuseColor.rgb, vec3(.3,.6,.1));
-            float tone = mix(1.0, clamp(lum / 0.22, 0.6, 1.5), 0.3);
-            float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
-            float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
-            float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
-            // El color es SIEMPRE el de la ortofoto real (marcas viales, pasos de cebra, pavimentos);
-            // las texturas solo añaden el despiece fino (media ≈ 1) para que de cerca no se vea borroso.
-            vec3 ortho = diffuseColor.rgb;
-            vec3 cob = texture2D(uCobble, w / 2.0).rgb / 0.40, asp = texture2D(uAsphalt, w / 3.0).rgb / 0.34;
-            vec3 pav = texture2D(uPaving, w / 1.6).rgb / 0.70, slb = texture2D(uSlabs, w / 2.4).rgb * 2.0;
-            float gr = (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g);
-            vec3 det = vec3(gr);
-            det = mix(det, slb, fPlaza);
-            det = mix(det, mix(vec3(1.0), pav, 0.75), fSide);
-            det = mix(det, mix(asp, mix(vec3(1.0), cob, 0.8), core), fRoad);
-            diffuseColor.rgb = ortho * clamp(det, 0.45, 1.7);
-            diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
-          }`);
-      };
-    }
+    const tile = { i, j, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, mask: null,
+      uni: { uMask: { value: blank }, uHi: { value: 0 }, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
+    const mat = tile.mat = new THREE.MeshStandardMaterial({ map: low, roughness: 1, metalness: 0 });
+    tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
+    mat.onBeforeCompile = sh => {
+      Object.assign(sh.uniforms, tile.uni, { uCobble: { value: cobble }, uAsphalt: { value: asphalt }, uPaving: { value: paving }, uGrain: { value: grain }, uSlabs: { value: slabs } });
+      sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vTileUv;').replace('#include <uv_vertex>', '#include <uv_vertex>\nvTileUv = uv;');
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D uMask,uCobble,uAsphalt,uPaving,uGrain,uSlabs; uniform vec3 uTile; uniform float uHi; varying vec2 vTileUv;')
+        .replace('#include <map_fragment>', `#include <map_fragment>
+        {
+          vec3 mk = texture2D(uMask, vTileUv).rgb * uHi;
+          vec2 w = vec2(uTile.x + vTileUv.x * uTile.z, uTile.y + (1.0 - vTileUv.y) * uTile.z);   // metros locales (x,z)
+          float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
+          float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
+          float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
+          // El color es SIEMPRE el de la ortofoto real (marcas viales, pasos de cebra, pavimentos);
+          // las texturas solo añaden el despiece fino (media ≈ 1) para que de cerca no se vea borroso.
+          vec3 ortho = diffuseColor.rgb;
+          vec3 cob = texture2D(uCobble, w / 2.0).rgb / 0.40, asp = texture2D(uAsphalt, w / 3.0).rgb / 0.34;
+          vec3 pav = texture2D(uPaving, w / 1.6).rgb / 0.70, slb = texture2D(uSlabs, w / 2.4).rgb * 2.0;
+          float gr = (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g);
+          vec3 det = vec3(gr);
+          det = mix(det, slb, fPlaza);
+          det = mix(det, mix(vec3(1.0), pav, 0.75), fSide);
+          det = mix(det, mix(asp, mix(vec3(1.0), cob, 0.8), core), fRoad);
+          diffuseColor.rgb = ortho * clamp(det, 0.45, 1.7);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
+        }`);
+    };
     const m = new THREE.Mesh(g, mat);
     m.receiveShadow = true;
-    group.add(m);
+    group.add(m); tiles.push(tile);
   }
+
+  function ensure(t) {
+    if (t.state) return; t.state = 1;
+    const tex = prep(loader.load(`data/ortho_${t.i}_${t.j}.jpg`, () => { if (t.state) { t.roofMat.map = tex; } }));          // original: tejados
+    const done = g => {
+      if (t.state !== 1) { g.dispose(); return; }
+      t.gtex = g; t.mat.map = g;
+      if (town?.roadway) { t.mask = drawMask(town, t.x0, t.zN, S, stream ? 1024 : 2048); t.uni.uMask.value = t.mask; t.uni.uHi.value = 1; }
+      t.state = 2;
+    };
+    const gtex = prep(loader.load(`data/ground_${t.i}_${t.j}.jpg`, () => done(gtex), undefined, () => done(tex)));   // sin vehículos: suelo
+    t.tex = tex;
+  }
+  function release(t) {
+    if (t.state !== 2) return;
+    t.mat.map = t.low; t.roofMat.map = t.low; t.uni.uMask.value = blank; t.uni.uHi.value = 0;
+    t.gtex?.dispose(); if (t.tex !== t.gtex) t.tex?.dispose(); t.mask?.dispose(); t.gtex = t.tex = t.mask = null; t.state = 0;
+  }
+  let acc = 1;
+  function update(x, z, dt = 1) {
+    if ((acc += dt) < 0.4) return; acc = 0;
+    for (const t of tiles) {
+      const d = Math.hypot(Math.max(Math.abs(x - t.cx) - S / 2, 0), Math.max(Math.abs(z - t.cz) - S / 2, 0));   // distancia al borde de la tesela
+      if (!stream || d < 260) ensure(t); else if (d > 520) release(t);
+    }
+  }
+  if (!stream) update(0, 0);
+
   // faldón exterior para que el borde del recorte no se vea cortado en seco
-  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(6000, 6000), new THREE.MeshStandardMaterial({ color: 0x8f9a6c, roughness: 1 }));
-  skirt.rotation.x = -Math.PI / 2; skirt.position.y = 14;
+  const skirt = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), new THREE.MeshStandardMaterial({ color: 0x8f9a6c, roughness: 1 }));
+  skirt.rotation.x = -Math.PI / 2; skirt.position.y = 8;
   group.add(skirt);
 
-  // tesela de ortofoto que cubre un punto (para texturizar tejados)
+  // tesela que cubre un punto (para texturizar tejados con su ortofoto)
   function tileAt(x, z) {
     const i = Math.min(T - 1, Math.max(0, Math.floor((x + half) / S)));
     const j = Math.min(T - 1, Math.max(0, Math.floor((half - z) / S)));
-    return orthoTex[i * T + j];
+    return tiles[i * T + j];
   }
-  return { group, height, tileAt, S };
+  return { group, height, tileAt, S, update, tiles };
 }

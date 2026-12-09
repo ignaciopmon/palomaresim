@@ -7,7 +7,7 @@
 #   - OpenStreetMap (ODbL)
 # Es idempotente: solo pide lo que falta. Catastro limita las peticiones por hora: si corta, relanzar más tarde.
 set -u
-cd "$(dirname "$0")/../data/raw"
+cd "$(dirname "$0")/../data/${RAW:-raw_full}"
 X0=${X0:-759500}; Y0=${Y0:-4133550}; N=${N:-6}; S=${S:-400}; PX=${PX:-1600}
 UA='Mozilla/5.0'
 LIMITE=0

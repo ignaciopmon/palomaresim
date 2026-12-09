@@ -208,7 +208,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     g.setAttribute('position', new THREE.Float32BufferAttribute(R.pos, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(R.uv, 2));
     g.setIndex(R.idx); g.computeVertexNormals();
-    const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ map: tile.tex, roughness: .95 }));
+    const m = new THREE.Mesh(g, tile.roofMat);
     m.castShadow = true; m.receiveShadow = true; group.add(m);
   }
   return { group, segs, faces };
