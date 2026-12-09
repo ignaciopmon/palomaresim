@@ -202,7 +202,7 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
   pillar(-1.52, 0.97, -1.42, 1.5, 0.22);       // C
   // paragolpes y bajos en negro
   const bump = (s, d) => { const m = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.18, 0.16), M.trim); m.position.set(0, 0.34, -s); g.add(m); };
-  bump(1.98); bump(-1.98);
+  bump(2.04); bump(-2.04);
   const sill = new THREE.Mesh(new THREE.BoxGeometry(W + 0.01, 0.08, 1.7), M.trim); sill.position.set(0, 0.24, 0); g.add(sill);
   // rejilla
   const grille = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.12, 0.04), M.trim); grille.position.set(0, 0.58, -2.075); g.add(grille);
