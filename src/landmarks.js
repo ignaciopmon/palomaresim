@@ -14,7 +14,8 @@ import * as THREE from 'three';
 // filtran para la colisión, group.userData.segs trae los segmentos [x1,z1,x2,z2]
 // de esas huellas.
 //
-// Toda la geometría se agrupa por material: ~28 draw calls en total.
+// Toda la geometría se agrupa por material: ~50 draw calls y ~50 k triángulos en total.
+// Alturas calibradas con el LiDAR PNOA (mdsn_e025, celdas de 2.5 m; desfase LiDAR↔Catastro ~1.75 m en x).
 
 export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N', '0849702QB6304N']);
 
@@ -974,8 +975,11 @@ function buildHaciendaUlloa(ms, town, gh) {
     const top = b.g1 + (westWing(pa) ? EAVE_W : EAVE_E), r = cleanRing(pa.p, 0.2);
     let v0 = Infinity, v1 = -Infinity;
     for (const q of r) { const v = F0.uv(...q)[1]; v0 = Math.min(v0, v); v1 = Math.max(v1, v); }
-    const vr = (v0 + v1) / 2, e2 = F0.e2;
-    const planes = [planeFrom(-k * e2[0], -k * e2[1], ...F0.w(0, vr), top + k * (v1 - vr)), planeFrom(k * e2[0], k * e2[1], ...F0.w(0, vr), top + k * (vr - v0))];
+    // cumbrera a ~4.4 m de la fachada a la calle (−v): los salientes hacia el parque quedan bajo el faldón
+    // largo (LiDAR: 8–9.5 m junto a la calle y 4–5 m en el lado del parque)
+    const vr = v0 + Math.min(4.4, (v1 - v0) / 2), e2 = F0.e2, Rr = top + k * (vr - v0);
+    const k2 = Math.max(k, Math.min(0.8, (Rr - EAVE_E) / Math.max(1, v1 - vr)));   // faldón al parque hasta ~4.9 m
+    const planes = [planeFrom(-k2 * e2[0], -k2 * e2[1], ...F0.w(0, vr), Rr), planeFrom(k * e2[0], k * e2[1], ...F0.w(0, vr), Rr)];
     const res = pitchedRoof(ms, r, planes, gh, { over: 0.45 });
     const ev = i => isEave(planes, res.edges[i]);
     band(ms, 'almagra', r, 0.06, () => top - 0.5, () => top - 0.36, ev);
@@ -1109,6 +1113,7 @@ function beam(ms, k, A, B, w, h, up = [0, 1, 0]) {
 // prisma de cubierta plana sobre un anillo: muros, azotea y pretil con albardilla
 function flatBlock(ms, ring, gh, top, o = {}) {
   const r = cleanRing(ring, 0.1); if (r.length < 3 || Math.abs(areaOf(r)) < 0.5) return null;
+  if (o.rel) { let g = 0; for (const q of r) g += gh(...q); top += g / r.length; }   // altura sobre el suelo medio del bloque (LiDAR)
   pitchedRoof(ms, r, [{ a: 0, b: 0, c: top }], gh, { over: 0, fascia: 0, roof: o.roof || 'azotea', wall: o.wall || 'cal', tiles: false });
   if (o.parapet !== false) {
     const ph = o.parapet ?? 0.45;
@@ -1146,9 +1151,9 @@ function alongFront(pts, out, y0, s0, s1, fn) {
 // ───────────────────────── 7. TORRE-MIRADOR DE LA HACIENDA SAN RAFAEL ─────────────────────────
 // Manzana Iglesia/Cortinales/Murillo, detrás del Ayuntamiento (atribuida a Aníbal González).
 // Ortofoto: cubierta de pabellón con 8 limas en (27.6–35.3, −25.7…−19.4) (desplazada por la
-// perspectiva); LiDAR: pico de 15–16 m en celdas de 2.5 m centrado en (31.2, −24.6) una vez corregido
-// el desfase global LiDAR↔Catastro (~1.75 m en x). Cuerpo ~5.5 m; mirador sobre la nave de la hacienda
-// (LiDAR 8–9 m); alero ~13.6 m, cumbrera ~16.6 m.
+// perspectiva); LiDAR: pico de 15–16 m en cuatro celdas de 2.5 m centrado en (31.2, −24.6) una vez
+// corregido el desfase global LiDAR↔Catastro (~1.75 m en x). Cuerpo ~5.5 m; mirador sobre la nave de la
+// hacienda (LiDAR 8–9 m); alero ~14.4 m, cumbrera ~17.3 m (más que los 12–14 m que se le suponían).
 function buildSanRafael(ms, town, gh) {
   const th = findPoi(town, 'townhall', null);
   const X = 31.2, Z = -24.6;
@@ -1162,7 +1167,7 @@ function buildSanRafael(ms, town, gh) {
   const e1 = [Math.cos(ang), Math.sin(ang)];
   const F = finishFrame({ e1, e2: [-e1[1], e1[0]], u0: 0, u1: 0, v0: 0, v1: 0 });
   const g0 = gh(X, Z), [tu0, tv0] = F.uv(X, Z), T = frameM(F, tu0, g0, tv0);
-  const W = 5.5, Hs = 9.5, Hm = 13.15;      // fuste hasta el mirador, alero del mirador
+  const W = 5.5, Hs = 10.3, Hm = 13.95;     // fuste hasta el mirador, cornisa del mirador (LiDAR: celdas de 15–16 m)
   // fuste: paramento ocre-gris (sobresale de la nave de la hacienda)
   box(ms, 'ocre', T, 0, (Hs - 1) / 2, 0, W, Hs + 1, W);
   box(ms, 'ladrilloR', T, 0, Hs - 0.12, 0, W + 0.12, 0.24, W + 0.12);       // imposta de ladrillo
@@ -1262,31 +1267,41 @@ function buildSantaMaria(ms, town, gh) {
   const pr = (town.parcels || []).find(p => p.id === b.id);
   if (!pr) return;
   const road = (town.roads || []).find(r => /cortinales/i.test(r.n || ''));
-  const pp = cleanRing(pr.p, 0.2);
+  const pp = areaOf(pr.p) < 0 ? pr.p.slice().reverse() : pr.p;
+  const dRoad = q => road ? Math.min(...road.p.slice(1).map((r2, k) => distToPoly(q[0], q[1], [road.p[k], r2, road.p[k]]))) : 99;
+  // tramo más largo del lindero a C/ Cortinales sin crujía edificada detrás (muestreo cada 0.25 m)
   let seg = null;
   for (let i = 0; i < pp.length; i++) {
-    const a = pp[i], c = pp[(i + 1) % pp.length], L = len2(sub(c, a)), mid = [(a[0] + c[0]) / 2, (a[1] + c[1]) / 2];
-    if (L < 4 || L > 12) continue;
-    // tramo del lindero sin edificar y a menos de 9 m del eje de C/ Cortinales
-    const built = b.parts.some(p => p.f > 0 && distToPoly(mid[0] + outN(pp, i)[0] * -1.0, mid[1] + outN(pp, i)[1] * -1.0, p.p) < 0.3);
-    const dRoad = road ? Math.min(...road.p.slice(1).map((q, k) => distToPoly(...mid, [road.p[k], q, road.p[k]]))) : 99;
-    if (!built && dRoad < 9 && (!seg || L > seg.L)) seg = { a, c, n: outN(pp, i), L };
+    const a = pp[i], c = pp[(i + 1) % pp.length], L = len2(sub(c, a)), n = outN(pp, i);
+    if (L < 1) continue;
+    let run = null;
+    for (let t = 0; t <= L + 1e-6; t += 0.25) {
+      const q = [a[0] + (c[0] - a[0]) * t / L, a[1] + (c[1] - a[1]) * t / L], qi = [q[0] - n[0] * 0.8, q[1] - n[1] * 0.8];
+      const free = dRoad(q) < 9 && !b.parts.some(p => p.f > 0 && pointInPoly(qi[0], qi[1], p.p));
+      if (free) { if (!run) run = { t0: t }; run.t1 = t; }
+      if ((!free || t + 0.25 > L) && run) {
+        const l = run.t1 - run.t0;
+        if (l >= 4 && l <= 12 && (!seg || l > seg.L)) seg = { a: [a[0] + (c[0] - a[0]) * run.t0 / L, a[1] + (c[1] - a[1]) * run.t0 / L], c: [a[0] + (c[0] - a[0]) * run.t1 / L, a[1] + (c[1] - a[1]) * run.t1 / L], n, L: l };
+        run = null;
+      }
+    }
   }
   if (!seg) return;
   const em = edgeM(seg.a, seg.c, seg.n, 0), L = em.L, gy = x => gh(em.A[0] + (em.C[0] - em.A[0]) * x / L, em.A[1] + (em.C[1] - em.A[1]) * x / L);
   const gmin = Math.min(gy(0), gy(L / 2), gy(L)), H = 3.6, m = mul(new THREE.Matrix4().makeTranslation(0, gmin, 0), em.m);
   const dw = 3.0, dh = 3.0, xc = L / 2;
   // muro (dos paños a los lados del portón y dintel)
-  for (const [x0, x1] of [[0, xc - dw / 2 - 0.3], [xc + dw / 2 + 0.3, L]]) box(ms, 'cal', m, (x0 + x1) / 2, (H - 0.6) / 2, -0.15, x1 - x0, H + 0.6, 0.3);
+  for (const [x0, x1] of [[-0.1, xc - dw / 2 - 0.3], [xc + dw / 2 + 0.3, L + 0.1]]) box(ms, 'cal', m, (x0 + x1) / 2, (H - 0.6) / 2, -0.12, x1 - x0, H + 0.6, 0.36);
   box(ms, 'cal', m, xc, (dh + 0.2 + H) / 2, -0.15, dw + 0.6, H - dh - 0.2, 0.3);
   for (const s of [-1, 1]) box(ms, 'albero', m, xc + s * (dw / 2 + 0.15), (dh + 0.2) / 2 - 0.3, -0.13, 0.3, dh + 0.8, 0.34);   // jambas albero
   box(ms, 'albero', m, xc, dh + 0.12, -0.13, dw + 0.6, 0.24, 0.36);
   box(ms, 'albero', m, L / 2, H + 0.05, -0.15, L + 0.1, 0.1, 0.4);                        // albardilla
-  box(ms, 'albero', m, L / 2, -0.05, -0.12, L, 0.7, 0.32);                                // zócalo
+  box(ms, 'albero', m, L / 2, -0.05, -0.1, L + 0.2, 0.7, 0.4);                               // zócalo
   // portón negro de dos hojas con clavazón
-  box(ms, 'portonN', m, xc, dh / 2 - 0.1, -0.22, dw, dh + 0.2, 0.08);
-  box(ms, 'hierro', m, xc, dh / 2, -0.17, 0.03, dh, 0.02);
-  for (let i = 0; i < 3; i++) box(ms, 'hierro', m, xc, 0.6 + i * 1.0, -0.17, dw - 0.1, 0.05, 0.02);
+  box(ms, 'portonN', m, xc, dh / 2 - 0.1, 0.03, dw, dh + 0.2, 0.08);     // por delante de la tapia genérica
+  box(ms, 'hierro', m, xc, dh / 2, 0.08, 0.03, dh, 0.02);
+  for (let i = 0; i < 3; i++) box(ms, 'hierro', m, xc, 0.6 + i * 1.0, 0.08, dw - 0.1, 0.05, 0.02);
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 6; j++) ms.geo('hierro', new THREE.SphereGeometry(0.03, 6, 4), mul(m, tr(xc - dw / 2 + 0.3 + j * (dw - 0.6) / 5, 0.35 + i * 0.75, 0.08)));
   // rótulo de azulejo sobre el portón
   extraMats.rotuloSM = new THREE.MeshStandardMaterial({ roughness: 0.25, map: signTex(512, 128, (g, w, h) => {
     g.fillStyle = '#f3efe2'; g.fillRect(0, 0, w, h);
@@ -1302,8 +1317,9 @@ function buildSantaMaria(ms, town, gh) {
 // ───────────────────────── 9. CASA DE LAS LUCES «MANUEL CASADO MORENO» + TEATRO ─────────────────────────
 // Edificio contemporáneo (huella 0849704 completa). Volúmenes por LiDAR en el marco de la fachada al
 // Parque de las Moreras (origen en su esquina NO, u hacia el ESE, v hacia el SSO):
-//   sala del teatro u 16–37 · v −4–11.5 → 9.6 m;  vestíbulo/Casa de las Luces u < 16 · v 0–21 → 6.6 m;
-//   franja sur u 16–37 · v 11.5–21 → 6 m;  crujía de entrada v −4–0 → 4.6 m;  resto (patios de servicio) 4 m.
+//   sala del teatro u 16–37 · v −4–10.5 → 9.2 m;  vestíbulo/Casa de las Luces u < 16 · v 0–21 → 6.6 m;
+//   franja sur u 16–37 · v 10.5–21 → 6 m;  crujía de entrada v −4–0 → 4.6 m;  patio descubierto junto a la
+//   cabecera de la iglesia (u > 33, v < −4);  resto (servicios) 4–4.4 m.
 function buildCasaLuces(ms, town, gh) {
   const th = findPoi(town, 'theatre', /teatro|álvarez|alvarez/i) || findPoi(town, 'theatre', null, [92, 35]);
   const cc = findPoi(town, 'community_centre', /luces/i);
@@ -1319,17 +1335,19 @@ function buildCasaLuces(ms, town, gh) {
   const F = finishFrame({ e1, e2, u0: 0, u1: 0, v0: 0, v1: 0 });
   const [Ou, Ov] = F.uv(...O), W = (u, v) => F.w(Ou + u, Ov + v);
   const base = (b.g0 + b.g1) / 2;
-  const UB = [-99, 16, 37, 99], VB = [-99, -4, 0, 11.5, 21, 99];
-  const HT = [[4.6, 4.6, 6.6, 6.6, 4.0], [4.2, 9.6, 9.6, 6.0, 4.0], [4.0, 8.0, 8.0, 5.5, 4.0]];
-  for (let i = 0; i < 3; i++) for (let j = 0; j < 5; j++) {
+  const UB = [-99, 16, 33, 37, 99], VB = [-99, -4, 0, 10.5, 21, 99];
+  // 0 = patio de servicio descubierto (LiDAR 0–1 m junto a la cabecera de la iglesia)
+  const HT = [[4.6, 4.6, 6.6, 6.6, 4.0], [4.4, 9.2, 9.2, 6.0, 4.0], [0, 9.2, 9.2, 6.0, 4.0], [0, 8.0, 8.0, 5.5, 4.0]];
+  for (let i = 0; i < 4; i++) for (let j = 0; j < 5; j++) {
+    if (!HT[i][j]) continue;
     let poly = ring.slice();
     const cut = (u, v, s) => { const [x, z] = W(u, v); const nx = s[0], nz = s[1]; poly = clipHalf(poly, nx, nz, -(nx * x + nz * z)); };
     cut(UB[i], 0, [-e1[0], -e1[1]]); cut(UB[i + 1], 0, e1); cut(0, VB[j], [-e2[0], -e2[1]]); cut(0, VB[j + 1], e2);
     if (poly.length < 3 || Math.abs(areaOf(poly)) < 1.5) continue;
-    flatBlock(ms, poly, gh, base + HT[i][j], { parapet: HT[i][j] > 9 ? 0.6 : 0.4, plinth: 'gris' });
+    flatBlock(ms, poly, gh, HT[i][j], { rel: true, parapet: HT[i][j] > 9 ? 0.6 : 0.4, plinth: 'gris' });
   }
   // lucernario corrido sobre el vestíbulo (LiDAR 8 m en u 9–14, v 9–14)
-  flatBlock(ms, [W(9.5, 8.5), W(13.5, 8.5), W(13.5, 14.5), W(9.5, 14.5)], gh, base + 7.7, { parapet: 0.15, wall: 'chapa', roof: 'chapa' });
+  flatBlock(ms, [W(9.5, 8.5), W(13.5, 8.5), W(13.5, 14.5), W(9.5, 14.5)], gh, 7.7, { rel: true, parapet: 0.15, wall: 'chapa', roof: 'chapa' });
   // fachada al parque: aristas de la huella con normal hacia el parque (−u) y u < 6
   const front = [];
   for (let i = 0; i < ring.length; i++) {
@@ -1398,14 +1416,15 @@ function buildCasaLuces(ms, town, gh) {
       const [xa, za] = W(ua, 0), [xb, zb] = W(ub, 0);
       poly = clipHalf(poly, -e1[0], -e1[1], e1[0] * xa + e1[1] * za);
       poly = clipHalf(poly, e1[0], e1[1], -(e1[0] * xb + e1[1] * zb));
-      if (poly.length >= 3 && Math.abs(areaOf(poly)) > 1.5) flatBlock(ms, poly, gh, base + hh, { parapet: 0.5, plinth: 'gris' });
+      if (poly.length >= 3 && Math.abs(areaOf(poly)) > 1.5) flatBlock(ms, poly, gh, hh, { rel: true, parapet: 0.5, plinth: 'gris' });
     }
     // fachada a la plaza: arista de la huella más orientada a −v (hacia la iglesia y C/ Iglesia)
     let fe = null;
     for (let i = 0; i < nr.length; i++) { const n = outN(nr, i), a = nr[i], c = nr[(i + 1) % nr.length], l = len2(sub(c, a)), dd = -(n[0] * e2[0] + n[1] * e2[1]); if (dd > 0.8 && F.uv(...a)[0] - Ou < 15 && (!fe || l > fe.l)) fe = { a, c, n, l }; }
     if (fe) {
       const em = edgeM(fe.a, fe.c, fe.n, 0), gy = x => gh(em.A[0] + (em.C[0] - em.A[0]) * x / em.L, em.A[1] + (em.C[1] - em.A[1]) * x / em.L);
-      const L = em.L, g0 = Math.min(gy(0.5), gy(L - 0.5)), m = mul(tr(0, g0, 0), em.m), top = base + 8.0 - g0;
+      let gm = 0; for (const q of nr) gm += gh(...q); gm /= nr.length;
+      const L = em.L, g0 = Math.min(gy(0.5), gy(L - 0.5)), m = mul(tr(0, g0, 0), em.m), top = gm + 8.0 - g0;
       box(ms, 'albero', m, L / 2, top - 0.55, 0.08, L, 0.22, 0.16);                 // cornisa albero
       box(ms, 'albero', m, L / 2, top - 0.3, 0.16, L + 0.1, 0.12, 0.32);
       eaveTiles(ms, 'teja', [em.A[0], em.A[1]], [em.C[0], em.C[1]], fe.n, g0 + top - 0.05, 0.35);
