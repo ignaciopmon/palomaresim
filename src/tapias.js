@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
-import { surveyOf, surveyParcel } from './facades.js';
+import { surveyOf, surveyParcel, prepareSurvey } from './facades.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
 //
@@ -188,6 +188,7 @@ function drawPlate(g, name, w, h) {
 export function buildTapias(town, groundHeight, opt = {}) {
   const t0 = performance.now();
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
+  try { prepareSurvey(town); } catch (e) { console.warn('censo: perfiles', e); }
   const group = new THREE.Group(); group.name = 'tapias';
   const segs = [];
 

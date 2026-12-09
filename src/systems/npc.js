@@ -1847,13 +1847,15 @@ export async function init(ctx) {
   const confCache = new Map();
   function mvConflict(a, b) {
     if (a.inL === b.inL) return false;      // misma cola: se sigue al de delante
-    if (a.inL.e === b.outL.e && a.outL.e === b.inL.e) return false;   // se cruzan de frente entre dos calles: cada uno por su lado
+    // (con un autobús, que barre mucho, cruzarse de frente dentro del cruce también cuenta como conflicto)
+    const wd = !!(a.v?.tp.bus || b.v?.tp.bus);
+    if (!wd && a.inL.e === b.outL.e && a.outL.e === b.inL.e) return false;   // se cruzan de frente entre dos calles: cada uno por su lado
     if (a.outL === b.outL) return true;     // incorporarse al mismo carril
-    const key = a.key < b.key ? a.key * 5e7 + b.key : b.key * 5e7 + a.key;
+    const key = (a.key < b.key ? a.key * 5e7 + b.key : b.key * 5e7 + a.key) * 2 + (wd ? 1 : 0);
     let r = confCache.get(key);
     if (r === undefined) {
-      r = false;
-      for (const p of a.cp) { for (const q of b.cp) if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < 2.6 * 2.6) { r = true; break; } if (r) break; }
+      r = false; const R2 = wd ? 3.8 * 3.8 : 2.6 * 2.6;
+      for (const p of a.cp) { for (const q of b.cp) if ((p.x - q.x) ** 2 + (p.z - q.z) ** 2 < R2) { r = true; break; } if (r) break; }
       confCache.set(key, r);
     }
     return r;
@@ -1881,7 +1883,8 @@ export async function init(ctx) {
       if (u !== who && s !== sg && corClash(cor, u, who) && (!u.npcV || u.corIn?.has(cor) || Math.abs(u.v) > 0.5 || simT - (u.corT || -9) < 1.5)) {
         // en un pasillo «del autobús» (cabe un coche junto al autobús, apurando): si el de enfrente está parado
         // esperando a entrar en el mío (cara a cara a ambos lados de un cruce), se pasa despacio cruzándose
-        if (!cor.strict && u.npcV && u.stall > 3 && u.wf === who && who.stall > 3) continue;
+        // (en uno estricto, cara a cara así pasa uno —el autobús, o el de menor número— y el otro le cede reculando)
+        if (u.npcV && u.stall > 3 && u.wf === who && who.stall > 3 && (!cor.strict || (wide(who) && !wide(u)) || (wide(who) === wide(u) && who.id < u.id))) continue;
         jBlk = u; return false;
       }
     }
@@ -1993,6 +1996,8 @@ export async function init(ctx) {
     let o = spaceBlk(v, j.s0, j.s1, need);                     // sitio justo después de incorporarse
     if (!o && ex) o = spaceBlk(v, ex.s0 - 1, ex.s1, need);   // y a la salida
     if (o) { jBlk = o.ref && o.npc ? o.ref : o.kind === 'patrulla' ? o.ref : null; return false; }
+    // la calle estrecha por la que voy a salir, libre (se reserva ya: dentro del anillo no se espera)
+    if (ex && ex.outL.cl) { const pi = pIdx(v, ex.outL); if (pi >= 0 && !chainEnter(v, pi, false)) return false; }
     // nadie parado dentro del anillo en mi tramo (cola dentro de la glorieta)
     if (ex) { const q = spaceBlk(v, j.s1, ex.s0, 0); if (q && q.npc && q.ref.stall > 1.5) { jBlk = q.ref; return false; } }
     return true;
@@ -2044,6 +2049,14 @@ export async function init(ctx) {
       n += o.tp.bus ? 3 : 1;
     }
     return n >= g.cap;
+  }
+  // ¿un autobús de línea a punto de pasar por este cruce? (barre mucho al girar: se espera un poco más atrás)
+  function busTurning(node, v) {
+    for (const o of vehicles) {
+      if (o === v || !o.active || !o.line || (o.x - node.x) ** 2 + (o.z - node.z) ** 2 > 35 * 35) continue;
+      for (const k of o.J) { if (k.node !== node) continue; if (o.s - o.halfL < k.s1 && k.s0 - o.s < 30) return true; break; }
+    }
+    return false;
   }
   function busOnEdge(lane, v) {
     for (const o of vehicles) {
@@ -2490,12 +2503,15 @@ export async function init(ctx) {
     v.yieldC = null;
     for (const c of v.CR) {
       const ds = c.s - v.s; if (ds < v.halfL * 0.3) continue; if (ds > 32) break;
-      let busy = false;
+      let busy = false, onRoad = false;
       for (const p of nearPed.near(c.x, c.z, 5.5, _zp)) {
         if (!p.active || p.state === 'sit' || p.state === 'chat') continue;
-        if (R.at(p.x, p.z) === 2) { busy = true; break; }
-        if (p.state === 'wait' && p.marked && p.to && Math.hypot((p.from.x + p.to.x) / 2 - c.x, (p.from.z + p.to.z) / 2 - c.z) < 6) { busy = true; break; }
+        if (R.at(p.x, p.z) === 2) { busy = onRoad = true; break; }
+        // (quien espera en la acera para cruzar: se le cede, pero si tras unos segundos parados no se decide —o
+        // espera a que pasemos—, se pasa)
+        if (p.state === 'wait' && p.marked && p.to && !(v.pasoT > 3.5) && Math.hypot((p.from.x + p.to.x) / 2 - c.x, (p.from.z + p.to.z) / 2 - c.z) < 6) { busy = true; break; }
       }
+      if (busy && !onRoad && v.v < 0.3) v.pasoT = (v.pasoT || 0) + dt; else if (!busy) v.pasoT = Math.max(0, (v.pasoT || 0) - dt * 0.2);
       if (busy) { const ac = idm(v, v0, ds - 2.6 - v.halfL, 0, 0.6, 0.6); if (ac < a) { a = ac; v.limit = 'paso'; } v.yieldC = c; }
       else if (lane && lane.dens > 0.3 && ds < 14) v0 = Math.min(v0, Math.sqrt(4.4 * 4.4 + 2 * 1.5 * Math.max(0, ds - 3)));   // paso elevado
     }
@@ -2555,7 +2571,8 @@ export async function init(ctx) {
         if (v.v < 0.3 && d < 3) { j.waitT += dt; let W = waiters.get(j.node); if (!W) waiters.set(j.node, W = new Set()); W.add(j); }
         // mucho rato sin poder pasar (cruce atascado): tirar por otra calle, como haría cualquiera
         if (j.waitT > 12 + (v.id % 5) && v.jwhy !== 'stop' && j === pend[0] && rerouteAt(v, j)) { v.jwhy = 'otra'; return; }
-        stopS = j.s0; blocked = true; break;
+        // (esperando a que salga alguien de la calle estrecha: un poco antes de la línea, para no estorbarle el giro)
+        stopS = j.s0 - (v.jwhy === 'estrecha' ? (v.tp.bus ? 7 : 2.5) : 0) - (!v.line && busTurning(j.node, v) ? 5 : 0); blocked = true; break;
       }
     }
     if (!blocked) for (const j of pend) acquire(j);
@@ -2642,7 +2659,7 @@ export async function init(ctx) {
     if (v.vetoT > 1.5 && v.offT !== 0 && !v.plan) { v.offT = 0; v.passFailT = simT + 20; }
     if (v.vetoT > 4) {
       const by = v.vetoBy;
-      if (by === 'muro' || (by && by.veh)) { if (startReverse(v, v.s - 3, 'veto')) { v.vetoT = 0; return; } }
+      if ((by === 'muro' || (by && by.veh)) && !(v.line && behindOf(v))) { if (startReverse(v, v.s - 3, 'veto')) { v.vetoT = 0; return; } }
       else if (by && (by.circ || by === ps) && !v.honked) { honk(v); v.honked = true; }
     }
     // ---- integración
@@ -3558,16 +3575,20 @@ export async function init(ctx) {
     if (logic.length) {
       logic.sort((a, b) => (b.line ? 1 : 0) - (a.line ? 1 : 0) || (inRing(b) ? 1 : 0) - (inRing(a) ? 1 : 0) || (laneAt(b)?.rank || 0) - (laneAt(a)?.rank || 0) || a.id - b.id);
       const u = logic[0]; u.ovrT = simT + 4; stats.cycL++;
+      // si espera por una calle estrecha (eso no se lo salta) y además estorba físicamente a otro del ciclo: recula
+      if (u.jwhy === 'estrecha' && C.some(o => o !== u && o.wf === u && o.wk === 'P') && !behindOf(u) && !inRing(u)) { startReverse(u, u.s - 5 - (u.tp.bus ? 4 : 0), 'frente'); return; }
       if (u.mode === 'hold') { u.mode = 'drive'; u.holdFor = null; u.offT = 0; u.passS = u.s; }
       return;
     }
     // todo físico: recula el que pueda (fuera de la glorieta, con sitio detrás); el autobús, solo si no hay otro
-    const cand = C.filter(u => u.mode !== 'rev' && !inRing(u));
+    const cand = C.filter(u => u.mode !== 'rev' && !inRing(u) && !u.line);      // (el autobús de línea no recula)
     for (const u of cand) u._bh = behindOf(u) ? 1 : 0;
     cand.sort((a, b) => a._bh - b._bh || (a.line ? 1 : 0) - (b.line ? 1 : 0) || a.id - b.id);
     for (const u of cand) {
       if (startReverse(u, u.s - 6 - u.halfL, u.line ? 'veto' : 'cortada')) { u.holdFor = null; stats.cycP++; return; }
     }
+    // solo autobuses (o nadie más puede): recula el autobús que tenga sitio detrás
+    for (const u of C) if (u.line && u.mode !== 'rev' && !inRing(u) && !behindOf(u) && startReverse(u, u.s - 8, 'frente')) { stats.cycP++; return; }
     stats.cycX++;
   }
   // parado mucho rato sin que se mueva lo que tiene delante: maniobra creíble (otro camino en el próximo cruce,
@@ -3582,7 +3603,7 @@ export async function init(ctx) {
     }
     // (bloqueado físicamente —por un coche, un muro, alguien a pie— o pasar no ha servido): recular unos metros
     const w = v.wf;
-    if (!w || !(w.npcV && w.stall < 1)) { if (!inRing(v) && startReverse(v, v.s - 6 - v.halfL, v.line ? 'veto' : 'cortada')) return; }
+    if (!v.line && (!w || !(w.npcV && w.stall < 1))) { if (!inRing(v) && startReverse(v, v.s - 6 - v.halfL, 'cortada')) return; }
     if (w && !w.npcV && !(w.yieldReq > 0)) w.yieldReq = 7;
   }
 

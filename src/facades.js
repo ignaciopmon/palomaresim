@@ -234,13 +234,20 @@ STYLES.forEach(finishStyle);
 // Lo que trae la ficha manda; lo que falta sale de la regla por promoción. Se piden al importar el módulo
 // (mucho antes de levantar ningún edificio) y, si aún no han llegado cuando hacen falta, se leen en síncrono.
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
-const SURVEY_ZONES = ['lomas', 'casco'];          // las de detrás pisan a las de delante si repiten edificio
+const SURVEY_ZONES = ['lomas', 'perfiles_lomas', 'casco'];          // las de detrás pisan a las de delante si repiten edificio
 const SURVEY = new Map();
-const SURVEY_P = new Map();                        // fichas por parcela catastral (vallas de Las Lomas, jardín…)
+const SURVEY_P = new Map();
+const PROFILES = new Map();                        // perfiles por calle (distribuciones vistas): rellenan las casas sin ficha
+const ZONE_P = [];                                 // perfiles de zona ('*', con bbox [x0, z0, x1, z1])                        // fichas por parcela catastral (vallas de Las Lomas, jardín…)
 let surveyState = 0;                               // 0 sin pedir, 1 pidiendo, 2 listo
 function ingestSurvey(json) {
   const PP = json && json.parcels;
   if (PP && typeof PP === 'object') for (const [id, f] of Object.entries(PP)) { if (f && typeof f === 'object') SURVEY_P.set(id, { ...(SURVEY_P.get(id) || {}), ...f }); }
+  const PR = json && json.profiles;
+  if (PR && typeof PR === 'object') for (const [k, pr] of Object.entries(PR)) {
+    if (!pr || typeof pr !== 'object') continue;
+    if (k === '*' || /^\*/.test(k)) { if (Array.isArray(pr.bbox) && pr.bbox.length === 4) ZONE_P.push(pr); } else PROFILES.set(normStreet(k), pr);
+  }
   const B = json && json.buildings; if (!B || typeof B !== 'object') return;
   for (const [id, f] of Object.entries(B)) { if (!f || typeof f !== 'object') continue; const o = SURVEY.get(id); SURVEY.set(id, o ? { ...o, ...f } : f); }
 }
@@ -269,6 +276,71 @@ export function surveyOf(b, street) {
   const k = normStreet(street), fc = F.faces.find(o => o && normStreet(o.street) === k);
   return fc ? { ...F, ...fc } : F;
 }
+// ---- perfiles: los edificios sin ficha se sortean (de forma determinista) del perfil de su calle o de su zona
+let synthDone = false, synthN = 0;
+const pickD = (L, u) => {                          // L: [[valor, peso], ...]
+  if (!Array.isArray(L) || !L.length) return undefined;
+  let t = 0; for (const e of L) t += Array.isArray(e) ? +e[1] || 0 : 0;
+  if (!(t > 0)) return undefined;
+  let a = u * t; for (const e of L) { if (!Array.isArray(e)) continue; a -= +e[1] || 0; if (a < 0) return e[0]; }
+  return L[L.length - 1][0];
+};
+const PFIELDS = ['wall', 'wall2', 'wallMat', 'plinth', 'plinthMat', 'plinthH', 'trim', 'floors', 'door', 'doorColor', 'garageColor', 'windows', 'shutters', 'shutterColor', 'grilles', 'balcony', 'roofEdge'];
+function synthFrom(pr, key) {
+  const F = { synth: true, conf: 0 };
+  for (const f of PFIELDS) { if (!(f in pr)) continue; const v = pickD(pr[f], h01(key, 'p' + f)); if (v !== undefined) F[f] = v; }
+  if (typeof pr.garage === 'number') F.garage = h01(key, 'pgar') < pr.garage;
+  const ps = pickD(pr.plinthSet, h01(key, 'pplinth'));          // zócalo: color, material y altura vistos juntos
+  if (Array.isArray(ps)) { F.plinth = ps[0]; if (ps[1] !== undefined) F.plinthMat = ps[1]; if (ps[2] != null) F.plinthH = ps[2]; }
+  const fs = pickD(pr.fenceSet, h01(key, 'pfence'));
+  const fp = pr.fence;
+  if (fs && typeof fs === 'object' && fs.type) F.fence = { ...fs };
+  else if (fp && typeof fp === 'object') {
+    const fe = {};
+    for (const f of ['type', 'color', 'baseColor', 'h', 'gate', 'gateColor']) { const v = pickD(fp[f], h01(key, 'pf' + f)); if (v !== undefined) fe[f] = v; }
+    if (typeof fp.hedge === 'number') fe.hedge = h01(key, 'pfhedge') < fp.hedge;
+    if (fe.type) F.fence = fe;
+  }
+  if (F.plinth === null) F.plinthMat = null;
+  return F;
+}
+/**
+ * Rellena con los perfiles del censo los edificios residenciales sin ficha: la calle es la vía con nombre más
+ * cercana a su planta (< 35 m); sin perfil de calle, el de la zona que lo contiene. Con `uniform`, toda la
+ * manzana de esa calle sale igual. Idempotente; la llaman tapias.js y prepareFacades (lo que llegue antes).
+ */
+export function prepareSurvey(town) {
+  if (synthDone || !town?.buildings) return; synthDone = true;
+  ensureSurvey();
+  if (!PROFILES.size && !ZONE_P.length) return;
+  const G = 40, grid = new Map();
+  for (const r of town.roads || []) {
+    if (!r.n || !r.p || /footway|path|cycleway|steps|track/.test(r.k || '')) continue;
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const a = r.p[i], c = r.p[i + 1];
+      for (let x = Math.floor(Math.min(a[0], c[0]) / G); x <= Math.floor(Math.max(a[0], c[0]) / G); x++) for (let z = Math.floor(Math.min(a[1], c[1]) / G); z <= Math.floor(Math.max(a[1], c[1]) / G); z++) {
+        const k = x * 100003 + z; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push([a, c, r.n]);
+      }
+    }
+  }
+  const sd = (px, pz, a, c) => { const dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1e-9; let f = ((px - a[0]) * dx + (pz - a[1]) * dz) / l2; f = f < 0 ? 0 : f > 1 ? 1 : f; return Math.hypot(px - a[0] - dx * f, pz - a[1] - dz * f); };
+  for (const b of town.buildings) {
+    if (SURVEY.has(b.id) || b.use !== 'residential') continue;
+    const P = b.parts?.[0]?.p; if (!P || P.length < 3) continue;
+    let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
+    if (ZONE_P.length && !ZONE_P.some(z => cx >= z.bbox[0] - 30 && cx <= z.bbox[2] + 30 && cz >= z.bbox[1] - 30 && cz <= z.bbox[3] + 30)) continue;   // solo dentro de las zonas censadas
+    let best = null, bd = 35;
+    for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, c, n] of grid.get((Math.floor(cx / G) + i) * 100003 + Math.floor(cz / G) + j) || []) {
+      const d = sd(cx, cz, a, c); if (d < bd && PROFILES.has(normStreet(n))) { bd = d; best = n; }
+    }
+    let pr = best ? PROFILES.get(normStreet(best)) : null, key = b.id;
+    if (!pr) pr = ZONE_P.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]);
+    if (!pr) continue;
+    if (pr.uniform) key = 'u:' + (best || '*') + ':' + b.id.slice(0, 5);
+    SURVEY.set(b.id, synthFrom(pr, key)); synthN++;
+  }
+}
+
 /** Ficha de una parcela catastral (apartado `parcels` del censo) o null. */
 export function surveyParcel(id) { ensureSurvey(); return SURVEY_P.get(id) || null; }
 /** Número de fichas cargadas. */
@@ -460,7 +532,7 @@ function classify(b, grp) {
 export function prepareFacades(town, opt = {}) {
   if (prepared || !town?.buildings) return;
   prepared = true;
-  ensureSurvey();
+  ensureSurvey(); prepareSurvey(town);
   const B = town.buildings, n = B.length;
   const par = new Int32Array(n).map((_, i) => i);
   const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };
@@ -1317,7 +1389,7 @@ function buildSurveyGrid(town) {
   if (!L.length || L.length > 65000) return;
   x0 -= 2; z0 -= 2; x1 += 2; z1 += 2;
   let cell = 0.5;
-  while (Math.ceil((x1 - x0) / cell) * Math.ceil((z1 - z0) / cell) > 6e6 || Math.max(x1 - x0, z1 - z0) / cell > 4096) cell *= 1.1;
+  while (Math.ceil((x1 - x0) / cell) * Math.ceil((z1 - z0) / cell) > 6.5e6 || Math.max(x1 - x0, z1 - z0) / cell > 4096) cell *= 1.1;
   const GW = Math.ceil((x1 - x0) / cell), GH = Math.ceil((z1 - z0) / cell), id = new Uint8Array(GW * GH * 2);
   const PW = 256, PH = Math.ceil((L.length + 1) / 32), pal = new Uint8Array(PW * PH * 4), col = new THREE.Color();
   L.forEach(([b, parts], k) => {
@@ -1360,7 +1432,7 @@ function buildSurveyGrid(town) {
 }
 let surveyGridInfo = null;
 /** Estado del censo en el juego (para depurar): fichas, rejilla, estilos derivados. */
-export function surveyStats() { return { fichas: SURVEY.size, parcelas: SURVEY_P.size, grid: surveyGridInfo, derived: [...derived.keys()], materials: cache.size }; }
+export function surveyStats() { return { fichas: SURVEY.size, sinteticas: synthN, perfiles: PROFILES.size, zonas: ZONE_P.length, parcelas: SURVEY_P.size, grid: surveyGridInfo, derived: [...derived.keys()], materials: cache.size }; }
 if (typeof window !== 'undefined') window.__survey = surveyStats;
 
 // ---------------------------------------------------------------- material

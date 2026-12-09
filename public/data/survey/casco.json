@@ -3953,5 +3953,8440 @@
    "roofEdge": "peto",
    "conf": 2
   }
+ },
+ "profiles": {
+  "Calle Cervantes": {
+   "n": 18,
+   "wall": [
+    [
+     "#f4f2ec",
+     15
+    ],
+    [
+     "#f5f4f0",
+     5
+    ],
+    [
+     "#efede6",
+     3
+    ],
+    [
+     "#d9b98a",
+     3
+    ],
+    [
+     "#d8b07a",
+     3
+    ],
+    [
+     "#f1efe8",
+     2
+    ],
+    [
+     "#f1e7cf",
+     2
+    ],
+    [
+     "#f3f1ea",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     "#a5513a",
+     10
+    ],
+    [
+     null,
+     5
+    ],
+    [
+     "#8f877c",
+     3
+    ],
+    [
+     "#b0532f",
+     3
+    ],
+    [
+     "#a0645a",
+     3
+    ],
+    [
+     "#a59a8c",
+     2
+    ],
+    [
+     "#7a3427",
+     2
+    ],
+    [
+     "#d9a441",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     13
+    ],
+    [
+     "ladrillo",
+     10
+    ],
+    [
+     "piedra",
+     3
+    ],
+    [
+     "azulejo",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     10
+    ],
+    [
+     0.5,
+     5
+    ],
+    [
+     0.8,
+     3
+    ],
+    [
+     1.1,
+     3
+    ],
+    [
+     0.3,
+     3
+    ],
+    [
+     0.9,
+     2
+    ],
+    [
+     0.4,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     19
+    ],
+    [
+     "#a86a48",
+     3
+    ],
+    [
+     "#a5513a",
+     3
+    ],
+    [
+     "#7a4a2a",
+     3
+    ],
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     23
+    ],
+    [
+     1,
+     14
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     16
+    ],
+    [
+     "metal",
+     6
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f2f2ef",
+     3
+    ],
+    [
+     "#7a5a3a",
+     3
+    ],
+    [
+     "#23423a",
+     3
+    ],
+    [
+     "#4a3a2c",
+     3
+    ],
+    [
+     "#8a5a36",
+     2
+    ],
+    [
+     "#6b3a22",
+     2
+    ],
+    [
+     "#5a3a22",
+     2
+    ],
+    [
+     "#2a2420",
+     2
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     10
+    ],
+    [
+     "madera",
+     8
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     12
+    ],
+    [
+     "plana",
+     12
+    ],
+    [
+     "ninguna",
+     3
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     15
+    ],
+    [
+     "ninguno",
+     8
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     14
+    ],
+    [
+     "peto",
+     13
+    ],
+    [
+     "cornisa",
+     4
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     5
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#eeeeea",
+     3
+    ],
+    [
+     "#cfc8b4",
+     2
+    ]
+   ],
+   "wall2": [
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     4
+    ]
+   ],
+   "garageColor": [
+    [
+     "#dcdcd6",
+     3
+    ]
+   ],
+   "garage": 0.11,
+   "plinthSet": [
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     2
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      1.0
+     ],
+     2
+    ],
+    [
+     [
+      "#a59a8c",
+      "pintado",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#8f877c",
+      "piedra",
+      1.1
+     ],
+     1
+    ],
+    [
+     [
+      "#7a3427",
+      "azulejo",
+      0.5
+     ],
+     1
+    ],
+    [
+     [
+      "#d9a441",
+      "pintado",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#8a8d8c",
+      "pintado",
+      0.4
+     ],
+     1
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.3
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 18 fichas"
+  },
+  "*": {
+   "n": 307,
+   "wall": [
+    [
+     "#f4f2ec",
+     420
+    ],
+    [
+     "#efede6",
+     19
+    ],
+    [
+     "#ecd8b0",
+     9
+    ],
+    [
+     "#f5f4f0",
+     8
+    ],
+    [
+     "#ecd8a8",
+     8
+    ],
+    [
+     "#ecd3a0",
+     7
+    ],
+    [
+     "#c8684a",
+     5
+    ],
+    [
+     "#a8553a",
+     5
+    ]
+   ],
+   "plinth": [
+    [
+     null,
+     35
+    ],
+    [
+     "#a5513a",
+     27
+    ],
+    [
+     "#a8553a",
+     25
+    ],
+    [
+     "#d9a441",
+     12
+    ],
+    [
+     "#d9c8a8",
+     12
+    ],
+    [
+     "#b0603e",
+     11
+    ],
+    [
+     "#b09a7a",
+     11
+    ],
+    [
+     "#b5583c",
+     8
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     93
+    ],
+    [
+     "ladrillo",
+     89
+    ],
+    [
+     "pintado",
+     69
+    ],
+    [
+     "azulejo",
+     46
+    ],
+    [
+     "granito",
+     21
+    ],
+    [
+     "piedra",
+     11
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     104
+    ],
+    [
+     1.0,
+     89
+    ],
+    [
+     0.8,
+     30
+    ],
+    [
+     0.5,
+     20
+    ],
+    [
+     0.7,
+     19
+    ],
+    [
+     1.2,
+     18
+    ],
+    [
+     0.6,
+     16
+    ],
+    [
+     0.4,
+     10
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     79
+    ],
+    [
+     "#d9a441",
+     63
+    ],
+    [
+     null,
+     62
+    ],
+    [
+     "#b0603e",
+     34
+    ],
+    [
+     "#f4f2ec",
+     23
+    ],
+    [
+     "#b03a2e",
+     20
+    ],
+    [
+     "#a8553a",
+     10
+    ],
+    [
+     "#a5513a",
+     7
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     455
+    ],
+    [
+     1,
+     196
+    ],
+    [
+     3,
+     35
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     138
+    ],
+    [
+     "metal",
+     64
+    ],
+    [
+     "forja",
+     6
+    ],
+    [
+     "aluminio",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#6b4426",
+     27
+    ],
+    [
+     "#5a3a22",
+     13
+    ],
+    [
+     "#1e1f21",
+     12
+    ],
+    [
+     "#6b3a22",
+     11
+    ],
+    [
+     "#2a2c2e",
+     10
+    ],
+    [
+     "#f2f2ef",
+     9
+    ],
+    [
+     "#7a4a2a",
+     9
+    ],
+    [
+     "#7a5a3a",
+     8
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     43
+    ],
+    [
+     "madera",
+     31
+    ],
+    [
+     "aluminio_oscuro",
+     6
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     153
+    ],
+    [
+     "plana",
+     80
+    ],
+    [
+     "ninguna",
+     6
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     174
+    ],
+    [
+     "obra",
+     17
+    ],
+    [
+     "ninguno",
+     14
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     178
+    ],
+    [
+     "peto",
+     91
+    ],
+    [
+     "cornisa",
+     38
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     40
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#eeeeea",
+     9
+    ],
+    [
+     "#ecebe5",
+     3
+    ],
+    [
+     "#cbbf9e",
+     3
+    ],
+    [
+     "#a0603a",
+     3
+    ],
+    [
+     "#2f4a3a",
+     3
+    ],
+    [
+     "#3f7a4a",
+     3
+    ],
+    [
+     "#a08060",
+     3
+    ],
+    [
+     "#5f6266",
+     3
+    ]
+   ],
+   "wall2": [
+    [
+     "#f4f2ec",
+     5
+    ],
+    [
+     "#a5513a",
+     2
+    ],
+    [
+     "#d4b07c",
+     2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     23
+    ],
+    [
+     "ladrillo",
+     22
+    ],
+    [
+     "pintura",
+     6
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2a2c2e",
+     12
+    ],
+    [
+     "#5f6266",
+     7
+    ],
+    [
+     "#f0efea",
+     6
+    ],
+    [
+     "#2f5a3e",
+     5
+    ],
+    [
+     "#6b4a30",
+     4
+    ],
+    [
+     "#2f4a3a",
+     4
+    ],
+    [
+     "#dcdcd6",
+     3
+    ],
+    [
+     "#5a3e2e",
+     3
+    ]
+   ],
+   "garage": 0.53,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      61
+     ],
+     [
+      "tapia",
+      40
+     ],
+     [
+      "seto",
+      6
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      28
+     ],
+     [
+      "#1e1f21",
+      10
+     ],
+     [
+      "#6e7378",
+      5
+     ],
+     [
+      "#d8c8a8",
+      4
+     ],
+     [
+      "#3a3c3f",
+      4
+     ],
+     [
+      "#f0ebe0",
+      3
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      40
+     ],
+     [
+      2.0,
+      19
+     ],
+     [
+      1.6,
+      14
+     ],
+     [
+      1.7,
+      11
+     ],
+     [
+      2.2,
+      5
+     ],
+     [
+      1.5,
+      4
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      54
+     ],
+     [
+      "forja",
+      28
+     ],
+     [
+      "ninguna",
+      12
+     ],
+     [
+      "madera",
+      9
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      17
+     ],
+     [
+      "#4a4d50",
+      10
+     ],
+     [
+      "#2a2c2e",
+      9
+     ],
+     [
+      "#6e7378",
+      8
+     ],
+     [
+      "#3a3c3f",
+      6
+     ],
+     [
+      "#6b4a30",
+      6
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      17
+     ],
+     [
+      "#b5603e",
+      4
+     ],
+     [
+      "#c9a06a",
+      3
+     ],
+     [
+      "#a8553a",
+      3
+     ],
+     [
+      "#b5583c",
+      3
+     ],
+     [
+      "#b0603e",
+      3
+     ]
+    ],
+    "hedge": 1.0
+   },
+   "plinthSet": [
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     13
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     6
+    ],
+    [
+     [
+      "#d9c8a8",
+      "plaqueta",
+      0.9
+     ],
+     5
+    ],
+    [
+     [
+      "#b09a7a",
+      "plaqueta",
+      0.7
+     ],
+     5
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      0.9
+     ],
+     4
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      1.0
+     ],
+     3
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.5
+     ],
+     3
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      1.2
+     ],
+     3
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#1e1f21",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     9
+    ],
+    [
+     {
+      "color": "#f0ebe0",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     3
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#6e7378",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     3
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     3
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#3a3c3f",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#d8c8a8",
+      "gate": "madera",
+      "gateColor": "#6b4a30",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     2
+    ],
+    [
+     {
+      "baseColor": "#a8553a",
+      "color": "#9a9c9e",
+      "gate": "chapa",
+      "gateColor": "#9a9c9e",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ]
+   ],
+   "uniform": false,
+   "bbox": [
+    -457,
+    -475,
+    177,
+    470
+   ],
+   "note": "calculado de 307 fichas"
+  },
+  "Calle Iglesia": {
+   "n": 18,
+   "wall": [
+    [
+     "#f4f2ec",
+     37
+    ],
+    [
+     "#c8684a",
+     5
+    ],
+    [
+     "#c27b55",
+     1
+    ]
+   ],
+   "plinth": [
+    [
+     "#d0b48c",
+     5
+    ],
+    [
+     "#b0533a",
+     5
+    ],
+    [
+     "#8c6e60",
+     5
+    ],
+    [
+     "#9a4a30",
+     3
+    ],
+    [
+     "#3f5d8a",
+     3
+    ],
+    [
+     "#e0d6bf",
+     3
+    ],
+    [
+     "#8e2f2a",
+     3
+    ],
+    [
+     null,
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     9
+    ],
+    [
+     "plaqueta",
+     8
+    ],
+    [
+     "ladrillo",
+     7
+    ],
+    [
+     "azulejo",
+     6
+    ],
+    [
+     "granito",
+     5
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     14
+    ],
+    [
+     0.9,
+     8
+    ],
+    [
+     0.6,
+     4
+    ],
+    [
+     1.1,
+     3
+    ],
+    [
+     0.4,
+     2
+    ],
+    [
+     0.5,
+     2
+    ],
+    [
+     0.8,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     13
+    ],
+    [
+     "#b0603e",
+     5
+    ],
+    [
+     "#8c6e60",
+     5
+    ],
+    [
+     "#a0522d",
+     3
+    ],
+    [
+     "#7d8a99",
+     3
+    ],
+    [
+     "#8e2f2a",
+     3
+    ],
+    [
+     "#d9a441",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     34
+    ],
+    [
+     1,
+     9
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     28
+    ],
+    [
+     "cornisa",
+     7
+    ],
+    [
+     "peto",
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     21
+    ],
+    [
+     "ninguno",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     20
+    ]
+   ],
+   "doorColor": [
+    [
+     "#6b4426",
+     5
+    ],
+    [
+     "#3c5a48",
+     3
+    ],
+    [
+     "#2f4a3a",
+     3
+    ],
+    [
+     "#6b3a22",
+     3
+    ],
+    [
+     "#7a5a3a",
+     2
+    ],
+    [
+     "#5a3a22",
+     2
+    ],
+    [
+     "#2f5a3e",
+     2
+    ]
+   ],
+   "garageColor": [
+    [
+     "#f0efea",
+     4
+    ],
+    [
+     "#5f6266",
+     3
+    ],
+    [
+     "#2f5a3e",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     15
+    ],
+    [
+     "plana",
+     6
+    ],
+    [
+     "ninguna",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "madera",
+     9
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     9
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#cbbf9e",
+     3
+    ],
+    [
+     "#a0603a",
+     3
+    ],
+    [
+     "#2f4a3a",
+     3
+    ]
+   ],
+   "garage": 0.67,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.0,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2f3a33",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#d0b48c",
+      "plaqueta",
+      1.0
+     ],
+     2
+    ],
+    [
+     [
+      "#9a5a3c",
+      "pintado",
+      0.4
+     ],
+     1
+    ],
+    [
+     [
+      "#9a4a30",
+      "ladrillo",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#3f5d8a",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#c9c3b5",
+      "pintado",
+      0.6
+     ],
+     1
+    ],
+    [
+     [
+      "#b0533a",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#8c6e60",
+      "granito",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#8c6e60",
+      "granito",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#2f3a33",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 18 fichas"
+  },
+  "Callejón Clavel": {
+   "n": 12,
+   "wall": [
+    [
+     "#f4f2ec",
+     17
+    ],
+    [
+     "#dcc6ab",
+     3
+    ],
+    [
+     "#e3a593",
+     3
+    ],
+    [
+     "#f5f4f0",
+     3
+    ],
+    [
+     "#eed9a0",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "pintura",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#d9a441",
+     5
+    ],
+    [
+     "#a5513a",
+     4
+    ],
+    [
+     "#b9b2a6",
+     3
+    ],
+    [
+     "#a5553a",
+     3
+    ],
+    [
+     "#c0703a",
+     3
+    ],
+    [
+     "#4a4d50",
+     3
+    ],
+    [
+     "#a83a2a",
+     3
+    ],
+    [
+     null,
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     11
+    ],
+    [
+     "ladrillo",
+     7
+    ],
+    [
+     "plaqueta",
+     5
+    ],
+    [
+     "azulejo",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     12
+    ],
+    [
+     1.0,
+     6
+    ],
+    [
+     0.7,
+     3
+    ],
+    [
+     0.8,
+     3
+    ],
+    [
+     0.5,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     5
+    ],
+    [
+     "#d9a441",
+     4
+    ],
+    [
+     "#7a3427",
+     3
+    ],
+    [
+     "#8a4a30",
+     3
+    ],
+    [
+     "#b0603e",
+     3
+    ],
+    [
+     "#a83a2a",
+     3
+    ],
+    [
+     "#a5513a",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     13
+    ],
+    [
+     1,
+     10
+    ],
+    [
+     3,
+     6
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     16
+    ],
+    [
+     "metal",
+     5
+    ],
+    [
+     "aluminio",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#8a5a2e",
+     3
+    ],
+    [
+     "#5a3a22",
+     3
+    ],
+    [
+     "#4a2a1a",
+     3
+    ],
+    [
+     "#f0f0ec",
+     3
+    ],
+    [
+     "#1e1f21",
+     3
+    ],
+    [
+     "#6b3a22",
+     3
+    ],
+    [
+     "#6b4426",
+     2
+    ],
+    [
+     "#2a2c2e",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     9
+    ],
+    [
+     "forja",
+     7
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     19
+    ],
+    [
+     "ninguno",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     14
+    ],
+    [
+     "cornisa",
+     3
+    ],
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     9
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     3
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#ecebe5",
+     3
+    ]
+   ],
+   "wall2": [
+    [
+     "#a5513a",
+     2
+    ],
+    [
+     "#d4b07c",
+     2
+    ]
+   ],
+   "garageColor": [
+    [
+     "#f1f0ec",
+     3
+    ],
+    [
+     "#7a5a3a",
+     2
+    ]
+   ],
+   "garage": 0.33,
+   "plinthSet": [
+    [
+     [
+      "#b9b2a6",
+      "pintado",
+      0.7
+     ],
+     1
+    ],
+    [
+     [
+      "#a5553a",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#c0703a",
+      "azulejo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#d8d3c6",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#4a4d50",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#d9a441",
+      "pintado",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 12 fichas"
+  },
+  "Avenida de Almensilla": {
+   "n": 9,
+   "wall": [
+    [
+     "#f4f2ec",
+     18
+    ],
+    [
+     "#e8e2d4",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#d9a441",
+     3
+    ],
+    [
+     "#a0452f",
+     3
+    ],
+    [
+     "#4a4a4c",
+     3
+    ],
+    [
+     null,
+     3
+    ],
+    [
+     "#a8553a",
+     2
+    ],
+    [
+     "#9a948c",
+     2
+    ],
+    [
+     "#a8402f",
+     2
+    ],
+    [
+     "#a5513a",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     8
+    ],
+    [
+     "plaqueta",
+     3
+    ],
+    [
+     "azulejo",
+     2
+    ],
+    [
+     "granito",
+     2
+    ],
+    [
+     "ladrillo",
+     1
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     9
+    ],
+    [
+     1.0,
+     3
+    ],
+    [
+     2.6,
+     3
+    ],
+    [
+     0.8,
+     1
+    ]
+   ],
+   "trim": [
+    [
+     "#b0603e",
+     5
+    ],
+    [
+     "#7a4a2a",
+     3
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     13
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#5a3e2e",
+     3
+    ],
+    [
+     "#6b4a30",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     3
+    ],
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     8
+    ],
+    [
+     "forja",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#6b3a22",
+     3
+    ],
+    [
+     "#1e1f21",
+     3
+    ],
+    [
+     "#2f3f36",
+     3
+    ],
+    [
+     "#7a4a2a",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     6
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     7
+    ],
+    [
+     "obra",
+     2
+    ]
+   ],
+   "garage": 1.0,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ],
+     [
+      "reja_sobre_murete",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#b5703f",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.2,
+      1
+     ],
+     [
+      1.4,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ],
+     [
+      "forja",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#e8e6e0",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#d9a441",
+      "pintado",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#a0452f",
+      "pintado",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#a8553a",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#9a948c",
+      "granito",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#a8402f",
+      "pintado",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#4a4a4c",
+      "plaqueta",
+      2.6
+     ],
+     1
+    ],
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#e8e6e0",
+      "h": 2.2,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#b5703f",
+      "gate": "forja",
+      "gateColor": "#4a4d50",
+      "h": 1.4,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 9 fichas"
+  },
+  "Calle Velázquez": {
+   "n": 21,
+   "wall": [
+    [
+     "#f4f2ec",
+     20
+    ],
+    [
+     "#f3ece0",
+     4
+    ],
+    [
+     "#c8956a",
+     3
+    ],
+    [
+     "#f0dcc0",
+     2
+    ],
+    [
+     "#e9c98c",
+     2
+    ],
+    [
+     "#eed8a8",
+     1
+    ],
+    [
+     "#efe3c6",
+     1
+    ],
+    [
+     "#f3e6d0",
+     1
+    ]
+   ],
+   "plinth": [
+    [
+     "#c98f3a",
+     3
+    ],
+    [
+     "#b0603e",
+     2
+    ],
+    [
+     "#d8d3c6",
+     2
+    ],
+    [
+     "#9a6a4a",
+     2
+    ],
+    [
+     "#a5513a",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     5
+    ],
+    [
+     "azulejo",
+     3
+    ],
+    [
+     "pintado",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     3
+    ],
+    [
+     0.9,
+     2
+    ],
+    [
+     0.6,
+     2
+    ],
+    [
+     0.5,
+     2
+    ],
+    [
+     0.8,
+     1
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     28
+    ],
+    [
+     1,
+     8
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     11
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     6
+    ],
+    [
+     "plana",
+     2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2f8a7a",
+     3
+    ],
+    [
+     "#2f4a48",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     7
+    ],
+    [
+     "peto",
+     4
+    ]
+   ],
+   "trim": [
+    [
+     "#b03a2e",
+     9
+    ],
+    [
+     "#b0603e",
+     5
+    ],
+    [
+     "#7a2a2a",
+     2
+    ],
+    [
+     "#f4f2ec",
+     1
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     3
+    ],
+    [
+     "metal",
+     2
+    ]
+   ],
+   "doorColor": [
+    [
+     "#6b4426",
+     3
+    ],
+    [
+     "#6e7478",
+     2
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     6
+    ],
+    [
+     "madera",
+     3
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     5
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#3f7a4a",
+     3
+    ],
+    [
+     "#2f6a4a",
+     2
+    ]
+   ],
+   "garage": 0.67,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      6
+     ],
+     [
+      "tapia",
+      5
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      5
+     ],
+     [
+      "#f0ebe0",
+      3
+     ],
+     [
+      "#f0dcc0",
+      1
+     ],
+     [
+      "#e9c98c",
+      1
+     ],
+     [
+      "#d8d0c0",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      7
+     ],
+     [
+      1.7,
+      2
+     ],
+     [
+      2.0,
+      1
+     ],
+     [
+      1.6,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      10
+     ]
+    ],
+    "gateColor": [
+     [
+      "#4a4d50",
+      3
+     ],
+     [
+      "#3a3c3f",
+      2
+     ],
+     [
+      "#8c8f92",
+      1
+     ],
+     [
+      "#1e1f21",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#5a3a2a",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#b0603e",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#d8d3c6",
+      "pintado",
+      0.6
+     ],
+     1
+    ],
+    [
+     [
+      "#c98f3a",
+      "azulejo",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#9a6a4a",
+      "ladrillo",
+      0.5
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f0ebe0",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     3
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#3a3c3f",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#f0dcc0",
+      "gate": "chapa",
+      "gateColor": "#8c8f92",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#2a2c2e",
+      "h": 1.6,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#e9c98c",
+      "gate": "chapa",
+      "gateColor": "#5a3a2a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#d8d0c0",
+      "gate": "chapa",
+      "gateColor": "#9a9c9e",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 21 fichas"
+  },
+  "Calle Murillo": {
+   "n": 18,
+   "wall": [
+    [
+     "#f4f2ec",
+     27
+    ],
+    [
+     "#a8553a",
+     5
+    ],
+    [
+     "#e6ddcc",
+     3
+    ],
+    [
+     "#ece6da",
+     3
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     18
+    ],
+    [
+     2,
+     17
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#a8553a",
+     5
+    ],
+    [
+     null,
+     3
+    ],
+    [
+     "#c9b597",
+     3
+    ],
+    [
+     "#d9cbb0",
+     3
+    ],
+    [
+     "#a8282a",
+     3
+    ],
+    [
+     "#b5583c",
+     3
+    ],
+    [
+     "#a5513a",
+     2
+    ],
+    [
+     "#2f5a8a",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     9
+    ],
+    [
+     "#a8553a",
+     5
+    ],
+    [
+     "#a8282a",
+     3
+    ],
+    [
+     "#3f5d8a",
+     3
+    ],
+    [
+     "#b03a2e",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     13
+    ],
+    [
+     "cornisa",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     8
+    ],
+    [
+     "ladrillo",
+     7
+    ],
+    [
+     "azulejo",
+     5
+    ],
+    [
+     "pintado",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     10
+    ],
+    [
+     1.0,
+     8
+    ],
+    [
+     1.2,
+     3
+    ],
+    [
+     0.8,
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     6
+    ],
+    [
+     "forja",
+     3
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     12
+    ],
+    [
+     "obra",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     6
+    ],
+    [
+     "madera",
+     6
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f2f0ea",
+     3
+    ],
+    [
+     "#1e1f21",
+     3
+    ],
+    [
+     "#6b4426",
+     3
+    ],
+    [
+     "#7a6a5a",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     5
+    ]
+   ],
+   "garageColor": [
+    [
+     "#6b4a30",
+     2
+    ],
+    [
+     "#e8e8e4",
+     2
+    ],
+    [
+     "#3a3c3f",
+     2
+    ]
+   ],
+   "garage": 0.6,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#a8553a",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.3,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     2
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      0.9
+     ],
+     2
+    ],
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
+    ],
+    [
+     [
+      "#c9b597",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#d9cbb0",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#2f5a8a",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#a8282a",
+      "pintado",
+      1.2
+     ],
+     1
+    ],
+    [
+     [
+      "#8a5a3c",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#a8553a",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 1.3,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 18 fichas"
+  },
+  "Calle Cortinales": {
+   "n": 11,
+   "wall": [
+    [
+     "#f4f2ec",
+     21
+    ],
+    [
+     "#efede6",
+     3
+    ],
+    [
+     "#ece0c4",
+     3
+    ],
+    [
+     "#b0553a",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     null,
+     6
+    ],
+    [
+     "#b08a6a",
+     3
+    ],
+    [
+     "#a89890",
+     3
+    ],
+    [
+     "#a8553a",
+     3
+    ],
+    [
+     "#bdb8ad",
+     3
+    ],
+    [
+     "#a02a2a",
+     3
+    ],
+    [
+     "#a83228",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     8
+    ],
+    [
+     "plaqueta",
+     3
+    ],
+    [
+     "granito",
+     3
+    ],
+    [
+     "ladrillo",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     8
+    ],
+    [
+     1.2,
+     6
+    ],
+    [
+     0.8,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     6
+    ],
+    [
+     "#d9a441",
+     5
+    ],
+    [
+     "#a89890",
+     3
+    ],
+    [
+     "#a8553a",
+     3
+    ],
+    [
+     "#a02a2a",
+     3
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     21
+    ],
+    [
+     1,
+     5
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     13
+    ],
+    [
+     "metal",
+     9
+    ]
+   ],
+   "doorColor": [
+    [
+     "#5a3a22",
+     3
+    ],
+    [
+     "#6e6a62",
+     3
+    ],
+    [
+     "#9a6a3a",
+     3
+    ],
+    [
+     "#7d8a95",
+     3
+    ],
+    [
+     "#2a2c2e",
+     3
+    ],
+    [
+     "#f0efea",
+     3
+    ],
+    [
+     "#2f4f8a",
+     2
+    ],
+    [
+     "#3a6b4a",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     8
+    ],
+    [
+     "forja",
+     6
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     8
+    ],
+    [
+     "obra",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     3
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#eeeeea",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "cornisa",
+     5
+    ],
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2a2c2e",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     2
+    ]
+   ],
+   "garage": 0.2,
+   "plinthSet": [
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     2
+    ],
+    [
+     [
+      "#b08a6a",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#a89890",
+      "granito",
+      1.2
+     ],
+     1
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      1.2
+     ],
+     1
+    ],
+    [
+     [
+      "#bdb8ad",
+      "pintado",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#a83228",
+      "pintado",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#a02a2a",
+      "pintado",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 11 fichas"
+  },
+  "Plaza de Colón": {
+   "n": 2,
+   "wall": [
+    [
+     "#f4f2ec",
+     4
+    ]
+   ],
+   "plinth": [
+    [
+     "#a8282a",
+     3
+    ],
+    [
+     "#9a4a36",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "pintado",
+     4
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     3
+    ],
+    [
+     0.9,
+     1
+    ]
+   ],
+   "trim": [
+    [
+     null,
+     3
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     4
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#1e1f21",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "garage": 0.0,
+   "plinthSet": [
+    [
+     [
+      "#a8282a",
+      "pintado",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#9a4a36",
+      "pintado",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Sevilla": {
+   "n": 5,
+   "wall": [
+    [
+     "#f4f2ec",
+     7
+    ],
+    [
+     "#d9b37a",
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#a8282a",
+     1
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#6b4426",
+     1
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#2f4f9a",
+     3
+    ],
+    [
+     "#a5513a",
+     2
+    ],
+    [
+     "#9a4a36",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "azulejo",
+     5
+    ],
+    [
+     "ladrillo",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     0.4,
+     3
+    ],
+    [
+     0.8,
+     2
+    ],
+    [
+     0.9,
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     5
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     3
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     2
+    ]
+   ],
+   "windows": [
+    [
+     "madera",
+     2
+    ]
+   ],
+   "garage": 1.0,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#f0eee8",
+      1
+     ],
+     [
+      "#f4f2ec",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.6,
+      1
+     ],
+     [
+      2.5,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6b4a30",
+      1
+     ],
+     [
+      "#2f4a3a",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#2f4f9a",
+      "azulejo",
+      0.4
+     ],
+     1
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#9a4a36",
+      "azulejo",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f0eee8",
+      "gate": "chapa",
+      "gateColor": "#6b4a30",
+      "h": 2.6,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a",
+      "h": 2.5,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 5 fichas"
+  },
+  "Calle Antonio Machado": {
+   "n": 9,
+   "wall": [
+    [
+     "#f4f2ec",
+     7
+    ],
+    [
+     "#efede6",
+     3
+    ],
+    [
+     "#d2ad72",
+     2
+    ],
+    [
+     "#e8dcc4",
+     2
+    ],
+    [
+     "#ece2cc",
+     2
+    ],
+    [
+     "#f1ead8",
+     1
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a5513a",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     9
+    ],
+    [
+     1,
+     8
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     5
+    ],
+    [
+     "forja",
+     5
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     3
+    ],
+    [
+     "peto",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     "#b0a490",
+     3
+    ],
+    [
+     "#b0603e",
+     3
+    ],
+    [
+     "#d0c0a0",
+     2
+    ],
+    [
+     "#9a9690",
+     2
+    ],
+    [
+     "#a5513a",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "piedra",
+     5
+    ],
+    [
+     "ladrillo",
+     4
+    ],
+    [
+     "plaqueta",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     4
+    ],
+    [
+     0.7,
+     3
+    ],
+    [
+     0.5,
+     2
+    ],
+    [
+     0.8,
+     2
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     9
+    ]
+   ],
+   "doorColor": [
+    [
+     "#7a5a3a",
+     3
+    ],
+    [
+     "#8a5a2e",
+     3
+    ],
+    [
+     "#3a2a22",
+     2
+    ],
+    [
+     "#6b4426",
+     1
+    ]
+   ],
+   "balcony": [
+    [
+     "obra",
+     1
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2f4a3a",
+     2
+    ]
+   ],
+   "garage": 0.5,
+   "plinthSet": [
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b0a490",
+      "piedra",
+      0.7
+     ],
+     1
+    ],
+    [
+     [
+      "#d0c0a0",
+      "plaqueta",
+      0.5
+     ],
+     1
+    ],
+    [
+     [
+      "#9a9690",
+      "piedra",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#b0603e",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 9 fichas"
+  },
+  "Calle San Sebastián": {
+   "n": 9,
+   "wall": [
+    [
+     "#f4f2ec",
+     19
+    ],
+    [
+     "#ecdcb0",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#d9a441",
+     12
+    ],
+    [
+     "#3a3c3f",
+     3
+    ],
+    [
+     "#efe2c0",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     21
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     4
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     9
+    ]
+   ],
+   "plinth": [
+    [
+     "#9a5a3c",
+     3
+    ],
+    [
+     "#8a5a3c",
+     2
+    ],
+    [
+     "#6e6a66",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     7
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     4
+    ],
+    [
+     0.6,
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2a2c2e",
+     4
+    ],
+    [
+     "#2f5a3e",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "cornisa",
+     9
+    ]
+   ],
+   "garage": 1.0,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      3
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      3
+     ],
+     [
+      "#b5583c",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.3,
+      1
+     ],
+     [
+      2.0,
+      1
+     ],
+     [
+      1.6,
+      1
+     ],
+     [
+      1.8,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      3
+     ],
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2f4a3a",
+      2
+     ],
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#8a5a3c",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#6e6a66",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#9a5a3c",
+      "plaqueta",
+      0.6
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#b5583c",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 1.3,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "forja",
+      "gateColor": "#2f4a3a",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "forja",
+      "gateColor": "#2f4a3a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 9 fichas"
+  },
+  "Calle Manuel Sanguino González": {
+   "n": 9,
+   "wall": [
+    [
+     "#f4f2ec",
+     12
+    ],
+    [
+     "#ecd8a8",
+     8
+    ],
+    [
+     "#ecd5b5",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     "#b0603e",
+     3
+    ],
+    [
+     "#8a5a3c",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     5
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     3
+    ],
+    [
+     0.5,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     15
+    ],
+    [
+     "#b0603e",
+     5
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     19
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     8
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#2f5aa0",
+     3
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     3
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      7
+     ]
+    ],
+    "color": [
+     [
+      "#9a9c9e",
+      2
+     ],
+     [
+      "#7a5a3a",
+      2
+     ],
+     [
+      "#b5703f",
+      1
+     ],
+     [
+      "#f0efea",
+      1
+     ],
+     [
+      "#6b4a30",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      5
+     ],
+     [
+      1.6,
+      1
+     ],
+     [
+      2.0,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      3
+     ],
+     [
+      "madera",
+      3
+     ],
+     [
+      "forja",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#9a9c9e",
+      2
+     ],
+     [
+      "#7a5a3a",
+      2
+     ],
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#f0efea",
+      1
+     ],
+     [
+      "#6b4a30",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#a8553a",
+      2
+     ],
+     [
+      "#f4f2ec",
+      2
+     ],
+     [
+      "#8a6a5a",
+      1
+     ],
+     [
+      "#a03a2e",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#8a5a3c",
+      "ladrillo",
+      0.5
+     ],
+     1
+    ],
+    [
+     [
+      "#b0603e",
+      "ladrillo",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#a8553a",
+      "color": "#9a9c9e",
+      "gate": "chapa",
+      "gateColor": "#9a9c9e",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#7a5a3a",
+      "gate": "madera",
+      "gateColor": "#7a5a3a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#b5703f",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#8a6a5a",
+      "color": "#f0efea",
+      "gate": "chapa",
+      "gateColor": "#f0efea",
+      "h": 2.0,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#a03a2e",
+      "color": "#6b4a30",
+      "gate": "madera",
+      "gateColor": "#6b4a30",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 9 fichas"
+  },
+  "Calle las Moreras": {
+   "n": 10,
+   "wall": [
+    [
+     "#f4f2ec",
+     15
+    ],
+    [
+     "#efede6",
+     3
+    ],
+    [
+     "#8a7a6e",
+     3
+    ],
+    [
+     "#d8c4a0",
+     3
+    ],
+    [
+     "#7d8790",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     null,
+     6
+    ],
+    [
+     "#d9c8a8",
+     3
+    ],
+    [
+     "#b8b0a0",
+     3
+    ],
+    [
+     "#8a6a50",
+     3
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     16
+    ],
+    [
+     1,
+     6
+    ],
+    [
+     3,
+     5
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     6
+    ],
+    [
+     "forja",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#8a3a2a",
+     3
+    ],
+    [
+     "#6b4426",
+     3
+    ],
+    [
+     "#2a2c2e",
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#8a3a2a",
+     3
+    ],
+    [
+     "#5f6a66",
+     3
+    ],
+    [
+     "#2f4a3a",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     3
+    ],
+    [
+     "forja",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     9
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     6
+    ],
+    [
+     0.6,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#d9a441",
+     8
+    ],
+    [
+     "#7a4a30",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     3
+    ],
+    [
+     "peto",
+     3
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     10
+    ]
+   ],
+   "wallMat": [
+    [
+     "pintura",
+     3
+    ]
+   ],
+   "garage": 1.0,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#2a2c3a",
+      2
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      2
+     ]
+    ],
+    "h": [
+     [
+      1.6,
+      2
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2a2c3a",
+      2
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     2
+    ],
+    [
+     [
+      "#d9c8a8",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b8b0a0",
+      "plaqueta",
+      0.6
+     ],
+     1
+    ],
+    [
+     [
+      "#8a6a50",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#2a2c3a",
+      "gate": "forja",
+      "gateColor": "#2a2c3a",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 10 fichas"
+  },
+  "Calle Presidente Francisco Largo Caballero": {
+   "n": 3,
+   "wall": [
+    [
+     "#f4f2ec",
+     4
+    ],
+    [
+     "#efede6",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     4
+    ],
+    [
+     1,
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     2
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      2
+     ]
+    ],
+    "h": [
+     [
+      2.0,
+      1
+     ],
+     [
+      1.8,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 3 fichas"
+  },
+  "Calle Ignacio Gómez Millan": {
+   "n": 12,
+   "wall": [
+    [
+     "#f4f2ec",
+     11
+    ],
+    [
+     "#d9a548",
+     3
+    ],
+    [
+     "#d9c7a8",
+     3
+    ],
+    [
+     "#d9b06a",
+     3
+    ],
+    [
+     "#d8c4a8",
+     3
+    ],
+    [
+     "#c0504a",
+     3
+    ],
+    [
+     "#ecd6a0",
+     3
+    ],
+    [
+     "#d8b98a",
+     1
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     15
+    ],
+    [
+     1,
+     15
+    ]
+   ],
+   "plinth": [
+    [
+     "#a5553a",
+     3
+    ],
+    [
+     "#8c8a86",
+     3
+    ],
+    [
+     "#a8553a",
+     3
+    ],
+    [
+     "#b0a090",
+     3
+    ],
+    [
+     "#b5583c",
+     3
+    ],
+    [
+     "#b06a48",
+     3
+    ],
+    [
+     "#9a9690",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "azulejo",
+     6
+    ],
+    [
+     "ladrillo",
+     6
+    ],
+    [
+     "plaqueta",
+     4
+    ],
+    [
+     "granito",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     9
+    ],
+    [
+     0.9,
+     9
+    ],
+    [
+     0.6,
+     1
+    ]
+   ],
+   "trim": [
+    [
+     "#f4f2ec",
+     3
+    ],
+    [
+     "#3f5d8a",
+     3
+    ],
+    [
+     "#2f4f9a",
+     3
+    ],
+    [
+     "#b0603e",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     15
+    ],
+    [
+     "metal",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#5a3a22",
+     3
+    ],
+    [
+     "#5a4636",
+     3
+    ],
+    [
+     "#4a4d50",
+     3
+    ],
+    [
+     "#6b4426",
+     3
+    ],
+    [
+     "#7a3a22",
+     3
+    ],
+    [
+     "#7a4a2a",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     18
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     12
+    ],
+    [
+     "obra",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     9
+    ],
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "garageColor": [
+    [
+     "#efefea",
+     3
+    ],
+    [
+     "#5f6266",
+     2
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ],
+    [
+     "madera",
+     3
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     6
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#a08060",
+     3
+    ],
+    [
+     "#8a5a3a",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     4
+    ]
+   ],
+   "garage": 0.4,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      2
+     ],
+     [
+      "reja_sobre_murete",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#c0504a",
+      1
+     ],
+     [
+      "#ecd6a0",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.0,
+      1
+     ],
+     [
+      1.2,
+      1
+     ],
+     [
+      2.4,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ],
+     [
+      "ninguna",
+      1
+     ],
+     [
+      "madera",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6e7378",
+      1
+     ],
+     [
+      "#7a4a2a",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#9a9690",
+      "plaqueta",
+      0.6
+     ],
+     1
+    ],
+    [
+     [
+      "#a5553a",
+      "azulejo",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#8c8a86",
+      "granito",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b0a090",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#b5583c",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b06a48",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#c0504a",
+      "gate": "ninguna",
+      "h": 1.2,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#ecd6a0",
+      "gate": "madera",
+      "gateColor": "#7a4a2a",
+      "h": 2.4,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 12 fichas"
+  },
+  "Avenida de Coria": {
+   "n": 16,
+   "wall": [
+    [
+     "#f4f2ec",
+     27
+    ],
+    [
+     "#e8a79a",
+     3
+    ],
+    [
+     "#d9c7a8",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     16
+    ],
+    [
+     2,
+     13
+    ],
+    [
+     3,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#f4f2ec",
+     3
+    ],
+    [
+     "#b03a2e",
+     2
+    ],
+    [
+     "#e0b060",
+     2
+    ]
+   ],
+   "garageColor": [
+    [
+     "#f0efea",
+     2
+    ],
+    [
+     "#a7a9aa",
+     2
+    ],
+    [
+     "#7d8285",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     null,
+     3
+    ],
+    [
+     "#d2c6b0",
+     3
+    ],
+    [
+     "#dedbd5",
+     3
+    ],
+    [
+     "#a8553a",
+     3
+    ],
+    [
+     "#c9a06a",
+     2
+    ],
+    [
+     "#8e2a2a",
+     2
+    ],
+    [
+     "#9a9690",
+     2
+    ],
+    [
+     "#a0452f",
+     1
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     8
+    ],
+    [
+     "ladrillo",
+     6
+    ],
+    [
+     "pintado",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     6
+    ],
+    [
+     0.9,
+     4
+    ],
+    [
+     0.8,
+     3
+    ],
+    [
+     0.5,
+     2
+    ],
+    [
+     1.4,
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     13
+    ],
+    [
+     "plana",
+     5
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     5
+    ],
+    [
+     "alero_teja",
+     3
+    ],
+    [
+     "cornisa",
+     2
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     10
+    ],
+    [
+     "metal",
+     6
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f2f2ef",
+     3
+    ],
+    [
+     "#5a2e1c",
+     3
+    ],
+    [
+     "#2f5a48",
+     3
+    ],
+    [
+     "#4a5250",
+     3
+    ],
+    [
+     "#c9a05a",
+     2
+    ],
+    [
+     "#7a4a2a",
+     2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     5
+    ]
+   ],
+   "garage": 0.5,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      1
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      2
+     ]
+    ],
+    "h": [
+     [
+      1.6,
+      1
+     ],
+     [
+      2.0,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      1
+     ],
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2f7a4a",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#a0452f",
+      "pintado",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#c9a06a",
+      "ladrillo",
+      0.5
+     ],
+     1
+    ],
+    [
+     [
+      null,
+      null,
+      null
+     ],
+     1
+    ],
+    [
+     [
+      "#8e2a2a",
+      "pintado",
+      1.4
+     ],
+     1
+    ],
+    [
+     [
+      "#d2c6b0",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#9a9690",
+      "plaqueta",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#a5513a",
+      "ladrillo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#dedbd5",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "forja",
+      "gateColor": "#2f7a4a",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#2a2c2e",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 16 fichas"
+  },
+  "Calle Virgen del Amparo": {
+   "n": 10,
+   "wall": [
+    [
+     "#f4f2ec",
+     16
+    ],
+    [
+     "#c0703e",
+     2
+    ],
+    [
+     "#efede6",
+     2
+    ],
+    [
+     "#ecdcc0",
+     1
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     12
+    ],
+    [
+     2,
+     11
+    ]
+   ],
+   "garageColor": [
+    [
+     "#2a2c2e",
+     3
+    ],
+    [
+     "#5f6266",
+     2
+    ],
+    [
+     "#7a4a30",
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     4
+    ],
+    [
+     "obra",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     7
+    ],
+    [
+     "cornisa",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#8c8a88",
+     3
+    ],
+    [
+     "#2f5a3e",
+     3
+    ],
+    [
+     "#a8402f",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "granito",
+     3
+    ],
+    [
+     "azulejo",
+     3
+    ],
+    [
+     "pintado",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     6
+    ],
+    [
+     0.5,
+     3
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     7
+    ]
+   ],
+   "doorColor": [
+    [
+     "#8c8f92",
+     3
+    ],
+    [
+     "#5a3a2a",
+     2
+    ],
+    [
+     "#2a2c2e",
+     2
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     6
+    ],
+    [
+     "forja",
+     5
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#b0603e",
+     6
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     3
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#efefea",
+     3
+    ]
+   ],
+   "garage": 1.0,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#b5b0a6",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.4,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "ninguna",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#8c8a88",
+      "granito",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#2f5a3e",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#a8402f",
+      "pintado",
+      0.5
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#b5b0a6",
+      "gate": "ninguna",
+      "h": 2.4,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 10 fichas"
+  },
+  "Calle San José": {
+   "n": 10,
+   "wall": [
+    [
+     "#f4f2ec",
+     10
+    ],
+    [
+     "#d8c4a6",
+     3
+    ],
+    [
+     "#a9bde0",
+     3
+    ],
+    [
+     "#c29a72",
+     3
+    ],
+    [
+     "#d9b57a",
+     2
+    ],
+    [
+     "#e9e0cc",
+     2
+    ],
+    [
+     "#efe6cf",
+     2
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     5
+    ],
+    [
+     "ladrillo_amarillo",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     15
+    ],
+    [
+     1,
+     10
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     13
+    ]
+   ],
+   "plinth": [
+    [
+     "#e2ddd2",
+     3
+    ],
+    [
+     "#7a4a3a",
+     3
+    ],
+    [
+     "#3f5d8a",
+     3
+    ],
+    [
+     "#7a5a50",
+     2
+    ],
+    [
+     "#a8603e",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     5
+    ],
+    [
+     "pintado",
+     3
+    ],
+    [
+     "azulejo",
+     3
+    ],
+    [
+     "granito",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     5
+    ],
+    [
+     0.9,
+     3
+    ],
+    [
+     0.3,
+     3
+    ],
+    [
+     0.8,
+     2
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     6
+    ],
+    [
+     "madera",
+     5
+    ]
+   ],
+   "doorColor": [
+    [
+     "#efefea",
+     6
+    ],
+    [
+     "#8a4a2a",
+     3
+    ],
+    [
+     "#6b4426",
+     2
+    ]
+   ],
+   "garageColor": [
+    [
+     "#8a5a3a",
+     3
+    ],
+    [
+     "#2a2c2e",
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     5
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     9
+    ]
+   ],
+   "trim": [
+    [
+     "#f4f2ec",
+     6
+    ],
+    [
+     "#2a2c2e",
+     3
+    ],
+    [
+     "#b03a2e",
+     2
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_oscuro",
+     3
+    ]
+   ],
+   "garage": 0.67,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      3
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#c9a06a",
+      2
+     ],
+     [
+      "#e9e0cc",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.5,
+      1
+     ],
+     [
+      2.0,
+      1
+     ],
+     [
+      1.6,
+      1
+     ],
+     [
+      1.8,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      2
+     ],
+     [
+      "ninguna",
+      1
+     ],
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#a8553a",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#7a5a50",
+      "granito",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#e2ddd2",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#7a4a3a",
+      "pintado",
+      1.0
+     ],
+     1
+    ],
+    [
+     [
+      "#3f5d8a",
+      "azulejo",
+      0.3
+     ],
+     1
+    ],
+    [
+     [
+      "#a8603e",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#c9a06a",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.5,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#e9e0cc",
+      "gate": "ninguna",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#c9a06a",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#a8553a",
+      "color": "#4a4d50",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 10 fichas"
+  },
+  "Calle Isla": {
+   "n": 6,
+   "wall": [
+    [
+     "#f4f2ec",
+     12
+    ]
+   ],
+   "plinth": [
+    [
+     "#a8553a",
+     4
+    ],
+    [
+     "#c9a97a",
+     3
+    ],
+    [
+     "#a8442e",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     6
+    ],
+    [
+     "plaqueta",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.2,
+     6
+    ],
+    [
+     0.8,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#c9a97a",
+     3
+    ],
+    [
+     "#a8553a",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     7
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "door": [
+    [
+     "metal",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f2f2ef",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     5
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     3
+    ]
+   ],
+   "garage": 0.0,
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      2
+     ]
+    ],
+    "h": [
+     [
+      2.0,
+      2
+     ]
+    ],
+    "gate": [
+     [
+      "madera",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6e6a66",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      1.2
+     ],
+     2
+    ],
+    [
+     [
+      "#c9a97a",
+      "plaqueta",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#a8442e",
+      "ladrillo",
+      1.2
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "madera",
+      "gateColor": "#6e6a66",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 6 fichas"
+  },
+  "Calle Blas Infante": {
+   "n": 3,
+   "wall": [
+    [
+     "#f4f2ec",
+     9
+    ]
+   ],
+   "plinth": [
+    [
+     "#8a5a4a",
+     3
+    ],
+    [
+     "#b06a48",
+     3
+    ],
+    [
+     "#d4a86a",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     6
+    ],
+    [
+     "azulejo",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     3
+    ],
+    [
+     0.8,
+     3
+    ],
+    [
+     1.2,
+     3
+    ]
+   ],
+   "floors": [
+    [
+     1,
+     9
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     9
+    ]
+   ],
+   "roofEdge": [
+    [
+     "peto",
+     3
+    ],
+    [
+     "cornisa",
+     3
+    ],
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#b03a2e",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#2f5a3e",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "madera",
+     3
+    ]
+   ],
+   "plinthSet": [
+    [
+     [
+      "#8a5a4a",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b06a48",
+      "ladrillo",
+      0.8
+     ],
+     1
+    ],
+    [
+     [
+      "#d4a86a",
+      "ladrillo",
+      1.2
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 3 fichas"
+  },
+  "Plaza Francisco Pichardo Casado": {
+   "n": 3,
+   "wall": [
+    [
+     "#e0b54a",
+     3
+    ],
+    [
+     "#f4f2ec",
+     2
+    ],
+    [
+     "#e8cfa0",
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     "#7a5a48",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     3
+    ]
+   ],
+   "trim": [
+    [
+     "#a83a2a",
+     3
+    ],
+    [
+     "#a03a2e",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     7
+    ]
+   ],
+   "balcony": [
+    [
+     "obra",
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     5
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      2
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#ecd8b0",
+      1
+     ],
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#a8603e",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.6,
+      2
+     ],
+     [
+      1.4,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      3
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6b3a2a",
+      1
+     ],
+     [
+      "#6e7378",
+      1
+     ],
+     [
+      "#efefea",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#7a5a48",
+      "plaqueta",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#ecd8b0",
+      "gate": "chapa",
+      "gateColor": "#6b3a2a",
+      "h": 1.6,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#a8603e",
+      "gate": "chapa",
+      "gateColor": "#efefea",
+      "h": 1.4,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 3 fichas"
+  },
+  "Calle Virgen de la Estrella": {
+   "n": 7,
+   "wall": [
+    [
+     "#f4f2ec",
+     16
+    ]
+   ],
+   "plinth": [
+    [
+     "#d9c8a8",
+     9
+    ],
+    [
+     "#b0603e",
+     3
+    ],
+    [
+     "#b5583c",
+     2
+    ],
+    [
+     "#6e7a6a",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     11
+    ],
+    [
+     "ladrillo",
+     3
+    ],
+    [
+     "azulejo",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     0.9,
+     14
+    ],
+    [
+     1.0,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#d9a441",
+     12
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     16
+    ]
+   ],
+   "windows": [
+    [
+     "aluminio_blanco",
+     3
+    ]
+   ],
+   "shutters": [
+    [
+     "persiana",
+     3
+    ]
+   ],
+   "shutterColor": [
+    [
+     "#eeeeea",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     14
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     2
+    ]
+   ],
+   "doorColor": [
+    [
+     "#f0efea",
+     2
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     11
+    ]
+   ],
+   "plinthSet": [
+    [
+     [
+      "#d9c8a8",
+      "plaqueta",
+      0.9
+     ],
+     4
+    ],
+    [
+     [
+      "#b0603e",
+      "ladrillo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#b5583c",
+      "azulejo",
+      0.9
+     ],
+     1
+    ],
+    [
+     [
+      "#6e7a6a",
+      "plaqueta",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 7 fichas"
+  },
+  "Calle Presidente José Rodríguez de la Borbolla Camoyan": {
+   "n": 2,
+   "wall": [
+    [
+     "#f4f2ec",
+     3
+    ],
+    [
+     "#d6e2cc",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     5
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     5
+    ]
+   ],
+   "plinth": [
+    [
+     "#2f4f9a",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "azulejo",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     3
+    ]
+   ],
+   "door": [
+    [
+     "madera",
+     3
+    ]
+   ],
+   "doorColor": [
+    [
+     "#6b4426",
+     3
+    ]
+   ],
+   "windows": [
+    [
+     "madera",
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     3
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.6,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#efefea",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#2f4f9a",
+      "azulejo",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#efefea",
+      "h": 1.6,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Andalucía": {
+   "n": 5,
+   "wall": [
+    [
+     "#f4f2ec",
+     8
+    ],
+    [
+     "#eeede8",
+     2
+    ],
+    [
+     "#f1ebdc",
+     1
+    ]
+   ],
+   "trim": [
+    [
+     "#b03a2e",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     3,
+     6
+    ],
+    [
+     2,
+     5
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     10
+    ]
+   ],
+   "wall2": [
+    [
+     "#f4f2ec",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#a8553a",
+     3
+    ],
+    [
+     "#c8a888",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     3
+    ],
+    [
+     "plaqueta",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     3.0,
+     6
+    ]
+   ],
+   "garageColor": [
+    [
+     "#8c8f92",
+     3
+    ],
+    [
+     "#6b4030",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo",
+     2
+    ]
+   ],
+   "garage": 1.0,
+   "plinthSet": [
+    [
+     [
+      "#a8553a",
+      "ladrillo",
+      3.0
+     ],
+     1
+    ],
+    [
+     [
+      "#c8a888",
+      "plaqueta",
+      3.0
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 5 fichas"
+  },
+  "Calle República Democrática Árabe Saharaui": {
+   "n": 4,
+   "wall": [
+    [
+     "#f4f2ec",
+     9
+    ]
+   ],
+   "plinth": [
+    [
+     "#b09a7a",
+     7
+    ],
+    [
+     "#c9b58a",
+     2
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     7
+    ],
+    [
+     "pintado",
+     2
+    ]
+   ],
+   "plinthH": [
+    [
+     0.7,
+     7
+    ],
+    [
+     0.9,
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#d9a441",
+     9
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     9
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     7
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     7
+    ]
+   ],
+   "plinthSet": [
+    [
+     [
+      "#b09a7a",
+      "plaqueta",
+      0.7
+     ],
+     3
+    ],
+    [
+     [
+      "#c9b58a",
+      "pintado",
+      0.9
+     ],
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 4 fichas"
+  },
+  "Calle Presidente Adolfo Suarez González": {
+   "n": 11,
+   "wall": [
+    [
+     "#f4f2ec",
+     13
+    ],
+    [
+     "#efd8b8",
+     5
+    ],
+    [
+     "#ecd3a0",
+     5
+    ],
+    [
+     "#e8b8a0",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     16
+    ],
+    [
+     "#d07a5a",
+     5
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     25
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     12
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      7
+     ],
+     [
+      "tapia",
+      4
+     ]
+    ],
+    "color": [
+     [
+      "#1e1f21",
+      5
+     ],
+     [
+      "#f4f2ec",
+      4
+     ],
+     [
+      "#5a3a2a",
+      2
+     ]
+    ],
+    "h": [
+     [
+      1.7,
+      5
+     ],
+     [
+      1.8,
+      4
+     ],
+     [
+      1.6,
+      1
+     ],
+     [
+      2.0,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      5
+     ],
+     [
+      "chapa",
+      4
+     ],
+     [
+      "madera",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      5
+     ],
+     [
+      "#5a3a2a",
+      2
+     ],
+     [
+      "#efefea",
+      2
+     ],
+     [
+      "#7a5a3a",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      5
+     ],
+     [
+      "#b5583c",
+      2
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#1e1f21",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     5
+    ],
+    [
+     {
+      "baseColor": "#b5583c",
+      "color": "#5a3a2a",
+      "gate": "chapa",
+      "gateColor": "#5a3a2a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "chapa",
+      "gateColor": "#efefea",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "madera",
+      "gateColor": "#7a5a3a",
+      "h": 1.6,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 11 fichas"
+  },
+  "Calle Juan Méndez Casado": {
+   "n": 11,
+   "wall": [
+    [
+     "#f4f2ec",
+     9
+    ],
+    [
+     "#ecd8b0",
+     6
+    ],
+    [
+     "#efe3c8",
+     3
+    ],
+    [
+     "#efede6",
+     3
+    ],
+    [
+     "#c84a4a",
+     2
+    ],
+    [
+     "#e0b060",
+     2
+    ],
+    [
+     "#e8d8b8",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     11
+    ],
+    [
+     "#2f4f7a",
+     3
+    ],
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     27
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     6
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     3
+    ]
+   ],
+   "plinth": [
+    [
+     "#9a9690",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "piedra",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     0.6,
+     3
+    ]
+   ],
+   "grilles": [
+    [
+     "forja",
+     3
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      4
+     ],
+     [
+      "reja_sobre_murete",
+      3
+     ]
+    ],
+    "color": [
+     [
+      "#d8c8a8",
+      3
+     ],
+     [
+      "#6e7378",
+      2
+     ],
+     [
+      "#3a3c3f",
+      1
+     ],
+     [
+      "#4a4c50",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      4
+     ],
+     [
+      2.0,
+      3
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      5
+     ],
+     [
+      "madera",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6e7378",
+      2
+     ],
+     [
+      "#6b4a30",
+      2
+     ],
+     [
+      "#3a3f3a",
+      1
+     ],
+     [
+      "#3a3c3f",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      2
+     ],
+     [
+      "#b5603e",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#9a9690",
+      "piedra",
+      0.6
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#6e7378",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#d8c8a8",
+      "gate": "madera",
+      "gateColor": "#6b4a30",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#d8c8a8",
+      "gate": "chapa",
+      "gateColor": "#3a3f3a",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#b5603e",
+      "color": "#3a3c3f",
+      "gate": "chapa",
+      "gateColor": "#3a3c3f",
+      "h": 2.0,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#4a4c50",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 11 fichas"
+  },
+  "Calle Municipio de Batabano": {
+   "n": 4,
+   "wall": [
+    [
+     "#f4f2ec",
+     8
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     4
+    ],
+    [
+     "#d9a441",
+     4
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     8
+    ]
+   ],
+   "plinth": [
+    [
+     "#b09a7a",
+     4
+    ]
+   ],
+   "plinthMat": [
+    [
+     "plaqueta",
+     4
+    ]
+   ],
+   "plinthH": [
+    [
+     0.7,
+     4
+    ]
+   ],
+   "grilles": [
+    [
+     "plana",
+     4
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     4
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ],
+     [
+      "reja_sobre_murete",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#d8c8a8",
+      1
+     ],
+     [
+      "#6e7378",
+      1
+     ]
+    ],
+    "h": [
+     [
+      2.0,
+      1
+     ],
+     [
+      1.8,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6e7378",
+      2
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#b09a7a",
+      "plaqueta",
+      0.7
+     ],
+     2
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "color": "#d8c8a8",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#6e7378",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 4 fichas"
+  },
+  "Calle Virgen del Rocío": {
+   "n": 5,
+   "floors": [
+    [
+     1,
+     10
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      3
+     ],
+     [
+      "seto",
+      1
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#e8e4dc",
+      2
+     ],
+     [
+      "#b5603e",
+      1
+     ],
+     [
+      "#3a5a2c",
+      1
+     ],
+     [
+      "#d8a088",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#c9a06a",
+      2
+     ],
+     [
+      "#8c8a84",
+      1
+     ],
+     [
+      "#b5703f",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.6,
+      2
+     ],
+     [
+      2.0,
+      1
+     ],
+     [
+      2.2,
+      1
+     ],
+     [
+      1.5,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      3
+     ],
+     [
+      "ninguna",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      1
+     ],
+     [
+      "#2f5a3e",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ]
+    ],
+    "hedge": 1.0
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#8c8a84",
+      "color": "#b5603e",
+      "gate": "ninguna",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#c9a06a",
+      "color": "#e8e4dc",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.6,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#c9a06a",
+      "color": "#3a5a2c",
+      "gate": "forja",
+      "gateColor": "#2f5a3e",
+      "h": 2.0,
+      "hedge": true,
+      "type": "seto"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#d8a088",
+      "gate": "ninguna",
+      "h": 2.2,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#b5703f",
+      "color": "#e8e4dc",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 1.5,
+      "hedge": true,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 5 fichas"
+  },
+  "Calle Virgen del Rosario": {
+   "n": 2,
+   "wall": [
+    [
+     "#d4b07a",
+     3
+    ],
+    [
+     "#cfa878",
+     3
+    ]
+   ],
+   "wallMat": [
+    [
+     "ladrillo_amarillo",
+     6
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     3
+    ],
+    [
+     1,
+     3
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     6
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "tapia",
+      1
+     ],
+     [
+      "seto",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#3a5a2c",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#d4b07a",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.5,
+      2
+     ]
+    ],
+    "gate": [
+     [
+      "ninguna",
+      2
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#d4b07a",
+      "color": "#f4f2ec",
+      "gate": "ninguna",
+      "h": 1.5,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#3a5a2c",
+      "gate": "ninguna",
+      "h": 1.5,
+      "type": "seto"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Presidente Felipe González Márquez": {
+   "n": 9,
+   "wall": [
+    [
+     "#e8cc90",
+     5
+    ],
+    [
+     "#e3b545",
+     3
+    ],
+    [
+     "#b8483a",
+     3
+    ],
+    [
+     "#ecd8b0",
+     3
+    ],
+    [
+     "#e0a09a",
+     3
+    ],
+    [
+     "#e8cc98",
+     3
+    ],
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     10
+    ],
+    [
+     "#6b3a2a",
+     5
+    ],
+    [
+     "#a8322a",
+     3
+    ],
+    [
+     "#ecd8b0",
+     3
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     22
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     8
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      6
+     ],
+     [
+      "tapia",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#1e1f21",
+      2
+     ],
+     [
+      "#6b3a2a",
+      2
+     ],
+     [
+      "#e3b545",
+      1
+     ],
+     [
+      "#8c8f92",
+      1
+     ],
+     [
+      "#6e7378",
+      1
+     ],
+     [
+      "#e8cc98",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      6
+     ],
+     [
+      1.7,
+      1
+     ],
+     [
+      2.0,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      6
+     ],
+     [
+      "forja",
+      1
+     ],
+     [
+      "ninguna",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      2
+     ],
+     [
+      "#6b3a2a",
+      2
+     ],
+     [
+      "#5a3a2a",
+      1
+     ],
+     [
+      "#8c8f92",
+      1
+     ],
+     [
+      "#6e7378",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#b5603e",
+      2
+     ],
+     [
+      "#b8483a",
+      1
+     ],
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#b0603e",
+      1
+     ],
+     [
+      "#e0a09a",
+      1
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#b5603e",
+      "color": "#6b3a2a",
+      "gate": "chapa",
+      "gateColor": "#6b3a2a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ],
+    [
+     {
+      "color": "#e3b545",
+      "gate": "chapa",
+      "gateColor": "#5a3a2a",
+      "h": 1.8,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#b8483a",
+      "color": "#1e1f21",
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#1e1f21",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#b0603e",
+      "color": "#8c8f92",
+      "gate": "chapa",
+      "gateColor": "#8c8f92",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#e0a09a",
+      "color": "#6e7378",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#e8cc98",
+      "gate": "ninguna",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 9 fichas"
+  },
+  "Calle Alcaldesa Carmen Pichardo": {
+   "n": 2,
+   "wall": [
+    [
+     "#e6c88a",
+     3
+    ],
+    [
+     "#f4f2ec",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     3,
+     3
+    ],
+    [
+     2,
+     2
+    ]
+   ],
+   "plinth": [
+    [
+     "#c8804a",
+     3
+    ]
+   ],
+   "plinthMat": [
+    [
+     "ladrillo",
+     3
+    ]
+   ],
+   "plinthH": [
+    [
+     1.0,
+     3
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      2
+     ]
+    ],
+    "color": [
+     [
+      "#6e7378",
+      1
+     ],
+     [
+      "#3a4a3a",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#b5603e",
+      1
+     ],
+     [
+      "#c8804a",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      2
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6e7378",
+      1
+     ],
+     [
+      "#3a4a3a",
+      1
+     ]
+    ]
+   },
+   "plinthSet": [
+    [
+     [
+      "#c8804a",
+      "ladrillo",
+      1.0
+     ],
+     1
+    ]
+   ],
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#b5603e",
+      "color": "#6e7378",
+      "gate": "chapa",
+      "gateColor": "#6e7378",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#c8804a",
+      "color": "#3a4a3a",
+      "gate": "chapa",
+      "gateColor": "#3a4a3a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Virgen de la Aurora": {
+   "n": 2,
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      1
+     ],
+     [
+      "seto",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#2f4a3a",
+      1
+     ],
+     [
+      "#2f4a26",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#b5703f",
+      1
+     ],
+     [
+      "#e8e4dc",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      1
+     ],
+     [
+      2.2,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2f4a3a",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ]
+    ],
+    "hedge": 1.0
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#b5703f",
+      "color": "#2f4a3a",
+      "gate": "forja",
+      "gateColor": "#2f4a3a",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#e8e4dc",
+      "color": "#2f4a26",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 2.2,
+      "hedge": true,
+      "type": "seto"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 2 fichas"
+  },
+  "Calle Emilio Arreta": {
+   "n": 6,
+   "wall": [
+    [
+     "#f4f2ec",
+     3
+    ],
+    [
+     "#f0e8d8",
+     2
+    ],
+    [
+     "#b8584a",
+     2
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     5
+    ],
+    [
+     1,
+     4
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     5
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "seto",
+      3
+     ],
+     [
+      "tapia",
+      2
+     ],
+     [
+      "reja_sobre_murete",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#3f5a2a",
+      2
+     ],
+     [
+      "#3a4a2a",
+      1
+     ],
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#d4b07a",
+      1
+     ],
+     [
+      "#f4f2ec",
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#d4a870",
+      2
+     ],
+     [
+      "#c87a5a",
+      1
+     ],
+     [
+      "#d0a070",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      2
+     ],
+     [
+      3.0,
+      1
+     ],
+     [
+      2.6,
+      1
+     ],
+     [
+      2.0,
+      1
+     ],
+     [
+      2.2,
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "chapa",
+      3
+     ],
+     [
+      "ninguna",
+      2
+     ],
+     [
+      "forja",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#2a2c2e",
+      1
+     ],
+     [
+      "#6b4a30",
+      1
+     ],
+     [
+      "#4a4d50",
+      1
+     ],
+     [
+      "#4a3a32",
+      1
+     ]
+    ],
+    "hedge": 1.0
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#c87a5a",
+      "color": "#3a4a2a",
+      "gate": "forja",
+      "gateColor": "#2a2c2e",
+      "h": 3.0,
+      "hedge": true,
+      "type": "seto"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#d0a070",
+      "color": "#3f5a2a",
+      "gate": "ninguna",
+      "h": 2.6,
+      "hedge": true,
+      "type": "seto"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#d4a870",
+      "color": "#3f5a2a",
+      "gate": "chapa",
+      "gateColor": "#6b4a30",
+      "h": 2.0,
+      "hedge": true,
+      "type": "seto"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#d4a870",
+      "color": "#2a2c2e",
+      "gate": "chapa",
+      "gateColor": "#4a4d50",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#d4b07a",
+      "gate": "chapa",
+      "gateColor": "#4a3a32",
+      "h": 2.2,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "color": "#f4f2ec",
+      "gate": "ninguna",
+      "h": 1.8,
+      "hedge": true,
+      "type": "tapia"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 6 fichas"
+  },
+  "Calle Jacinto Guerrero": {
+   "n": 4,
+   "wall": [
+    [
+     "#ecd29a",
+     4
+    ],
+    [
+     "#f4f2ec",
+     2
+    ],
+    [
+     "#ecdcb0",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#d9a441",
+     4
+    ],
+    [
+     "#f4f2ec",
+     4
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     8
+    ]
+   ],
+   "garageColor": [
+    [
+     "#d8d8d4",
+     2
+    ],
+    [
+     "#3f5a8a",
+     2
+    ]
+   ],
+   "balcony": [
+    [
+     "forja",
+     2
+    ]
+   ],
+   "garage": 1.0,
+   "uniform": false,
+   "note": "calculado de 4 fichas"
+  },
+  "Calle Dolores Ibárruri": {
+   "n": 5,
+   "wall": [
+    [
+     "#f4f2ec",
+     10
+    ],
+    [
+     "#e8d0a0",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     12
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     12
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     12
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      5
+     ]
+    ],
+    "color": [
+     [
+      "#1e1f21",
+      3
+     ],
+     [
+      "#3a3c3f",
+      2
+     ]
+    ],
+    "baseColor": [
+     [
+      "#f4f2ec",
+      3
+     ],
+     [
+      "#b0603e",
+      2
+     ]
+    ],
+    "h": [
+     [
+      1.7,
+      3
+     ],
+     [
+      1.8,
+      2
+     ]
+    ],
+    "gate": [
+     [
+      "forja",
+      3
+     ],
+     [
+      "chapa",
+      2
+     ]
+    ],
+    "gateColor": [
+     [
+      "#1e1f21",
+      3
+     ],
+     [
+      "#3a3c3f",
+      2
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#1e1f21",
+      "gate": "forja",
+      "gateColor": "#1e1f21",
+      "h": 1.7,
+      "type": "reja_sobre_murete"
+     },
+     3
+    ],
+    [
+     {
+      "baseColor": "#b0603e",
+      "color": "#3a3c3f",
+      "gate": "chapa",
+      "gateColor": "#3a3c3f",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     2
+    ]
+   ],
+   "uniform": true,
+   "note": "calculado de 5 fichas"
+  },
+  "Calle Presidente Leopoldo Calvo Sotelo": {
+   "n": 3,
+   "wall": [
+    [
+     "#f4f2ec",
+     5
+    ],
+    [
+     "#ecd3a0",
+     2
+    ]
+   ],
+   "trim": [
+    [
+     "#a03a2e",
+     7
+    ]
+   ],
+   "floors": [
+    [
+     2,
+     7
+    ]
+   ],
+   "roofEdge": [
+    [
+     "alero_teja",
+     5
+    ]
+   ],
+   "fence": {
+    "type": [
+     [
+      "reja_sobre_murete",
+      2
+     ],
+     [
+      "tapia",
+      1
+     ]
+    ],
+    "color": [
+     [
+      "#f4f2ec",
+      1
+     ],
+     [
+      "#6b4a30",
+      1
+     ],
+     [
+      "#3a3c3f",
+      1
+     ]
+    ],
+    "h": [
+     [
+      1.8,
+      2
+     ],
+     [
+      2.0,
+      1
+     ]
+    ],
+    "baseColor": [
+     [
+      "#ecd3a0",
+      1
+     ],
+     [
+      "#f4f2ec",
+      1
+     ]
+    ],
+    "gate": [
+     [
+      "madera",
+      1
+     ],
+     [
+      "chapa",
+      1
+     ]
+    ],
+    "gateColor": [
+     [
+      "#6b4a30",
+      1
+     ],
+     [
+      "#3a3c3f",
+      1
+     ]
+    ]
+   },
+   "fenceSet": [
+    [
+     {
+      "color": "#f4f2ec",
+      "h": 2.0,
+      "type": "tapia"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#ecd3a0",
+      "color": "#6b4a30",
+      "gate": "madera",
+      "gateColor": "#6b4a30",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ],
+    [
+     {
+      "baseColor": "#f4f2ec",
+      "color": "#3a3c3f",
+      "gate": "chapa",
+      "gateColor": "#3a3c3f",
+      "h": 1.8,
+      "type": "reja_sobre_murete"
+     },
+     1
+    ]
+   ],
+   "uniform": false,
+   "note": "calculado de 3 fichas"
+  }
  }
 }
