@@ -73,12 +73,12 @@ export function init(ctx) {
       void main(){
         float h = max(vDir.y, 0.0);
         vec3 c = mix(uHor, uZen, pow(h, 0.55));
-        vec2 a = normalize(vDir.xz + 1e-5), b = normalize(uSun.xz + 1e-5);
-        float s = max(dot(a, b), 0.0);
+        vec2 da = normalize(vDir.xz + 1e-5), sa = normalize(uSun.xz + 1e-5);
+        float s = max(dot(da, sa), 0.0);
         c += uGlow * uGlowK * pow(s, 3.0) * exp(-h * 7.0);
         if (vDir.y < 0.0) c = uHor * 0.85;
         // velo cálido de orto/ocaso sobre el cielo físico (zona del horizonte hacia el sol)
-        float w = uWarm * (0.25 + 0.75 * pow(s, 2.0)) * exp(-h * 4.5) * step(0.0, vDir.y);
+        float w = clamp(uWarm * (0.3 + 0.7 * pow(s, 2.0)) * exp(-h * 3.5), 0.0, 0.85) * step(0.0, vDir.y);
         vec3 warm = mix(uGlow * 1.25, vec3(1.0, 0.55, 0.6), clamp(h * 3.0, 0.0, 1.0));
         float a = uAlpha + w * (1.0 - uAlpha);
         c = (c * uAlpha + warm * w * (1.0 - uAlpha)) / max(a, 1e-4);
@@ -187,7 +187,7 @@ export function init(ctx) {
     pos: new THREE.Vector3(), prev: new THREE.Vector3(), yaw: 0, i,
   }));
   const bm = new THREE.Matrix4(), wm = new THREE.Matrix4(), rq = new THREE.Quaternion(), eul = new THREE.Euler(0, 0, 0, 'YXZ');
-  const one = new THREE.Vector3(1, 1, 1), bscale = new THREE.Vector3(1.6, 1.6, 1.6);
+  const one = new THREE.Vector3(1, 1, 1), bscale = new THREE.Vector3(1.1, 1.1, 1.1);
   let flockT = Math.random() * 100;
   const groundY = (x, z) => (ctx.terrain?.height ? ctx.terrain.height(x, z) : 0);
   const flockBase = groundY(FLOCK.x, FLOCK.z);
@@ -294,7 +294,7 @@ export function init(ctx) {
     du.uGlow.value.copy(col.glow); du.uSun.value.copy(sunV);
     du.uGlowK.value = sstep(-10, -2, e) * (1 - sstep(-1, 4, e)) * 0.9;
     du.uAlpha.value = 1 - sstep(-4, 1.5, e);
-    du.uWarm.value = sstep(-3, 0.5, e) * (1 - sstep(5, 14, e)) * 0.6;
+    du.uWarm.value = sstep(-3, 0.5, e) * (1 - sstep(6, 16, e)) * 1.1;
     starMat.opacity = (1 - sstep(-11, -4, e)) * 0.95;
     starPivot.quaternion.setFromAxisAngle(poleAxis, -((hour + 6) / 24) * Math.PI * 2);
     moonMat.opacity = (1 - sstep(-3, 3, e)) * sstep(-4, 1, me);

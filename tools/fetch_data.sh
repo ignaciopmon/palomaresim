@@ -48,3 +48,9 @@ done; done
 for c in mdsn_e025 mdsn_v025; do
   [ -f $c.tif ] || get "https://wcs-mds.idee.es/mds?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=$c&FORMAT=image/tiff&SUBSET=x(228593,229495)&SUBSET=y(4134625,4135526)" $c.tif
 done
+
+# Ortofotos de otros años (para borrar vehículos del suelo por comparación entre vuelos)
+for y in 2019 2016; do for i in $(seq 0 $((N-1))); do for j in $(seq 0 $((N-1))); do
+  x1=$((X0+i*S)); y1=$((Y0+j*S))
+  [ -f ortho${y}_${i}_${j}.jpg ] || get "https://www.ign.es/wms/pnoa-historico?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=PNOA$y&STYLES=&CRS=EPSG:25829&BBOX=$x1,$y1,$((x1+S)),$((y1+S))&WIDTH=$PX&HEIGHT=$PX&FORMAT=image/jpeg" ortho${y}_${i}_${j}.jpg
+done; done; done

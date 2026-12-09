@@ -94,7 +94,9 @@ export async function loadTerrain(meta, renderer, town) {
   const aniso = renderer.capabilities.getMaxAnisotropy();
   const cobble = detailTex(drawCobble, 512, aniso), asphalt = detailTex(drawAsphalt, 512, aniso), paving = detailTex(drawPaving, 512, aniso), grain = detailTex(drawGrain, 512, aniso), slabs = detailTex(drawSlabs, 512, aniso);
   for (let i = 0; i < T; i++) for (let j = 0; j < T; j++) {
-    const tex = loader.load(`data/ortho_${i}_${j}.jpg`);
+    const tex = loader.load(`data/ortho_${i}_${j}.jpg`);            // original: tejados
+    const gtex = loader.load(`data/ground_${i}_${j}.jpg`, undefined, undefined, () => { gtex.image = tex.image; gtex.needsUpdate = true; });   // sin vehículos: suelo
+    gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = aniso; gtex.wrapS = gtex.wrapT = THREE.ClampToEdgeWrapping;
     tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = aniso;
     tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
     const x0 = -half + i * S, zN = half - (j + 1) * S;       // esquina noroeste de la tesela
@@ -106,7 +108,7 @@ export async function loadTerrain(meta, renderer, town) {
       pos.setXYZ(k, x, height(x, z), z);
     }
     g.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 1, metalness: 0 });
+    const mat = new THREE.MeshStandardMaterial({ map: gtex, roughness: 1, metalness: 0 });
     if (town?.roadway) {
       // calzada y aceras nítidas (polígonos derivados de las parcelas de Catastro) sobre la ortofoto
       const mask = drawMask(town, x0, zN, S, 2048), paint = drawPaint(town, x0, zN, S, 1024);
@@ -121,20 +123,19 @@ export async function loadTerrain(meta, renderer, town) {
             float lum = dot(diffuseColor.rgb, vec3(.3,.6,.1));
             float tone = mix(1.0, clamp(lum / 0.22, 0.6, 1.5), 0.3);
             float core = 1.0 - smoothstep(170.0, 230.0, length(w - vec2(30.0, 10.0)));        // casco: adoquín; fuera: asfalto
-            vec3 road = mix(texture2D(uAsphalt, w / 3.0).rgb, texture2D(uCobble, w / 2.0).rgb, core) * tone;
-            vec3 side = texture2D(uPaving, w / 1.6).rgb * tone;
             float fr = smoothstep(.35, .65, mk.r), fg = smoothstep(.35, .65, mk.g);
             float fPlaza = fr * fg, fRoad = fr * (1.0 - fg), fSide = fg * (1.0 - fr);
+            // El color es SIEMPRE el de la ortofoto real (marcas viales, pasos de cebra, pavimentos);
+            // las texturas solo añaden el despiece fino (media ≈ 1) para que de cerca no se vea borroso.
             vec3 ortho = diffuseColor.rgb;
-            diffuseColor.rgb = ortho * (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g) ;                    // patios, solares y campo
-            diffuseColor.rgb = mix(diffuseColor.rgb, ortho * 2.0 * texture2D(uSlabs, w / 2.4).rgb, fPlaza); // plazas: dibujo real + despiece de losas
-            diffuseColor.rgb = mix(diffuseColor.rgb, side, fSide);
-            vec3 pt = texture2D(uPaint, vMapUv).rgb;
-            if (pt.r > 0.5) {                                             // paso de cebra: bandas de 50 cm paralelas a la calle
-              float a = pt.g * 3.14159265; vec2 across = vec2(-sin(a), cos(a));
-              road = mix(road, vec3(.82) * tone, step(.5, fract(dot(w, across))) * 0.92);
-            }
-            diffuseColor.rgb = mix(diffuseColor.rgb, road, fRoad);
+            vec3 cob = texture2D(uCobble, w / 2.0).rgb / 0.40, asp = texture2D(uAsphalt, w / 3.0).rgb / 0.34;
+            vec3 pav = texture2D(uPaving, w / 1.6).rgb / 0.70, slb = texture2D(uSlabs, w / 2.4).rgb * 2.0;
+            float gr = (0.5 + texture2D(uGrain, w / 1.7).r) * (0.8 + 0.4 * texture2D(uGrain, w / 9.0).g);
+            vec3 det = vec3(gr);
+            det = mix(det, slb, fPlaza);
+            det = mix(det, mix(vec3(1.0), pav, 0.75), fSide);
+            det = mix(det, mix(asp, mix(vec3(1.0), cob, 0.8), core), fRoad);
+            diffuseColor.rgb = ortho * clamp(det, 0.45, 1.7);
             diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.12,.45,.62), smoothstep(.35, .65, mk.b));
           }`);
       };
