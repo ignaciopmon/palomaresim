@@ -573,6 +573,7 @@ export function init(ctx) {
       from: null, to: null, prev: null, cross: false, lane: (rand() - 0.5) * 0.7, active: false,
       t: rand() * 10, amp: 0, run: 0, home: null, talk: 0, talkT: rand() * 3, headYaw: 0, headT: rand() * 5,
       fall: null, pitch: 0, roll: 0, lift: 0, spin: 0, stuckT: 0, lastD: 1e9, fleeX: 0, fleeZ: 0, wait: 0, gest: rand() * 6,
+      nightKeep: rand() < 0.22,
     };
     applyLook(i, p.look);
     peds.push(p); return p;
@@ -688,6 +689,7 @@ export function init(ctx) {
         id, type, tp, slot: cnt[type]++, wheel0: wi, x: 0, z: 0, y: 0, h: 0, v: 0, yawRate: 0, steer: 0, spin: 0, pitch: 0, roll: 0,
         P: [], k: 0, s: 0, J: [], lane: null, last: null, active: false, braking: false, blockT: 0, honkCD: 0, stun: 0, ghost: 0,
         drv: lerp(0.85, 1.1, rand()), color: pick(tp.colors), halfL: tp.halfL, halfW: tp.halfW, limit: '',
+        off: 0, offT: 0, passS: 0, waitT: 0, lockWait: 0, stall: 0,
       };
       wi += tp.wheels.length;
       vMeshes[type].forEach(m => { if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(v.color)); });
@@ -695,6 +697,19 @@ export function init(ctx) {
     });
     for (const ms of Object.values(vMeshes)) for (const m of ms) m.instanceColor.needsUpdate = true;
   }
+  // charco de luz de los faros (un solo draw call, aditivo, solo de noche)
+  const beamTex = (() => {
+    const cv = document.createElement('canvas'); cv.width = 64; cv.height = 128; const g = cv.getContext('2d');
+    const gr = g.createRadialGradient(32, 118, 4, 32, 90, 90);
+    gr.addColorStop(0, 'rgba(255,240,200,1)'); gr.addColorStop(0.45, 'rgba(255,230,180,0.35)'); gr.addColorStop(1, 'rgba(255,230,180,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, 64, 128);
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; return t;
+  })();
+  const beamMat = new THREE.MeshBasicMaterial({ map: beamTex, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, fog: true });
+  const beams = new THREE.InstancedMesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), beamMat, vehicles.length);
+  beams.name = 'npc-beams'; beams.frustumCulled = false; beams.renderOrder = 2; beams.visible = false;
+  for (let i = 0; i < vehicles.length; i++) beams.setMatrixAt(i, ZERO);
+  scene.add(beams);
   const locks = new Map();     // nodo de cruce → { v, t }
 
   function pathAppend(v, lane) {
@@ -758,6 +773,7 @@ export function init(ctx) {
       v.s = 0; v.x = p.x; v.z = p.z;
       const q = lane.pts[i + 1]; v.h = Math.atan2(q.x - p.x, -(q.z - p.z));
       v.v = initial ? lane.vmax * 0.6 : lane.vmax * 0.8; v.vmax = lane.vmax; v.active = true; v.stun = 0; v.blockT = 0; v.ghost = 0;
+      v.off = v.offT = v.waitT = v.lockWait = v.stall = 0;
       v.y = terrain.height(v.x, v.z);
       pathExtend(v);
       return true;
@@ -1080,8 +1096,9 @@ export function init(ctx) {
     const turnNow = Math.acos(clamp(fx * _pt.dx + fz * _pt.dz, -1, 1));
     vt = Math.min(vt, lerp(vt, 3.6, clamp(Math.max(turn, turnNow) / 1.1, 0, 1)));
     let limit = '';
-    // obstáculos en la trayectoria
+    // obstáculos en la trayectoria (la trayectoria puede ir desplazada v.off m a la izquierda al esquivar)
     const look = 8 + v.v * 2.2;
+    let blocker = null, bLa = 0, bLo = 0;
     for (const o of obstacles) {
       if (o.ref === v) continue;
       const dx = o.x - v.x, dz = o.z - v.z;
@@ -1090,20 +1107,44 @@ export function init(ctx) {
       if (lo <= 0.3) continue;
       if (v.ghost > 0 && o.veh) continue;
       pointAt(v, v.s + lo, _pt);
-      const lat = Math.hypot(o.x - _pt.x, o.z - _pt.z);
-      let thr = v.halfW + o.r + 0.35;
-      if (o.veh) { const oncoming = Math.cos(o.h - v.h) < -0.4; if (oncoming) thr = v.halfW + 0.6; }
+      const lx = _pt.dz, lz = -_pt.dx, la = (o.x - _pt.x) * lx + (o.z - _pt.z) * lz;
+      const lat = Math.abs(la - v.off);
+      const oncoming = o.veh && Math.cos(o.h - v.h) < -0.4;
+      const thr = oncoming ? v.halfW + 0.6 : v.halfW + o.r + 0.35;
       if (lat > thr) continue;
       const gap = lo - v.halfL - o.r - (o.ped ? 2.2 : 1.6);
-      const va = Math.sqrt(2 * 3.2 * Math.max(0, gap)) + (o.veh && !o.oncoming ? Math.max(0, o.v) * 0.3 : 0);
-      if (va < vt) { vt = va; limit = o.kind; }
+      const va = Math.sqrt(2 * 3.2 * Math.max(0, gap)) + (o.veh && !oncoming ? Math.max(0, o.v) * 0.3 : 0);
+      if (va < vt) { vt = va; limit = o.kind; blocker = o; bLa = la; bLo = lo; }
     }
-    // cruces: ceda el paso sencillo con reserva del nodo
+    // obstáculo quieto (el jugador, su coche aparcado, alguien en el suelo): esperar, pitar y rodearlo
+    const passable = blocker && Math.abs(blocker.v) < 0.4 && (blocker.kind === 'jugador' || blocker.still);
+    if (passable && v.v < 0.6) v.waitT += dt; else if (!blocker) v.waitT = 0;
+    if (passable && v.waitT > 2.5 && v.offT === 0) {
+      const need = v.halfW + blocker.r + 0.6;
+      for (const cand of [bLa + need, bLa - need]) {
+        if (Math.abs(cand) > 4.2) continue;
+        let ok = true;
+        for (const t of [bLo - 4, bLo, bLo + 4]) {
+          pointAt(v, v.s + t, _pt2);
+          probe.x = _pt2.x + _pt2.dz * cand; probe.z = _pt2.z - _pt2.dx * cand;
+          const c = R.at(probe.x, probe.z);
+          if (c === 3 || c === 4 || collider.resolve(probe, v.halfW + 0.1)) { ok = false; break; }
+        }
+        if (ok) { v.offT = cand; v.passS = v.s + bLo + v.halfL + 5; break; }
+      }
+      v.waitT = 0;
+    }
+    if (v.offT !== 0 && v.s > v.passS) v.offT = 0;
+    v.off += clamp(v.offT - v.off, -dt * 1.3, dt * 1.3);
+    if (v.offT !== 0 && Math.abs(v.off - v.offT) > 0.3) vt = Math.min(vt, 2.5);
+    // cruces: ceda el paso sencillo con reserva del nodo (con desbloqueo si dos se esperan mutuamente)
     for (const j of v.J) {
       const d = j.s - v.s; if (d > 16) break;
       if (d < -6) continue;
       const L = locks.get(j.node);
-      if (!L || L.v === v || !L.v.active || performance.now() - L.t > 9000) { if (!L || L.v !== v) locks.set(j.node, { v, t: performance.now() }); j.held = true; continue; }
+      const free = !L || L.v === v || !L.v.active || simT - L.t > 8 || (v.lockWait > 3 && L.v.v < 0.3 && L.v.limit === 'cruce');
+      if (free) { if (!L || L.v !== v) locks.set(j.node, { v, t: simT }); v.lockWait = 0; continue; }
+      v.lockWait += dt;
       const va = Math.sqrt(2 * 3.2 * Math.max(0, d - 7.5));
       if (va < vt) { vt = va; limit = 'cruce'; }
       break;
@@ -1121,19 +1162,24 @@ export function init(ctx) {
     v.braking = acc < -1 || (vt < 0.2 && v.v < 0.5);
     v.v = clamp(v.v + acc * dt, 0, 14);
     if (vt < 0.05 && v.v < 0.15) v.v = 0;
-    // --- dirección (persecución pura)
+    v.stall = v.v < 0.2 ? v.stall + dt : 0;
+    // --- dirección (persecución pura) hacia la trayectoria (desplazada si esquiva)
     const Ld = 3.2 + v.v * 0.55;
     pointAt(v, v.s + Ld, _pt);
-    const want = Math.atan2(_pt.x - v.x, -(_pt.z - v.z)), err = wrap(want - v.h);
-    const dist = Math.hypot(_pt.x - v.x, _pt.z - v.z) || 1;
+    const tx = _pt.x + _pt.dz * v.off, tz = _pt.z - _pt.dx * v.off;
+    const want = Math.atan2(tx - v.x, -(tz - v.z)), err = wrap(want - v.h);
+    const dist = Math.hypot(tx - v.x, tz - v.z) || 1;
     const kappa = clamp(2 * Math.sin(err) / dist, -1 / 3.4, 1 / 3.4);
     const yr = v.v * kappa;
     v.yawRate += (yr - v.yawRate) * Math.min(1, dt * 8);
     v.h = wrap(v.h + v.yawRate * dt);
     v.steer = Math.atan(kappa * tp.wheelBase);
     v.x += Math.sin(v.h) * v.v * dt; v.z += -Math.cos(v.h) * v.v * dt;
-    // muy fuera de la ruta (tras un choque): volver poco a poco; si es absurdo, reaparecer
-    if (dist > 25) v.active = false;
+    // muros y coches aparcados: nunca dentro
+    probe.x = v.x; probe.z = v.z;
+    if (collider.resolve(probe, v.halfW * 0.9)) { v.x = probe.x; v.z = probe.z; }
+    // muy fuera de la ruta (tras un choque) o atasco eterno: reaparecer en otro sitio
+    if (dist > 25 || (v.stall > 30 && !visible(v.x, v.z, 0.2))) v.active = false;
   }
 
   function vehicleVsPlayer(v, dt) {
@@ -1160,7 +1206,7 @@ export function init(ctx) {
           if (ps.mode === 'coche') c.hit = Math.max(c.hit || 0, closing);
           v.v = 0; v.stun = Math.max(v.stun, 1.5);
           if (!v.crashCD || v.crashCD <= 0) {
-            if (closing > 1.5) emit('crash', { x: (v.x + c.x) / 2, z: (v.z + c.z) / 2, speed: closing, vehicle: v });
+            if (closing > 1.5) emit('crash', { x: (v.x + c.x) / 2, z: (v.z + c.z) / 2, speed: closing, strength: clamp(closing / 10, 0.3, 1), vehicle: v });
             v.crashCD = 1.2;
             if (v.honkCD <= 0) { setTimeout(() => emit('honk', { x: v.x, z: v.z, vehicle: v, long: true }), 450); v.honkCD = 5; }
           }
@@ -1212,7 +1258,8 @@ export function init(ctx) {
   let frame = 0, msAcc = 0, msN = 0;
   function update(dt) {
     const tA = performance.now();
-    dt = Math.min(dt, 0.05); frame++;
+    dt = Math.min(dt, 0.05); frame++; simT += dt;
+    const night = ctx.ambience?.night ?? 0, fewer = night > 0.6;
     const px = ps.mode === 'coche' ? ps.car.x : ps.x, pz = ps.mode === 'coche' ? ps.car.z : ps.z;
     // --- obstáculos para el tráfico y vehículos en movimiento para los peatones
     obstacles.length = 0; movers.length = 0;
@@ -1227,13 +1274,18 @@ export function init(ctx) {
       for (const o of v.tp.moto ? [0] : [-off, off]) obstacles.push({ x: v.x + fx * o, z: v.z + fz * o, h: v.h, v: v.v, r: v.tp.moto ? 0.9 : v.halfW + 0.1, kind: 'veh', veh: true, ref: v });
       movers.push({ x: v.x, z: v.z, h: v.h, v: v.v, halfL: v.halfL, halfW: v.halfW, ref: v });
     }
-    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) obstacles.push({ x: p.x, z: p.z, h: p.h, v: p.v, r: p.state === 'down' ? 0.9 : 0.35, kind: 'peaton', ped: true });
+    for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200) obstacles.push({ x: p.x, z: p.z, h: p.h, v: p.v, r: p.state === 'down' ? 0.9 : 0.35, kind: 'peaton', ped: true, still: p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat' });
 
     // --- peatones
     nearPed.clear(); for (const p of peds) if (p.active) nearPed.add(p);
     let na = 0;
     for (const p of peds) {
       const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
+      // de noche se recogen casi todos (desaparecen cuando nadie los ve)
+      if (fewer && !p.nightKeep) {
+        if (p.active && p.state !== 'down' && p.state !== 'getup' && (d2 > 45 * 45 || !visible(p.x, p.z, 0.25))) { p.active = false; hidePed(p); if (p.home) { p.x = p.home.x; p.z = p.home.z; p.state = p.role; } }
+        if (!p.active) continue;
+      }
       if (p.role === 'walk') {
         if (!p.active || (d2 > 165 * 165 && p.state !== 'down')) {
           if (!placeWalker(p, 70, 150, false)) { if (p.active) hidePed(p); p.active = false; continue; }
@@ -1262,7 +1314,20 @@ export function init(ctx) {
       const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), m = Math.min(a.halfL, a.halfW + 0.5) + Math.min(b.halfL, b.halfW + 0.5);
       if (d < m && d > 1e-3) { const k = (m - d) / d * 0.5; a.x -= dx * k; a.z -= dz * k; b.x += dx * k; b.z += dz * k; }
     }
+    for (const v of vehicles) if (v.active) { probe.x = v.x; probe.z = v.z; if (collider.resolve(probe, v.halfW * 0.9)) { v.x = probe.x; v.z = probe.z; } }
     for (const v of vehicles) renderVehicle(v, dt);
+    // luces: faros encendidos al anochecer y charcos de luz en el suelo
+    VT.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
+    beamMat.opacity = 0.55 * clamp((night - 0.3) / 0.4, 0, 1);
+    beams.visible = beamMat.opacity > 0.01;
+    if (beams.visible) for (const v of vehicles) {
+      if (!v.active || v.tp.moto) { beams.setMatrixAt(v.id, ZERO); continue; }
+      const fx = Math.sin(v.h), fz = -Math.cos(v.h), bx = v.x + fx * (v.halfL + 4.2), bz = v.z + fz * (v.halfL + 4.2);
+      _e.set(0, -v.h, 0, 'YXZ'); _q.setFromEuler(_e);
+      mR.compose(_p.set(bx, terrain.height(bx, bz) + 0.06, bz), _q, _s.set(3.4, 1, 9));
+      beams.setMatrixAt(v.id, mR);
+    }
+    beams.instanceMatrix.needsUpdate = true;
 
     for (const m of Object.values(IM)) m.instanceMatrix.needsUpdate = true;
     for (const ms of Object.values(vMeshes)) for (const m of ms) { m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail) m.instanceColor.needsUpdate = true; }
