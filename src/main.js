@@ -37,12 +37,13 @@ scene.add(sun, sun.target);
 async function start() {
   const town = await (await fetch('data/town.json')).json();
   let roofKinds = null; try { roofKinds = await (await fetch('data/roofs.json')).json(); } catch { /* sin clasificación de cubiertas */ }
+  let lidar = null; try { lidar = await (await fetch('data/heights.json')).json(); } catch { /* sin alturas LiDAR */ }
   try { town.realTrees = await (await fetch('data/trees.json')).json(); } catch { /* sin detección de árboles */ }
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
   const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
   const terrain = await loadTerrain(town.meta, renderer, town);
   scene.add(terrain.group);
-  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds);
+  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar);
   scene.add(blds.group);
   if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height)); } catch (e) { console.warn(e); } }
   if (lm?.buildLandmarks) { try { scene.add(lm.buildLandmarks(town, terrain.height)); } catch (e) { console.warn(e); } }

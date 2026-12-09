@@ -16,7 +16,7 @@
 
 const LAT = 37.3 * Math.PI / 180;      // Palomares del Río
 const DEC = 15 * Math.PI / 180;        // declinación solar fija (finales de abril / mediados de agosto)
-const SOLAR_NOON = 14.0;               // mediodía solar en hora oficial (CEST, lon −6.06°)
+const SOLAR_NOON = 13.75;              // mediodía solar en hora oficial (≈ CEST, lon −6.06°): orto ~6:57, ocaso ~20:33
 const TOWER = { x: 92, y: 20, z: 10.5 };   // campanario de la iglesia
 const FLOCK = { x: 32, z: 20 };            // palomas sobre la Plaza de Andalucía
 const DAYS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
@@ -49,9 +49,9 @@ export function init(ctx) {
   const sunV = new THREE.Vector3(), moonV = new THREE.Vector3(), lightV = new THREE.Vector3();
   const C = (h) => new THREE.Color(h);
   const col = {
-    sunHigh: C(0xfff1d6), sunMid: C(0xffd3a0), sunLow: C(0xff9a52), moon: C(0x9fb6ff),
-    hSkyDay: C(0xcfe4ff), hSkyDusk: C(0xd9b8a8), hSkyNight: C(0x6f86c4),
-    hGndDay: C(0x9a8c70), hGndDusk: C(0x6e5a4e), hGndNight: C(0x2a2c3a),
+    sunHigh: C(0xfff1d6), sunMid: C(0xffd3a0), sunLow: C(0xff8a45), moon: C(0x9fb6ff),
+    hSkyDay: C(0xcfe4ff), hSkyDusk: C(0xb9b6dc), hSkyNight: C(0x6f86c4),
+    hGndDay: C(0x9a8c70), hGndDusk: C(0x8a6e58), hGndNight: C(0x2a2c3a),
     fogDay: C(0xcfe0ee), fogDusk: C(0xe0b597), fogNight: C(0x1c2740),
     zenDay: C(0x2e5fa8), zenDusk: C(0x203a72), zenNight: C(0x0d1a38),
     horDay: C(0xa9c3e0), horDusk: C(0x6d6c95), horNight: C(0x2b3d66),
@@ -191,7 +191,7 @@ export function init(ctx) {
   const ND = 220, dustPos = new Float32Array(ND * 3), dustSeed = new Float32Array(ND * 3);
   for (let i = 0; i < ND * 3; i++) dustSeed[i] = Math.random();
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-  const dustMat = new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.07, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const dustMat = new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.045, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; scene.add(dust);
 
   // ───────────────────────────────────────────── reloj
@@ -247,12 +247,12 @@ export function init(ctx) {
     Object.assign(S, { e, night, lampK, gold, dayK });
 
     // luz direccional: sol de día, luna de noche (cruce con intensidad ~0 para que no salte la sombra)
-    const sunK = sstep(-1, 5, e);
+    const sunK = sstep(-1.5, 3, e);
     const moonK = sstep(-1.5, -7, e) * (0.4 + 0.6 * sstep(-2, 12, me));
-    if (e > -1.25) {
+    if (e > -1.6) {
       lightV.copy(sunV);
       if (lightV.y < 0.06) { lightV.y = 0.06; }
-      sun.intensity = 2.6 * sunK * (0.6 + 0.4 * sstep(4, 30, e));
+      sun.intensity = 2.6 * sunK * (0.75 + 0.25 * sstep(4, 30, e));
       mix3(sun.color, col.sunLow, col.sunMid, col.sunHigh, sstep(0, 10, e), sstep(10, 32, e));
     } else {
       lightV.copy(moonV);
@@ -267,7 +267,7 @@ export function init(ctx) {
     // hemisferio
     mix3(hemi.color, col.hSkyNight, col.hSkyDusk, col.hSkyDay, sstep(-8, 0, e), sstep(2, 14, e));
     mix3(hemi.groundColor, col.hGndNight, col.hGndDusk, col.hGndDay, sstep(-8, 0, e), sstep(2, 14, e));
-    hemi.intensity = lerp(0.95, 1.15, dayK) - 0.15 * duskK;
+    hemi.intensity = lerp(0.95, 1.15, dayK) + 0.3 * duskK;
 
     // cielo físico
     const u = sky.material.uniforms;
@@ -279,7 +279,7 @@ export function init(ctx) {
     u.mieDirectionalG.value = lerp(0.8, 0.88, low);
 
     // exposición y niebla
-    renderer.toneMappingExposure = lerp(0.62, 0.72, low) + 0.2 * night;
+    renderer.toneMappingExposure = lerp(0.62, 0.8, low) + 0.12 * night;
     if (scene.fog) mix3(scene.fog.color, col.fogNight, col.fogDusk, col.fogDay, sstep(-8, 0, e), sstep(3, 15, e));
 
     // cúpula / estrellas / luna
@@ -350,7 +350,7 @@ export function init(ctx) {
     lWing.instanceMatrix.needsUpdate = rWing.instanceMatrix.needsUpdate = bodies.instanceMatrix.needsUpdate = true;
   }
   function updateDust(dt, t) {
-    const k = S.gold * 0.85;
+    const k = S.gold * 0.5;
     dust.visible = k > 0.02; dustMat.opacity = k;
     if (!dust.visible) return;
     const p = camera.position, R = 18;

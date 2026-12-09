@@ -49,7 +49,13 @@ function clipHalf(p, c, v, sign) {         // Sutherland–Hodgman contra la lí
   return out;
 }
 const PRETIL = 0.8;   // peto de las azoteas
-export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) {
+export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, lidar) {
+  // altura de coronación del muro de cada cuerpo: LiDAR del PNOA si existe, si no plantas × 3.1 m
+  const partTop = (b, pi) => {
+    const part = b.parts[pi], h = lidar?.[b.id]?.[pi], kind = roofKinds?.[b.id]?.[pi];
+    if (!h) return b.g1 + part.f * FLOOR_H + 0.25;
+    return b.g1 + Math.max(2.4, h - (kind === 0 ? PRETIL : kind === 1 ? 0.7 : 0));   // el LiDAR mide el pretil o media vertiente
+  };
   const group = new THREE.Group();
   const walls = new Map();          // material -> {pos,uv,nor,idx}
   const roofs = new Map();          // tile -> {pos,uv,idx}
@@ -59,9 +65,10 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) 
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
   // rejilla de volúmenes para detectar muros medianeros (pegados a otro cuerpo edificado)
   const G = 20, grid = new Map(), vols = [];
-  for (const b of town.buildings) for (const part of b.parts) {
+  for (const b of town.buildings) for (let pi = 0; pi < b.parts.length; pi++) {
+    const part = b.parts[pi];
     if (part.f <= 0 || part.p.length < 3) continue;
-    const v = { p: part.p, top: b.g1 + part.f * FLOOR_H + 0.25 }; vols.push(v);
+    const v = { p: part.p, top: partTop(b, pi) }; vols.push(v);
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
     for (const q of part.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
     for (let i = Math.floor(x0 / G); i <= Math.floor(x1 / G); i++) for (let j = Math.floor(z0 / G); j <= Math.floor(z1 / G); j++) {
@@ -83,7 +90,8 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) 
     for (let pi = 0; pi < b.parts.length; pi++) {
       const part = b.parts[pi];
       if (part.f <= 0 || part.p.length < 3) continue;
-      const top = base + part.f * FLOOR_H + 0.25;
+      const top = partTop(b, pi);
+      const vS = Math.min(1.3, Math.max(0.75, (part.f * FLOOR_H + 0.25) / (top - base)));   // las plantas se estiran a la altura real
       const flat = roofKinds?.[b.id]?.[pi] === 0;
       const rings = [part.p, ...(part.h || [])];
       rings.forEach((ring, ri) => {
@@ -114,7 +122,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds) 
           }
           const o = W.pos.length / 3;
           W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
-          W.uv.push(u, bottom - base, u + len, bottom - base, u + len, wt - base, u, wt - base);
+          W.uv.push(u, bottom - base, u + len, bottom - base, u + len, (wt - base) * vS, u, (wt - base) * vS);
           for (let k = 0; k < 4; k++) W.nor.push(nx, 0, nz);
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           u += len;

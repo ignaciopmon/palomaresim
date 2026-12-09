@@ -497,13 +497,13 @@ export function buildProps(town, groundHeight) {
     const v = 0.86 + h2(x, z, 3) * 0.26;
     return new THREE.Color(v * (0.96 + h2(x, z, 4) * 0.08), v, v * (0.92 + h2(x, z, 5) * 0.1));
   };
-  const addTree = (type, x, z, sOverride) => {
+  const addTree = (type, x, z, sOverride, syOverride) => {
     const big = type === 'palmera' || type === 'pino';
     trees[type].push({
       x, z, y: gh(x, z) - 0.06,
       yaw: h2(x, z, 1) * Math.PI * 2,
       s: sOverride || (big ? 0.85 : 0.78) + h2(x, z, 2) * (big ? 0.35 : 0.5),
-      sy: 0.92 + h2(x, z, 6) * 0.2,
+      sy: syOverride || 0.92 + h2(x, z, 6) * 0.2,
       tiltX: (h2(x, z, 7) - 0.5) * 0.06,
       tiltZ: (h2(x, z, 8) - 0.5) * 0.06,
       tint: tint(x, z),
@@ -521,12 +521,15 @@ export function buildProps(town, groundHeight) {
 
   // árboles reales detectados en la ortofoto (tools/detect_trees.py): [x, z, radio de copa]
   const real = town.realTrees || [];
+  const BASE_H = { naranjo: 3.8, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5 };
   const BASE_R = { naranjo: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2 };
   for (const t of real) {
-    const [x, z, r] = t;
+    const [x, z, r, hgt] = t;
     if (!inBounds(x, z) || inBuilding(x, z, 0.3)) continue;
     const type = r < 1.9 ? pick(x, z, [0.8, 0.05, 0.1, 0, 0.05]) : r < 3.3 ? pick(x, z, [0.25, 0.35, 0.3, 0.05, 0.05]) : pick(x, z, [0, 0.55, 0.1, 0.35, 0]);
-    addTree(type, x, z, Math.min(2.3, Math.max(0.6, r / BASE_R[type])));
+    const sc = Math.min(2.3, Math.max(0.6, r / BASE_R[type]));
+    // altura real de la copa medida por LiDAR (si existe)
+    addTree(type, x, z, sc, hgt > 0 ? Math.min(1.9, Math.max(0.55, hgt / (BASE_H[type] * sc))) : 0);
   }
   // árboles cartografiados (alcorques de calle y plaza): sobre todo naranjos
   for (const t of town.trees || []) {

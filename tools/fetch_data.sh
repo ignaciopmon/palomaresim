@@ -43,3 +43,8 @@ for i in $(seq 0 $((N-1))); do for j in $(seq 0 $((N-1))); do
   [ -f ortho_${i}_${j}.jpg ] || get "https://www.ign.es/wms-inspire/pnoa-ma?SERVICE=WMS&VERSION=1.3.0&REQUEST=GetMap&LAYERS=OI.OrthoimageCoverage&STYLES=&CRS=EPSG:25829&BBOX=$x1,$y1,$x2,$y2&WIDTH=$PX&HEIGHT=$PX&FORMAT=image/jpeg" ortho_${i}_${j}.jpg
 done; done
 [ -f map.osm ] || get 'https://api.openstreetmap.org/api/0.6/map?bbox=-6.075,37.308,-6.040,37.334' map.osm
+
+# LiDAR PNOA: alturas normalizadas de edificación y vegetación (ETRS89 UTM30, malla 2.5 m)
+for c in mdsn_e025 mdsn_v025; do
+  [ -f $c.tif ] || get "https://wcs-mds.idee.es/mds?SERVICE=WCS&VERSION=2.0.1&REQUEST=GetCoverage&COVERAGEID=$c&FORMAT=image/tiff&SUBSET=x(228593,229495)&SUBSET=y(4134625,4135526)" $c.tif
+done
