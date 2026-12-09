@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildAfueras } from './landmarks-afueras.js';
 
 // Hitos del centro de Palomares del Río modelados a mano (low-poly) sobre los
 // datos reales: cada hito se localiza por su POI / área de town.json y por la
@@ -17,7 +18,9 @@ import * as THREE from 'three';
 // Toda la geometría se agrupa por material: ~50 draw calls y ~50 k triángulos en total.
 // Alturas calibradas con el LiDAR PNOA (mdsn_e025, celdas de 2.5 m; desfase LiDAR↔Catastro ~1.75 m en x).
 
-export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N', '0849702QB6304N']);
+export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N', '0849702QB6304N',
+  // afueras (landmarks-afueras.js): cementerio, Baños Árabes, gasolinera BP, subestación Laminillas
+  '1046402QB5393N', 'LIDAR00501', 'LIDAR00594', 'LIDAR00067']);
 
 const FLOOR_H = 3.1;
 const COL = {
@@ -1553,6 +1556,41 @@ function hideTreesUnder(group, x, z, r) {
   group.add(probe);
 }
 
+// hitos de las afueras: malla lejana (siempre), grupos de detalle con visibilidad por distancia,
+// tendidos eléctricos (LineSegments) y árboles genéricos que se sustituyen (cipreses del cementerio)
+function addAfueras(group, afu, mats) {
+  Object.assign(mats, afu.mats);
+  const fg = afu.far.build(mats); fg.name = 'landmarks-afueras'; group.add(fg);
+  const lod = [];
+  for (const n of afu.nears) {
+    const g = n.ms.build(mats); g.name = 'landmarks-afueras-detalle'; g.visible = false;
+    for (const m of g.children) m.castShadow = false;
+    group.add(g); lod.push([g, n.x, n.z, n.r * n.r]);
+  }
+  if (afu.lines.length) {
+    const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(afu.lines, 3)); lg.computeBoundingSphere();
+    const ls = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2e3032 })); ls.name = 'landmarks-cables'; group.add(ls);
+  }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+  const probe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
+  probe.frustumCulled = false; probe.name = 'landmark-afueras-lod';
+  let hidden = !afu.hide.length; const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
+  probe.onBeforeRender = (renderer, scene, camera) => {
+    for (const [o, x, z, r2] of lod) { const dx = camera.position.x - x, dz = camera.position.z - z; o.visible = dx * dx + dz * dz < r2; }
+    if (hidden) return; hidden = true;
+    scene.traverse(o => {
+      if (!o.isInstancedMesh || !/^trees-/.test(o.name)) return;
+      let ch = false;
+      for (let i = 0; i < o.count; i++) {
+        o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
+        for (const [x, z, r] of afu.hide) if (Math.abs(P.x - x) < r && Math.abs(P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; break; }
+      }
+      if (ch) o.instanceMatrix.needsUpdate = true;
+    });
+  };
+  group.add(probe);
+}
+
 // ───────────────────────── API ─────────────────────────
 export function buildLandmarks(town, groundHeight) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
@@ -1569,6 +1607,10 @@ export function buildLandmarks(town, groundHeight) {
   safe('torre de San Rafael', () => buildSanRafael(ms, town, gh));
   safe('hacienda de Santa María', () => buildSantaMaria(ms, town, gh));
   safe('Casa de las Luces y teatro', () => buildCasaLuces(ms, town, gh));
+  // lugares reconocibles fuera del centro (módulo aparte; comparte utilidades y materiales)
+  let afu = null;
+  const H = { Mesher, box, boxGeo, tr, rotX, rotY, rotZ, mul, lathe, ringGeo, pyramidGeo, beam, flatBlock, frameOf, outN, cleanRing };
+  safe('afueras', () => { afu = buildAfueras(town, gh, H); return afu.ids; });
   LANDMARK_IDS.clear(); for (const id of used) LANDMARK_IDS.add(id);
 
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.88, metalness: 0, ...o });
@@ -1625,6 +1667,7 @@ export function buildLandmarks(town, groundHeight) {
   const group = ms.build(mats);
   group.name = 'landmarks';
   if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);
+  if (afu) addAfueras(group, afu, mats);
   // segmentos de colisión de las huellas sustituidas (por si se filtran de buildBuildings)
   const segs = [];
   for (const b of town.buildings) {

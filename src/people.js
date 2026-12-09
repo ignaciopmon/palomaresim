@@ -126,9 +126,9 @@ function roundBox(gb, c, sx, sy, sz, na, nr, spec, sh = {}) {
 const TR = [
   [0.845, 0.075, 0.05, 0.055, 2.2], [0.875, 0.13, 0.072, 0.085, 2.2], [0.925, 0.158, 0.082, 0.1, 2.3], [0.975, 0.162, 0.084, 0.098, 2.3],
   [1.03, 0.153, 0.084, 0.085, 2.4], [1.09, 0.142, 0.086, 0.078, 2.4], [1.15, 0.145, 0.092, 0.08, 2.5], [1.21, 0.152, 0.1, 0.088, 2.6],
-  [1.27, 0.16, 0.106, 0.095, 2.6], [1.33, 0.166, 0.106, 0.098, 2.6], [1.38, 0.17, 0.1, 0.096, 2.7], [1.42, 0.178, 0.09, 0.09, 2.9],
-  [1.452, 0.188, 0.076, 0.078, 3.2], [1.475, 0.17, 0.064, 0.068, 2.8], [1.495, 0.13, 0.056, 0.06, 2.4], [1.512, 0.092, 0.05, 0.054, 2.1],
-  [1.527, 0.065, 0.046, 0.05, 2.0],
+  [1.27, 0.16, 0.106, 0.095, 2.6], [1.33, 0.166, 0.106, 0.098, 2.6], [1.38, 0.172, 0.1, 0.096, 2.7], [1.418, 0.186, 0.09, 0.09, 3.0],
+  [1.448, 0.195, 0.077, 0.079, 3.4], [1.472, 0.176, 0.065, 0.069, 3.0], [1.493, 0.14, 0.058, 0.062, 2.5], [1.511, 0.1, 0.053, 0.057, 2.2],
+  [1.527, 0.072, 0.05, 0.054, 2.0],
 ];
 function torsoRow(y) {
   if (y <= TR[0][0]) return TR[0];
@@ -170,7 +170,7 @@ function addTorso(gb, D) {
   }, { cap0: true, cap1: true });
 }
 function addNeck(gb, D) {
-  const NR = [[1.43, 0.05, 0.004], [1.48, 0.05, 0.008], [1.53, 0.047, 0.012], [1.58, 0.045, 0.012], [1.63, 0.044, 0.006]];
+  const NR = [[1.43, 0.058, 0.004], [1.48, 0.057, 0.008], [1.53, 0.053, 0.012], [1.58, 0.05, 0.012], [1.63, 0.048, 0.006]];
   const na = D.neckA;
   loft(gb, NR.length, na, (i, j) => {
     const [y, r, cz] = NR[i], a = j / na * TAU, sa = Math.sin(a), ca = Math.cos(a);
@@ -180,7 +180,7 @@ function addNeck(gb, D) {
 }
 
 // ----------------------------------------------------------------------- brazos, manos, piernas, zapatos
-const AR = [[-0.028, 0.014], [-0.016, 0.03], [0.0, 0.04], [0.035, 0.046], [0.08, 0.046], [0.14, 0.0435], [0.2, 0.041], [0.255, 0.038], [0.29, 0.036],
+const AR = [[-0.012, 0.014], [-0.004, 0.03], [0.014, 0.04], [0.045, 0.0455], [0.08, 0.046], [0.14, 0.0435], [0.2, 0.041], [0.255, 0.038], [0.29, 0.036],
   [0.325, 0.037], [0.36, 0.039], [0.42, 0.035], [0.48, 0.03], [0.53, 0.026], [0.55, 0.024]];
 function addArm(gb, D, s) {
   const rows = D.full ? AR : AR.filter((r, i) => i % 2 === 0 || i === AR.length - 1), na = D.limbA;
@@ -305,7 +305,7 @@ function hairline(aa) {      // elevación del nacimiento del pelo según el án
   return T[T.length - 1][1];
 }
 const HAIRTK = {
-  0: (a, e) => { const aa = Math.abs(a), hl = hairline(aa) + 0.1 * gauss(aa / 0.6); return e > hl ? (0.005 + 0.016 * smooth(0.2, 1.1, e) * (0.6 + 0.4 * smooth(0.0, 0.8, Math.cos(a)))) * smooth(hl, hl + 0.12, e) : -0.004; },
+  0: (a, e) => { const aa = Math.abs(a), hl = hairline(aa) + 0.16 * gauss(aa / 0.7); return e > hl ? (0.005 + 0.016 * smooth(0.2, 1.1, e) * (0.6 + 0.4 * smooth(0.0, 0.8, Math.cos(a)))) * smooth(hl, hl + 0.12, e) : -0.004; },
   1: (a, e) => {   // media melena con flequillo ladeado
     const aa = Math.abs(a); let hl = hairline(aa);
     if (aa < 0.9) hl -= 0.1 * gauss((a - 0.35) / 0.35);
@@ -412,7 +412,7 @@ function skirtW(a, y, p) {
 }
 function addSkirt(gb, D) {
   const ys = D.full ? [1.06, 1.0, 0.94, 0.88, 0.8, 0.71, 0.62, 0.54] : [1.06, 0.94, 0.8, 0.54], na = D.tA;
-  for (const inner of [false]) {
+  for (const inner of D.full ? [false, true] : [false]) {
     loft(gb, ys.length, na, (i, j) => {
       const y = ys[i], a = wrapA(j / na * TAU), u = smooth(0.97, 0.54, y), m = inner ? -0.004 : 0;
       const p = pushOut(skirtRing(a, y, 0), m), pf = pushOut(skirtRing(a, y, 1), m), ph = pushOut(skirtRing(a, y, 2), m);
@@ -618,9 +618,17 @@ varying vec3 vPeLoc; varying vec3 vPeUv; varying float vPeAO;
 vec4 peTx(int x, int r) { return texelFetch(peData, ivec2(x, r), 0); }
 void peSkin(int r, out vec4 a0, out vec4 a1, out vec4 a2) {
   a0 = vec4(0.0); a1 = vec4(0.0); a2 = vec4(0.0);
+  int pt = int(aInfo.x + 0.5);
+  // sentado: la falda pasa de la pelvis a los muslos (queda sobre el regazo)
+  float sm = (pt == 7 || pt == 13) ? peTx(70, r).x * smoothstep(0.1, 0.55, aInfo.z) : 0.0;
+  int th = (position.x < 0.0 ? 11 : 12) * 3;
   for (int k = 0; k < 4; k++) {
     float w = aBw[k];
-    if (w > 0.0) { int b = int(aBi[k] + 0.5) * 3; a0 += w * peTx(b, r); a1 += w * peTx(b + 1, r); a2 += w * peTx(b + 2, r); }
+    if (w > 0.0) {
+      int b = int(aBi[k] + 0.5) * 3;
+      if (b == 0 && sm > 0.0) { float wt = w * sm; a0 += wt * peTx(th, r); a1 += wt * peTx(th + 1, r); a2 += wt * peTx(th + 2, r); w -= wt; }
+      a0 += w * peTx(b, r); a1 += w * peTx(b + 1, r); a2 += w * peTx(b + 2, r);
+    }
   }
 }
 `;
@@ -986,8 +994,8 @@ export function poseLoco(a, P, dt, v, look) {
   const A = a.amp, r = a.run;
   const step = lerp(0.36 + 0.22 * Math.min(vv, 2.6), 0.5 + 0.26 * vv, r) * k * look.stepK;
   if (vv > 0.01) a.ph = (a.ph + vv * dt / (2 * step)) % 1;
-  const beta = lerp(0.6, 0.36, r), L = thL + shL, exc = 2 * beta * step;
-  const thF = Math.asin(clamp(0.56 * exc / L, 0, 0.95)), thB = Math.asin(clamp(0.44 * exc / L, 0, 0.95));
+  const beta = lerp(0.6, 0.31, r), L = thL + shL, exc = 2 * beta * step;
+  const thF = Math.min(lerp(0.62, 0.72, r), Math.asin(clamp(0.56 * exc / L, 0, 0.95))), thB = Math.min(0.5, Math.asin(clamp(0.44 * exc / L, 0, 0.95)));
   const kSw = lerp(1.05, 1.95, r), kSt = lerp(0.14, 0.45, r);
   zero(P, look);
   let hip = 1e9, any = false; const th2 = [0, 0], st = [0, 0];
@@ -1011,13 +1019,13 @@ export function poseLoco(a, P, dt, v, look) {
   P[2] = -0.045 * stw;                                 // cae la cadera del lado en vuelo
   P[RO] = -0.016 * stw;
   P[BX(11) + 1] = P[BX(12) + 1] = 0.2 * diff;
-  P[BX(1)] = -(0.03 * A + 0.14 * r * A) - look.stoop * 0.55; P[BX(1) + 1] = 0.08 * diff;
+  P[BX(1)] = -(0.03 * A + 0.2 * r * A) - look.stoop * 0.55; P[BX(1) + 1] = 0.08 * diff;
   P[BX(2)] = -0.03 * r * A - look.stoop * 0.35; P[BX(2) + 1] = 0.16 * diff;
   P[BX(3)] = look.stoop * 0.5 + 0.03 * r * A;
   P[BX(4)] = look.stoop * 0.38 + 0.08 * r * A + 0.025 * A * Math.cos(a.ph * 4 * Math.PI);
   P[BX(4) + 1] = -0.04 * diff;
   // brazos (contrabalanceo)
-  const sw = lerp(0.4, 0.78, r) * look.armK, el = 0.2 + 0.06 * A + 1.2 * r * A;
+  const sw = lerp(0.4, 1.0, r) * look.armK, el = 0.2 + 0.06 * A + 1.25 * r * A;
   for (let s = 0; s < 2; s++) {
     const side = s ? 1 : -1, ua = 5 + s, fa = 7 + s, hd = 9 + s, fwd = s ? n : -n;
     P[BX(ua)] = A * sw * fwd + 0.07;
@@ -1152,7 +1160,7 @@ export function rootYXZ(R, x, y, z) {
 const xf = (b, x, y, z, out, k) => { const m = b * 12; out[k] = DM[m] * x + DM[m + 1] * y + DM[m + 2] * z + DM[m + 3]; out[k + 1] = DM[m + 4] * x + DM[m + 5] * y + DM[m + 6] * z + DM[m + 7]; out[k + 2] = DM[m + 8] * x + DM[m + 9] * y + DM[m + 10] * z + DM[m + 11]; };
 const _g = new Float32Array(6), _M9 = new Float32Array(9);
 // propMode: 0 nada, 1 bastón en la mano, 2 carrito, 3 bastón sentado (entre las manos)
-export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, groundY = 0) {
+export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, groundY = 0, sit = 0) {
   const S = look.S, g = look.g;
   for (let b = 0; b < 17; b++) {
     eulerXYZ(LM, P[b * 3], P[b * 3 + 1], P[b * 3 + 2]);
@@ -1188,6 +1196,8 @@ export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, grou
     for (let i = 0; i < 3; i++) { DM[m + i * 4] = M[i * 3] * g; DM[m + i * 4 + 1] = M[i * 3 + 1] * g; DM[m + i * 4 + 2] = M[i * 3 + 2] * g; DM[m + i * 4 + 3] = _g[i]; }
   }
   data.set(DM, row * TEXW * 4);
+  // falda sobre el regazo según lo flexionados que estén los muslos (sentado, levantándose)
+  data[row * TEXW * 4 + 70 * 4] = sit || clamp(((P[33] + P[36]) / 2 + P[0] - 0.6) / 0.7, 0, 1);
 }
 
 // ======================================================================= multitud (vecinos)
@@ -1214,9 +1224,9 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
     setLook(row, look) { writeLook(data, row, look); },
     begin() { cnt.fill(0); },
     // pose: Float32Array POSE_N; root: posición, yaw/pitch/roll (YXZ); d2: distancia² a la cámara
-    add(row, look, pose, x, y, z, pitch, yaw, roll, d2, propMode = 0, groundY = y) {
+    add(row, look, pose, x, y, z, pitch, yaw, roll, d2, propMode = 0, groundY = y, sit = 0) {
       rootYXZ(R, pitch, yaw, roll);
-      writeBones(data, row, R, x, y, z, pose, look, propMode, groundY);
+      writeBones(data, row, R, x, y, z, pose, look, propMode, groundY, sit);
       const put = mi => { meshes[mi].geometry.attributes.aRow.array[cnt[mi]++] = row; };
       if (d2 < lod2) { put(0); if (look.mask & XM) put(2); if (look.top >= 0) put(3 + look.top); } else put(1);
     },
