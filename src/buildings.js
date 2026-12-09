@@ -7,7 +7,7 @@ function area(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const 
 
 // Edificios del Catastro: cada "parte" se levanta según su nº de plantas.
 // Tejados texturizados con la ortofoto real; fachadas vía wallMaterial().
-export function buildBuildings(town, terrain, wallMaterial) {
+export function buildBuildings(town, terrain, wallMaterial, skipIds) {
   const group = new THREE.Group();
   const walls = new Map();          // material -> {pos,uv,nor,idx}
   const roofs = new Map();          // tile -> {pos,uv,idx}
@@ -15,6 +15,7 @@ export function buildBuildings(town, terrain, wallMaterial) {
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
 
   for (const b of town.buildings) {
+    const skip = skipIds?.has(b.id);          // hito modelado a mano: solo colisión
     const mat = (wallMaterial && wallMaterial(b)) || fallback;
     let W = walls.get(mat); if (!W) walls.set(mat, W = { pos: [], uv: [], nor: [], idx: [] });
     const base = b.g1, bottom = b.g0 - 1.5;
@@ -29,6 +30,8 @@ export function buildBuildings(town, terrain, wallMaterial) {
           const a = ring[i], c = ring[(i + 1) % n];
           const dx = c[0] - a[0], dz = c[1] - a[1], len = Math.hypot(dx, dz);
           if (len < 0.02) continue;
+          if (ri === 0) segs.push([a[0], a[1], c[0], c[1]]);
+          if (skip) continue;
           const s = ccw ? 1 : -1, nx = s * dz / len, nz = -s * dx / len;
           const o = W.pos.length / 3;
           W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], top, c[1], a[0], top, a[1]);
@@ -36,9 +39,9 @@ export function buildBuildings(town, terrain, wallMaterial) {
           for (let k = 0; k < 4; k++) W.nor.push(nx, 0, nz);
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           u += len;
-          if (ri === 0) segs.push([a[0], a[1], c[0], c[1]]);
         }
       });
+      if (skip) continue;
       // tejado
       const cx = part.p.reduce((s, p) => s + p[0], 0) / part.p.length, cz = part.p.reduce((s, p) => s + p[1], 0) / part.p.length;
       const tile = terrain.tileAt(cx, cz);

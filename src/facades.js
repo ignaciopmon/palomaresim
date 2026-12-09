@@ -362,10 +362,13 @@ function drawGeraniums(G, R, x, y, n) {
 }
 
 function drawBalcony(G, S, R, o = {}) {
+  // Todo el balcón queda por encima de B0: los primeros 30 cm de la fila alta deben ser
+  // muro liso, porque también se ven como peto en la coronación del edificio.
+  const B0 = 0.3;
   const w = o.w ?? 1.12;
   const h = o.h ?? 2.2;
   const cx = MODULE_W / 2;
-  const y = 0.14;
+  const y = B0 + 0.14;
   const x = cx - w / 2;
   const bw = w + 0.8;
   const bx = cx - bw / 2;
@@ -379,15 +382,15 @@ function drawBalcony(G, S, R, o = {}) {
   drawPersiana(G, S, x + 0.03, y + 0.03, w - 0.06, h - 0.06, o.blind ?? 0.3);
   drawRecess(G, x, y, w, h);
   // sombra arrojada por la losa y la baranda
-  fill(G, 'rgba(0,0,0,0.10)', bx + 0.06, 0.14, bw, 0.9);
+  fill(G, 'rgba(0,0,0,0.10)', bx + 0.06, y, bw, 0.9);
   // losa
-  fill(G, '#b9b6ad', bx, 0.02, bw, 0.12);
-  fill(G, '#d9d6cd', bx, 0.115, bw, 0.025);
-  fill(G, 'rgba(0,0,0,0.3)', bx, 0, bw, 0.03);
-  if (o.flowers) drawGeraniums(G, R, bx + 0.25, 0.14, 2 + Math.floor(R() * 3));
+  fill(G, '#b9b6ad', bx, B0 + 0.02, bw, 0.12);
+  fill(G, '#d9d6cd', bx, B0 + 0.115, bw, 0.025);
+  fill(G, 'rgba(0,0,0,0.3)', bx, B0, bw, 0.03);
+  if (o.flowers) drawGeraniums(G, R, bx + 0.25, y, 2 + Math.floor(R() * 3));
   // baranda de forja
-  drawBars(G, bx + 0.03, 0.14, bw - 0.06, 0.95, { step: 0.105, lw: 0.022, rails: [0, 0.1, 1], rings: false });
-  fill(G, BLACK_IRON, bx, 1.07, bw, 0.035);
+  drawBars(G, bx + 0.03, y, bw - 0.06, 0.95, { step: 0.105, lw: 0.022, rails: [0, 0.1, 1], rings: false });
+  fill(G, BLACK_IRON, bx, y + 0.93, bw, 0.035);
 }
 
 function drawPanels(G, color, x, y, w, h, rows) {
@@ -688,7 +691,7 @@ function paintStyle(G, S, R) {
       floorBand(G, true);
       const kind = S.upper[col];
       if (kind === 'balcony') {
-        drawBalcony(G, S, R, pub ? { blind: 0, h: 2.3 } : { blind: 0.15 + R() * 0.6, flowers: R() < 0.6 });
+        drawBalcony(G, S, R, pub ? { blind: 0 } : { blind: 0.15 + R() * 0.6, flowers: R() < 0.6 });
       } else {
         drawWindow(G, S, R, pub
           ? { w: 1.15, h: 1.65, y: 0.85 }
