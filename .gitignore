@@ -1,0 +1,5 @@
+node_modules
+dist
+data/raw
+__pycache__
+*.tmp
