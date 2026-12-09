@@ -400,7 +400,8 @@ export function prepareSurvey(town) {
     }
     let pr = null, key = b.id, ukey = '';
     if (bestZ) { pr = ZPROF.get(zone + '/' + bestZ); ukey = zone + '/' + bestZ; }
-    else if (best) { pr = PROFILES.get(normStreet(best)); ukey = best; }
+    else if (best && (!ZONE_P.length || inZoneP(cx, cz, 30))) {   // el perfil de calle solo vale dentro de la zona censada (hay calles homónimas)
+      pr = PROFILES.get(normStreet(best)); ukey = best; }
     else if (zone && ZPROF.has(zone)) { pr = ZPROF.get(zone); ukey = zone; }
     else { pr = ZONE_P.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]); ukey = '*'; }
     if (!pr) continue;
