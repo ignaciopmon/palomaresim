@@ -289,7 +289,7 @@ export function init(ctx) {
     const mesh = makePatrolCar(); mesh.visible = false; scene.add(mesh);
     patrols.push({ id: i, mesh, x: 0, z: 0, y: 0, h: 0, v: 0, steer: 0, yawRate: 0, pitch: 0, roll: 0, active: false, mode: 'patrulla',
       P: [], k: 0, s: 0, last: null, route: null, planT: 0, planX: 1e9, planZ: 1e9, off: 0, offT: 0, stuck: 0, rev: 0, sees: false, seeT: 0,
-      siren: false, multaT: 0, role: 0, hitCD: 0, lostLos: 0 });
+      siren: false, multaT: 0, role: 0, hitCD: 0, lostLos: 0, blockT: 0, blockLa: 0, offS: 0, lim: '' });
   }
   const agent = makeAgent();
   const pp = { x: 0, z: 0, vx: 0, vz: 0, speed: 0, car: false, fx: 0, fz: -1 };
@@ -402,7 +402,7 @@ export function init(ctx) {
     pathExtend(v, chase);
     const lvl = nivel();
     const vmax = (chase ? Math.min(20, 12.5 + 1.5 * lvl) : 8.3) * slow;
-    let vt = vmax, tx, tz;
+    let vt = vmax, tx, tz; v.lim = '';
     if (direct) {
       tx = direct.x; tz = direct.z;
       const d = Math.hypot(tx - v.x, tz - v.z);
@@ -412,40 +412,48 @@ export function init(ctx) {
       pointAt(v, v.s + 4, _a); pointAt(v, v.s + 4 + Math.max(8, v.v * 1.7), _b);
       const turn = Math.acos(clamp(_a.dx * _b.dx + _a.dz * _b.dz, -1, 1));
       const turnNow = Math.acos(clamp(fx * _a.dx + fz * _a.dz, -1, 1));
-      vt = Math.min(vt, lerp(vt, chase ? 5.2 : 3.8, clamp(Math.max(turn, turnNow) / 1.1, 0, 1)));
+      const vc = lerp(vt, chase ? 5.2 : 3.8, clamp(Math.max(turn, turnNow) / 1.1, 0, 1)); if (vc < vt) { vt = vc; v.lim = 'curva'; }
       const rem = P[P.length - 1].s - v.s;
-      vt = Math.min(vt, Math.sqrt(2 * 5 * Math.max(0, rem - 2)));
+      const vf = Math.sqrt(2 * 5 * Math.max(0, rem - 2)); if (vf < vt) { vt = vf; v.lim = 'fin'; }
       const Ld = 3.2 + Math.abs(v.v) * 0.5;
       pointAt(v, v.s + Ld, _a);
       tx = _a.x + _a.dz * v.off; tz = _a.z - _a.dx * v.off;
     }
-    // obstáculos por delante: tráfico, peatones y el jugador (la patrulla no atropella a nadie)
-    let need = 0;
-    const look = 6 + Math.abs(v.v) * 1.3;
-    const check = (ox, oz, r, isCar, ov) => {
+    // obstáculos por delante: tráfico, peatones y el jugador (la patrulla no atropella a nadie).
+    // Si algo la tiene parada un rato, lo rodea por el otro lado; con la sirena, los coches acaban apartándose.
+    let blocker = 0;
+    const look = 6 + Math.abs(v.v) * 1.3, yieldCars = chase && v.blockT > 2.5;
+    const check = (ox, oz, r, isCar, ov, down) => {
+      if (isCar && yieldCars) return;
       const dx = ox - v.x, dz = oz - v.z, lo = dx * fx + dz * fz; if (lo < 1 || lo > look + 3) return;
-      const la = Math.abs(dx * -fz + dz * fx); if (la > 1.1 + r) return;
+      const la = dx * -fz + dz * fx; if (Math.abs(la) > 1.1 + r) return;
       const gap = lo - 2.1 - r - (isCar ? 1.2 : 1.8);
       const va = Math.sqrt(2 * 4 * Math.max(0, gap)) + (isCar ? Math.max(0, ov) * 0.4 : 0);
-      if (va < vt) { vt = va; if (isCar && chase) need = Math.sign(dx * -fz + dz * fx) || 1; }
+      if (va < vt) { vt = va; v.lim = isCar ? 'coche' : 'peaton'; blocker = down ? 2 : 1; v.blockLa = la; }
     };
     for (const o of npc.vehicles) if (o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 900) check(o.x, o.z, o.halfW, true, o.v);
-    for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0);
+    for (const p of npc.pedestrians) if (p.active && p.state !== 'sit' && (p.x - v.x) ** 2 + (p.z - v.z) ** 2 < 400) check(p.x, p.z, p.state === 'down' ? 0.9 : 0.4, false, 0, p.state === 'down');
     if (!direct) check(pp.x, pp.z, pp.car ? 1 : 0.4, pp.car, pp.speed);
     for (const o of patrols) if (o !== v && o.active && (o.x - v.x) ** 2 + (o.z - v.z) ** 2 < 400) check(o.x, o.z, 0.9, true, o.v);
-    // adelantar por el otro lado si hay un coche delante (solo con la sirena puesta)
-    if (need && v.offT === 0 && !direct) {
-      for (const cand of [-2.6, 2.6]) {
-        pointAt(v, v.s + 8, _b); const x = _b.x + _b.dz * cand, z = _b.z - _b.dx * cand, c = R.at(x, z);
-        probe.x = x; probe.z = z;
-        if ((c === 1 || c === 2) && !collider.resolve(probe, 1.0)) { v.offT = cand; v.offS = v.s + 16; break; }
+    v.blockT = blocker && Math.abs(v.v) < 2 ? v.blockT + dt : blocker ? v.blockT : 0;
+    // rodear (sobre la acera o el otro carril, nunca contra un muro)
+    if (blocker && v.offT === 0 && !direct && (blocker === 2 || v.blockT > (chase ? 0.8 : 3))) {
+      const side = v.blockLa > 0 ? [-2.7, 2.7] : [2.7, -2.7];
+      for (const cand of side) {
+        let ok = true;
+        for (const t of [4, 8, 12]) {
+          pointAt(v, v.s + t, _b); const x = _b.x + _b.dz * cand, z = _b.z - _b.dx * cand, c = R.at(x, z);
+          probe.x = x; probe.z = z;
+          if ((c !== 1 && c !== 2) || collider.resolve(probe, 1.0)) { ok = false; break; }
+        }
+        if (ok) { v.offT = cand; v.offS = v.s + 18; break; }
       }
     }
     if (v.offT !== 0 && v.s > v.offS) v.offT = 0;
     v.off += clamp(v.offT - v.off, -dt * 2, dt * 2);
-    if (need && v.offT !== 0) vt = Math.max(vt, 4);
+    if (blocker && v.offT !== 0 && Math.abs(v.off) > 1.6) vt = Math.max(vt, 3);
     // atascado: marcha atrás un momento
-    if (v.rev > 0) { v.rev -= dt; vt = -3; }
+    if (v.rev > 0) { v.rev -= dt; vt = -3; v.lim = 'atras'; }
     else {
       v.stuck = Math.abs(v.v) < 0.4 && vt > 1 ? v.stuck + dt : Math.max(0, v.stuck - dt);
       if (v.stuck > 2.5) { v.stuck = 0; v.rev = 1.4; v.planT = 0; }
@@ -520,7 +528,11 @@ export function init(ctx) {
       }
       if (n) {
         const l = Math.hypot(px, pz) || 1, nx = px / l, nz = pz / l, depth = Math.min(l / n, 1.2);
-        o.x += nx * depth * 0.6; o.z += nz * depth * 0.6; v.x -= nx * depth * 0.4; v.z -= nz * depth * 0.4;
+        if (v.siren && v.blockT > 2.5) {          // con la sirena: el coche se echa a un lado
+          const sd = Math.sign((o.x - v.x) * -fz + (o.z - v.z) * fx) || 1;
+          o.x += -fz * sd * depth * 0.8 + nx * depth * 0.3; o.z += fx * sd * depth * 0.8 + nz * depth * 0.3;
+          probe.x = o.x; probe.z = o.z; if (collider.resolve(probe, o.halfW * 0.9)) { o.x = probe.x; o.z = probe.z; }
+        } else { o.x += nx * depth * 0.6; o.z += nz * depth * 0.6; v.x -= nx * depth * 0.4; v.z -= nz * depth * 0.4; }
         o.v = Math.min(o.v, 1); v.v *= Math.exp(-dt * 4);
       }
     }
@@ -785,6 +797,7 @@ export function init(ctx) {
     if (voluntaria) text = pick(['Pagado y archivado. Y que sepas que la funcionaria te ha reconocido.', 'Muy bien, eso es civismo. Aquí tiene su recibo y un caramelo.', 'Pronto pago, mitad de precio. La próxima, mejor no haya próxima.']);
     else text = `${pick(SERMON[mainReason] || SERMON.general)} ${pagado < importe ? BROKE : pick(CLOSING)}`;
     showTicket(who, motivo, importe, pagado, text, voluntaria ? 'Lío a cero · Asunto zanjado' : `Lío a cero · Rep. −${lv}`);
+    alertT = 0; alertEl.classList.add('is-off');
     if (ctx.ambience?.audio?.play) ctx.ambience.audio.play(voluntaria ? 'coin' : 'fail', { volume: 0.7 });
     const antes = lv;
     clearAll();

@@ -1061,8 +1061,10 @@ export function init(ctx) {
       });
       ctx.npc.on('pedHit', ev => {
         if (T.value - lastPen < 2) return; lastPen = T.value;
-        state.money = Math.max(0, state.money - 15); state.rep -= 3;
-        toast('<b>Multa de la Policía Local</b> · -15 € · Rep. -3<br><small>«¡Que por aquí pasan las abuelas, hombre!»</small>', 'is-bad');
+        if (!ctx.policia) {      // con Policía Local activa, la multa la pone ella (no se cobra dos veces)
+          state.money = Math.max(0, state.money - 15); state.rep -= 3;
+          toast('<b>Multa de la Policía Local</b> · -15 € · Rep. -3<br><small>«¡Que por aquí pasan las abuelas, hombre!»</small>', 'is-bad');
+        }
         penalize(25, QUIP_PED); save(); bumpStatus();
       });
     } catch (e) { console.warn('missions: npc', e); }
@@ -1356,6 +1358,8 @@ export function init(ctx) {
   console.info(`missions: ${defs.length} encargos, ${tiles.length} azulejos, ${nodes.length} nudos de calle, init ${(performance.now() - t0).toFixed(0)} ms`);
   return {
     update, state, startMission, abort: () => abort(false),
+    // cobro o pago desde otros sistemas (multas, compras): guarda y refresca el panel
+    cobrar(euros = 0, rep = 0, motivo = '') { state.money = Math.max(0, state.money + euros); state.rep += rep; if (motivo) toast(motivo, euros < 0 || rep < 0 ? 'is-bad' : ''); save(); bumpStatus(); },
     get active() { return active; },
     list: () => defs.map(d => ({ id: d.id, kind: d.kind, title: d.title, x: d.start.x, z: d.start.z })),
     tiles,

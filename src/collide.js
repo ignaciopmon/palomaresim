@@ -1,28 +1,138 @@
-// Colisión círculo–segmentos con rejilla espacial (muros de edificios).
+// Colisión círculo–segmentos con rejilla espacial (muros de edificios, tapias, coches aparcados).
+//
+// Además de los segmentos estáticos admite:
+//  · cuerpos de segmentos MÓVILES (coches aparcados empujables): los segmentos que llegan marcados con
+//    la propiedad `body` (p. ej. seg.body = 17) se agrupan en un cuerpo; moveBody(b, x, z, h) los recoloca
+//    y reindexa en la rejilla. Cada cuerpo lleva además su estado dinámico 2D (vx, vz, w, m, I) que
+//    integra src/systems/fisica.js; el coche del jugador le aplica impulsos al chocar.
+//  · OBSTÁCULOS CIRCULARES (mobiliario, troncos de árbol) en una capa aparte que solo se consulta si se
+//    pide (opt.mask & 1): el tráfico y los peatones NPC siguen como antes; el jugador sí choca con ellos.
+//    Cada círculo puede llevar `h` (altura: se puede pasar por encima saltando) y `ref` (datos del dueño).
+//
+// resolve(p, r[, opt]) — empuja p={x,z} fuera; opt = { mask, hits: [], skip: cuerpo, footY, groundY }
+//    hits recibe { nx, nz, d, body, circle, seg } por contacto (normal hacia fuera del obstáculo).
+//    footY/groundY: los obstáculos con altura conocida que queden por debajo de los pies se ignoran.
 export function makeCollider(segs, cell = 12) {
   const grid = new Map();
   const key = (i, j) => i * 100003 + j;
-  segs.forEach((s, id) => {
+  const segCells = [];                 // claves de celda de cada segmento (para reindexar)
+  const segBody = [];                  // cuerpo al que pertenece cada segmento (o null)
+  const bodies = [];                   // cuerpos móviles
+  const bodyByTag = new Map();
+  function cellsOf(s) {
+    const out = [];
     const i0 = Math.floor(Math.min(s[0], s[2]) / cell), i1 = Math.floor(Math.max(s[0], s[2]) / cell);
     const j0 = Math.floor(Math.min(s[1], s[3]) / cell), j1 = Math.floor(Math.max(s[1], s[3]) / cell);
-    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
-      const k = key(i, j); let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(id);
-    }
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) out.push(key(i, j));
+    return out;
+  }
+  function index(id) {
+    const ks = segCells[id] = cellsOf(segs[id]);
+    for (const k of ks) { let a = grid.get(k); if (!a) grid.set(k, a = []); a.push(id); }
+  }
+  function unindex(id) {
+    for (const k of segCells[id] || []) { const a = grid.get(k); if (!a) continue; const i = a.indexOf(id); if (i >= 0) { a[i] = a[a.length - 1]; a.pop(); } }
+  }
+  segs.forEach((s, id) => {
+    index(id);
+    if (s.body != null) {
+      let b = bodyByTag.get(s.body);
+      if (!b) { b = { id: bodies.length, tag: s.body, ids: [], local: null, x: 0, z: 0, h: 0, x0: 0, z0: 0, h0: 0, vx: 0, vz: 0, w: 0, m: 1150, I: 1900, awake: false, moved: false }; bodyByTag.set(s.body, b); bodies.push(b); }
+      b.ids.push(id); segBody[id] = b;
+    } else segBody[id] = null;
   });
+  // pose inicial de cada cuerpo: la da quien lo creó (setBodyPose); por defecto, centroide y rumbo 0
+  for (const b of bodies) {
+    const ps = segs[b.ids[0]].pose;
+    if (ps) { setBodyPose(b, ps[0], ps[1], ps[2]); continue; }
+    let cx = 0, cz = 0; for (const id of b.ids) { cx += segs[id][0]; cz += segs[id][1]; }
+    setBodyPose(b, cx / b.ids.length, cz / b.ids.length, 0);
+  }
+  function setBodyPose(b, x, z, h) {
+    // coordenadas locales (adelante, derecha) de los extremos de cada segmento respecto a (x,z,h)
+    const fx = Math.sin(h), fz = -Math.cos(h);
+    b.local = b.ids.map(id => {
+      const s = segs[id], ax = s[0] - x, az = s[1] - z, bx = s[2] - x, bz = s[3] - z;
+      return [ax * fx + az * fz, ax * -fz + az * fx, bx * fx + bz * fz, bx * -fz + bz * fx];
+    });
+    b.x = b.x0 = x; b.z = b.z0 = z; b.h = b.h0 = h;
+  }
+  function moveBody(b, x, z, h) {
+    b.x = x; b.z = z; b.h = h;
+    const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
+    for (let k = 0; k < b.ids.length; k++) {
+      const id = b.ids[k], s = segs[id], L = b.local[k];
+      unindex(id);
+      s[0] = x + fx * L[0] + rx * L[1]; s[1] = z + fz * L[0] + rz * L[1];
+      s[2] = x + fx * L[2] + rx * L[3]; s[3] = z + fz * L[2] + rz * L[3];
+      index(id);
+    }
+  }
+
+  // ---- capa de círculos (mobiliario, árboles)
+  const CC = 8, cgrid = new Map();
+  const circles = [];
+  function addCircle(x, z, r, ref = null, h = Infinity) {
+    const c = { x, z, r, h, ref, k: key(Math.floor(x / CC), Math.floor(z / CC)), on: true };
+    let a = cgrid.get(c.k); if (!a) cgrid.set(c.k, a = []); a.push(c); circles.push(c);
+    return c;
+  }
+  function removeCircle(c) {
+    if (!c.on) return; c.on = false;
+    const a = cgrid.get(c.k); if (!a) return; const i = a.indexOf(c); if (i >= 0) { a[i] = a[a.length - 1]; a.pop(); }
+  }
+  function restoreCircle(c) {
+    if (c.on) return; c.on = true;
+    let a = cgrid.get(c.k); if (!a) cgrid.set(c.k, a = []); a.push(c);
+  }
+  // círculos a menos de R de (x,z)
+  function circlesNear(x, z, R, out = []) {
+    out.length = 0;
+    const i0 = Math.floor((x - R - 1) / CC), i1 = Math.floor((x + R + 1) / CC), j0 = Math.floor((z - R - 1) / CC), j1 = Math.floor((z + R + 1) / CC);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = cgrid.get(key(i, j)); if (!a) continue;
+      for (const c of a) { const m = R + c.r; if ((c.x - x) ** 2 + (c.z - z) ** 2 < m * m) out.push(c); }
+    }
+    return out;
+  }
+
   // empuja p={x,z} fuera de los muros; devuelve true si hubo contacto
-  function resolve(p, r) {
+  const NOOPT = {};
+  function resolve(p, r, opt = NOOPT) {
     let hit = false;
+    const hits = opt.hits, skip = opt.skip, mask = opt.mask | 0;
+    const above = opt.footY != null ? opt.footY - (opt.groundY ?? -1e9) : -1;   // altura de los pies sobre el suelo
     for (let it = 0; it < 3; it++) {
       const i0 = Math.floor((p.x - r) / cell), i1 = Math.floor((p.x + r) / cell);
       const j0 = Math.floor((p.z - r) / cell), j1 = Math.floor((p.z + r) / cell);
       let moved = false;
       for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
         const a = grid.get(key(i, j)); if (!a) continue;
-        for (const id of a) {
-          const s = segs[id], dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
+        for (let n = 0; n < a.length; n++) {
+          const id = a[n], s = segs[id];
+          if (skip && segBody[id] === skip) continue;
+          if (s.h != null && above > s.h) continue;          // muro bajo con altura conocida: se pasa por encima
+          const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
           let t = ((p.x - s[0]) * dx + (p.z - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
           const qx = s[0] + dx * t, qz = s[1] + dz * t, ex = p.x - qx, ez = p.z - qz, d2 = ex * ex + ez * ez;
-          if (d2 < r * r && d2 > 1e-10) { const d = Math.sqrt(d2), k = (r - d) / d; p.x += ex * k; p.z += ez * k; moved = hit = true; }
+          if (d2 < r * r && d2 > 1e-10) {
+            const d = Math.sqrt(d2), k = (r - d) / d; p.x += ex * k; p.z += ez * k; moved = hit = true;
+            if (hits) hits.push({ nx: ex / d, nz: ez / d, d: r - d, body: segBody[id], circle: null, seg: id });
+          }
+        }
+      }
+      if (mask & 1) {
+        const ci0 = Math.floor((p.x - r - 1) / CC), ci1 = Math.floor((p.x + r + 1) / CC), cj0 = Math.floor((p.z - r - 1) / CC), cj1 = Math.floor((p.z + r + 1) / CC);
+        for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) {
+          const a = cgrid.get(key(i, j)); if (!a) continue;
+          for (let n = 0; n < a.length; n++) {
+            const c = a[n]; if (above > c.h) continue;
+            const ex = p.x - c.x, ez = p.z - c.z, m = r + c.r, d2 = ex * ex + ez * ez;
+            if (d2 < m * m && d2 > 1e-10) {
+              const d = Math.sqrt(d2), k = (m - d) / d; p.x += ex * k; p.z += ez * k; moved = hit = true;
+              if (hits) hits.push({ nx: ex / d, nz: ez / d, d: m - d, body: null, circle: c, seg: -1 });
+            }
+          }
         }
       }
       if (!moved) break;
@@ -47,13 +157,15 @@ export function makeCollider(segs, cell = 12) {
     return Math.sqrt(best);
   }
   // ¿cruza el tramo (x0,z0)→(x1,z1) algún muro? (para no atravesar tapias por empujones externos)
-  function crosses(x0, z0, x1, z1) {
+  // skip: cuerpo móvil que no cuenta (p. ej. el propio coche aparcado que se está moviendo)
+  function crosses(x0, z0, x1, z1, skip = null) {
     const i0 = Math.floor(Math.min(x0, x1) / cell), i1 = Math.floor(Math.max(x0, x1) / cell);
     const j0 = Math.floor(Math.min(z0, z1) / cell), j1 = Math.floor(Math.max(z0, z1) / cell);
     const dx = x1 - x0, dz = z1 - z0;
     for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
       const a = grid.get(key(i, j)); if (!a) continue;
       for (const id of a) {
+        if (skip && segBody[id] === skip) continue;
         const s = segs[id], ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
         if (Math.abs(den) < 1e-12) continue;
         const wx = s[0] - x0, wz = s[1] - z0, t = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
@@ -62,7 +174,7 @@ export function makeCollider(segs, cell = 12) {
     }
     return false;
   }
-  return { resolve, clearance, crosses, segs };
+  return { resolve, clearance, crosses, segs, bodies, segBody, setBodyPose, moveBody, addCircle, removeCircle, restoreCircle, circlesNear, circles };
 }
 
 export function pointInPoly(x, z, p) {

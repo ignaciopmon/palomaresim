@@ -225,7 +225,11 @@ export function buildParked(town, groundHeight, collider) {
       const hl = CAR_DIMS.length / 2 + 0.05, hw = HW + 0.03, ch = 0.35;
       const P = [[-hw + ch, -hl], [hw - ch, -hl], [hw, -hl + ch], [hw, hl - ch], [hw - ch, hl], [-hw + ch, hl], [-hw, hl - ch], [-hw, -hl + ch]]
         .map(([a, b]) => [c.x + rx * a - fx * b, c.z + rz * a - fz * b]);
-      for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length]; segs.push([A[0], A[1], B[0], B[1]]); }
+      // cada segmento lleva el índice del coche (body) y su pose: makeCollider los agrupa en un cuerpo móvil
+      // que src/systems/fisica.js puede desplazar (coches empujables)
+      const ci = segs.length / 8 | 0;
+      for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], s = [A[0], A[1], B[0], B[1]]; s.body = 'parked' + ci; if (!i) s.pose = [c.x, c.z, c.heading]; segs.push(s); }
+      c.y = pos.y; c.pitch0 = e.x; c.roll0 = e.z;
       return m4.clone().compose(pos, q, one);
     });
     for (const part of tpl.parts) {
@@ -240,5 +244,6 @@ export function buildParked(town, groundHeight, collider) {
     }
   }
   group.userData.count = N;
+  group.userData.cars = placed;            // {x,z,heading,color,y}: la física los reconoce por s.body = 'parked'+índice
   return { group, segs, cars: placed };
 }
