@@ -5,12 +5,14 @@ Sistema de coordenadas local (metros):
     x = Este  - OX        z = -(Norte - OY)        y = altitud (m s.n.m.)
 con origen en la Plaza de Andalucía / Ayuntamiento (ETRS89 UTM 29N).
 """
-import glob, json, math, os, re, struct, sys
+import glob, json, math, os, re, struct, sys, unicodedata
 import xml.etree.ElementTree as ET
 import numpy as np
 from PIL import Image
 from pyproj import Transformer
 import tifffile
+from shapely.geometry import Polygon, LineString, box
+from shapely.ops import unary_union
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 RAW = os.path.join(ROOT, 'data', 'raw')
@@ -125,6 +127,205 @@ def build_buildings(ground):
         out.append(b)
     return out
 
+# ---------------------------------------------------------------- Catastro: parcelas, piscinas, portales
+def read_gml(fn):
+    b = open(fn, 'rb').read()
+    try:
+        return b.decode('utf-8')
+    except UnicodeDecodeError:
+        return b.decode('latin-1')
+
+def members(txt):
+    return re.findall(r'<(?:gml:featureMember|wfs:member|member)>(.*?)</(?:gml:featureMember|wfs:member|member)>', txt, re.S)
+
+def gpolys(fm):
+    """Polígonos de un elemento GML, valgan <gml:PolygonPatch> o <gml:Polygon>."""
+    out = []
+    for patch in re.findall(r'<gml:(PolygonPatch|Polygon)\b[^>]*>(.*?)</gml:\1>', fm, re.S):
+        ext = re.search(r'<gml:exterior>.*?<gml:posList[^>]*>(.*?)</gml:posList>', patch[1], re.S)
+        if not ext:
+            continue
+        holes = [ring(x) for x in re.findall(r'<gml:interior>.*?<gml:posList[^>]*>(.*?)</gml:posList>', patch[1], re.S)]
+        out.append((ring(ext.group(1)), [h for h in holes if len(h) >= 3]))
+    return out
+
+EDGE = 8.0            # margen exterior para que aceras/calzada no se deformen en el borde del recorte
+
+def touches_crop(pts, m=0.0):
+    xs = [p[0] for p in pts]; zs = [p[1] for p in pts]
+    return max(xs) >= -HALF - m and min(xs) <= HALF + m and max(zs) >= -HALF - m and min(zs) <= HALF + m
+
+def build_parcels():
+    """Parcelas catastrales (CP.CadastralParcel). Una entrada por polígono (una parcela
+    multiparte repite id). Se conservan las que tocan el recorte (+EDGE m)."""
+    seen, out = set(), []
+    for fn in sorted(glob.glob(os.path.join(RAW, 'cp_*.gml'))):
+        for fm in members(read_gml(fn)):
+            m = re.search(r'<cp:nationalCadastralReference>([^<]+)', fm) or re.search(r'localId>([^<]+)', fm)
+            if not m or m.group(1) in seen:
+                continue
+            seen.add(m.group(1))
+            for ext, holes in gpolys(fm):
+                if len(ext) >= 3 and touches_crop(ext, EDGE):
+                    out.append({'id': m.group(1), 'p': ext, **({'h': holes} if holes else {})})
+    return out
+
+def build_pools():
+    seen, out = set(), []
+    for fn in sorted(glob.glob(os.path.join(RAW, 'oc_*.gml'))):
+        for fm in members(read_gml(fn)):
+            m = re.search(r'<base:localId>([^<]+)', fm)
+            nat = re.search(r'constructionNature>([^<]+)', fm)
+            if not m or m.group(1) in seen or not nat or nat.group(1).strip() != 'openAirPool':
+                continue
+            seen.add(m.group(1))
+            for ext, _ in gpolys(fm):
+                if len(ext) >= 3 and touches_crop(ext):
+                    out.append({'p': ext})
+    return out
+
+VIA = {'CL': 'Calle', 'AV': 'Avenida', 'PZ': 'Plaza', 'CJ': 'Callejón', 'CM': 'Camino', 'TR': 'Travesía', 'PS': 'Paseo',
+       'CR': 'Carretera', 'UR': 'Urbanización', 'PJ': 'Pasaje', 'RD': 'Ronda', 'GL': 'Glorieta', 'BO': 'Barrio', 'LG': 'Lugar'}
+ABBR = {'PTE': 'PRESIDENTE', 'GLEZ': 'GONZALEZ', 'RGUEZ': 'RODRIGUEZ', 'FDEZ': 'FERNANDEZ', 'S': 'SAN', 'RCA': 'REPUBLICA',
+        'DTICA': 'DEMOCRATICA', 'SAHARAHUI': 'SAHARAUI', 'VIAGA': 'VIAGAS', 'ESCUREDO': 'ESCUDERO', 'STA': 'SANTA', 'NTRA': 'NUESTRA', 'SRA': 'SEÑORA'}
+STOP = {'DE', 'DEL', 'LA', 'LAS', 'LOS', 'EL', 'Y'}
+
+def _norm(s):
+    s = unicodedata.normalize('NFD', s.upper())
+    return ''.join(c for c in s if unicodedata.category(c) != 'Mn')
+
+def _tokens(s):
+    return [ABBR.get(t, t) for t in re.findall(r'[A-Z0-9]+', _norm(s))]
+
+def street_namer(osm_names):
+    """Devuelve f('CL IGLESIA') -> 'Calle Iglesia', usando la grafía de OSM cuando casa."""
+    osm = []
+    for n in sorted(set(osm_names)):
+        tk = _tokens(n)
+        if len(tk) > 1:
+            osm.append((tk[0], set(tk[1:]) - STOP, n))
+    cache = {}
+    def f(raw):
+        if raw in cache:
+            return cache[raw]
+        w = raw.split()
+        via = VIA.get(w[0]) if w else None
+        rest = _tokens(' '.join(w[1:] if via else w))
+        key = set(rest) - STOP
+        best = None
+        if via and key:
+            cand = [(len(ts ^ key), n) for (t0, ts, n) in osm if t0 == _norm(via) and (key <= ts or (ts <= key and all(len(t) == 1 for t in key - ts)))]
+            cand.sort()
+            if cand and (len(cand) == 1 or cand[0][0] < cand[1][0]):
+                best = cand[0][1]
+        if not best:
+            words = [t.lower() if t in STOP else t.capitalize() for t in rest]
+            best = ' '.join(([via] if via else []) + words)
+        cache[raw] = best
+        return best
+    return f
+
+def build_addresses(osm_names):
+    """Portales (AD.Address): número + vía + punto de entrada."""
+    namer = street_namer(osm_names)
+    seen, out = set(), []
+    for fn in sorted(glob.glob(os.path.join(RAW, 'ad_*.gml'))):
+        txt = read_gml(fn)
+        tn = {}
+        for fm in re.findall(r'<ad:ThoroughfareName gml:id="([^"]+)">(.*?)</ad:ThoroughfareName>', txt, re.S):
+            m = re.search(r'<gn:text>([^<]+)', fm[1])
+            if m:
+                tn[fm[0]] = m.group(1).strip()
+        for aid, fm in re.findall(r'<ad:Address gml:id="([^"]+)">(.*?)</ad:Address>', txt, re.S):
+            if aid in seen:
+                continue
+            seen.add(aid)
+            pos = re.search(r'<gml:pos>([^<]+)', fm)
+            num = re.search(r'<ad:LocatorDesignator>\s*<ad:designator>([^<]+)', fm)
+            st = next((tn[h] for h in re.findall(r'xlink:href="#([^"]+)"', fm) if h in tn), '')
+            if not pos or not num or not st:
+                continue
+            e, n = [float(q) for q in pos.group(1).split()[:2]]
+            p = loc(e, n)
+            if not inside(*p):
+                continue
+            k = 'e' if '<ad:specification>Entrance' in fm else 'p'
+            out.append({'n': num.group(1).strip(), 's': namer(st), 'p': [p[0], p[1]], 'k': k})
+    return out
+
+# ---------------------------------------------------------------- espacio público: calzada y aceras
+ROADW = {'motorway': 9.0, 'trunk': 8.0, 'primary': 7.5, 'secondary': 7.0, 'tertiary': 6.5, 'unclassified': 5.5,
+         'residential': 5.5, 'living_street': 4.5, 'service': 4.0, 'track': 3.0}
+SIDEWALK = 1.2        # acera mínima que se reserva junto a las fachadas/linderos (m)
+NARROW = 3.0          # ancho de calzada garantizado en calles estrechas (m)
+SIMPL = 0.15          # tolerancia de simplificación (m)
+
+def _polys(g):
+    if g.is_empty:
+        return []
+    if g.geom_type == 'Polygon':
+        return [g]
+    return [q for q in getattr(g, 'geoms', []) for q in _polys(q)]
+
+def _clean(g, min_area, simplify=True):
+    out = []
+    for q in _polys(g.buffer(0)):
+        if simplify:
+            q = q.simplify(SIMPL, preserve_topology=True)
+        for r in _polys(q.buffer(0)):
+            if r.area < min_area:
+                continue
+            holes = [i for i in r.interiors if Polygon(i).area >= 0.5]
+            out.append(Polygon(r.exterior, holes))
+    return unary_union(out) if out else Polygon()
+
+def _export(g):
+    out = []
+    for q in sorted(_polys(g), key=lambda q: -q.area):
+        rr = lambda c: [[round(x, 2), round(z, 2)] for x, z in list(c.coords)[:-1]]
+        d = {'p': rr(q.exterior)}
+        hs = [rr(i) for i in q.interiors]
+        if hs:
+            d['h'] = hs
+        out.append(d)
+    return out
+
+def build_public(parcels, roads):
+    """Espacio público = recorte − unión de parcelas. Calzada = buffer de los ejes de OSM
+    (ancho por tipo) ∩ espacio público encogido SIDEWALK. Acera/plaza = resto."""
+    crop = box(-HALF, -HALF, HALF, HALF)
+    pp = []
+    for q in parcels:
+        g = Polygon(q['p'], q.get('h', [])).buffer(0)
+        if not g.is_empty:
+            pp.append(g)
+    # +2 cm y cierre de 0,3 m: tapa las rendijas entre parcelas colindantes mal casadas
+    built = unary_union(pp).buffer(0.32, join_style=2).buffer(-0.30, join_style=2)
+    # se calcula sobre el recorte ampliado EDGE m y se recorta al final (sin bordillo falso en el borde)
+    big = box(-HALF - EDGE, -HALF - EDGE, HALF + EDGE, HALF + EDGE)
+    pub_big = big.difference(built)
+    public = _clean(pub_big.intersection(crop), 4.0)
+    core = pub_big.buffer(-SIDEWALK, join_style=2)
+    strips, thin = [], []
+    for r in roads:
+        w = ROADW.get(r['k'].replace('_link', ''))
+        if not w or len(r['p']) < 2:
+            continue
+        ln = LineString(r['p'])
+        if ln.intersects(crop.buffer(20)):
+            strips.append(ln.buffer(w / 2, resolution=4, cap_style=1))
+            if r['k'] != 'track':
+                thin.append(ln.buffer(min(w, NARROW) / 2, resolution=4, cap_style=1))
+    road = unary_union(strips).intersection(core) if strips else Polygon()
+    # calles estrechas (< ~5,5 m entre linderos): carril mínimo de NARROW m con bordillo de 0,4 m
+    if thin:
+        road = road.union(unary_union(thin).intersection(pub_big.buffer(-0.4, join_style=2)))
+    # apertura: elimina lenguas y restos de menos de ~1,6 m de ancho; redondea los bordes
+    road = road.buffer(-0.8, join_style=1, resolution=3).buffer(0.8, join_style=1, resolution=3).intersection(core)
+    road = _clean(road.intersection(public), 12.0)
+    walk = _clean(public.difference(road), 1.0, simplify=False)
+    return _export(road), _export(walk), public.area, road.area
+
 # ---------------------------------------------------------------- OpenStreetMap
 def build_osm():
     T = Transformer.from_crs(4326, 25829, always_xy=True)
@@ -189,17 +390,24 @@ def main():
     blds = build_buildings(ground)
     roads, areas, walls, trees, pois = build_osm()
     build_ortho()
+    parcels = build_parcels()
+    pools = build_pools()
+    addresses = build_addresses([r['n'] for r in roads if r['n']] + [a['n'] for a in areas if a['n']])
+    roadway, sidewalks, a_pub, a_road = build_public(parcels, roads)
     town = {
         'meta': {'name': 'Palomares del Río — centro', 'crs': 'EPSG:25829', 'origin': [OX, OY], 'half': HALF,
                  'cell': CELL, 'grid': n, 'tiles': N, 'tile': S,
                  'sources': ['Sede Electrónica del Catastro (INSPIRE)', 'PNOA / MDT05 © Instituto Geográfico Nacional (CC-BY 4.0 scne.es)',
                              '© OpenStreetMap contributors (ODbL)']},
         'buildings': blds, 'roads': roads, 'areas': areas, 'walls': walls, 'trees': trees, 'pois': pois,
+        'parcels': parcels, 'pools': pools, 'addresses': addresses, 'roadway': roadway, 'sidewalks': sidewalks,
     }
     with open(os.path.join(OUT, 'town.json'), 'w', encoding='utf-8') as f:
         json.dump(town, f, ensure_ascii=False, separators=(',', ':'))
     np_ = sum(len(b['parts']) for b in blds)
     print(f'edificios {len(blds)}  partes {np_}  calles {len(roads)}  áreas {len(areas)}  muros {len(walls)}  árboles {len(trees)}  pois {len(pois)}')
+    print(f'parcelas {len(parcels)}  piscinas {len(pools)}  portales {len(addresses)}  calzada {len(roadway)} pol. ({a_road:.0f} m²)  '
+          f'aceras {len(sidewalks)} pol.  espacio público {a_pub:.0f} m² ({100 * a_pub / (4 * HALF * HALF):.1f} % del recorte)')
     print(f'terreno {n}x{n}  {h.min():.1f}–{h.max():.1f} m   town.json {os.path.getsize(os.path.join(OUT, "town.json")) / 1e6:.2f} MB')
 
 if __name__ == '__main__':

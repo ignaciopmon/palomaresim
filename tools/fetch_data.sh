@@ -24,6 +24,9 @@ getwfs(){ # url out
        && ! grep -qi 'ExceptionReport\|ServiceException' "$2.$$.tmp"; then
       mv "$2.$$.tmp" "$2"; echo "ok $2 ($(stat -c%s "$2") bytes)"; return 0
     fi
+    if [ -f "$2.$$.tmp" ] && grep -qi 'limite de peticiones' "$2.$$.tmp"; then   # HTTP 403: cupo horario por IP agotado
+      rm -f "$2.$$.tmp"; echo "LIMITE $2: el Catastro ha denegado la petición (límite de peticiones por hora); reintenta más tarde"; return 2
+    fi
     sleep $((k*3))
   done; rm -f "$2.$$.tmp"; echo "FAIL $2"; return 1; }
 INS='https://ovc.catastro.meh.es/INSPIRE'
