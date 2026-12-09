@@ -115,14 +115,14 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
             if (nt > -Infinity) adj++; if (nt >= top - 0.6) hid++;
           }
           if (hid === 3) continue;                       // tapado por completo por el vecino
-          const W = adj >= 2 || len < 2.4 ? WB : WF;   // medianeras y paños muy estrechos: muro ciego
+          const W = adj >= 2 || len < 2.5 ? WB : WF;   // medianeras y paños muy estrechos: muro ciego
           // los módulos de fachada (3,6 m) se centran en cada paño: ninguna ventana queda cortada en la esquina
           const nMod = Math.floor(len / 3.6), c0 = (i * 7 + pi * 3 + b.id.charCodeAt(b.id.length - 1)) % 4;
           const uF = nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2;
           // cada fachada arranca en la cota real de SU calle (en cuesta, la puerta queda a pie de acera)
           const fb = Math.min(base, (terrain.height(a[0], a[1]) + terrain.height(c[0], c[1])) / 2 + 0.04);
           const fS = Math.min(1.3, Math.max(0.62, (part.f * FLOOR_H + 0.25) / (top - fb)));
-          if (adj < 2 && ri === 0 && len >= 2.4) faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: part.f, flat, b });
+          if (adj < 2 && ri === 0 && len >= 2.5) faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: part.f, flat, b });
           const wt = flat ? top + PRETIL : top;          // las azoteas llevan pretil
           if (flat) {                                    // cara interior del pretil
             const o2 = WB.pos.length / 3;
