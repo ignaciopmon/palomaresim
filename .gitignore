@@ -3,3 +3,5 @@ dist
 data/raw
 __pycache__
 *.tmp
+data/raw_full
+wip
