@@ -1245,6 +1245,20 @@ export function init(ctx) {
       if (v.offT === 0 && blocker.kind === 'jugador' && blocker.veh && v.last) v.last.closed = simT + 25;
       v.waitT = 0;
     }
+    // ceder el paso a una sirena que se acerca (por detrás o de frente)
+    for (const q of sirens) {
+      const dx = v.x - q.x, dz = v.z - q.z, d2 = dx * dx + dz * dz;
+      if (d2 < 38 * 38 && dx * Math.sin(q.h) - dz * Math.cos(q.h) > 0) { v.yieldT = 1.6; break; }
+    }
+    if (v.yieldT > 0) {
+      v.yieldT -= dt; vt = Math.min(vt, 0.9);
+      if (v.offT === 0) {
+        pointAt(v, v.s + 3, _pt2);
+        probe.x = _pt2.x + _pt2.dz * -1.15; probe.z = _pt2.z - _pt2.dx * -1.15;
+        const cc = R.at(probe.x, probe.z);
+        if (cc !== 3 && cc !== 4 && !collider.resolve(probe, v.halfW + 0.1)) { v.offT = -1.15; v.passS = v.s + 14; }
+      }
+    }
     if (v.offT !== 0 && v.s > v.passS) v.offT = 0;
     v.off += clamp(v.offT - v.off, -dt * 1.3, dt * 1.3);
     if (v.offT !== 0 && Math.abs(v.off - v.offT) > 0.3) vt = Math.min(vt, 2.5);
@@ -1384,6 +1398,7 @@ export function init(ctx) {
   let frame = 0, msAcc = 0, msN = 0;
   // reservas de objetos para no generar basura en cada fotograma
   const obsPool = [], movPool = []; let nObs = 0, nMov = 0;
+  const sirens = [];
   function addObs(x, z, h, v, r, kind, veh, ped, still, ref) {
     const o = obsPool[nObs] || (obsPool[nObs] = {}); nObs++;
     o.x = x; o.z = z; o.h = h; o.v = v; o.r = r; o.kind = kind; o.veh = veh; o.ped = ped; o.still = still; o.ref = ref;
@@ -1411,6 +1426,15 @@ export function init(ctx) {
       if (v.tp.moto) addObs(v.x, v.z, v.h, v.v, 0.9, 'veh', true, false, false, v);
       else for (let o = -off; o <= off; o += 2 * off) addObs(v.x + fx * o, v.z + fz * o, v.h, v.v, v.halfW + 0.1, 'veh', true, false, false, v);
       addMov(v.x, v.z, v.h, v.v, v.halfL, v.halfW, v, false);
+    }
+    // las patrullas de la Policía Local son tráfico como cualquier otro: se les guarda distancia,
+    // y con la sirena puesta los demás coches se echan a la derecha y casi se paran para dejar paso
+    const pats = ctx.policia?.patrullas; sirens.length = 0;
+    if (pats) for (const q of pats) if (q.active) {
+      const qx = Math.sin(q.h), qz = -Math.cos(q.h);
+      for (const o of [-1.3, 1.3]) addObs(q.x + qx * o, q.z + qz * o, q.h, q.v, 1.0, 'patrulla', true, false, false, null);
+      addMov(q.x, q.z, q.h, q.v, 2.2, 0.95, null, false);
+      if (q.siren) sirens.push(q);
     }
     for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 200 * 200 && (p.cross || p.state === 'down' || R.at(p.x, p.z) !== 1)) addObs(p.x, p.z, p.h, p.v, p.state === 'down' ? 0.9 : 0.35, 'peaton', false, true, p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.state === 'chat', null);
 

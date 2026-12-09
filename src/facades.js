@@ -820,8 +820,15 @@ float roughnessFactor = roughness;
 #endif
 `;
 
+// el relieve de la cal se desvanece con la distancia (derivada de la UV por píxel): de cerca se nota la
+// llana; a media distancia el muro se lee liso y luminoso, sin moteado
+const SHADER_BUMP = THREE.ShaderChunk.bumpmap_pars_fragment.replace(
+  'return vec2( dBx, dBy );',
+  'float facBumpFade = 1.0 - smoothstep( 0.003, 0.012, max( length( dSTdx ), length( dSTdy ) ) );\n\t\treturn vec2( dBx, dBy ) * facBumpFade;');
+
 function patchShader(shader) {
   shader.fragmentShader = shader.fragmentShader
+    .replace('#include <bumpmap_pars_fragment>', SHADER_BUMP)
     .replace('#include <map_fragment>', SHADER_MAP)
     .replace('#include <roughnessmap_fragment>', SHADER_ROUGH);
 }
@@ -855,7 +862,7 @@ function plasterTexture() {
       g.fillStyle = gr; g.fillRect(x + ox - r, y + oy - r, 2 * r, 2 * r);
     }
   }
-  for (let i = 0; i < 9000; i++) { const v = R() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},0.16)`; g.fillRect(R() * N, R() * N, 1.5, 1.5); }   // grano
+  for (let i = 0; i < 5000; i++) { const v = R() * 255 | 0; g.fillStyle = `rgba(${v},${v},${v},0.07)`; g.fillRect(R() * N, R() * N, 2, 2); }   // grano fino y suave
   const t = new THREE.CanvasTexture(cv); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1 / 1.6, 1 / 1.6); t.anisotropy = 4;
   return (plasterBump = t);
 }
@@ -869,11 +876,11 @@ function buildMaterial(idx) {
 
   const map = setupTexture(new THREE.CanvasTexture(cc), true);
   const roughnessMap = setupTexture(new THREE.CanvasTexture(rc), false);
-  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: 1.4 });
+  const mat = new THREE.MeshStandardMaterial({ map, roughnessMap, roughness: 1, metalness: 0, bumpMap: plasterTexture(), bumpScale: 0.6 });
   mat.name = `facade-${idx}-${S.kind}`;
   mat.userData.facadeStyle = idx;
   mat.onBeforeCompile = patchShader;
-  mat.customProgramCacheKey = () => 'palomares-facade-v2';
+  mat.customProgramCacheKey = () => 'palomares-facade-v3';
   return mat;
 }
 

@@ -21,10 +21,10 @@ export const CAR = {
   a: 1.27, b: 1.28,      // CdG → eje delantero / trasero (m)
   hCG: 0.58,             // altura del CdG (transferencia de carga)
   power: 66000,          // W (≈ 90 CV)
-  fEng: 7400,            // fuerza máxima de tracción del motor en 1ª (N)
+  fEng: 6600,            // fuerza máxima de tracción del motor en 1ª (N)
   vMax: 32,              // m/s (≈ 115 km/h, limitador)
   vRev: 7, fRev: 4200,   // marcha atrás
-  brakeF: 16000, bias: 0.64,          // freno de servicio (con ABS: nunca bloquea)
+  brakeF: 16000, bias: 0.66,          // freno de servicio (ABS + reparto: el trasero no pasa de ~55% de su agarre)
   handMu: 0.8,           // freno de mano: el eje trasero se bloquea y desliza con 0.8·μ
   engBrake: 420, engBrakeK: 24,       // freno motor: N + N/(m/s)
   cd: 0.42,              // resistencia aerodinámica (N/(m/s)²)
@@ -71,6 +71,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     y: 0, vy: 0, air: false, vx: 0, vz: 0, stun: 0, shake: 0, lookBack: false,
   };
   st.y = terrain.height(st.x, st.z);
+  const api = { surfOverride: null };  // surfOverride: forzar un firme (pruebas)
   const events = [];                   // impactos, chispas, golpes: los consume src/systems/fisica.js
   const emit = e => { if (events.length < 64) events.push(e); };
   const keys = new Set();
@@ -102,6 +103,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   let surface = null;
   const getTown = () => spawn.town || globalThis.__game?.town;
   function surfAt(x, z) {
+    if (api.surfOverride) return api.surfOverride;
     if (!surface) { const t = getTown(); if (!t) return SURF.asfalto; surface = makeSurface(t); }
     return surface.at(x, z);
   }
@@ -646,14 +648,26 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const parked = st.mode !== 'coche';
     // reposo: coche aparcado quieto y asentado → no gastar nada
     if (parked && Math.abs(c.speed) < 0.02 && Math.abs(c.vl) < 0.02 && Math.abs(c.yawRate) < 0.01 && !c.air && Math.abs(c.vy) < 0.01 && Math.abs(c.pv) < 0.01 && Math.abs(c.rv) < 0.01 && c.settled > 1) {
-      c.speed = c.vl = c.yawRate = 0; c.braking = false; c.hit = Math.max(0, c.hit - dt * 8); c.moved = 0;
+      c.speed = c.vl = c.yawRate = 0; c.braking = false; c.hit = Math.max(0, c.hit - dt * 8); c.moved = 0; c.px = c.x; c.pz = c.z;
       return;
     }
-    const v0 = c.speed, ox = c.x, oz = c.z;
+    const ox = c.x, oz = c.z;
+    // recolocado desde fuera (scripts, R, tráfico): no inventar golpes de suspensión
+    {
+      const g0 = terrain.height(c.x, c.z);
+      const jumped = c.px == null || Math.abs(c.x - c.px) + Math.abs(c.z - c.pz) > 6;
+      if (jumped || c.y < g0 - 0.35) {
+        if (c.y < g0 - 0.35) { c.y = g0; c.vy = Math.max(0, c.vy); c.pitch = c.roll = c.pv = c.rv = 0; }
+        for (const w of wst) w.g = null;
+      }
+    }
     // --- dirección: menos ángulo a más velocidad, contravolante natural (las ruedas se alinean con la marcha)
     const vAbs = Math.abs(c.speed);
     const beta = vAbs > 2 ? Math.atan2(c.vl, vAbs) : 0;
-    let sMax = CAR.steerMax / (1 + vAbs * 0.045);
+    // límite de giro "inteligente": el ángulo que da el máximo agarre a esta velocidad (con teclado no se
+    // pasa de vueltas y el morro no se va recto); en derrape se permite más para el contravolante
+    const muS = (wst[0].surf.mu + wst[1].surf.mu) / 2;
+    let sMax = Math.min(CAR.steerMax, CAR.wheelBase * muS * G / Math.max(vAbs * vAbs, 1) + CAR.alphaF * 1.15);
     if (Math.abs(beta) > 0.12) sMax = Math.min(CAR.steerMax, Math.max(sMax, Math.abs(beta) + 0.2));   // derrape: más contravolante
     let sT = side * sMax;
     if (!side && vAbs > 3 && c.speed > 0) sT = clamp(Math.atan2(c.vl + CAR.a * c.yawRate, vAbs) * 0.55, -sMax, sMax);   // autoalineado
@@ -680,7 +694,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         if (comp > 0) {
           F = CAR.k * comp + CAR.damp * clamp(w.gv - Yv, -6, 6);
           if (comp > REST + CAR.bumpTravel) F += CAR.k * 9 * (comp - REST - CAR.bumpTravel);   // tope
-          if (F < 0) F = 0;
+          if (F < 0) F = 0; else if (F > 70000) F = 70000;
           grounded++;
         }
         w.F = F; w.comp = comp;
@@ -696,9 +710,13 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const vx = c.speed, vy = c.vl, r = c.yawRate;
       const FzF = wst[0].F + wst[1].F, FzR = wst[2].F + wst[3].F;
       const dm = 1 - c.dmg * 0.08;
-      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * dm, muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * dm;
+      // sensibilidad a la carga: el agarre por kN baja algo con la carga (estabiliza la transferencia)
+      const FzF0 = CAR.m * G * CAR.b / (CAR.a + CAR.b), FzR0 = CAR.m * G - FzF0;
+      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * dm * clamp(1 - 0.12 * (FzF / FzF0 - 1), 0.8, 1.12);
+      const muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * dm * clamp(1 - 0.12 * (FzR / FzR0 - 1), 0.8, 1.12);
       const rr = (wst[0].surf.rr + wst[1].surf.rr + wst[2].surf.rr + wst[3].surf.rr) / 4;
       const rwd = c.drive !== 'FWD';
+      const muFz = ax => ax ? muR * FzR : muF * FzF;
       // motor, freno, marcha atrás
       let Fd = 0, Fb = 0;
       const pw = CAR.power * (1 - 0.5 * clamp((c.dmg - 0.55) / 0.45, 0, 1));
@@ -714,6 +732,11 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const sv = Math.sign(vx) || 0;
       const brakeCap = Math.abs(vx) * CAR.m / h * 0.5;
       let FxF = -sv * Math.min(Fb * CAR.bias, brakeCap), FxR = -sv * Math.min(Fb * (1 - CAR.bias), brakeCap);
+      if (Fb > 0) {   // ABS delante (92 %) y reparto electrónico detrás (55 %): frenando aún se puede girar
+        const cF = muFz(0) * 0.92, cR = muFz(1) * 0.55;
+        if (Math.abs(FxF) > cF) FxF = Math.sign(FxF) * cF;
+        if (Math.abs(FxR) > cR) FxR = Math.sign(FxR) * cR;
+      }
       if (rwd) FxR += hand ? 0 : Fd; else FxF += Fd;
       // dirección delantera: deriva en el sistema de la rueda
       const dl = c.steer, cs = Math.cos(dl), sn = Math.sin(dl);
@@ -821,7 +844,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (!hitAny) c.hit = Math.max(0, c.hit - dt * 4);
     if (!parked) { st.x = c.x; st.z = c.z; st.heading = c.heading; st.y = c.y; st.speed = Math.hypot(c.speed, c.vl); if (st.speed < 0.05) st.speed = 0; }
     c.moved = Math.hypot(c.x - ox, c.z - oz);
+    c.px = c.x; c.pz = c.z;
   }
 
-  return { state: st, update, person, car, rescue, notice, events, CAR, repair, shake: a => { st.shake = Math.min(1, st.shake + a); }, surfAt };
+  Object.assign(api, { state: st, update, person, car, rescue, notice, events, CAR, SURF, repair, shake: a => { st.shake = Math.min(1, st.shake + a); }, surfAt });
+  return api;
 }

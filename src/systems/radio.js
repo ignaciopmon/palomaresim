@@ -212,6 +212,7 @@ function makeEngine(ac, dest) {
   for (let m = 40; m <= 86; m += 2) E.ksWarm.push(['nylon', m]);
   for (let m = 26; m <= 52; m += 2) E.ksWarm.push(['bass', m]);
   for (let m = 56; m <= 88; m += 2) E.ksWarm.push(['lead', m]);
+  E.ksWarm.reverse();   // se consumen con pop(): primero la guitarra de acompañamiento
 
   E.I = makeInstruments(E);
   return E;
@@ -275,7 +276,7 @@ function makeInstruments(E) {
       const f = mtof(midi);
       const c = ac.createOscillator(), m = ac.createOscillator(), mg = E.g(0), a = E.g(0);
       c.frequency.value = f; m.frequency.value = f;
-      mg.gain.setValueAtTime(f * (0.6 + 1.6 * vel), t); mg.gain.setTargetAtTime(f * 0.18, t, 0.18);
+      mg.gain.setValueAtTime(f * (0.7 + 1.8 * vel), t); mg.gain.setTargetAtTime(f * 0.32, t, 0.22);
       m.connect(mg); mg.connect(c.frequency);
       const pk = 0.32 * vel;
       a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(pk, t + 0.004);
@@ -447,7 +448,7 @@ const CHAN = {
   palmas2: { vol: 0.36, pan: 0.3, send: 0.24 },
   cajon: { vol: 0.85, pan: 0.04, send: 0.1 },
   cast: { vol: 0.32, pan: 0.36, send: 0.14 },
-  keys: { vol: 0.75, pan: -0.06, send: 0.22 },
+  keys: { vol: 0.62, pan: -0.06, send: 0.22 },
   organ: { vol: 0.5, pan: 0.05, send: 0.2 },
   pad: { vol: 0.5, pan: 0, send: 0.3 },
   stab: { vol: 0.42, pan: 0.05, send: 0.2 },
@@ -594,7 +595,7 @@ const STY = {
 
   // ───────────────────────────────────────── sevillanas (3/4, cuatro coplas)
   sevillanas: {
-    trim: 1.0,
+    trim: 0.85,
     compose(r) {
       const key = r.pick([4, 9, 2, 7]), bpm = r.int(176, 198);
       const I = C(key, 0, 'M'), IV = C(key, 5, 'M'), V7 = C(key, 7, '7'), vi = C(key, 9, 'm'), ii = C(key, 2, 'm');
@@ -658,8 +659,8 @@ const STY = {
       // bajo
       if (sec !== 'intro' || b.si >= 2) {
         const R0 = bassMidi(b.ch);
-        at(t0, I.pluck, bass, R0, 0.9, { kind: 'bass', damp: s.spb * 1.8 });
-        at(t0 + 2 * s.spb, I.pluck, bass, R0 + 7 <= 40 ? R0 + 7 : R0 - 5, 0.6, { kind: 'bass', damp: s.spb * 0.9 });
+        at(t0, I.pluck, bass, R0 + 12, 1, { kind: 'bass', damp: s.spb * 1.8 });
+        at(t0 + 2 * s.spb, I.pluck, bass, R0 + 19 <= 52 ? R0 + 19 : R0 + 7, 0.7, { kind: 'bass', damp: s.spb * 0.9 });
       }
       // melodías: falsetas de guitarra en intro/salida/interludio, copla en los tercios
       let notes = null, who = 'gtrlead';
@@ -681,7 +682,7 @@ const STY = {
 
   // ───────────────────────────────────────── pasodoble de charanga (2/4, metales)
   pasodoble: {
-    trim: 0.9,
+    trim: 1.0,
     compose(r) {
       const key = r.pick([2, 7, 9, 4, 0]), bpm = r.int(106, 118);
       const i = C(key, 0, 'm'), iv = C(key, 5, 'm'), V7 = C(key, 7, '7'), VI = C(key, 8, 'M'), III = C(key, 3, 'M'), VII = C(key, 10, '7');
@@ -763,7 +764,7 @@ const STY = {
 
   // ───────────────────────────────────────── synth-pop ochentero (4/4)
   synthpop: {
-    trim: 0.95,
+    trim: 0.85,
     compose(r) {
       const key = r.int(0, 11), bpm = r.int(112, 126), minor = r.chance(0.65);
       let verse, pre, chorus, bridge, kp;
@@ -817,7 +818,7 @@ const STY = {
       // bajo secuenciado a corcheas (octavas)
       if (!(sec === 'intro' && b.si < 2)) {
         const R0 = bassMidi(b.ch) + 12;
-        const bo = { type: 'sawtooth', type2: 'square', mult2: 0.5, cut: 380, env: 1500, dec: 0.09, q: 5, v: 0.72 * outroK, sus: 0.4 };
+        const bo = { type: 'sawtooth', type2: 'square', mult2: 1, cut: 380, env: 1500, dec: 0.09, q: 5, v: 0.72 * outroK, sus: 0.4 };
         if (sec === 'bridge' && b.si < 4) at(t0, I.syn, P.ch('bass'), R0, s.spb * 3.8, { ...bo, cut: 300, env: 600, dec: 0.5 });
         else for (let k = 0; k < 16; k += 2) at(t0 + k * sp, I.syn, P.ch('bass'), (k / 2) % 2 ? R0 + 12 : R0, sp * 1.6, bo);
       }
@@ -847,7 +848,7 @@ const STY = {
 
   // ───────────────────────────────────────── lo-fi nocturno (4/4 con swing)
   lofi: {
-    trim: 0.9,
+    trim: 0.7,
     compose(r) {
       const key = r.int(0, 11), bpm = r.int(70, 84);
       const ii = C(key, 2, 'm9'), V = C(key, 7, r.chance(0.5) ? '13' : '9'), I = C(key, 0, 'M9'), vi = C(key, 9, 'm9'), IV = C(key, 5, 'M9'), iii = C(key, 4, 'm7');
@@ -873,10 +874,10 @@ const STY = {
       const outroK = sec === 'outro' ? 1 - b.si / (b.sn + 1) : 1;
       const dr = P.ch('drums');
       if (sec !== 'intro' && sec !== 'outro') {
-        for (let k = 0; k < 16; k++) if (s.kpat[k] === 'x') at(tk(k), I.kick, dr, k ? 0.75 : 0.9);
-        at(tk(4) + 0.012, I.snare, dr, 0.55); at(tk(12) + 0.012, I.snare, dr, 0.6);
+        for (let k = 0; k < 16; k++) if (s.kpat[k] === 'x') at(tk(k), I.kick, dr, k ? 0.85 : 1);
+        for (const k of [4, 12]) { at(tk(k) + 0.012, I.snare, dr, 1); at(tk(k) + 0.012, I.rim, dr, 0.5); }
         if (b.si % 4 === 3) at(tk(15), I.rim, dr, 0.35);
-        for (let k = 0; k < 16; k += 2) at(tk(k), I.hat, dr, (k % 4 ? 0.6 : 0.9) * (0.75 + P.rnd() * 0.3), false, 3800);
+        for (let k = 0; k < 16; k += 2) at(tk(k), I.hat, dr, (k % 4 ? 0.8 : 1.2) * (0.75 + P.rnd() * 0.3), false, 3800);
         if (b.si % 2 === 1) at(tk(11), I.hat, dr, 0.4, false, 3800);
       } else if (sec === 'outro' && b.si < 2) for (let k = 0; k < 16; k += 4) at(tk(k), I.hat, dr, 0.5 * outroK, false, 3800);
       // piano eléctrico: acordes recostados (ligeramente tarde)
@@ -1129,7 +1130,7 @@ export function init(ctx) {
 
   let ac = null, E = null, prog = null, paused = false, pausedAt = 0, quietT = 0;
   let level = 0, muffled = false, lastSet = -1, lastMuff = null;
-  const stats = { frames: 0, ms: 0, max: 0, get avg() { return this.frames ? this.ms / this.frames : 0; } };
+  const stats = { frames: 0, ms: 0, max: 0, picos: 0, get avg() { return this.frames ? this.ms / this.frames : 0; } };
 
   // ── DOM: rótulo de dial y tarjeta de cuña
   const root = document.createElement('div'); root.className = 'rd-root';
@@ -1222,17 +1223,18 @@ export function init(ctx) {
     station = i;
     try { localStorage.setItem(LS, String(i)); } catch { /* */ }
     if (changed) {
-      dropProgram();
+      dropProgram(); hideCuna();
       if (E && level > 0.01) E.I.static(ac.currentTime + 0.01, E.mix, 0.32);
     }
     showDial(STATIONS[i], prog?.song || null, 4);
     return STATIONS[i];
   }
   function apagar() {
-    station = -1; dropProgram();
+    station = -1; dropProgram(); hideCuna();
     try { localStorage.setItem(LS, '-1'); } catch { /* */ }
     showDial(null, null, 3);
   }
+  function hideCuna() { cunaT = 0; cunaEl.classList.add('is-off'); try { if (locutor) window.speechSynthesis?.cancel(); } catch { /* */ } }
   const step = d => { if (station < 0) sintonizar(d > 0 ? 0 : STATIONS.length - 1); else sintonizar(station + d); };
 
   addEventListener('keydown', e => {
@@ -1277,8 +1279,8 @@ export function init(ctx) {
         if (prog.pending < now - 0.05) prog.shift(now + 0.06 - prog.pending);   // tras un tirón (pestaña oculta…)
         prog.pump(now + 0.3, true);
       }
-      // precálculo de búferes de cuerda: uno por fotograma, solo con la radio sonando
-      if (E.ksWarm.length && lvl > 0) { const [k, m] = E.ksWarm.pop(); E.ks(k, m); }
+      // precálculo de búferes de cuerda repartido entre fotogramas (≈ 0,6 ms por fotograma como mucho)
+      if (E.ksWarm.length) { const lim = performance.now() + 0.6; do { const [k, m] = E.ksWarm.pop(); E.ks(k, m); } while (E.ksWarm.length && performance.now() < lim); }
     }
 
     // UI
@@ -1287,7 +1289,7 @@ export function init(ctx) {
     if (!inCar && dialT > 0 && station >= 0 && lvl <= 0) { dialT = 0; dial.classList.add('is-off'); cunaT = 0; cunaEl.classList.add('is-off'); }
     if (dialT > 0 || cunaT > 0) layout(false);
 
-    const ms = performance.now() - T0; stats.frames++; stats.ms += ms; stats.max = Math.max(stats.max, ms);
+    const ms = performance.now() - T0; stats.frames++; stats.ms += ms; stats.max = Math.max(stats.max, ms); if (ms > 2) stats.picos++;
   }
 
   return {

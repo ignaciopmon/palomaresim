@@ -528,11 +528,11 @@ export function init(ctx) {
       }
       if (n) {
         const l = Math.hypot(px, pz) || 1, nx = px / l, nz = pz / l, depth = Math.min(l / n, 1.2);
-        if (v.siren && v.blockT > 2.5) {          // con la sirena: el coche se echa a un lado
+        if (false) {          // (antes se apartaba al coche a empujones; ahora el propio tráfico cede el paso a la sirena: ver npc.js)
           const sd = Math.sign((o.x - v.x) * -fz + (o.z - v.z) * fx) || 1;
           o.x += -fz * sd * depth * 0.8 + nx * depth * 0.3; o.z += fx * sd * depth * 0.8 + nz * depth * 0.3;
           probe.x = o.x; probe.z = o.z; if (collider.resolve(probe, o.halfW * 0.9)) { o.x = probe.x; o.z = probe.z; }
-        } else { o.x += nx * depth * 0.6; o.z += nz * depth * 0.6; v.x -= nx * depth * 0.4; v.z -= nz * depth * 0.4; }
+        } else { o.x += nx * depth * 0.25; o.z += nz * depth * 0.25; v.x -= nx * depth * 0.75; v.z -= nz * depth * 0.75; }   // contacto residual: cede la patrulla
         o.v = Math.min(o.v, 1); v.v *= Math.exp(-dt * 4);
       }
     }

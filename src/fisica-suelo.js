@@ -5,11 +5,11 @@ import { pointInPoly } from './collide.js';
 
 //   mu: agarre máximo (calzada seca = 1); rr: coef. de rodadura; dust: levanta polvo; rough: vibración
 export const SURF = {
-  asfalto: { id: 0, name: 'asfalto', mu: 1.05, rr: 0.013, dust: 0, rough: 0 },
-  adoquin: { id: 1, name: 'adoquín', mu: 0.92, rr: 0.02, dust: 0, rough: 1 },
-  acera: { id: 2, name: 'acera', mu: 0.95, rr: 0.016, dust: 0, rough: 0.3 },
-  tierra: { id: 3, name: 'tierra', mu: 0.66, rr: 0.05, dust: 1, rough: 0.6 },
-  hierba: { id: 4, name: 'hierba', mu: 0.58, rr: 0.06, dust: 0.5, rough: 0.5 },
+  asfalto: { id: 0, name: 'asfalto', mu: 1.15, rr: 0.013, dust: 0, rough: 0 },
+  adoquin: { id: 1, name: 'adoquín', mu: 1.0, rr: 0.02, dust: 0, rough: 1 },
+  acera: { id: 2, name: 'acera', mu: 1.02, rr: 0.016, dust: 0, rough: 0.3 },
+  tierra: { id: 3, name: 'tierra', mu: 0.7, rr: 0.05, dust: 1, rough: 0.6 },
+  hierba: { id: 4, name: 'hierba', mu: 0.6, rr: 0.06, dust: 0.5, rough: 0.5 },
 };
 const CORE = [30, 10], CORE_R = 200;           // casco histórico (adoquín), como terrain.js
 

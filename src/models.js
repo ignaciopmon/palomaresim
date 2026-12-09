@@ -1,115 +1,16 @@
 import * as THREE from 'three';
+import * as People from './people.js';
 
 // Modelos procedurales low-poly: peatón articulado y utilitario genérico (sin marcas).
 // Convención de los modelos: el frente mira a -z, el suelo está en y = 0.
 
 // ------------------------------------------------------------------ peatón
-const std = (color, roughness = 0.85, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+// Persona orgánica con esqueleto y skinning por shader (ver people.js). Se mantiene la API:
+// makePerson({ skin, shirt, pants, hair }) → Object3D, animatePerson(p, dt, velocidad m/s).
+export function makePerson(opts = {}) { return People.makeFigure(opts); }
 
-// segmento de miembro: cápsula colgando del pivote (eje -y)
-function limbSeg(mat, r0, r1, len) {
-  const g = new THREE.CylinderGeometry(r0, r1, len, 8, 1);
-  g.translate(0, -len / 2, 0);
-  const cap = new THREE.SphereGeometry(Math.max(r0, r1) * 0.98, 8, 6);
-  const m = new THREE.Mesh(g, mat), j = new THREE.Mesh(cap, mat);
-  const grp = new THREE.Group(); grp.add(m, j);
-  return grp;
-}
-
-export function makePerson(opts = {}) {
-  const skin = std(opts.skin ?? 0xc98f68, 0.75);
-  const shirt = std(opts.shirt ?? 0x2f6b8f, 0.9);
-  const pants = std(opts.pants ?? 0x2b3448, 0.9);
-  const shoe = std(0x2a2522, 0.7);
-  const hairM = std(opts.hair ?? 0x2a1c12, 0.95);
-
-  const root = new THREE.Group();
-  const hips = new THREE.Group(); hips.position.y = 0.94; root.add(hips);
-  // pelvis
-  const pelvis = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.135, 0.2, 10), pants);
-  pelvis.scale.z = 0.7; pelvis.position.y = 0.02; hips.add(pelvis);
-  // tronco (ligeramente en V)
-  const spine = new THREE.Group(); spine.position.y = 0.1; hips.add(spine);
-  const chestG = new THREE.CylinderGeometry(0.2, 0.15, 0.5, 10, 1); chestG.translate(0, 0.25, 0);
-  const chest = new THREE.Mesh(chestG, shirt); chest.scale.z = 0.62; spine.add(chest);
-  const shoulderG = new THREE.SphereGeometry(0.2, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2);
-  const shoulders = new THREE.Mesh(shoulderG, shirt); shoulders.scale.set(1, 0.35, 0.62); shoulders.position.y = 0.5; spine.add(shoulders);
-  // cuello y cabeza
-  const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.1, 8), skin); neck.position.y = 0.58; spine.add(neck);
-  const headG = new THREE.Group(); headG.position.y = 0.64; spine.add(headG);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.105, 14, 10), skin); head.scale.set(0.92, 1.12, 1); head.position.y = 0.1; headG.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 8, 0, Math.PI * 2, 0, Math.PI * 0.55), hairM);
-  hair.scale.set(0.95, 1.1, 1.04); hair.position.set(0, 0.115, 0.008); hair.rotation.x = -0.25; headG.add(hair);
-  const nose = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.04, 4), skin); nose.rotation.x = -Math.PI / 2; nose.position.set(0, 0.09, -0.105); headG.add(nose);
-  for (const s of [-1, 1]) {
-    const ear = new THREE.Mesh(new THREE.SphereGeometry(0.022, 6, 4), skin); ear.scale.set(0.5, 1, 0.8); ear.position.set(s * 0.098, 0.1, 0.005); headG.add(ear);
-  }
-
-  // brazos: hombro -> codo -> mano
-  const arm = s => {
-    const sh = new THREE.Group(); sh.position.set(s * 0.215, 0.47, 0); spine.add(sh);
-    const up = limbSeg(shirt, 0.056, 0.047, 0.29); sh.add(up);
-    const el = new THREE.Group(); el.position.y = -0.29; sh.add(el);
-    const fo = limbSeg(skin, 0.042, 0.034, 0.25); el.add(fo);
-    const hand = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.1, 0.035), skin); hand.position.y = -0.3; el.add(hand);
-    sh.rotation.z = s * 0.06;
-    return { sh, el };
-  };
-  // piernas: cadera -> rodilla -> tobillo
-  const leg = s => {
-    const hp = new THREE.Group(); hp.position.set(s * 0.09, 0, 0); hips.add(hp);
-    const th = limbSeg(pants, 0.082, 0.062, 0.45); hp.add(th);
-    const kn = new THREE.Group(); kn.position.y = -0.45; hp.add(kn);
-    const sn = limbSeg(pants, 0.06, 0.045, 0.42); kn.add(sn);
-    const an = new THREE.Group(); an.position.y = -0.42; kn.add(an);
-    const fg = new THREE.BoxGeometry(0.095, 0.07, 0.25); fg.translate(0, -0.035, -0.06);
-    const foot = new THREE.Mesh(fg, shoe); an.add(foot);
-    return { hp, kn, an };
-  };
-  const aL = arm(-1), aR = arm(1), lL = leg(-1), lR = leg(1);
-  root.traverse(o => { if (o.isMesh) o.castShadow = true; });
-  root.userData = { hips, spine, headG, aL, aR, lL, lR, t: 0, amp: 0, run: 0 };
-  return root;
-}
-
-// Anima el peatón. speed en m/s (0 parado, ~2.4 andar, ~6.5 correr).
-export function animatePerson(p, dt, speed) {
-  const u = p.userData;
-  const run = THREE.MathUtils.clamp((speed - 3) / 3, 0, 1);
-  const amp = THREE.MathUtils.clamp(speed / 2.4, 0, 1);
-  u.amp += (amp - u.amp) * Math.min(1, dt * 8);
-  u.run += (run - u.run) * Math.min(1, dt * 6);
-  // cadencia: ~1.8 pasos/s andando, ~2.8 corriendo (frecuencia de zancada = mitad)
-  const stride = THREE.MathUtils.lerp(1.45, 2.35, u.run);           // m por ciclo/2
-  u.t += speed > 0.05 ? dt * speed / stride * Math.PI : dt * 1.2;
-  const A = u.amp, R = u.run, ph = u.t, s = Math.sin(ph), c = Math.cos(ph);
-  const thighA = A * (0.42 + 0.38 * R), kneeA = A * (0.55 + 0.75 * R);
-  const setLeg = (L, sg) => {
-    const ss = s * sg, cc = c * sg;
-    L.hp.rotation.x = thighA * ss + R * 0.15 * A;
-    // la rodilla se flexiona en la fase de vuelo (pierna avanzando)
-    L.kn.rotation.x = -(kneeA * Math.max(0, cc) + 0.08 * A + R * 0.35 * A * Math.max(0, -ss));
-    L.an.rotation.x = -L.hp.rotation.x - L.kn.rotation.x * 0.6 + A * 0.25 * Math.max(0, -ss);
-  };
-  setLeg(u.lL, 1); setLeg(u.lR, -1);
-  const armA = A * (0.35 + 0.35 * R);
-  const setArm = (M, sg) => {
-    M.sh.rotation.x = -armA * s * sg;
-    M.el.rotation.x = 0.18 + A * 0.15 + R * 1.25 + Math.max(0, -s * sg) * 0.25 * A;
-  };
-  setArm(u.aL, 1); setArm(u.aR, -1);
-  // respiración en reposo, balanceo de cadera, rebote vertical e inclinación al correr
-  const idle = (1 - A) * Math.sin(u.t * 0.9);
-  u.hips.position.y = 0.94 - A * (0.018 + 0.05 * R) * (1 - Math.cos(2 * ph)) * 0.5 - R * 0.04 * A;
-  u.hips.rotation.y = A * 0.1 * s;
-  u.hips.rotation.z = A * 0.035 * c;
-  u.spine.rotation.y = -A * 0.16 * s;
-  u.spine.rotation.x = -(0.04 * A + 0.2 * R * A) + idle * 0.012;
-  u.spine.scale.setScalar(1 + idle * 0.006);
-  u.headG.rotation.x = 0.12 * R * A;
-  u.aL.sh.rotation.z = -0.06 - (1 - A) * 0.02 * idle;
-  u.aR.sh.rotation.z = 0.06 + (1 - A) * 0.02 * idle;
-}
+// Anima el peatón. speed en m/s (0 parado, ~2.4 andar, ~6.5 correr). Con p.userData.wave saluda.
+export function animatePerson(p, dt, speed) { People.animateFigure(p, dt, speed); }
 
 // ------------------------------------------------------------------ coche
 export const CAR_COLORS = [0xb3261e, 0xe9ebec, 0x1f3f78, 0x8d9296, 0x1d1f22, 0x2f5d3a, 0xc9a15a];
