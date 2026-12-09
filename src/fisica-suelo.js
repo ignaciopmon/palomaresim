@@ -41,9 +41,9 @@ export function makeSurface(town) {
   const SC = 20, sgrid = new Map();
   for (const r of town.roads || []) {
     const hw = HW[r.k]; if (!hw || !r.p) continue;
-    const dirt = r.k === 'track';
+    const dirt = r.k === 'track', cob = COBBLE.has(town.roads.indexOf(r));
     for (let i = 0; i + 1 < r.p.length; i++) {
-      const a = r.p[i], b = r.p[i + 1], s = [a[0], a[1], b[0], b[1], hw + 0.3, dirt];
+      const a = r.p[i], b = r.p[i + 1], s = [a[0], a[1], b[0], b[1], hw + 0.3, dirt, cob];
       for (let gi = Math.floor((Math.min(a[0], b[0]) - hw) / SC); gi <= Math.floor((Math.max(a[0], b[0]) + hw) / SC); gi++)
         for (let gj = Math.floor((Math.min(a[1], b[1]) - hw) / SC); gj <= Math.floor((Math.max(a[1], b[1]) + hw) / SC); gj++) {
           const k = gi * 100003 + gj; let L = sgrid.get(k); if (!L) sgrid.set(k, L = []); L.push(s);
