@@ -51,7 +51,10 @@ const pick = (R, a) => a[Math.floor(R() * a.length) % a.length];
 // adosados todas iguales salvo alguna casa reformada, y a veces el zócalo alterna de color casa a casa.
 const SIGN_COL = ['#1f6a4a', '#9a2f2a', '#2b5d8a', '#3a3a3a', '#b5892f', '#6a2c5a'];
 const ANTR = '#33363a';
-const AWN = 4;      // franjas de toldo en el atlas: verde, almagra, azul, albero
+const AWN = 4;      // toldos de rayas en el atlas: verde, almagra, azul, albero (y 4 lisos detrás)
+const AWN_COL = ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a', '#2a2b2d', '#e0b52a', '#b8282a', '#efe9d8'];
+const AWN_WORD = [[/toldos? (?:de )?(?:color )?negro|toldo marr[oó]n|toldo (?:gris )?oscuro/i, 4], [/toldos? amarill/i, 5], [/toldos? roj/i, 6], [/toldos? blanc|toldos? crema|toldos? beige/i, 7], [/toldos? verde/i, 0], [/toldos? azul/i, 2]];
+const awnOf = note => { for (const [re, i] of AWN_WORD) if (re.test(note || '')) return i; return -1; };
 
 const HEXC = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
 const DOOR_T = { madera: 'wood', metal: 'panel', aluminio: 'panel', forja: 'panel' };
@@ -112,6 +115,10 @@ function rulePalette(b, S) {
   };
 }
 
+// colores con nombre de las notas del censo y marcas con rótulo corporativo conocido
+const COLW = { azul: '#1f4f9a', blanco: '#f4f2ec', negro: '#1d1f22', verde: '#1f7a44', rojo: '#b8262a', gri: '#6b6f73', gris: '#6b6f73', amarillo: '#e8b923', naranjo: '#e07a1f', marron: '#5a3a24', burdeo: '#6e1f2a', dorado: '#b8922f', morado: '#5a3a7a' };
+const BRANDS = [[/caixabank/i, { bg: '#f4f4f2', fg: '#0d6fb8' }], [/caja rural/i, { bg: '#0b7a3e', fg: '#ffffff' }], [/^dia\b|maxi dia/i, { bg: '#e2231a', fg: '#ffffff' }], [/unicaja/i, { bg: '#f4f4f2', fg: '#00843d' }], [/santander/i, { bg: '#ec0000', fg: '#ffffff' }], [/correos/i, { bg: '#ffcd00', fg: '#003b7a' }]];
+const lumHex = h => { const n = parseInt(String(h).slice(1), 16); return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255; };
 // nombres reales de comercios (POIs) que se rotulan
 const SIGN_POI = {
   pharmacy: { bg: '#0d7a3e', fg: '#ffffff', text: () => 'FARMACIA', sub: n => n, cross: true },
@@ -270,12 +277,28 @@ export function init(ctx) {
       f.street = streetOf(f);
       if (!F.shop || F.missing) continue;
       const cur = shopFaces.get(f.b.id), side = F.side && norm(F.side);
-      const sc = f.len + (side && norm(f.street) === side ? 100 : 0);
+      const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) + (f.street ? 50 : 0);   // la fachada a una calle
       if (!cur || sc > cur.sc) shopFaces.set(f.b.id, { f, sc, F });
     }
     for (const { f, F } of shopFaces.values()) {
       const kind = SHOP_ST[F.shopKind] ? F.shopKind : 'otro', text = String(F.shop).slice(0, 40);
-      const st = kind === 'farmacia' && /farmacia/i.test(text) ? { ...SIGN_POI.pharmacy, text: n => n, sub: undefined } : SHOP_ST[kind];
+      let st = kind === 'farmacia' && /farmacia/i.test(text) ? { ...SIGN_POI.pharmacy, text: n => n, sub: undefined } : SHOP_ST[kind];
+      // colores reales del rótulo (ficha: signBg fondo, signColor letras)
+      const hx = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
+      if (hx(F.signBg) || hx(F.signColor)) st = { ...st, bg: hx(F.signBg) || st.bg, fg: hx(F.signColor) || st.fg };
+      else {
+        const nt = String(F.note || ''), brand = BRANDS.find(([re]) => re.test(text));
+        if (brand) st = { ...st, ...brand[1] };
+        else {                                            // «rótulo azul», «cartel blanco», «letras verdes sobre friso blanco»…
+          const cw = (re) => { const m = nt.match(re); return m && COLW[m[1].toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/s$/, '').replace(/a$/, 'o')]; };
+          const bg = cw(/(?:r[oó]tulo|cartel|letrero|friso|fondo)\s+(?:de\s+)?(?:color\s+)?(\p{L}+)/iu), fg = cw(/letras\s+(?:en\s+)?(\p{L}+)/iu);
+          if (bg || fg) {
+            const b2 = bg || (/sobre (?:el )?(?:friso|fachada|muro)/i.test(nt) ? HEXC(F.wall) || '#f1efe8' : st.bg);
+            st = { ...st, bg: b2, fg: fg || (lumHex(b2) > 0.6 ? '#1d1f22' : '#ffffff') };
+          }
+        }
+      }
+      if (facadeStyle(f.b).kind === 'ind') st = { ...st, big: true, terrace: false };
       poiFace.set(f, [{ poi: { n: text, k: 'censo-' + kind, p: [(f.a[0] + f.c[0]) / 2, (f.a[1] + f.c[1]) / 2] }, st }]);
     }
   }
@@ -423,6 +446,19 @@ export function init(ctx) {
       quad(T, P(t0, 0.006, yb), P(t1, 0.006, yb), P(t1, 0.006, yt), P(t0, 0.006, yt), wc);
     };
     const shortFace = f.len < 2.5;
+    // añadidos que se ven desde la calle en pareados y chalets: balcón de obra corrido, toldos, pavés, cochera con
+    // tejadillo de chapa. Lo pide la ficha (balcony, porch, nota) o, sin ficha, se sortea con poca probabilidad.
+    const note = SF && !SF.synth ? String(SF.note || '') : '';
+    const urb = S.fam !== 'casco' && S.fam !== 'bloque' && S.kind === 'res';
+    const styleBal = S.upper.some(u => /^(balcony|balwin|winbal|glasswL)$/.test(u));
+    const fakeObra = urb && Pl.balc === 'obra' && !styleBal;        // la textura no trae balconera: peto delante de la ventana
+    const RA = rnd(strHash(f.b.id) ^ 0x51ed27);
+    const toldo = urb && (/toldo/i.test(note) ? 0.9 : SF?.synth || !SF ? 0.12 : 0.06);
+    const pavesK = /pav[eé]s/i.test(note) ? 1 + Math.floor(RA() * 2) : 0;     // ventanas de pavés en la fachada
+    const carport = urb && (SF?.porch === true || /cochera[^.;]{0,30}(chapa|cubierta|p[eé]rgola)|p[eé]rgola|tejadillo de chapa/i.test(note) || (!note && RA() < 0.22));
+    const carportC = /verde/i.test(note) ? '#3f6a46' : /madera/i.test(note) ? '#5a3f2c' : /blanc/i.test(note) ? '#e6e4de' : RA() < 0.5 ? '#9a9ea0' : '#e6e4de';
+    let nPaves = 0, carDone = false;
+    const balDone = new Set();
     const sign = poiFace.get(f);
     let signDone = false, terraceDone = false;
     for (let k = k0; k <= k1; k++) {
@@ -492,7 +528,10 @@ export function init(ctx) {
           if (pub) ironReja(t, yb - 0.1 * ys, d.w + 0.25, (d.h + 0.22) * ys, 0.13);
           else if (Pl.reja) ironReja(t, yb - 0.1 * ys, d.w + 0.2, (d.h + 0.22) * ys, Pl.rejaPlain ? 0.08 : 0.13, Pl.rejaPlain);
           if (Pl.tejadillo) tejadillo(t, yb + h + 0.42, d.w + 0.55);
+          if (pavesK && nPaves < pavesK && d.w < 1.6) { nPaves++; paves(t, yb, d.w, h); }
         } else {
+          if (fakeObra && fl === 1 && !balDone.has(k)) { balDone.add(k); obraBalc(k * MODULE_W - f.u0 + MODULE_W / 2, fl); }
+          if (toldo && hash(k * 3 + fl, f.len * 7 + 1) < toldo && freeOut(t - d.w / 2, t + d.w / 2, 0.9)) awning(t, yb + h + 0.3, d.w + 0.5, (strHash(f.b.id) >>> 3) % AWN);
           if (Pl.rejaUp) ironReja(t, yb - 0.05 * ys, d.w + 0.12, (d.h + 0.1) * ys, 0.06, Pl.rejaPlain);
           if (Pl.shutters && hash(k * 5 + fl, f.len * 10) < 0.8) for (const s of [-1, 1]) {      // contraventanas abiertas
             const lw = d.w / 2 + 0.02, xs = t + s * (d.w / 2 + tw + lw / 2 + 0.02);
@@ -523,6 +562,7 @@ export function init(ctx) {
         if (!freeOut(t - BW / 2, t + BW / 2, BD + 0.05)) return;
         box(t, BD / 2 + 0.02, ys0, BW, 0.12, BD + 0.04, S.fam === 'casco' ? C('#c8c5bb') : Pl.colTrim ? trimC : C('#e6e3da'));  // losa
         box(t, BD / 2 + 0.02, ys0 - 0.09, BW - 0.1, 0.06, BD - 0.06, C('#a9a69d'), true);       // canto inferior
+        if (Pl.balc === 'obra' && urb) { if (!balDone.has(k)) { balDone.add(k); obraBalc(k * MODULE_W - f.u0 + MODULE_W / 2, fl); } return; }
         if (Pl.balc === 'obra') {                               // peto de obra encalado
           box(t, BD - 0.06, top + 0.5, BW, 1.0, 0.12, Cm(Pl.wall, 0.97));
           for (const sd of [-1, 1]) box(t + sd * (BW / 2 - 0.06), BD / 2, top + 0.5, 0.12, 1.0, BD - 0.1, Cm(Pl.wall, 0.95));
@@ -593,6 +633,7 @@ export function init(ctx) {
         }
         box(t, 0.05, y0 + 0.95 * ys, 0.18, 0.05, 0.04, C('#2a2a2a'), true);
         box(t, 0.2, y0 + 0.02, d.w + 0.3, 0.04, 0.4, C('#a9a59b'));                            // rebaje de acera
+        if (carport && !carDone && ground) { carDone = true; carShed(t, y0); }
       } else if (kind === 'shop') {
         zocIntervals.push([zcur, t - 1.55]); zcur = t + 1.55;
         const alu = C('#8e9396'), yb2 = rowY(fl, 0.4), hh = 1.95 * ys;
@@ -630,8 +671,40 @@ export function init(ctx) {
       for (const s of [-1, 1]) box(t + s * 1.25, D - 0.12, y0 + 1.36, 0.18, 2.72, 0.18, Cm(Pl.wall, 0.95));
       box(t, D / 2, y0 + 0.04, 2.9, 0.08, D, C('#b3735a'));                               // solería del porche
     }
+    function obraBalc(tc, fl) {                             // balcón de obra corrido: losa, peto macizo del color de la casa y albardilla
+      if (!cell) return;
+      const BW = MODULE_W - 0.12, BD = 0.6, y0 = rowY(fl, 0), ys0 = y0 + 0.02, top = ys0 + 0.08;
+      const ta = Math.max(0.05, tc - BW / 2), tb = Math.min(f.len - 0.05, tc + BW / 2), w = tb - ta, t = (ta + tb) / 2;
+      if (w < 1.2 || !freeOut(ta, tb, BD + 0.05)) return;
+      const pc = Cm(Pl.wall, 0.98), alb = Pl.colTrim ? trimC : C('#f1efe8');
+      box(t, BD / 2, ys0 - 0.06, w, 0.16, BD, alb);                                            // canto de la losa
+      box(t, BD - 0.06, top + 0.52, w, 1.04, 0.12, pc);                                         // peto frontal
+      for (const sd of [-1, 1]) box(t + sd * (w / 2 - 0.06), BD / 2, top + 0.52, 0.12, 1.04, BD - 0.1, Cm(Pl.wall, 0.94));
+      box(t, BD - 0.06, top + 1.07, w + 0.06, 0.07, 0.2, alb);                                  // albardilla
+    }
+    function paves(t, yb, w, h) {                           // ventana de bloques de vidrio (pavés)
+      if (!cell) return;
+      box(t, 0.03, yb + h / 2, w, h, 0.05, C('#c6dcdc'));
+      for (let x = -w / 2 + 0.19; x < w / 2 - 0.05; x += 0.19) box(t + x, 0.06, yb + h / 2, 0.02, h, 0.01, C('#e8eeec'), true);
+      for (let y = 0.19; y < h - 0.05; y += 0.19) box(t, 0.06, yb + y, w, 0.02, 0.01, C('#e8eeec'), true);
+    }
+    function carShed(t, y0) {                               // tejadillo de chapa (o pérgola) sobre el coche, en el jardín delantero
+      const D = 3.4, W2 = 3.0;
+      const ok = [[-W2 / 2, D], [W2 / 2, D], [0, D + 0.4], [-W2 / 2, D / 2], [W2 / 2, D / 2]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
+      if (!ok || !freeOut(t - W2 / 2, t + W2 / 2, D + 0.3)) return;
+      const sc = C(carportC), pc = C(carportC === '#5a3f2c' ? '#5a3f2c' : '#7d8285'), yh = y0 + 2.75, yl = y0 + 2.4, ang = Math.atan2(yh - yl, D);
+      box(t, D / 2, (yh + yl) / 2, W2 + 0.2, 0.05, Math.hypot(D, yh - yl) + 0.2, sc, false, ang);      // chapa inclinada hacia la calle
+      for (let x = -W2 / 2 + 0.25; x < W2 / 2; x += 0.5) box(t + x, D / 2, (yh + yl) / 2 + 0.035, 0.04, 0.03, Math.hypot(D, yh - yl), Cm(carportC, 0.8), true, ang);   // grecas
+      for (const sd of [-1, 1]) box(t + sd * (W2 / 2 - 0.05), D - 0.05, y0 + (yl - y0) / 2, 0.08, yl - y0, 0.08, pc);          // pilares
+      box(t, D - 0.05, yl - 0.06, W2, 0.1, 0.08, pc, true);                                    // viga
+    }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
-      if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43)); return; }
+      if (sign && !signDone) {
+        signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43));
+        const ai = awnOf(note); if (ai >= 0 && !closed) awning(t, rowY(fl, 2.33), 3.2, ai);       // toldo que cita la ficha
+        return;
+      }
+      if (SF && !SF.synth) { const ai = awnOf(note); if (ai >= 0 && !closed) awning(t, rowY(fl, 2.38), 3.2, ai); }
       const ys2 = rowY(fl, 2.43), sc = C(Pl.sign);
       if (SF) { box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, Cm(Pl.wall, 0.97)); return; }   // censo: sin rótulos inventados
       box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, sc);                              // caja del rótulo
@@ -643,15 +716,21 @@ export function init(ctx) {
     }
     function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
       if (!cell) return;
-      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 4) * 0.25 + 0.002, o = SG.pos.length / 3;
+      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 8) * 0.125 + 0.002, o = SG.pos.length / 3;
       const p = [P(t - w / 2, 0.02, y), P(t + w / 2, 0.02, y), P(t + w / 2, D, y - drop), P(t - w / 2, D, y - drop), P(t - w / 2, D, y - drop - 0.22), P(t + w / 2, D, y - drop - 0.22)];
       for (const q of p) SG.pos.push(q[0], q[1], q[2]);
-      SG.uv.push(u0, 0.122, u0 + 0.245, 0.122, u0 + 0.245, 0.05, u0, 0.05, u0, 0.012, u0 + 0.245, 0.012);   // lona y faldón festoneado
+      SG.uv.push(u0, 0.122, u0 + 0.121, 0.122, u0 + 0.121, 0.05, u0, 0.05, u0, 0.012, u0 + 0.121, 0.012);   // lona y faldón festoneado
       SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 5, o + 3, o + 5, o + 4);
     }
     function poiSign(s, t, yAt) {                           // rótulo con el nombre real del comercio
-      const w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = yAt ? 0.5 * ys : 0.55, tt = Math.max(w / 2 + 0.1, Math.min(f.len - w / 2 - 0.1, t));
-      const y = yAt ?? f.base + 2.62 * ys;
+      let w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = yAt ? 0.5 * ys : 0.55;
+      let y = yAt ?? f.base + 2.62 * ys;
+      if (s.st.big) {                                       // nave: rótulo grande en lo alto del frontal
+        w = Math.min(f.len - 0.6, Math.max(4, f.len * 0.6), 14); h = Math.max(0.7, Math.min(1.7, w / 5.5));
+        y = Math.max(f.base + 3.2, Math.min(f.top - h - 0.35, f.base + 6.5));
+        t = f.len / 2;
+      }
+      const tt = Math.max(w / 2 + 0.1, Math.min(f.len - w / 2 - 0.1, t));
       box(tt, 0.04, y + h / 2, w + 0.06, h + 0.06, 0.08, C(s.st.bg));
       const L = tt - rs * w / 2, Rr = tt + rs * w / 2;      // el texto se lee de izquierda a derecha desde la calle
       if (!cell) return;
@@ -733,12 +812,13 @@ export function init(ctx) {
   const emis = document.createElement('canvas'); emis.width = emis.height = AT;
   const g = atlas.getContext('2d'), ge = emis.getContext('2d');
   g.fillStyle = '#777'; g.fillRect(0, 0, AT, AT); ge.fillStyle = '#000'; ge.fillRect(0, 0, AT, AT);
-  ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a'].forEach((c, i) => {
-    const x0 = i * 512, n = 14, sw = 512 / n;
-    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#f1ecdc' : c; g.fillRect(x0 + k * sw, 1792, sw + 1, 256); }
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0, 1792, 512, 12);
-    g.fillStyle = '#777'; g.fillRect(x0, 2048 - 20, 512, 20);
-    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? '#f1ecdc' : c; g.beginPath(); g.arc(x0 + (k + 0.5) * sw, 2048 - 72, sw / 2, 0, Math.PI); g.fill(); }
+  // toldos: 4 de rayas (verde, almagra, azul, albero) y 4 lisos (negro, amarillo, rojo, crema), 256 px cada uno
+  AWN_COL.forEach((c, i) => {
+    const x0 = i * 256, plain = i >= AWN, n = 8, sw = 256 / n, c2 = plain ? c : '#f1ecdc';
+    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? c2 : c; g.fillRect(x0 + k * sw, 1792, sw + 1, 256); }
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0, 1792, 256, 12);
+    g.fillStyle = '#777'; g.fillRect(x0, 2048 - 20, 256, 20);
+    for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? c2 : c; g.beginPath(); g.arc(x0 + (k + 0.5) * sw, 2048 - 72, sw / 2, 0, Math.PI); g.fill(); }
   });
   {
     const cx = 32, cy = 32, sz = 30;                       // cruz de farmacia

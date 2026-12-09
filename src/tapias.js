@@ -112,27 +112,48 @@ function stuccoTex() {   // atlas de muro 3 m × 12 m: v ∈ [0,.5) estuco, v �
   // bloque 40 × 20 cm a soga (85 px/m): tono por pieza, poro y junta rehundida
   const bw = 256 / 7.5, bh = 512 / 30;
   for (let j = 0; j < 30; j++) for (let i = -1; i < 8; i++) {
-    const x = (i + (j % 2) * 0.5) * bw, y = j * bh, v = 228 + r() * 18 | 0;
+    const x = (i + (j % 2) * 0.5) * bw, y = j * bh, v = 234 + r() * 16 | 0;
     g.fillStyle = `rgb(${v},${v},${v - 4})`; g.fillRect(x, y, bw, bh);
     for (let k = 0; k < 14; k++) { const d = 205 + r() * 35 | 0; g.fillStyle = `rgba(${d},${d},${d - 6},.5)`; g.fillRect(x + r() * bw, y + r() * bh, 1.5, 1.5); }
-    g.fillStyle = 'rgba(120,112,100,.85)'; g.fillRect(x, y, bw, 1.4); g.fillRect(x, y, 1.4, bh);
+    g.fillStyle = 'rgba(150,142,128,.6)'; g.fillRect(x, y, bw, 1.4); g.fillRect(x, y, 1.4, bh);
     g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 1.4, y + 1.4, bw - 1.4, 0.9);
   }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// v ∈ [0,.5): chapa con nervios; v ∈ [.5,1]: reja de barrotes (alfa). Repite en U cada metro.
+// textura de cancelas y paños en 4 bandas de v (repite en U cada metro):
+//   [0,.25) chapa grecada (nervios verticales) · [.25,.5) lamas horizontales · [.5,.75) chapa perforada / celosía
+//   (alfa) · [.75,1] reja de barrotes (alfa)
+const MB = { chapa: [0.01, 0.24], lamas: [0.26, 0.49], perf: [0.51, 0.74], reja: [0.76, 0.99] };
 function metalTex() {
-  const c = canvas(128, 256), g = c.getContext('2d');
-  g.clearRect(0, 0, 128, 256);
-  // mitad superior del canvas (v alta): reja
+  const c = canvas(128, 512), g = c.getContext('2d');
+  g.clearRect(0, 0, 128, 512);
+  // y del canvas crece hacia abajo: v alta = arriba. Banda reja: y 0..128
   g.fillStyle = '#ffffff';
   g.fillRect(0, 4, 128, 8); g.fillRect(0, 116, 128, 8); g.fillRect(0, 84, 128, 4);
   for (let x = 6; x < 128; x += 16) g.fillRect(x, 4, 4, 120);
-  // mitad inferior: chapa
-  g.fillStyle = '#d8d8d8'; g.fillRect(0, 128, 128, 128);
-  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 128, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 128, 2, 128); }
-  g.fillStyle = '#8a8a8a'; g.fillRect(0, 128, 128, 6); g.fillRect(0, 250, 128, 6); g.fillRect(0, 188, 128, 4); g.fillRect(0, 128, 3, 128);
+  // chapa perforada / celosía: y 128..256 (marco y agujeros cuadrados)
+  g.fillStyle = '#e4e4e4'; g.fillRect(0, 128, 128, 128);
+  for (let y = 140; y < 244; y += 9) for (let x = (y / 9 % 2) * 4 + 3; x < 126; x += 8) g.clearRect(x, y, 4, 5);
+  g.fillStyle = '#9a9a9a'; g.fillRect(0, 128, 128, 7); g.fillRect(0, 249, 128, 7);
+  // lamas horizontales: y 256..384
+  g.fillStyle = '#c8c8c8'; g.fillRect(0, 256, 128, 128);
+  for (let y = 262; y < 380; y += 9) { g.fillStyle = '#f2f2f2'; g.fillRect(0, y, 128, 4); g.fillStyle = '#8c8c8c'; g.fillRect(0, y + 6, 128, 2); }
+  g.fillStyle = '#7a7a7a'; g.fillRect(0, 256, 128, 5); g.fillRect(0, 379, 128, 5);
+  // chapa grecada: y 384..512
+  g.fillStyle = '#d8d8d8'; g.fillRect(0, 384, 128, 128);
+  for (let x = 4; x < 128; x += 10) { g.fillStyle = '#ffffff'; g.fillRect(x, 384, 3, 128); g.fillStyle = '#a8a8a8'; g.fillRect(x + 3, 384, 2, 128); }
+  g.fillStyle = '#8a8a8a'; g.fillRect(0, 384, 128, 6); g.fillRect(0, 506, 128, 6); g.fillRect(0, 444, 128, 4); g.fillRect(0, 384, 3, 128);
   const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = THREE.ClampToEdgeWrapping; t.colorSpace = THREE.SRGBColorSpace; return t;
+}
+// caja (pilar, buzón, contador) en el buffer de muros: centro (x,z), eje a lo largo (dx,dz), normal (nx,nz)
+function boxW(W, x, z, y0, y1, dx, dz, hw, hd, c, bk = 0) {
+  const nx = dz, nz = -dx, P = (a, b, y) => [x + dx * a + nx * b, y, z + dz * a + nz * b], h = (y1 - y0) / 3, w = hw * 2 / 3;
+  const uv = [0, bk, w, bk, w, bk + h, 0, bk + h];
+  W.quad(P(-hw, hd, y0), P(hw, hd, y0), P(hw, hd, y1), P(-hw, hd, y1), [nx, 0, nz], c, uv);
+  W.quad(P(hw, -hd, y0), P(-hw, -hd, y0), P(-hw, -hd, y1), P(hw, -hd, y1), [-nx, 0, -nz], c, uv);
+  W.quad(P(hw, hd, y0), P(hw, -hd, y0), P(hw, -hd, y1), P(hw, hd, y1), [dx, 0, dz], c, uv);
+  W.quad(P(-hw, -hd, y0), P(-hw, hd, y0), P(-hw, hd, y1), P(-hw, -hd, y1), [-dx, 0, -dz], c, uv);
+  W.quad(P(-hw, hd, y1), P(hw, hd, y1), P(hw, -hd, y1), P(-hw, -hd, y1), [0, 1, 0], c, [0, 0, 0.1, 0, 0.1, 0.1, 0, 0.1]);
 }
 function makeAtlas(items, cw, ch, draw) {
   const cols = Math.max(1, Math.min(items.length, Math.floor(2048 / cw))), rows = Math.max(1, Math.ceil(items.length / cols));
@@ -338,7 +359,22 @@ export function buildTapias(town, groundHeight, opt = {}) {
       if (spec.low) {   // reja sobre el murete
         const r0 = ya + (cp ? cH : 0), r1 = yb + (cp ? cH : 0), rh = spec.rh || 0.85;
         const nb = Math.max(1, Math.round(L));
-        M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [0, 0.52, nb, 0.52, nb, 0.98, 0, 0.98]);
+        const vb = MB[spec.panel] || MB.reja, nr = spec.panel && spec.panel !== 'reja' ? L / 1.0 : nb;
+        M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [u, vb[0], u + nr, vb[0], u + nr, vb[1], u, vb[1]]);
+      }
+      if (spec.pil) {                // pilares con remate cada ~3,3 m (y en los extremos)
+        const dx = (ctr[k1][0] - ctr[k0][0]) / (L || 1), dz = (ctr[k1][1] - ctr[k0][1]) / (L || 1);
+        const sp = spec.pilS || 3.3, topH = spec.H + (spec.low ? (spec.rh || 0.85) + (cp ? cH : 0) : 0) + 0.08;
+        const first = s === 0 && !closed ? 0 : Math.ceil((u + 0.4) / sp) * sp - u;
+        const tl = [];
+        for (let a = first; a <= L - 0.4 + 1e-6; a += sp) tl.push(a);
+        if (s === nsg - 1 && !closed) tl.push(L);
+        for (const a of tl) {
+          const x = ctr[k0][0] + dx * a, z = ctr[k0][1] + dz * a, g = G[k0] + (G[k1] - G[k0]) * (a / (L || 1));
+          const pc = spec.pilC || cal;
+          boxW(W, x, z, g - 0.3, g + topH, dx, dz, 0.19, h2 + 0.05, pc, bk);
+          boxW(W, x, z, g + topH, g + topH + 0.07, dx, dz, 0.25, h2 + 0.1, cp && !spec.pilC ? cp : pc.clone().multiplyScalar(1.04));
+        }
       }
       if (spec.hedge) {   // seto (ciprés) por dentro de la valla, asomando por encima
         const wa = -h2 - 0.03, wb = -h2 - 0.8, ht = spec.hedgeH || Math.max(spec.H + (spec.rh || 0), 1.2) + 0.6, ga = G[k0] + ht, gb = G[k1] + ht, hc = spec.hedgeC || HEDGE;
@@ -372,15 +408,33 @@ export function buildTapias(town, groundHeight, opt = {}) {
   }
 
   // cancela/portón entre dos puntos de la línea del muro
-  function gate(a, b, n, spec, hsh, sink) {
+  // kind: 0 cancela sola, 1 portón de coches (corredera de chapa), 2 puerta peatonal (con buzón y contador al lado)
+  function gate(a, b, n, spec, hsh, sink, kind = 0) {
     const ga = gh(a[0], a[1]), gb = gh(b[0], b[1]);
-    const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(spec.H - 0.15, 2.15);
+    const fullH = spec.H + (spec.low ? (spec.rh || 0.85) : 0);
+    const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(Math.max(fullH - 0.12, spec.low ? 1.5 : 0), 2.15);
     const pa = [a[0] - n[0] * spec.d0, a[1] - n[1] * spec.d0], pb = [b[0] - n[0] * spec.d0, b[1] - n[1] * spec.d0];
     const col = spec.gateCol || C(CHAPAS[hsh % CHAPAS.length]);
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
     const reja = spec.gateReja ?? rnd01(hsh, 3) < 0.35;
-    const rep = Math.max(1, Math.round(L)), v0 = reja ? 0.52 : 0.02, v1 = reja ? 0.98 : 0.48;
-    if (sink) { sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]); return; }
+    const band = reja ? MB.reja : spec.gatePanel ? MB[spec.gatePanel] : MB.chapa;
+    const rep = Math.max(1, Math.round(L)), v0 = band[0], v1 = band[1];
+    if (sink) {
+      sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]);
+      if (kind === 1 && !reja) {        // portón: guía inferior y marco
+        const dx = (pb[0] - pa[0]) / L, dz = (pb[1] - pa[1]) / L, fc = col.clone().multiplyScalar(0.7);
+        boxW(sink.W, (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, top - 0.06, top, dx, dz, L / 2, 0.04, fc);
+      }
+      if (kind === 2) {   // buzón y contador junto a la puerta peatonal (lado calle)
+        const dx = (pb[0] - pa[0]) / L, dz = (pb[1] - pa[1]) / L, sd = rnd01(hsh, 9) < 0.5 ? -1 : 1;
+        const ox = sd < 0 ? pa[0] - dx * 0.55 : pb[0] + dx * 0.55, oz = sd < 0 ? pa[1] - dz * 0.55 : pb[1] + dz * 0.55;
+        const o = spec.t / 2 + 0.06, x = ox + n[0] * o, z = oz + n[1] * o, g = gh(x, z);
+        if (spec.H >= 0.9) boxW(sink.W, x, z, g + 0.35, g + 0.85, dx, dz, 0.22, 0.04, C(0xeeeeea));                 // contador
+        const yb = spec.H >= 1.6 ? 1.2 : Math.max(0.45, spec.H - 0.45);
+        boxW(sink.W, x + dx * sd * 0.02, z + dz * sd * 0.02, g + yb, g + yb + 0.32, dx, dz, 0.14, 0.06, C(rnd01(hsh, 10) < 0.5 ? 0x3a3c3e : 0xb8b0a0));   // buzón
+      }
+      return;
+    }
     segs.push([pa[0], pa[1], pb[0], pb[1]]);
     stats.gates++;
   }
@@ -394,33 +448,41 @@ export function buildTapias(town, groundHeight, opt = {}) {
     cellAt(B[0][0], B[0][1]).jobs.push([0, Float64Array.from(B.flat()), Float32Array.from(N.flat()), closed, spec, Uint8Array.from(mask)]);
   };
   const unpack = (F, k) => { const o = []; for (let i = 0; i < F.length; i += k) o.push(k === 2 ? [F[i], F[i + 1]] : [F[i]]); return o; };
-  const putGate = (a, b, n, spec, hsh) => { gate(a, b, n, spec, hsh, null); cellAt(a[0], a[1]).jobs.push([1, a, b, n, spec, hsh]); };
+  const putGate = (a, b, n, spec, hsh, kind = 0) => { gate(a, b, n, spec, hsh, null, kind); cellAt(a[0], a[1]).jobs.push([1, a, b, n, spec, hsh, kind]); };
 
   // ── censo: valla real de la parcela (ficha del edificio de la parcela o de los volúmenes que caen dentro) ──
   const HEDGE = C(0x2f4a26);
   const HEXV = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? C(v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
+  const BLOCK_NOTE = /(tapia|muro|murete|valla|cerca)[^.;]{0,30}bloque|bloque[^.;]{0,25}(tapia|muro|murete|valla)/i;
   const fenceOf = q => {
     const PF = surveyParcel(q.id)?.fence;                 // la ficha de la parcela manda (Las Lomas)
-    if (PF && typeof PF === 'object' && PF.type) { const b0 = surveyOf({ id: q.id }); return { ...PF, plinth: b0?.plinth, block: /bloque/i.test(surveyParcel(q.id)?.note || '') }; }
+    if (PF && typeof PF === 'object' && PF.type) { const b0 = surveyOf({ id: q.id }), note = surveyParcel(q.id)?.note || ''; return { ...PF, plinth: b0?.plinth, block: /bloque/i.test(note), note, ficha: true }; }
     let F = surveyOf({ id: q.id });
     if (!F?.fence) for (const v of byId.get(q.id) || []) { const f2 = surveyOf(v.b); if (f2?.fence) { F = f2; break; } }
     const f = F?.fence; if (!f || typeof f !== 'object' || !f.type) return null;
-    return { ...f, plinth: F.plinth };
+    return { ...f, plinth: F.plinth, block: !!f.block || BLOCK_NOTE.test(F.note || ''), note: F.synth ? '' : F.note || '', ficha: true };
   };
   const fenceSpec = (f, H, zoc, cope, calC, hsh) => {
     const h = +f.h > 0 ? Math.min(4, +f.h) : null, col = HEXV(f.color);
     const gateCol = HEXV(f.gateColor) || (f.gate === 'madera' ? C(0x6b4426) : null), gateReja = f.gate ? f.gate === 'forja' : undefined;
-    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, target: true, hedge: f.hedge === true, block: !!f.block };
+    // paños entre pilares y hoja de las cancelas según la nota de la ficha (lamas, chapa perforada, malla…)
+    const note = String(f.note || '');
+    const panel = /lamas|pal[eé]|madera|tablas/i.test(note) ? 'lamas' : /perforad|celos|malla|ocultaci/i.test(note) ? 'perf' : /chapa/i.test(note) ? 'chapa' : null;
+    const gatePanel = /lamas/i.test(note) ? 'lamas' : /perforad|malla/i.test(note) ? 'perf' : null;
+    const base = { t: T_STREET, d0: T_STREET / 2 + 0.02, cope, gateCol, gateReja, gatePanel, target: true, hedge: f.hedge === true, block: !!f.block, ficha: true };
     const baseC = HEXV(f.baseColor);
     const pz = typeof f.plinth === 'string' && /^#?[0-9a-f]{6}$/i.test(f.plinth.trim()) ? f.plinth.trim().replace(/^#?/, '#') : null;
     switch (f.type) {
       // con baseColor: color = reja, baseColor = murete; sin él (fichas del casco): color = murete
-      case 'reja_sobre_murete': { const hh = h || 1.8, m = Math.max(0.4, Math.min(1.1, hh * 0.45)); return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: baseC || col || calC, iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false }; }
+      case 'reja_sobre_murete': {   // murete (≈1 m) con paños entre pilares de obra que llegan a la altura total
+        const hh = h || 1.8, m = Math.max(0.45, Math.min(1.15, hh * 0.55));
+        return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: baseC || col || calC, iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false, pil: hh >= 1.3, panel: panel || (gateReja === false && /chapa/.test(f.gate || '') && !baseC ? 'chapa' : 'reja') };
+      }
       case 'malla': { const hh = h || 1.6; return { ...base, H: 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - 0.35), cal: baseC || calC, iron: col || C(0x5d6b5c), target: false }; }
       case 'seto':                                        // con baseColor: murete y seto detrás
         if (baseC) return { ...base, H: 0.5, zoc: null, cal: baseC, hedge: true, hedgeH: h || 1.8, hedgeC: col, target: false };
         return { ...base, t: 0.7, d0: 0.37, H: h || 1.5, zoc: null, cope: null, cal: col || C(0x3c5a2c), target: false };
-      default: return { ...base, H: h || H, zoc: baseC ? baseC : pz, cal: col || calC };   // tapia (baseColor = zócalo)
+      default: return { ...base, H: h || H, zoc: baseC ? baseC : pz, cal: col || calC, pil: !!f.block || (h || H) >= 1.5, pilS: f.block ? 3.2 : 4.2 };   // tapia (baseColor = zócalo)
     }
   };
 
@@ -499,7 +561,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
           : { t: T_STREET, d0: T_STREET / 2 + 0.02, H, zoc, cope, cal: calC, target: true };
       stats[run.cls === CLS_MED ? 'med' : run.cls === CLS_LOW ? 'low' : 'street'] += total;
       // ¿cancela? en tramos largos a calle
-      let gateAt = -1, gw = 0, gt = 0;
+      let gateAt = -1, gw = 0, gt = 0, pair = false;
       const wantGate = fence ? fence.gate && fence.gate !== 'ninguna' : true;
       if (street && wantGate && total >= (fence?.gate ? 3 : 6.5)) {
         gw = rnd01(hsh, 5) < 0.45 ? 1.1 : 2.8;
@@ -507,6 +569,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
         straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.4 && l > bl) { bl = l; best = i; } });
         if (best < 0 && fence?.gate) { gw = 1.0; straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.0 && l > bl) { bl = l; best = i; } }); }
         if (best >= 0) { gateAt = best; gt = 0.3 + rnd01(hsh, 6) * 0.4; }
+        // fichas del censo: casi todas las parcelas tienen portón de coches y puerta peatonal separados
+        if (fence?.ficha && fence.gate !== 'ninguna' && best >= 0 && len(straights[best]) >= 4.35 + 1.6) { pair = true; gw = 4.35; }
       }
       // polilíneas (se parten en la cancela)
       const lines = []; let Bp = [], Np = [];
@@ -527,7 +591,13 @@ export function buildTapias(town, groundHeight, opt = {}) {
         const Lst = len(st), span = st.t1 - st.t0, c = st.t0 + span * (gt * (1 - (gw + 1.4) / Lst) + (0.7 + gw / 2) / Lst);
         const ga = c - span * (gw / 2) / Lst, gb = c + span * (gw / 2) / Lst;
         pushRange(st, st.t0, ga); lines.push([Bp, Np]); Bp = []; Np = [];
-        putGate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i);
+        if (pair) {                      // portón de coches + pilar + puerta peatonal (el orden, por parcela)
+          const f1 = span / Lst, ord = rnd01(hsh, 8) < 0.5;
+          const wA = ord ? 2.9 : 1.0, ta = ga + wA * f1, tb = ta + 0.45 * f1;
+          putGate(pt(st, ga), pt(st, ta), st.n, spec, hsh + i, ord ? 1 : 2);
+          putWall([pt(st, ta), pt(st, tb)], [st.n], false, spec);
+          putGate(pt(st, tb), pt(st, gb), st.n, spec, hsh + i + 7, ord ? 2 : 1);
+        } else putGate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i, gw < 2 ? 2 : 1);
         Bp.push(pt(st, gb)); pushRange(st, gb, st.t1);
       });
       if (Bp.length > 1) lines.push([Bp, Np]);
@@ -668,7 +738,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   let verts = 0;
   function* buildWalls(c) {
     const sink = { W: new Buf(), M: new Buf() }; let n = 0;
-    for (const j of c.jobs) { if (j[0]) gate(j[1], j[2], j[3], j[4], j[5], sink); else wall(unpack(j[1], 2), unpack(j[2], 2), j[3], j[4], sink, j[5]); if (slice()) yield; }
+    for (const j of c.jobs) { if (j[0]) gate(j[1], j[2], j[3], j[4], j[5], sink, j[6]); else wall(unpack(j[1], 2), unpack(j[2], 2), j[3], j[4], sink, j[5]); if (slice()) yield; }
     yield;
     const g = new THREE.Group(); g.name = 'tapias-' + c.k;
     if (sink.W.idx.length) { const uv = sink.W.uv; for (let i = 1; i < uv.length; i += 2) uv[i] *= 0.25; const m = sink.W.mesh(wallMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-muros'; g.add(m); }

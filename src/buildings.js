@@ -92,14 +92,16 @@ function roofToneOf(hex) {
 }
 // índice del censo para un town: fichas, perfiles por vía, perfiles de zona y zona por edificio
 function surveyIndex(town) {
-  const fichas = new Map(), prof = new Map(), zoneP = [], bZone = new Map();
+  const fichas = new Map(), prof = new Map(), zoneP = [], bZone = new Map(), streets = new Set();
   for (const J of svLoad()) {
     if (!J || typeof J !== 'object') continue;
     const zones = J.zones && typeof J.zones === 'object' ? J.zones : null;
     if (J.profiles && typeof J.profiles === 'object') for (const [k, pr] of Object.entries(J.profiles)) {
       if (!pr || typeof pr !== 'object') continue;
       if (/^\*/.test(k)) { if (Array.isArray(pr.bbox) && pr.bbox.length === 4) zoneP.push(pr); }
-      else { prof.set(normStreet(k), pr); if (zones?.[k]) prof.set('zona:' + k, pr); }
+      else if (zones?.[k]) prof.set('zona:' + k, pr);                                   // perfil de zona
+      else if (k.includes('/')) { const i = k.indexOf('/'), st = normStreet(k.slice(i + 1)); prof.set('zs:' + k.slice(0, i) + '/' + st, pr); streets.add(st); }   // calle dentro de una zona
+      else { prof.set(normStreet(k), pr); streets.add(normStreet(k)); }
     }
     if (J.buildingZone && typeof J.buildingZone === 'object') for (const [id, z] of Object.entries(J.buildingZone)) bZone.set(id, z);
     if (J.buildings && typeof J.buildings === 'object') for (const [id, f] of Object.entries(J.buildings)) {
@@ -108,8 +110,8 @@ function surveyIndex(town) {
   }
   // vías con nombre en rejilla de 40 m (para el perfil de la vía más cercana)
   const G = 40, grid = new Map();
-  if (prof.size) for (const r of town.roads || []) {
-    if (!r.n || !r.p || /footway|path|cycleway|steps|track/.test(r.k || '') || !prof.has(normStreet(r.n))) continue;
+  if (streets.size) for (const r of town.roads || []) {
+    if (!r.n || !r.p || /footway|path|cycleway|steps|track/.test(r.k || '') || !streets.has(normStreet(r.n))) continue;
     for (let i = 0; i + 1 < r.p.length; i++) {
       const a = r.p[i], c = r.p[i + 1];
       for (let x = Math.floor(Math.min(a[0], c[0]) / G); x <= Math.floor(Math.max(a[0], c[0]) / G); x++) for (let z = Math.floor(Math.min(a[1], c[1]) / G); z <= Math.floor(Math.max(a[1], c[1]) / G); z++) {
@@ -135,8 +137,9 @@ function surveyIndex(town) {
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, c, n] of grid.get((Math.floor(cx / G) + i) * 100003 + Math.floor(cz / G) + j) || []) {
           const d = sd(cx, cz, a, c); if (d < bd) { bd = d; best = n; }
         }
-        let pr = best ? prof.get(normStreet(best)) : null;
-        if (!pr && bZone.has(b.id)) pr = prof.get('zona:' + bZone.get(b.id)) || prof.get(normStreet(bZone.get(b.id)));
+        const zn = bZone.get(b.id);
+        let pr = best ? (zn && prof.get('zs:' + zn + '/' + normStreet(best))) || prof.get(normStreet(best)) : null;
+        if (!pr && zn) pr = prof.get('zona:' + zn);
         if (!pr) pr = zoneP.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]);
         if (pr) {
           const key = pr.uniform ? 'u:' + (best || bZone.get(b.id) || '*') + ':' + b.id.slice(0, 5) : b.id;
