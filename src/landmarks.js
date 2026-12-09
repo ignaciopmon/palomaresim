@@ -16,7 +16,7 @@ import * as THREE from 'three';
 //
 // Toda la geometría se agrupa por material: ~28 draw calls en total.
 
-export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N']);
+export const LANDMARK_IDS = new Set(['0849703QB6304N', '0849417QB6304N', '0849416QB6304N', '0849701QB6304N', '0849704QB6304N', '0849702QB6304N']);
 
 const FLOOR_H = 3.1;
 const COL = {
@@ -454,6 +454,40 @@ function windowAt(ms, m, x, y, w, h, o = {}) {
   }
 }
 
+// farol de pared de forja (fernandino): pletina, brazo con voluta y farol troncopiramidal
+function wallLantern(ms, m, x, y, s = 1) {
+  const M = mul(m, tr(x, y, 0), new THREE.Matrix4().makeScale(s, s, s));
+  box(ms, 'hierro', M, 0, 0, 0.02, 0.12, 0.5, 0.04);
+  box(ms, 'hierro', M, 0, 0.12, 0.3, 0.035, 0.035, 0.6);
+  ms.geo('hierro', ringGeo(0.1, 0.125, 0.03, 12), mul(M, tr(0.015, -0.02, 0.2), rotY(Math.PI / 2)));
+  const L = mul(M, tr(0, -0.05, 0.58));
+  box(ms, 'hierro', L, 0, 0.1, 0, 0.03, 0.12, 0.03);
+  ms.geo('farol', lathe([[0.07, -0.42], [0.13, -0.38], [0.17, -0.08], [0, -0.08]], 6), L);
+  ms.geo('hierro', lathe([[0.0, -0.08], [0.21, -0.08], [0.19, -0.03], [0.06, 0.04], [0.02, 0.06], [0, 0.06]], 6), L);
+  ms.geo('hierro', lathe([[0, -0.5], [0.09, -0.46], [0.09, -0.42], [0, -0.42]], 6), L);
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; ms.geo('hierro', boxGeo(0.015, 0.36, 0.015), mul(L, tr(Math.cos(a) * 0.15, -0.25, Math.sin(a) * 0.15), rotZ(Math.cos(a) * 0.13), rotX(-Math.sin(a) * 0.13))); }
+}
+// panel de azulejos pintado (lienzo) con marco albero; w×h en metros, z hacia fuera
+function azulejoPanel(ms, key, m, x, y, w, h, draw, frame = 'albero') {
+  extraMats[key] = new THREE.MeshStandardMaterial({ roughness: 0.22, metalness: 0.05, map: signTex(Math.round(w * 200), Math.round(h * 200), (g, W, H) => {
+    draw(g, W, H);
+    g.strokeStyle = 'rgba(40,40,40,0.18)'; g.lineWidth = 1;
+    const t = 0.15 * 200 * W / Math.round(w * 200);
+    for (let i = t; i < W; i += t) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, H); g.stroke(); }
+    for (let j = t; j < H; j += t) { g.beginPath(); g.moveTo(0, j); g.lineTo(W, j); g.stroke(); }
+  }) });
+  if (frame) box(ms, frame, m, x, y, 0.025, w + 0.12, h + 0.12, 0.05);
+  ms.geo(key, new THREE.PlaneGeometry(w, h), mul(m, tr(x, y, 0.055)));
+}
+function drawVirgen(g, cx, cy, s) {
+  // Virgen de la Estrella: manto azul en campana, rostro, corona y estrellas
+  g.fillStyle = '#2a4f9e'; g.beginPath(); g.moveTo(cx, cy - 0.32 * s); g.quadraticCurveTo(cx + 0.34 * s, cy + 0.1 * s, cx + 0.3 * s, cy + 0.5 * s); g.lineTo(cx - 0.3 * s, cy + 0.5 * s); g.quadraticCurveTo(cx - 0.34 * s, cy + 0.1 * s, cx, cy - 0.32 * s); g.fill();
+  g.fillStyle = '#f2e3c4'; g.beginPath(); g.moveTo(cx, cy - 0.18 * s); g.lineTo(cx + 0.12 * s, cy + 0.5 * s); g.lineTo(cx - 0.12 * s, cy + 0.5 * s); g.fill();
+  g.fillStyle = '#e8c9a8'; g.beginPath(); g.arc(cx, cy - 0.3 * s, 0.07 * s, 0, 7); g.fill();
+  g.fillStyle = '#d9a426'; g.beginPath(); g.arc(cx, cy - 0.3 * s, 0.19 * s, Math.PI * 1.1, Math.PI * 1.9); g.lineWidth = 0.03 * s; g.strokeStyle = '#d9a426'; g.stroke();
+  for (let i = 0; i < 9; i++) { const a = Math.PI * (1.05 + i * 0.1); g.beginPath(); g.arc(cx + Math.cos(a) * 0.25 * s, cy - 0.3 * s + Math.sin(a) * 0.25 * s, 0.018 * s, 0, 7); g.fill(); }
+}
+
 // ───────────────────────── localización ─────────────────────────
 function findPoi(town, k, re, near) {
   let best = null, bd = Infinity;
@@ -574,6 +608,17 @@ function buildChurch(ms, town, gh) {
     ms.geo('vidrio', new THREE.CircleGeometry(0.46, 18), mul(m, tr(fx, yo, 0.03)));
     for (let i = 0; i < 4; i++) ms.geo('hierro', boxGeo(0.9, 0.03, 0.03), mul(m, tr(fx, yo, 0.1), rotZ(i * Math.PI / 4)));
     ironCross(ms, mul(m, tr(fx, R - base + 0.05, 0)), 0.8, 0.04);
+    // rótulo cerámico de la plaza (con la Virgen) y lápida blanca con su imagen, a la izquierda de la portada
+    azulejoPanel(ms, 'azPlaza', m, fx - 3.2, gy + 2.7, 0.9, 0.55, (g, W, H) => {
+      g.fillStyle = '#e2b52c'; g.fillRect(0, 0, W, H);
+      g.fillStyle = '#efe6cf'; g.fillRect(W * 0.66, H * 0.06, W * 0.3, H * 0.88); drawVirgen(g, W * 0.81, H * 0.45, H * 0.85);
+      g.fillStyle = '#5a2a12'; g.font = `bold ${H * 0.21 | 0}px Georgia, serif`; g.textAlign = 'center';
+      g.fillText('PLAZA DE', W * 0.33, H * 0.3); g.fillText('Nª Sª DE LA', W * 0.33, H * 0.56); g.fillText('ESTRELLA', W * 0.33, H * 0.82);
+    }, null);
+    azulejoPanel(ms, 'azLapida', m, fx - 3.2, gy + 4.1, 0.75, 0.95, (g, W, H) => {
+      g.fillStyle = '#f1eee6'; g.fillRect(0, 0, W, H); drawVirgen(g, W / 2, H * 0.52, H * 0.75);
+      g.strokeStyle = '#b9b2a2'; g.lineWidth = 6; g.strokeRect(10, 10, W - 20, H - 20);
+    }, 'cal');
   }
   // portada lateral en el muro de la calle (tramo delantero, junto al quiebro)
   {
@@ -593,6 +638,18 @@ function buildChurch(ms, town, gh) {
       box(ms, 'albero', m, x, gy + 3.5, 0.2, 2.6, 0.25, 0.4);
       ms.geo('albero', pyramidGeo(4, 1.45, 0.45, Math.PI / 4), mul(m, tr(x, gy + 3.62, 0.05), new THREE.Matrix4().makeScale(1, 1, 0.25)));
       for (const f of [0.3, 0.5]) box(ms, 'vidrio', m, (uA < F.uv(...em.C)[0]) ? f * em.L : em.L - f * em.L, gy + 3.2, 0.02, 0.3, 0.8, 0.06);
+      // foto: farol de forja junto a la portada lateral y gran retablo cerámico de la Virgen más allá
+      const away = uA < F.uv(...em.C)[0] ? 1 : -1;
+      wallLantern(ms, m, x + away * 1.55, gy + 3.0);
+      azulejoPanel(ms, 'azRetablo', m, x + away * 3.6, gy + 2.15, 1.6, 0.9, (g, W, H) => {
+        g.fillStyle = '#f0ead8'; g.fillRect(0, 0, W, H);
+        g.fillStyle = '#2f4e8c'; g.fillRect(0, 0, W, H * 0.12); g.fillRect(0, H * 0.88, W, H * 0.12); g.fillRect(0, 0, W * 0.06, H); g.fillRect(W * 0.94, 0, W * 0.06, H);
+        g.fillStyle = '#d9a426'; for (let i = 0; i < 14; i++) { g.beginPath(); g.arc(W * (0.08 + i * 0.065), H * 0.06, H * 0.03, 0, 7); g.fill(); g.beginPath(); g.arc(W * (0.08 + i * 0.065), H * 0.94, H * 0.03, 0, 7); g.fill(); }
+        g.fillStyle = '#c9b48a'; g.fillRect(W * 0.12, H * 0.2, W * 0.76, H * 0.6);
+        g.fillStyle = '#7a9a6a'; g.fillRect(W * 0.12, H * 0.55, W * 0.76, H * 0.25);
+        drawVirgen(g, W * 0.5, H * 0.47, H * 0.62);
+        g.fillStyle = '#8e2a2a'; g.fillRect(W * 0.18, H * 0.36, W * 0.12, H * 0.3); g.fillRect(W * 0.7, H * 0.36, W * 0.12, H * 0.3);
+      }, 'albero');
     }
     // ventanitas en el muro trasero escalonado
     for (const e of res.edges) {
@@ -716,6 +773,20 @@ function buildTownHall(ms, town, gh) {
   box(ms, 'vidrio', T, 0, gyT + 1.5, fz + 0.04, 1.9, 2.9, 0.06);
   box(ms, 'albero', T, 0, gyT + 3.05, fz + 0.06, 2.4, 0.22, 0.14);
   for (const sx of [-1, 1]) box(ms, 'albero', T, sx * 1.07, gyT + 1.5, fz + 0.06, 0.22, 2.9, 0.14);
+  // farol sobre la puerta, escalinata y jardineras-banco de ladrillo con naranjos a los lados (foto)
+  wallLantern(ms, T, 0, gyT + 3.55, 1.1);
+  for (let i = 0; i < 2; i++) box(ms, 'granito', T, 0, gyT - 0.2 + i * 0.15, fz + 0.95 - i * 0.35, TW + 2.6 - i * 0.6, 0.3 + i * 0.0, 1.3 - i * 0.7);
+  {
+    const tm = frameM(F, tcu, base, F.v1);   // z = 0 en la línea de fachada, hacia la plaza
+    for (const sx of [-1, 1]) {
+      const cx = sx * (TW / 2 + 2.4), gyj = gh(...F.w(tcu + cx, F.v1 + 1.5)) - base;
+      for (const zc of [0.45, 2.55]) box(ms, 'ladrillo', tm, cx, gyj + 0.22, zc, 3.2, 0.62, 0.3);
+      for (const ex of [-1.45, 1.45]) box(ms, 'ladrillo', tm, cx + ex, gyj + 0.22, 1.5, 0.3, 0.62, 2.4);
+      box(ms, 'albero', tm, cx, gyj + 0.56, 0.45, 3.3, 0.07, 0.38);
+      box(ms, 'albero', tm, cx, gyj + 0.56, 2.55, 3.3, 0.07, 0.38);
+      box(ms, 'tierra', tm, cx, gyj + 0.4, 1.5, 2.6, 0.04, 1.8);
+    }
+  }
   // balcón corrido de la planta alta con 4 mástiles y banderas
   box(ms, 'vidrio', T, 0, 4.0 + 1.1, fz + 0.03, 1.5, 2.2, 0.06);
   box(ms, 'albero', T, 0, 3.85, fz + 0.35, TW + 0.5, 0.16, 0.7);
@@ -955,8 +1026,12 @@ function buildHaciendaUlloa(ms, town, gh) {
   for (const r of [0, Math.PI]) { const m = mul(T, rotY(r)); box(ms, 'vidrio', m, 0, H - 1.3, c / 2 + 0.01, 0.6, 1.1, 0.04); }
   if (door) {
     const { em, x } = door, g0 = gh(...door.p) - b.g1;
-    box(ms, 'madera', em.m, x, g0 + 1.25, 0.03, 2.6, 2.5, 0.06);
-    ms.geo('madera', new THREE.CircleGeometry(1.3, 14, 0, Math.PI), mul(em.m, tr(x, g0 + 2.5, 0.06)));
+    // foto: arco de medio punto cerrado con cancela de forja (no portón de madera)
+    box(ms, 'vidrio', em.m, x, g0 + 1.25, -0.3, 2.6, 2.5, 0.06);
+    ms.geo('vidrio', new THREE.CircleGeometry(1.3, 14, 0, Math.PI), mul(em.m, tr(x, g0 + 2.5, -0.27)));
+    for (let i = 1; i < 14; i++) { const xx = -1.3 + i * 2.6 / 14, hh = 2.5 + Math.sqrt(Math.max(0, 1.69 - xx * xx)); box(ms, 'hierro', em.m, x + xx, g0 + hh / 2, 0.02, 0.025, hh, 0.025); }
+    for (const yy of [0.15, 1.1, 2.5]) box(ms, 'hierro', em.m, x, g0 + yy, 0.02, 2.6, 0.05, 0.03);
+    ms.geo('hierro', ringGeo(1.24, 1.3, 0.04, 20), mul(em.m, tr(x, g0 + 2.5, 0.0)));
     ms.geo('cal', archRingGeo(1.3, 1.55, 0.12), mul(em.m, tr(x, g0 + 2.5, 0)));
     for (const s of [-1, 1]) box(ms, 'cal', em.m, x + s * 1.42, g0 + 1.25, 0.06, 0.25, 2.5, 0.12);
   }
@@ -1312,6 +1387,41 @@ function buildCasaLuces(ms, town, gh) {
     const { em, x0, x1 } = bestSeg, wl = Math.min(x1 - x0 - 0.3, 6.6);
     ms.geo('rotuloLuces', new THREE.PlaneGeometry(wl, wl * 128 / 1024), mul(em.m, tr((x0 + x1) / 2, 3.75, 0.81)));
   }
+  // cuerpo norte (0849702): bloque blanco ciego hacia el parque (foto 01575) y fachada de dos plantas a la
+  // Plaza de la Estrella, junto a la iglesia (fotos de la iglesia). LiDAR: 8 m al oeste, 5 m al este.
+  const ids = [b.id];
+  const nb = findBuilding(town, ...W(6, -9), null, 1.5);
+  if (nb && nb !== b) {
+    const nr = cleanRing(mainPart(nb).p, 0.15);
+    for (const [ua, ub, hh] of [[-99, 15, 8.0], [15, 99, 5.0]]) {
+      let poly = nr.slice();
+      const [xa, za] = W(ua, 0), [xb, zb] = W(ub, 0);
+      poly = clipHalf(poly, -e1[0], -e1[1], e1[0] * xa + e1[1] * za);
+      poly = clipHalf(poly, e1[0], e1[1], -(e1[0] * xb + e1[1] * zb));
+      if (poly.length >= 3 && Math.abs(areaOf(poly)) > 1.5) flatBlock(ms, poly, gh, base + hh, { parapet: 0.5, plinth: 'gris' });
+    }
+    // fachada a la plaza: arista de la huella más orientada a −v (hacia la iglesia y C/ Iglesia)
+    let fe = null;
+    for (let i = 0; i < nr.length; i++) { const n = outN(nr, i), a = nr[i], c = nr[(i + 1) % nr.length], l = len2(sub(c, a)), dd = -(n[0] * e2[0] + n[1] * e2[1]); if (dd > 0.8 && F.uv(...a)[0] - Ou < 15 && (!fe || l > fe.l)) fe = { a, c, n, l }; }
+    if (fe) {
+      const em = edgeM(fe.a, fe.c, fe.n, 0), gy = x => gh(em.A[0] + (em.C[0] - em.A[0]) * x / em.L, em.A[1] + (em.C[1] - em.A[1]) * x / em.L);
+      const L = em.L, g0 = Math.min(gy(0.5), gy(L - 0.5)), m = mul(tr(0, g0, 0), em.m), top = base + 8.0 - g0;
+      box(ms, 'albero', m, L / 2, top - 0.55, 0.08, L, 0.22, 0.16);                 // cornisa albero
+      box(ms, 'albero', m, L / 2, top - 0.3, 0.16, L + 0.1, 0.12, 0.32);
+      eaveTiles(ms, 'teja', [em.A[0], em.A[1]], [em.C[0], em.C[1]], fe.n, g0 + top - 0.05, 0.35);
+      box(ms, 'albero', m, L / 2, 0.3, 0.03, L, 0.7, 0.06);                          // zócalo
+      const n = Math.max(2, Math.floor(L / 3.3));
+      for (let j = 0; j < n; j++) {
+        const x = (j + 0.5) * L / n;
+        windowAt(ms, m, x, 4.0, j === 1 ? 1.4 : 1.0, 1.5, { frame: 'cal' });
+        box(ms, 'persianaV', m, x, 5.2, 0.07, j === 1 ? 1.4 : 1.0, 0.5, 0.05);       // persiana enrollada
+        if (j % 2 === 0) { box(ms, 'madera', m, x, 1.25, 0.03, 1.2, 2.5, 0.08); box(ms, 'cal', m, x, 2.6, 0.06, 1.5, 0.18, 0.12); }
+        else windowAt(ms, m, x, 1.1, 1.0, 1.4, { bars: true });
+      }
+      wallLantern(ms, m, L * 0.5 / n + L / n * 0.5, 3.0);
+    }
+    ids.push(nb.id);
+  }
   // resto de la fachada: franja de ventanales con lamas grises
   if (Ltot > sP + 1) alongFront(pts, outs, gF, sP + 0.8, Ltot - 0.8, (em, x0, x1) => {
     const m = em.m, xc = (x0 + x1) / 2, w = x1 - x0;
@@ -1319,7 +1429,7 @@ function buildCasaLuces(ms, town, gh) {
     for (let k = 0; k < 7; k++) box(ms, 'lama', m, xc, 2.0 + k * 0.19, 0.1, w, 0.04, 0.16);
     box(ms, 'grisOsc', m, xc, 1.85, 0.08, w + 0.1, 0.06, 0.16);
   });
-  return b.id;
+  return ids;
 }
 
 // ───────────────────────── 10. OMBÚ ─────────────────────────
@@ -1367,7 +1477,7 @@ function buildOmbu(ms, x, y, z) {
   // copa: masas de follaje (núcleo opaco oscuro) + ramilletes de hojas con alpha-test
   const masses = [[0, 7.0, 0, 4.4], ...tips.map(t => [t[0] * 0.95, t[1] + 0.9, t[2] * 0.95, 2.4 + R() * 0.7])];
   for (let i = 0; i < 6; i++) { const a = R() * Math.PI * 2, rr = 3.5 + R() * 1.8; masses.push([Math.cos(a) * rr, 5.0 + R() * 1.2, Math.sin(a) * rr, 2.0 + R() * 0.6]); }
-  const dark = new THREE.Color(0x2e5424), light = new THREE.Color(0x7aa84a), tmp = new THREE.Color();
+  const dark = new THREE.Color(0x3b6a2c), light = new THREE.Color(0x8cbf52), tmp = new THREE.Color();
   for (const [bx, by, bz, br] of masses) {
     const g = new THREE.IcosahedronGeometry(br * 0.86, 2), P = g.attributes.position;
     for (let i = 0; i < P.count; i++) {
@@ -1429,7 +1539,7 @@ export function buildLandmarks(town, groundHeight) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
   const ms = new Mesher();
   const used = new Set();
-  const safe = (name, fn) => { try { const id = fn(); if (id) used.add(id); } catch (e) { console.warn('landmarks:', name, e); } };
+  const safe = (name, fn) => { try { const id = fn(); for (const i of [].concat(id || [])) used.add(i); } catch (e) { console.warn('landmarks:', name, e); } };
   safe('iglesia', () => buildChurch(ms, town, gh));
   safe('ayuntamiento', () => buildTownHall(ms, town, gh));
   safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used));
@@ -1464,6 +1574,9 @@ export function buildLandmarks(town, groundHeight) {
     ocreLuces: std(0xd8a531, { roughness: 0.6 }),
     panoLuces: std(0xb56d3e, { roughness: 0.8 }),
     albardilla: std(0xd8d4ca, { roughness: 0.9 }),
+    farol: std(0xf4ecd0, { roughness: 0.15, emissive: 0x2a2416, transparent: true, opacity: 0.85 }),
+    tierra: std(0x6b5238, { roughness: 1 }),
+    persianaV: std(0x3e4a3a, { roughness: 0.7 }),
     hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
     azulejo: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.34), roughness: 0.3, metalness: 0.05 }),
     azulejoK: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.22), roughness: 0.3, side: THREE.DoubleSide }),

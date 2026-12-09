@@ -82,13 +82,13 @@ async function start() {
   renderer.setAnimationLoop(() => {
     const dt = Math.min(clock.getDelta(), 0.05); fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
     player.update(dt);
+    if (freeCam) { camera.position.set(freeCam[0], terrain.height(freeCam[0], freeCam[2]) + freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], terrain.height(freeCam[3], freeCam[5]) + freeCam[4], freeCam[5]); }
     terrain.update(camera.position.x, camera.position.z, dt);   // el detalle se carga alrededor de la cámara
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
     props?.updateProps?.(dt, camera);
     for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn(e); } } }
     hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps });
-    if (freeCam) { camera.position.set(freeCam[0], terrain.height(freeCam[0], freeCam[2]) + freeCam[1], freeCam[2]); camera.lookAt(freeCam[3], terrain.height(freeCam[3], freeCam[5]) + freeCam[4], freeCam[5]); }
     if (ctx.renderFrame) ctx.renderFrame(dt); else renderer.render(scene, camera);   // un sistema puede sustituir el render (postprocesado)
   });
 }

@@ -413,13 +413,12 @@ export function buildStreet(o) {
     }
     return false;
   };
-  // junta más próxima de la vía ri desde el punto p (en el sentido de la vía)
   for (const poi of town.pois || []) {
     if (poi.k !== 'stop' && poi.k !== 'give_way') continue;
     const [x, z] = poi.p; if (!inBounds(x, z, 2)) continue;
     const n = nearestRoad(x, z, 8); if (!n) continue;
     const r = roads[n.ri];
-    // dirección hacia el cruce más próximo a lo largo de la vía
+    // sentido de marcha: hacia el cruce más próximo de la vía (el nodo stop/ceda está justo antes)
     let bestJ = null;
     r.p.forEach((q, vi) => { const s = nodeRoads.get(nk(q)); if (s && s.size > 1) { const d = Math.hypot(q[0] - x, q[1] - z); if (!bestJ || d < bestJ.d) bestJ = { d, vi }; } });
     let dx = n.dx, dz = n.dz;
@@ -728,13 +727,14 @@ export function buildStreet(o) {
           if (!sd) continue;
           const S = smp.side[sd === 1 ? 0 : 1];
           if (S.curb == null || S.fac - S.curb < 2.7) continue;
-          const n = 3 + (h2(smp.x, smp.z, 81) < 0.5 ? 1 : 0), Lg = n * 1.85;
+          const n = 3 + (h2(smp.x, smp.z, 81) < 0.5 ? 1 : 0);
           const base = sidewalkPt(smp, sd, 0.7, r);
           const yaw = Math.atan2(-S.nx, -S.nz);
           const pts = [];
           for (let k = 0; k < n; k++) {
             const along = (k - (n - 1) / 2) * 1.85, x = base.x + smp.dx * along, z = base.z + smp.dz * along;
-            if (!okSpot(x, z, 0.95, 0.08, 0.5) || tGrid.near(x, z, 1.3) || lampOcc.near(x, z, 1.2)) { pts.length = 0; break; }
+            const ar = areaAt(x, z);
+            if ((ar && ar.k === 'plaza') || !okSpot(x, z, 1.05, 0.08, 0.5) || tGrid.near(x, z, 1.4) || lampOcc.near(x, z, 2.2)) { pts.length = 0; break; }
             pts.push([x, z]);
           }
           if (pts.length !== n) continue;
@@ -742,7 +742,7 @@ export function buildStreet(o) {
           const order = n === 4 ? [0, 2, 3, 4] : [0, 2, 3];
           pts.forEach(([x, z], k) => { sets.contenedor.add(x, gh(x, z) - 0.02, z, yaw, 1, 1, contColors[order[k]]); occ.add(x, z, 0.95); inc('contenedores'); });
           nextCont = smp.s + 130 + h2(smp.x, smp.z, 82) * 80; inc('gruposContenedores');
-          void Lg; break;
+          break;
         }
       }
       // papeleras sueltas en aceras de ≥ 1,8 m
@@ -923,7 +923,7 @@ export function buildStreet(o) {
   hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
   hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
   group.add(hook);
-  group.userData.sets = sets; group.userData.debug = debug; group.userData._dbg = { samples, roads, wallMount, partAt };
+  group.userData.sets = sets; group.userData.debug = debug;
   return { group, lampPositions, counts, update };
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)
