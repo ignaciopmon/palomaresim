@@ -9,7 +9,7 @@ npm install
 npm run dev
 ```
 
-Controles: WASD/flechas mover · Mayús correr · F entrar/salir del coche · Espacio freno de mano · H claxon · ratón cámara · M mapa · J encargos · T avanzar hora · G calidad gráfica · N sonido.
+Controles: WASD/flechas mover · Mayús correr · F entrar/salir del coche · Espacio freno de mano · H claxon · ratón cámara · M mapa · J encargos · T avanzar hora · G calidad gráfica · N sonido · R desatascar · F1 ayuda.
 
 Cámara libre para capturas: `/?cam=x,altura,z,tx,talt,tz` (metros locales; origen en la Plaza de Andalucía, x = Este, z = Sur).
 

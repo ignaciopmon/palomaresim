@@ -863,7 +863,7 @@ export function createHud(town) {
   try {
     const fit0 = Math.max(0.05, Math.min(window.innerWidth - 40, window.innerHeight - 124) / (2 * half));
     const lf = tiles.levelFor(fit0 * dpr);
-    tiles.warm(lf > 0 && lf <= 2 ? [lf] : []);
+    tiles.warm(lf === 2 ? [1, 2] : [1]); // los niveles de «pueblo entero» y del primer zoom
   } catch (e) { console.warn('hud: teselas', e); }
 
   /* ------------------------------------------------------------- ayuda (F1) */
@@ -1346,7 +1346,7 @@ export function createHud(town) {
       }
       const r = goal ? 8 : clamp(4 + s * 2, 5, 7.5);
       drawMarker(c, m, q[0], q[1], r, tt);
-      const show = m.etiqueta && (goal || hover === m || s >= 1.6);
+      const show = m.etiqueta && (goal || hover === m || s >= 2.4);
       if (show) labels.push([m, q, r, goal || hover === m, goal ? m.etiqueta + ' · ' + fmtDist(Math.hypot(m.x - st.x, m.z - st.z)) : m.etiqueta]);
     }
     // Jugador
@@ -1370,7 +1370,7 @@ export function createHud(town) {
     c.font = `600 12px ${SYS_FONT}`;
     c.textBaseline = 'middle';
     c.textAlign = 'left';
-    const boxes = [];
+    const boxes = [[p[0] - 18, p[1] - 18, 36, 36]]; // no tapar al jugador
     for (const [, q, r, strong, text] of labels.reverse()) {
       const w = c.measureText(text).width + 14, h = 20;
       let bx = clamp(q[0] - w / 2, 6, view.w - w - 6), by = q[1] - r - 8 - h;

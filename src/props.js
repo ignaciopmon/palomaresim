@@ -145,6 +145,7 @@ function box(w, h, d, color, o = {}) {
 let LEAF_CARDS = true;      // false → geometría ligera para árboles lejanos
 const treeLOD = [];         // {cx, cz, near: Mesh, far: Mesh, su}
 const treeSuper = [];       // bloques de 400 m para lo muy lejano
+const treeTime = { value: 0 };
 // UV de las partes macizas (tronco, masa interior): texel opaco de la textura de hojas
 const SOLID_UV = [0.03, 0.5];
 function withSolidUv(g) {
@@ -527,6 +528,19 @@ export function buildProps(town, groundHeight) {
   }
 
   const treeMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0, map: leafTexture(), alphaTest: 0.45, side: THREE.DoubleSide });
+  // brisa: las copas se mecen suavemente (más cuanto más alto), con fase distinta por árbol
+  treeMat.onBeforeCompile = sh => {
+    sh.uniforms.uTime = treeTime;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nuniform float uTime;').replace('#include <begin_vertex>', `#include <begin_vertex>
+      #ifdef USE_INSTANCING
+        float ph = instanceMatrix[3].x * 0.35 + instanceMatrix[3].z * 0.27;
+      #else
+        float ph = 0.0;
+      #endif
+      float sw = smoothstep(1.2, 5.0, position.y);
+      transformed.x += sin(uTime * 1.3 + ph + position.y * 0.6) * 0.06 * sw;
+      transformed.z += cos(uTime * 1.1 + ph * 1.3 + position.x * 0.5) * 0.05 * sw;`);
+  };
   const treeGeo = { naranjo: geoNaranjo, morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera };
   const counts = {};
   for (const type of TYPES) {
@@ -571,6 +585,7 @@ export function buildProps(town, groundHeight) {
 
 /** Actualización por fotograma: niveles de detalle de los árboles. */
 export function updateProps(dt, camera) {
+  treeTime.value += dt;
   const x = camera.position.x, z = camera.position.z;
   for (const su of treeSuper) {
     const d = Math.hypot(Math.max(su.x0 - x, 0, x - su.x0 - 400), Math.max(su.z0 - z, 0, z - su.z0 - 400));
