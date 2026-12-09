@@ -524,8 +524,17 @@ export function buildProps(town, groundHeight) {
   const BASE_H = { naranjo: 3.8, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5 };
   const BASE_R = { naranjo: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2 };
   for (const t of real) {
-    const [x, z, r, hgt] = t;
+    let [x, z, r, hgt] = t;
     if (!inBounds(x, z) || inBuilding(x, z, 0.3)) continue;
+    if (onRoad(x, z, 0.4)) {            // la copa vuela sobre la calzada: el tronco va en la acera más cercana
+      let found = null;
+      for (let d = 1; d <= r + 2.5 && !found; d += 0.75) for (let a = 0; a < 12; a++) {
+        const nx = x + Math.cos(a * Math.PI / 6) * d, nz = z + Math.sin(a * Math.PI / 6) * d;
+        if (!onRoad(nx, nz, 0.4) && !inBuilding(nx, nz, 0.4)) { found = [nx, nz]; break; }
+      }
+      if (!found) continue;
+      [x, z] = found;
+    }
     const type = r < 1.9 ? pick(x, z, [0.8, 0.05, 0.1, 0, 0.05]) : r < 3.3 ? pick(x, z, [0.25, 0.35, 0.3, 0.05, 0.05]) : pick(x, z, [0, 0.55, 0.1, 0.35, 0]);
     const sc = Math.min(2.3, Math.max(0.6, r / BASE_R[type]));
     // altura real de la copa medida por LiDAR (si existe)

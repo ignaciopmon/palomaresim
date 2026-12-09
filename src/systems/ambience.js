@@ -65,11 +65,11 @@ export function init(ctx) {
   const domeMat = new THREE.ShaderMaterial({
     uniforms: {
       uZen: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uGlow: { value: new THREE.Color() },
-      uSun: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uGlowK: { value: 0 },
+      uSun: { value: new THREE.Vector3() }, uAlpha: { value: 0 }, uGlowK: { value: 0 }, uWarm: { value: 0 },
     },
     vertexShader: `varying vec3 vDir;
       void main(){ vDir = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
-    fragmentShader: `uniform vec3 uZen, uHor, uGlow, uSun; uniform float uAlpha, uGlowK; varying vec3 vDir;
+    fragmentShader: `uniform vec3 uZen, uHor, uGlow, uSun; uniform float uAlpha, uGlowK, uWarm; varying vec3 vDir;
       void main(){
         float h = max(vDir.y, 0.0);
         vec3 c = mix(uHor, uZen, pow(h, 0.55));
@@ -77,7 +77,12 @@ export function init(ctx) {
         float s = max(dot(a, b), 0.0);
         c += uGlow * uGlowK * pow(s, 3.0) * exp(-h * 7.0);
         if (vDir.y < 0.0) c = uHor * 0.85;
-        gl_FragColor = vec4(c, uAlpha);
+        // velo cálido de orto/ocaso sobre el cielo físico (zona del horizonte hacia el sol)
+        float w = uWarm * (0.25 + 0.75 * pow(s, 2.0)) * exp(-h * 4.5) * step(0.0, vDir.y);
+        vec3 warm = mix(uGlow * 1.25, vec3(1.0, 0.55, 0.6), clamp(h * 3.0, 0.0, 1.0));
+        float a = uAlpha + w * (1.0 - uAlpha);
+        c = (c * uAlpha + warm * w * (1.0 - uAlpha)) / max(a, 1e-4);
+        gl_FragColor = vec4(c, a);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
@@ -191,7 +196,7 @@ export function init(ctx) {
   const ND = 220, dustPos = new Float32Array(ND * 3), dustSeed = new Float32Array(ND * 3);
   for (let i = 0; i < ND * 3; i++) dustSeed[i] = Math.random();
   const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(dustPos, 3));
-  const dustMat = new THREE.PointsMaterial({ color: 0xffd9a0, size: 0.045, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+  const dustMat = new THREE.PointsMaterial({ color: 0xffd9a0, size: 1.6, sizeAttenuation: false, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
   const dust = new THREE.Points(dustGeo, dustMat); dust.frustumCulled = false; scene.add(dust);
 
   // ───────────────────────────────────────────── reloj
@@ -203,7 +208,7 @@ export function init(ctx) {
     letterSpacing: '0.02em', transition: 'opacity .2s',
   });
   document.body.appendChild(clockEl);
-  let clockTxt = '', hudCheck = 0;
+  let clockTxt = '', hudCheck = 0, clockLeft = 74;
 
   // ───────────────────────────────────────────── audio
   const audio = createAudio(THREE);
@@ -289,6 +294,7 @@ export function init(ctx) {
     du.uGlow.value.copy(col.glow); du.uSun.value.copy(sunV);
     du.uGlowK.value = sstep(-10, -2, e) * (1 - sstep(-1, 4, e)) * 0.9;
     du.uAlpha.value = 1 - sstep(-4, 1.5, e);
+    du.uWarm.value = sstep(-3, 0.5, e) * (1 - sstep(5, 14, e)) * 0.6;
     starMat.opacity = (1 - sstep(-11, -4, e)) * 0.95;
     starPivot.quaternion.setFromAxisAngle(poleAxis, -((hour + 6) / 24) * Math.PI * 2);
     moonMat.opacity = (1 - sstep(-3, 3, e)) * sstep(-4, 1, me);
@@ -368,13 +374,14 @@ export function init(ctx) {
     const hh = Math.floor(hour), mm = Math.floor((hour - hh) * 60);
     const txt = `${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ·  ${DAYS[day]}${audio.muted ? '  ·  sin sonido' : ''}`;
     if (txt !== clockTxt) { clockTxt = txt; clockEl.textContent = txt; }
-    hudCheck -= dt;
-    if (hudCheck <= 0) {
-      hudCheck = 0.25;
+    const now = performance.now();
+    if (now >= hudCheck) {
+      hudCheck = now + 250;
       const mapOpen = document.querySelector('.hud.is-map-open');
       clockEl.style.opacity = mapOpen ? '0' : '1';
       const fps = document.querySelector('.hud-fps');
-      clockEl.style.left = fps && !fps.classList.contains('is-hidden') ? (fps.getBoundingClientRect().right + 6) + 'px' : '12px';
+      const left = fps && !fps.classList.contains('is-hidden') ? Math.max(74, Math.ceil(fps.getBoundingClientRect().right) + 6) : 12;
+      if (left !== clockLeft) { clockLeft = left; clockEl.style.left = left + 'px'; }
     }
   }
 
