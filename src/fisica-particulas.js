@@ -4,10 +4,10 @@ import * as THREE from 'three';
 // humo de motor. Pool fijo, determinista (LCG), sin asignaciones por fotograma.
 export const KINDS = {
   //          color             tamaño ini→fin  vida  grav  arrastre  alfa  subida
-  polvo: { c: [0.70, 0.60, 0.46], s0: 0.6, s1: 3.2, life: 1.9, g: -0.15, drag: 1.6, a: 0.62, up: 0.5 },
+  polvo: { c: [0.80, 0.71, 0.57], s0: 0.7, s1: 3.8, life: 1.9, g: -0.15, drag: 1.6, a: 0.62, up: 0.5 },
   humo: { c: [0.9, 0.9, 0.91], s0: 0.55, s1: 3.6, life: 2.2, g: -0.25, drag: 1.4, a: 0.7, up: 0.4 },
   chispa: { c: [1.0, 0.78, 0.32], s0: 0.09, s1: 0.03, life: 0.38, g: 9.8, drag: 0.4, a: 1, up: 0 },
-  hoja: { c: [0.3, 0.46, 0.17], s0: 0.16, s1: 0.14, life: 3.2, g: 1.1, drag: 2.6, a: 0.95, up: 0 },
+  hoja: { c: [0.3, 0.46, 0.17], s0: 0.26, s1: 0.22, life: 3.2, g: 1.1, drag: 2.6, a: 0.95, up: 0 },
   motor: { c: [0.2, 0.2, 0.21], s0: 0.35, s1: 2.2, life: 1.9, g: -0.9, drag: 1.2, a: 0.5, up: 0.6 },
   tierra: { c: [0.42, 0.33, 0.22], s0: 0.12, s1: 0.1, life: 0.9, g: 9.8, drag: 0.8, a: 1, up: 0 },
 };

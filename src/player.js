@@ -583,6 +583,8 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
         break;
       }
     }
+    // recolocado desde fuera (scripts, misiones): pegar al suelo
+    if (Math.abs(st.x - (st.wpx ?? st.x)) + Math.abs(st.z - (st.wpz ?? st.z)) > 6 || st.y < terrain.height(st.x, st.z) - 0.3) { st.y = terrain.height(st.x, st.z); st.vy = 0; st.air = false; }
     // horizontal con colisiones (muros, mobiliario; los obstáculos bajos se saltan)
     const gHere = terrain.height(st.x, st.z);
     pp.x = st.x + st.vx * dt; pp.z = st.z + st.vz * dt; pp.y = st.y;
@@ -605,6 +607,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     st.walkT += dt * hs * 2.2;
     st.speed = hs < 0.05 ? 0 : hs;
     animatePerson(person, dt, st.air ? Math.min(hs, 1) : st.speed);
+    st.wpx = st.x; st.wpz = st.z;
   }
 
   // ------------------------------------------------------------ coche
@@ -657,7 +660,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const g0 = terrain.height(c.x, c.z);
       const jumped = c.px == null || Math.abs(c.x - c.px) + Math.abs(c.z - c.pz) > 6;
       if (jumped || c.y < g0 - 0.35) {
-        if (c.y < g0 - 0.35 || (jumped && c.px != null)) { c.y = g0; c.vy = Math.max(0, c.vy); c.pitch = c.roll = c.pv = c.rv = 0; }
+        if (c.y < g0 - 0.35 || jumped) { c.y = g0; c.vy = Math.max(0, c.vy); c.pitch = c.roll = c.pv = c.rv = 0; }
         for (const w of wst) w.g = null;
       }
     }

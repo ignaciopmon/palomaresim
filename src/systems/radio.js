@@ -1129,7 +1129,7 @@ export function init(ctx) {
   try { const v = localStorage.getItem(LS); if (v !== null && Number.isFinite(+v)) station = clamp(+v, -1, STATIONS.length - 1); } catch { /* */ }
 
   let ac = null, E = null, prog = null, paused = false, pausedAt = 0, quietT = 0;
-  let level = 0, muffled = false, lastSet = -1, lastMuff = null;
+  let level = 0, lastSet = -1, lastMuff = null;
   const stats = { frames: 0, ms: 0, max: 0, picos: 0, get avg() { return this.frames ? this.ms / this.frames : 0; } };
 
   // ── DOM: rótulo de dial y tarjeta de cuña

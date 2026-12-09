@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+export { THREE };
 
 // Personas procedurales: malla orgánica con esqueleto (18 huesos) y skinning en el shader.
 // Una única malla por nivel de detalle sirve para todos: el aspecto (colores, prendas, complementos,
@@ -12,7 +13,7 @@ export const BONE = { pelvis: 0, spine: 1, chest: 2, neck: 3, head: 4, uaL: 5, u
 const PAR = [-1, 0, 1, 2, 3, 2, 2, 5, 6, 7, 8, 0, 0, 11, 12, 13, 14, -1];
 const REST = Float32Array.from([
   0, 0.95, 0, 0, 1.05, 0, 0, 1.27, 0, 0, 1.50, 0, 0, 1.60, 0,
-  -0.185, 1.45, 0, 0.185, 1.45, 0, -0.185, 1.16, 0, 0.185, 1.16, 0, -0.185, 0.91, 0, 0.185, 0.91, 0,
+  -0.178, 1.45, 0, 0.178, 1.45, 0, -0.178, 1.16, 0, 0.178, 1.16, 0, -0.178, 0.91, 0, 0.178, 0.91, 0,
   -0.092, 0.92, 0, 0.092, 0.92, 0, -0.092, 0.495, 0, 0.092, 0.495, 0, -0.092, 0.075, 0, 0.092, 0.075, 0,
   0, 0, 0,
 ]);
@@ -109,8 +110,9 @@ function tube(gb, pts, radii, na, spec, o = {}) {
 }
 // caja redondeada (superelipse) a lo largo de y
 function roundBox(gb, c, sx, sy, sz, na, nr, spec, sh = {}) {
-  return loft(gb, nr, na, (i, j) => {
-    const v = i / (nr - 1) * 2 - 1, k = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 6)), 1 / 6);
+  const VS = nr >= 5 ? [-1, -0.94, -0.65, 0, 0.65, 0.94, 1] : [-1, -0.88, 0.88, 1];
+  return loft(gb, VS.length, na, (i, j) => {
+    const v = VS[i], k = Math.pow(Math.max(0, 1 - Math.pow(Math.abs(v), 6)), 1 / 6) * (Math.abs(v) === 1 ? 0.55 : 1);
     const a = j / na * TAU, sa = Math.sin(a), ca = Math.cos(a);
     const x = c[0] + sx / 2 * Math.sign(sa) * Math.pow(Math.abs(sa), 0.35) * k * (1 + (sh.taper || 0) * v);
     const z = c[2] - sz / 2 * Math.sign(ca) * Math.pow(Math.abs(ca), 0.35) * k * (1 + (sh.taperZ || 0) * v);
@@ -124,9 +126,9 @@ function roundBox(gb, c, sx, sy, sz, na, nr, spec, sh = {}) {
 const TR = [
   [0.845, 0.075, 0.05, 0.055, 2.2], [0.875, 0.13, 0.072, 0.085, 2.2], [0.925, 0.158, 0.082, 0.1, 2.3], [0.975, 0.162, 0.084, 0.098, 2.3],
   [1.03, 0.153, 0.084, 0.085, 2.4], [1.09, 0.142, 0.086, 0.078, 2.4], [1.15, 0.145, 0.092, 0.08, 2.5], [1.21, 0.152, 0.1, 0.088, 2.6],
-  [1.27, 0.16, 0.106, 0.095, 2.6], [1.33, 0.168, 0.106, 0.098, 2.6], [1.38, 0.173, 0.1, 0.096, 2.7], [1.415, 0.177, 0.09, 0.09, 2.8],
-  [1.445, 0.172, 0.078, 0.08, 2.7], [1.47, 0.155, 0.066, 0.07, 2.5], [1.49, 0.12, 0.056, 0.06, 2.3], [1.508, 0.08, 0.048, 0.053, 2.1],
-  [1.525, 0.058, 0.044, 0.048, 2.0],
+  [1.27, 0.16, 0.106, 0.095, 2.6], [1.33, 0.166, 0.106, 0.098, 2.6], [1.38, 0.17, 0.1, 0.096, 2.7], [1.42, 0.178, 0.09, 0.09, 2.9],
+  [1.452, 0.188, 0.076, 0.078, 3.2], [1.475, 0.17, 0.064, 0.068, 2.8], [1.495, 0.13, 0.056, 0.06, 2.4], [1.512, 0.092, 0.05, 0.054, 2.1],
+  [1.527, 0.065, 0.046, 0.05, 2.0],
 ];
 function torsoRow(y) {
   if (y <= TR[0][0]) return TR[0];
@@ -178,11 +180,11 @@ function addNeck(gb, D) {
 }
 
 // ----------------------------------------------------------------------- brazos, manos, piernas, zapatos
-const AR = [[-0.036, 0.018], [-0.022, 0.036], [0.0, 0.046], [0.035, 0.0485], [0.08, 0.046], [0.14, 0.0435], [0.2, 0.041], [0.255, 0.038], [0.29, 0.036],
+const AR = [[-0.028, 0.014], [-0.016, 0.03], [0.0, 0.04], [0.035, 0.046], [0.08, 0.046], [0.14, 0.0435], [0.2, 0.041], [0.255, 0.038], [0.29, 0.036],
   [0.325, 0.037], [0.36, 0.039], [0.42, 0.035], [0.48, 0.03], [0.53, 0.026], [0.55, 0.024]];
 function addArm(gb, D, s) {
   const rows = D.full ? AR : AR.filter((r, i) => i % 2 === 0 || i === AR.length - 1), na = D.limbA;
-  const sx = s * 0.185, sy = 1.45, ua = s < 0 ? 5 : 6, fa = s < 0 ? 7 : 8, hd = s < 0 ? 9 : 10;
+  const sx = s * 0.178, sy = 1.45, ua = s < 0 ? 5 : 6, fa = s < 0 ? 7 : 8, hd = s < 0 ? 9 : 10;
   loft(gb, rows.length, na, (i, j) => {
     const [d, r] = rows[i], a = j / na * TAU, sa = Math.sin(a), ca = Math.cos(a);
     const cx = sx + s * 0.004 * gauss((d - 0.03) / 0.05);
@@ -202,7 +204,7 @@ const HR = [[-0.015, 0.017, 0.024, 0], [0.005, 0.019, 0.028, 0], [0.035, 0.02, 0
   [0.12, 0.014, 0.038, 0.008], [0.145, 0.012, 0.032, 0.015], [0.163, 0.009, 0.024, 0.022], [0.175, 0.005, 0.014, 0.027]];
 function addHand(gb, D, s) {
   const rows = D.full ? HR : [HR[0], HR[2], HR[4], HR[6], HR[8]], na = D.handA;
-  const wx = s * 0.185, wy = 0.91, hd = s < 0 ? 9 : 10, fa = s < 0 ? 7 : 8;
+  const wx = s * 0.178, wy = 0.91, hd = s < 0 ? 9 : 10, fa = s < 0 ? 7 : 8;
   loft(gb, rows.length, na, (i, j) => {
     const [d, rx, rz, curl] = rows[i], a = j / na * TAU, sa = Math.sin(a), ca = Math.cos(a);
     return { p: [wx - s * curl + rx * sa, wy - d, -0.004 - rz * ca], w: i === 0 ? [[fa, 0.4], [hd, 0.6]] : [[hd, 1]], part: PART.SKIN, ao: 0.95 };
@@ -251,7 +253,7 @@ function addShoe(gb, D, s) {
 const HC = [0, 1.675, -0.006];
 function headPt(a, e, extra = 0) {
   const ce = Math.cos(e), se = Math.sin(e), sa = Math.sin(a), ca = Math.cos(a), aa = Math.abs(a);
-  const rx = 0.076, ry = 0.114, rzF = 0.094, rzB = 0.1;
+  const rx = 0.079, ry = 0.111, rzF = 0.094, rzB = 0.1;
   let x = rx * ce * sa, y = ry * se, z = -(ca > 0 ? rzF : rzB) * ce * ca;
   const low = smooth(0.05, -1.25, e);
   x *= 1 - 0.24 * low * low;                                              // mandíbula
@@ -303,7 +305,7 @@ function hairline(aa) {      // elevación del nacimiento del pelo según el án
   return T[T.length - 1][1];
 }
 const HAIRTK = {
-  0: (a, e) => { const hl = hairline(Math.abs(a)); return e > hl ? (0.009 + 0.014 * smooth(0.1, 1.2, e)) * smooth(hl, hl + 0.16, e) : -0.004; },
+  0: (a, e) => { const aa = Math.abs(a), hl = hairline(aa) + 0.1 * gauss(aa / 0.6); return e > hl ? (0.005 + 0.016 * smooth(0.2, 1.1, e) * (0.6 + 0.4 * smooth(0.0, 0.8, Math.cos(a)))) * smooth(hl, hl + 0.12, e) : -0.004; },
   1: (a, e) => {   // media melena con flequillo ladeado
     const aa = Math.abs(a); let hl = hairline(aa);
     if (aa < 0.9) hl -= 0.1 * gauss((a - 0.35) / 0.35);
@@ -410,7 +412,7 @@ function skirtW(a, y, p) {
 }
 function addSkirt(gb, D) {
   const ys = D.full ? [1.06, 1.0, 0.94, 0.88, 0.8, 0.71, 0.62, 0.54] : [1.06, 0.94, 0.8, 0.54], na = D.tA;
-  for (const inner of D.full ? [false, true] : [false]) {
+  for (const inner of [false]) {
     loft(gb, ys.length, na, (i, j) => {
       const y = ys[i], a = wrapA(j / na * TAU), u = smooth(0.97, 0.54, y), m = inner ? -0.004 : 0;
       const p = pushOut(skirtRing(a, y, 0), m), pf = pushOut(skirtRing(a, y, 1), m), ph = pushOut(skirtRing(a, y, 2), m);
@@ -452,14 +454,14 @@ function addBackpack(gb, D) {
 }
 function addCollar(gb, D) {
   const R = [[1.462, 0.074, 0.008], [1.49, 0.07, 0.01], [1.515, 0.064, 0.012]], na = D.tA;
-  for (const inner of [false, true]) loft(gb, 3, na, (i, j) => {
+  for (const inner of [false]) loft(gb, 3, na, (i, j) => {
     const [y, r0, cz] = R[i], a = j / na * TAU, r = r0 - (inner ? 0.004 : 0), sa = Math.sin(a), ca = Math.cos(a);
     const open = ca > 0.85 ? (ca - 0.85) * 0.25 : 0;
     return { p: [r * sa, y - open * (i === 2 ? 1 : 0), cz - r * ca], w: i === 2 ? [[2, 0.7], [3, 0.3]] : [[2, 1]], part: PART.COLLAR, mask: MB.collar, ao: inner ? 0.7 : 1 };
   }, { inward: inner });
 }
 function addBread(gb, D) {
-  const x = -0.188, hd = 9;
+  const x = -0.181, hd = 9;
   roundBox(gb, [x, 0.69, -0.012], 0.055, 0.2, 0.13, D.full ? 8 : 5, 3, () => ({ w: [[hd, 1]], part: PART.BREAD, mask: MB.bread, ao: 1, uv: [0, 0] }));
   tube(gb, [[x, 0.7, -0.035], [x + 0.004, 0.86, -0.075], [x + 0.006, 0.92, -0.09]], [0.021, 0.02, 0.013], D.full ? 6 : 4, () => ({ w: [[hd, 1]], part: PART.BREAD, mask: MB.bread, uv: [1, 1], ao: 1 }));
 }
@@ -483,7 +485,7 @@ function addCane(gb, D) {
 
 // ----------------------------------------------------------------------- ensamblado por nivel de detalle
 const DET = [
-  { full: false, tA: 8, neckA: 6, limbA: 6, legA: 6, handA: 4, shoeA: 5, headLon: 8, headLat: 6, hairLon: 8, hairLat: 5 },
+  { full: false, tA: 8, neckA: 5, limbA: 5, legA: 6, handA: 4, shoeA: 4, headLon: 8, headLat: 6, hairLon: 7, hairLat: 4 },
   { full: true, tA: 16, neckA: 9, limbA: 9, legA: 10, handA: 7, shoeA: 9, headLon: 16, headLat: 12, hairLon: 16, hairLat: 10 },
   { full: true, tA: 22, neckA: 12, limbA: 12, legA: 13, handA: 9, shoeA: 11, headLon: 22, headLat: 16, hairLon: 22, hairLat: 14 },
 ];
@@ -493,12 +495,13 @@ export function geometries(detail = 1) {
   const D = DET[detail], gb = new GB();
   addTorso(gb, D); addNeck(gb, D); addHead(gb, D);
   for (const s of [-1, 1]) { addArm(gb, D, s); addHand(gb, D, s); addLeg(gb, D, s); addShoe(gb, D, s); }
-  addSkirt(gb, D); addApron(gb, D); addBag(gb, D); addBackpack(gb, D); addCart(gb, D); addCane(gb, D); addBread(gb, D);
   if (D.full) addCollar(gb, D);
+  const gx = detail === 0 ? gb : new GB();
+  addSkirt(gx, D); addApron(gx, D); addBag(gx, D); addBackpack(gx, D); addCart(gx, D); addCane(gx, D); addBread(gx, D);
   const tops = [];
   if (detail === 0) for (let st = 0; st < 8; st++) addTop(gb, D, st, 9 + st);
   else for (let st = 0; st < 8; st++) { const g = new GB(); addTop(g, D, st, 0); tops.push(g.geo()); }
-  return (GEO[detail] = { body: gb.geo(), tops });
+  return (GEO[detail] = { body: gb.geo(), extras: detail === 0 ? null : gx.geo(), tops });
 }
 
 // ======================================================================= caras (atlas en canvas)
@@ -728,7 +731,7 @@ else if (pePt == 2 || pePt == 15) {
 else if (pePt == 3) {
   float t = vPeUv.z, sl = q0.w;
   if (t <= sl) {
-    float ax = sign(pL.x) * 0.185, a = atan(pL.x - ax, -pL.z);
+    float ax = sign(pL.x) * 0.178, a = atan(pL.x - ax, -pL.z);
     peCol = pePattern(topSt, peC(2), peC(3), a * 0.05, pL.y);
     if (topSt == 6 && abs(a - sign(pL.x) * 1.57) < 0.32 && abs(a - sign(pL.x) * 1.57) > 0.12) peCol = peC(3);
     if (t > sl - 0.035 && sl < 0.97) peCol *= 0.84;
@@ -859,7 +862,7 @@ export function makeLook(rand, kind = 'adult', force = {}) {
   set(0, female ? 1.05 : 1 + heavy * 0.03, 1, 1);
   set(1, 1 + heavy * 0.02, 1, 1);
   set(2, shK, child ? 0.95 : 1, 1);
-  set(3, female ? 0.9 : child ? 0.85 : 1 + heavy * 0.06, child ? 0.8 : 1, female ? 0.92 : 1);
+  set(3, female ? 0.9 : child ? 0.85 : 1 + heavy * 0.06, child ? 0.72 : female ? 0.9 : 0.84, female ? 0.92 : 1);
   const hk = child ? 1.3 : female ? 0.96 : 1; set(4, hk, hk, hk);
   for (const b of [5, 6, 7, 8]) set(b, limb, 1, limb);
   for (const b of [9, 10]) set(b, female ? 0.9 : 1, female ? 0.92 : 1, female ? 0.9 : 1);
@@ -955,7 +958,7 @@ export function makeLook(rand, kind = 'adult', force = {}) {
   const hat = hs === 5 ? pick(CAPS) : hs === 6 ? pick([0xd8c08a, 0xcdb27a, 0xe0cca0]) : hs === 7 ? pick([0x1c1c22, 0x2a3048, 0x3a3030]) : 0;
   L.cols = [skin, hair, top, top2, bottom, bottom2, shoe, legwear, cart ? pick(CARTS) : pack ? pick(PACKS) : pick(BAGS), hat, pick(APRONS), sole];
   L.prm = [mask, face, topSt, sleeve, legT, waistY, botSt, shoeSt, dress, apron, hs, neck, fem, heavy, loose, skirtLong];
-  L.armOut = bag ? 0.1 : heavy * 0.06;
+  L.armOut = (bag ? 0.08 : 0) + (skirt ? 0.06 : 0) + heavy * 0.06;
   L.speed = elder ? lerp(0.72, 0.98, rand()) * (cane || cart ? 0.88 : 1) : child ? lerp(1.1, 1.4, rand()) : lerp(1.15, 1.5, rand()) * (teen ? 1.06 : 1);
   return L;
 }
@@ -1174,12 +1177,12 @@ export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, grou
   // hueso libre de los complementos
   const m = 17 * 12; DM.fill(0, m, m + 12);
   if (propMode === 1 || propMode === 3) {
-    xf(10, 0.183, 0.835, -0.012, _g, 0);
-    if (propMode === 3) { xf(9, -0.183, 0.835, -0.012, _g, 3); _g[0] = (_g[0] + _g[3]) / 2; _g[1] = (_g[1] + _g[4]) / 2 + 0.02; _g[2] = (_g[2] + _g[5]) / 2; }
+    xf(10, 0.176, 0.835, -0.012, _g, 0);
+    if (propMode === 3) { xf(9, -0.176, 0.835, -0.012, _g, 3); _g[0] = (_g[0] + _g[3]) / 2; _g[1] = (_g[1] + _g[4]) / 2 + 0.02; _g[2] = (_g[2] + _g[5]) / 2; }
     const sy = Math.max(0.2, _g[1] - groundY);
     for (let i = 0; i < 3; i++) { DM[m + i * 4] = R[i * 3] * g; DM[m + i * 4 + 1] = R[i * 3 + 1] * sy; DM[m + i * 4 + 2] = R[i * 3 + 2] * g; DM[m + i * 4 + 3] = _g[i]; }
   } else if (propMode === 2) {
-    xf(10, 0.183, 0.84, -0.01, _g, 0);
+    xf(10, 0.176, 0.84, -0.01, _g, 0);
     const hh = _g[1] - (groundY + 0.075 * g), c = clamp(hh / (0.86 * g), 0.2, 1), t = -Math.acos(c);
     eulerXYZ(LM, t, 0, 0); const M = _M9; mul3(M, 0, R, 0, LM);
     for (let i = 0; i < 3; i++) { DM[m + i * 4] = M[i * 3] * g; DM[m + i * 4 + 1] = M[i * 3 + 1] * g; DM[m + i * 4 + 2] = M[i * 3 + 2] * g; DM[m + i * 4 + 3] = _g[i]; }
@@ -1200,9 +1203,10 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
     const m = new THREE.Mesh(instGeo(geo, max), mat); m.name = name; m.customDepthMaterial = depth;
     m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.visible = false; scene.add(m); return m;
   };
-  const body0 = mk(G0.body, 'people-body0', true), body1 = mk(G1.body, 'people-body1', true);
+  const body0 = mk(G0.body, 'people-body0', true), body1 = mk(G1.body, 'people-body1', true), extra = mk(G0.extras, 'people-extra0', true);
   const tops = G0.tops.map((g, i) => mk(g, 'people-top' + i, false));
-  const meshes = [body0, body1, ...tops], cnt = new Int32Array(meshes.length);
+  const meshes = [body0, body1, extra, ...tops], cnt = new Int32Array(meshes.length);
+  const XM = (1 << 7) - 1;          // falda, delantal, bolso, mochila, carrito, bastón, pan
   const R = new Float32Array(9);
   const lod2 = lodDist * lodDist;
   return {
@@ -1214,7 +1218,7 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
       rootYXZ(R, pitch, yaw, roll);
       writeBones(data, row, R, x, y, z, pose, look, propMode, groundY);
       const put = mi => { meshes[mi].geometry.attributes.aRow.array[cnt[mi]++] = row; };
-      if (d2 < lod2) { put(0); if (look.top >= 0) put(2 + look.top); } else put(1);
+      if (d2 < lod2) { put(0); if (look.mask & XM) put(2); if (look.top >= 0) put(3 + look.top); } else put(1);
     },
     end() {
       meshes.forEach((m, i) => { const g = m.geometry; g.instanceCount = cnt[i]; m.visible = cnt[i] > 0; if (cnt[i]) { const a = g.attributes.aRow; a.clearUpdateRanges(); a.addUpdateRange(0, cnt[i]); a.needsUpdate = true; } });
@@ -1256,7 +1260,7 @@ export function makeFigure(opts = {}) {
     const g = instGeo(geo, 1); g.instanceCount = 1;
     const m = new THREE.Mesh(g, mat); m.customDepthMaterial = depth; m.castShadow = shadow; m.receiveShadow = true; m.frustumCulled = false; root.add(m); return m;
   };
-  add(G.body, true); if (look.top >= 0) add(G.tops[look.top], true);
+  add(G.body, true); if (look.mask & 127) add(G.extras, true); if (look.top >= 0) add(G.tops[look.top], true);
   writeLook(data, 0, look);
   root.userData = { look, anim: newAnim(1), data, tex, clock: 0 };
   animateFigure(root, 0, 0);
