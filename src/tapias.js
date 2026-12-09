@@ -20,7 +20,7 @@ import { freeAfterUpload, disposeTree, slice } from './stream.js';
 // Draw calls: 4 (muros, cancelas/rejas, números, placas).
 
 const CAL = 0xf4f2ec;
-const ZOCALOS = [0x8f8a80, 0x8e2a2a, 0xc99a3c, 0x6f7f8f, null, null, null];   // null = sin zócalo
+const ZOCALOS = [0x8f8a80, 0x8a4a3c, 0xc2a05a, 0x8f8a80, null, null, null, null, null];   // null = sin zócalo
 const REMATES = [0xa3543a, 0x9a5a3c, 0xb36a48, 0xd9d4c8];                       // teja, ladrillo, teja clara, cemento
 const CHAPAS = [0x2e4a3a, 0x3b2a22, 0x26292c, 0x6b2420, 0x1f3b5a];
 
