@@ -222,7 +222,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   for (const v of parts) {
     if (!/^(OV|LIDAR)/.test(v.b.id)) continue;
     let cx = 0, cz = 0; for (const q of v.p) { cx += q[0]; cz += q[1]; } cx /= v.p.length; cz /= v.p.length;
-    const i = parcelAt(cx, cz); if (i < 0 || !parcels[i].syn) continue;
+    const i = parcelAt(cx, cz); if (i < 0) continue;      // parcela real de Catastro o aproximada: da igual
     let a = byId.get(parcels[i].id); if (!a) byId.set(parcels[i].id, a = []); a.push(v);
   }
   const inBuilding = (x, z) => { for (const v of bGrid.at(x, z)) if (pip(x, z, v.p)) return v; return null; };

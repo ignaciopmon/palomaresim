@@ -316,7 +316,7 @@ function buildPedGraph(town, R, collider) {
 
 // ======================================================================= grafo vial
 const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'unclassified', 'living_street', 'tertiary_link', 'secondary_link']);
-function buildRoadGraph(town, R, collider) {
+function buildRoadGraph(town, R, collider, SX) {
   // glorietas: anillos cerrados pequeños y casi circulares → sentido único antihorario (visto desde arriba,
   // con el norte arriba: se circula por la derecha). Copia local: no se tocan los datos del pueblo.
   const roads = [], mini = [];
@@ -377,7 +377,7 @@ function buildRoadGraph(town, R, collider) {
   const probe = { x: 0, z: 0 };
   const dropped = [], fstat = { shifted: 0, pts: 0, toRoad: 0, dropped: 0 };
   // ---- validación lateral: perfil de usos perpendicular al carril (cada 0,25 m hasta ±PR)
-  const NEED = 1.1, PR = 4, PS = 0.25, PN = Math.round(PR / PS) * 2 + 1, prof = new Uint8Array(PN);
+  const NEED = 1.2, PR = 4, PS = 0.25, PN = Math.round(PR / PS) * 2 + 1, prof = new Uint8Array(PN);
   const isHard = c => c === 3 || c === 4;
   // rango [lo, hi] de desplazamientos laterales (+ = derecha) donde la huella cabe sin tocar nada duro
   function lateralRange(x, z, nx, nz, out) {
@@ -453,7 +453,7 @@ function buildRoadGraph(town, R, collider) {
       const a = out[i], b = out[i + 1], L = Math.hypot(b.x - a.x, b.z - a.z), m = Math.max(1, Math.ceil(L)), d = norm(b.x - a.x, b.z - a.z);
       for (let k = 0; k <= m; k++) {
         const x = lerp(a.x, b.x, k / m), z = lerp(a.z, b.z, k / m);
-        for (const t of [-NEED + 0.15, 0, NEED - 0.15]) if (isHard(R.at(x - d.z * t, z + d.x * t))) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'edificio', e.name, e.k]); return null; }
+        if (SX.box(x, z, Math.atan2(d.x, -d.z), 0.55, 1.0)) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'edificio', e.name, e.k]); return null; }
         probe.x = x; probe.z = z; collider.resolve(probe, NEED - 0.25);
         if (Math.hypot(probe.x - x, probe.z - z) > 0.2) { fstat.dropped++; dropped.push([+x.toFixed(1), +z.toFixed(1), 'tapia', e.name, e.k]); return null; }
       }
@@ -461,7 +461,10 @@ function buildRoadGraph(town, R, collider) {
     for (const p of out) if (R.at(p.x, p.z) !== 2) fstat.toRoad++;
     return out;
   }
+  const HM = town.meta.half - 4;
   function makeLane(e, fwd) {
+    // fuera del mapa (más allá del borde del término dibujado) no hay calzada ni suelo: sin carril
+    for (const q of e.pts) if (Math.abs(q[0]) > HM || Math.abs(q[1]) > HM) return null;
     const raw = fwd ? e.pts : e.pts.slice().reverse();
     const from = fwd ? e.a : e.b, to = fwd ? e.b : e.a;
     const S = resample(raw, 3);
@@ -540,7 +543,7 @@ function buildRoadGraph(town, R, collider) {
     const C = linkCurve(inL, outL, kf), n = Math.max(2, Math.ceil(C.dist / 0.8));
     for (let i = 0; i <= n; i++) {
       C.at(i / n, _cc);
-      if (footHard(R, _cc.x, _cc.z, Math.atan2(_cc.dx, -_cc.dz), hl, hw)) return false;
+      if (footHard(SX, _cc.x, _cc.z, Math.atan2(_cc.dx, -_cc.dz), hl, hw)) return false;
       probe.x = _cc.x; probe.z = _cc.z; collider.resolve(probe, hw);
       if (Math.hypot(probe.x - _cc.x, probe.z - _cc.z) > 0.25) return false;
     }
@@ -552,7 +555,21 @@ function buildRoadGraph(town, R, collider) {
     // huella del vehículo (furgoneta) pisaría un edificio, una fuente o una tapia
     l.next = l.to.out.filter(o => o.e !== l.e && l.d1.x * o.d0.x + l.d1.z * o.d0.z > -0.85);
     const n0 = l.next.length;
-    l.next = l.next.filter(o => connClear(l, o, 2.3, 0.95));
+    // de las curvas posibles (más o menos abierta), la que deja libre la huella y pisa menos acera
+    const kfs = [];
+    l.next = l.next.filter(o => {
+      let best = -1, bo = 1e9;
+      for (const kf of [0.42, 0.3, 0.55, 0.22, 0.68]) {
+        if (!connClear(l, o, 2.3, 0.95, kf)) continue;
+        const C = linkCurve(l, o, kf), n = Math.max(2, Math.ceil(C.dist / 0.7)); let off = 0;
+        for (let i = 1; i < n; i++) { C.at(i / n, _cc); if (R.at(_cc.x, _cc.z) !== 2) off++; for (const sd of [-0.85, 0.85]) if (R.at(_cc.x - _cc.dz * sd, _cc.z + _cc.dx * sd) === 1) off += 0.3; }
+        if (off < bo - 0.01) { bo = off; best = kf; }
+        if (off === 0) break;
+      }
+      if (best < 0) return false;
+      kfs.push(best); return true;
+    });
+    l.nkf = kfs;
     connCut += n0 - l.next.length;
   }
   // nos quedamos con la mayor componente fuertemente conexa (Kosaraju)
@@ -576,7 +593,7 @@ function buildRoadGraph(town, R, collider) {
   }
   const best = sizes.indexOf(Math.max(...sizes));
   const live = lanes.filter(l => comp[l.id] === best);
-  for (const l of live) l.next = l.next.filter(m => comp[m.id] === best);
+  for (const l of live) { const keep = l.next.map(m => comp[m.id] === best); l.next = l.next.filter((m, i) => keep[i]); l.nkf = l.nkf.filter((k, i) => keep[i]); }
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
   console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados`);
   const buckets = new Buckets(40);
@@ -602,11 +619,41 @@ function linkCurve(inL, outL, kf = 0.42) {
 }
 // puntos de la huella de una caja orientada (esquinas, centros de los lados y centro)
 const FOOT = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -1], [0.5, 1], [0.5, -1], [-0.5, 1], [-0.5, -1], [0, 0]];
-function footHard(R, x, z, h, hl, hw) {
-  const fx = Math.sin(h), fz = -Math.cos(h); let n = 0;
-  for (const [a, b] of FOOT) { const c = R.at(x + fx * hl * a - fz * hw * b, z + fz * hl * a + fx * hw * b); if (c === 3 || c === 4) n++; }
-  return n;
+// Índice exacto de lo que un vehículo nunca puede pisar: plantas de los edificios (partes con f > 0) y
+// fuentes, con sus polígonos reales (la rejilla de 0,5 m puede errar ±0,35 m en los bordes).
+// box(x,z,h,hl,hw) → nº de contactos: puntos de la huella dentro de un polígono + vértices dentro de la caja.
+function makeSolids(town) {
+  const C = 16, grid = new Map(), polys = [], key = (i, j) => i * 100003 + j;
+  const add = p => {
+    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
+    const id = polys.length; polys.push({ p, x0, x1, z0, z1 });
+    for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) { const k = key(i, j); let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(id); }
+  };
+  for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) add(p.p);
+  for (const a of town.areas || []) if (a.k === 'fountain' && a.p.length > 2) add(a.p);
+  const stamp = new Int32Array(polys.length); let gen = 0;
+  function pt(x, z) {
+    const L = grid.get(key(Math.floor(x / C), Math.floor(z / C))); if (!L) return false;
+    for (const id of L) { const q = polys[id]; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && pointInPoly(x, z, q.p)) return true; }
+    return false;
+  }
+  function box(x, z, h, hl, hw) {
+    const fx = Math.sin(h), fz = -Math.cos(h); let n = 0;
+    for (const [a, b] of FOOT) if (pt(x + fx * hl * a - fz * hw * b, z + fz * hl * a + fx * hw * b)) n++;
+    const r = Math.hypot(hl, hw); gen++;
+    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+      const L = grid.get(key(i, j)); if (!L) continue;
+      for (const id of L) {
+        if (stamp[id] === gen) continue; stamp[id] = gen;
+        const q = polys[id]; if (q.x1 < x - r || q.x0 > x + r || q.z1 < z - r || q.z0 > z + r) continue;
+        for (const v of q.p) { const dx = v[0] - x, dz = v[1] - z; if (Math.abs(dx * fx + dz * fz) < hl && Math.abs(-dx * fz + dz * fx) < hw) n++; }
+      }
+    }
+    return n;
+  }
+  return { pt, box, n: polys.length };
 }
+function footHard(S, x, z, h, hl, hw) { return S.box(x, z, h, hl, hw); }
 function trimPolyline(pts, a, b) {
   let total = 0; for (let i = 1; i < pts.length; i++) total += Math.hypot(pts[i].x - pts[i - 1].x, pts[i].z - pts[i - 1].z);
   if (a + b > total - 1) { const k = (total - 1) / Math.max(a + b, 1e-3); a *= k; b *= k; }
@@ -837,7 +884,8 @@ export function init(ctx) {
   const pick = a => a[Math.floor(rand() * a.length)];
   const R = makeRaster(town);
   const PG = buildPedGraph(town, R, collider);
-  const RG = buildRoadGraph(town, R, collider);
+  const SX = makeSolids(town);
+  const RG = buildRoadGraph(town, R, collider, SX);
   const listeners = {};
   const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
   const ps = player.state;
@@ -1339,7 +1387,8 @@ export function init(ctx) {
     if (v.last && i0 === 0) {
       // curva de enlace (Bézier cúbica) entre el final del carril anterior y el inicio del nuevo
       const inL = v.last, a = inL.pts[inL.pts.length - 1], b = lane.pts[0], d0 = inL.d1, d1 = lane.d0;
-      const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * 0.42;
+      const kf = inL.nkf?.[inL.next.indexOf(lane)] ?? 0.42;
+      const dist = Math.hypot(b.x - a.x, b.z - a.z), k = dist * kf;
       const c1x = a.x + d0.x * k, c1z = a.z + d0.z * k, c2x = b.x - d1.x * k, c2z = b.z - d1.z * k;
       const n = Math.max(2, Math.ceil(dist / 1.5)), s0 = s, cp = [{ x: a.x, z: a.z }];
       for (let i = 1; i < n; i++) {
@@ -1467,7 +1516,7 @@ export function init(ctx) {
     v.x = p.x; v.z = p.z; v.h = Math.atan2(q.x - p.x, -(q.z - p.z));
     pathAppend(v, lane, i);
     v.s = v.P[0].s; v.k = 0;
-    v.v = initial ? lane.vmax * 0.5 : lane.vmax * 0.7; v.active = true; v.stun = 0; v.mode = 'drive'; v.modeT = 0;
+    v.v = initial ? lane.vmax * 0.5 : lane.vmax * 0.7; v.active = true; v.stun = 0; v.mode = 'drive'; v.modeT = 0; v.okX = v.x; v.okZ = v.z; v.okH = v.h; v.okT = simT;
     v.off = v.offT = v.waitT = v.faceT = v.holdT = v.stall = v.vetoT = v.sirenT = v.stuckLong = 0; v.passS = 0; v.honked = false; v.backReq = 0; v.yieldC = null;
     v.y = terrain.height(v.x, v.z);
     if (tp.tractor) v.color = pick(tp.colors);
@@ -1477,7 +1526,7 @@ export function init(ctx) {
 
   // ¿está libre TODA la huella? (edificios, fuentes, tapias y muros, coches aparcados, otros vehículos, peatones)
   function footFree(x, z, h, hl, hw, self) {
-    if (footHard(R, x, z, h, hl, hw)) return false;
+    if (footHard(SX, x, z, h, hl, hw)) return false;
     const fx = Math.sin(h), fz = -Math.cos(h);
     for (let a = -1; a <= 1; a += hl > 3 ? 0.25 : 1) {
       const px = x + fx * (hl - hw) * a, pz = z + fz * (hl - hw) * a;
@@ -1520,8 +1569,8 @@ export function init(ctx) {
     const pa = pen(nx, nz, nh, v.halfL, v.halfW, v), by = penBy;
     if (pa > 0 && pa > pen(v.x, v.z, v.h, v.halfL, v.halfW, v) + 1e-3) { v.vetoBy = by; return false; }
     // edificios y fuentes: ninguna parte de la huella puede entrar (salvo para salir de donde ya estaba metido)
-    const fh = footHard(R, nx, nz, nh, v.halfL, v.halfW);
-    if (fh && !(footHard(R, v.x, v.z, v.h, v.halfL, v.halfW) > fh)) { v.vetoBy = 'muro'; return false; }
+    const fh = footHard(SX, nx, nz, nh, v.halfL, v.halfW);
+    if (fh && !(footHard(SX, v.x, v.z, v.h, v.halfL, v.halfW) > fh)) { v.vetoBy = 'muro'; return false; }
     // tapias y muros del colisionador: no atravesarlos
     if (collider.crosses(v.x, v.z, nx, nz)) { v.vetoBy = 'muro'; return false; }
     v.x = nx; v.z = nz; v.h = nh;
@@ -1807,7 +1856,7 @@ export function init(ctx) {
   const _zp = [];
   function steerAndMove(v, dt) {
     const tp = v.tp;
-    const Ld = 3.0 + v.v * 0.55 + (tp.bus ? 2.5 : 0);
+    const Ld = 2.4 + v.v * 0.42 + (tp.bus ? 2.0 : 0);
     pointAt(v, v.s + Ld, _pt);
     const offL = offAt(v, Ld);
     const tx = _pt.x + _pt.dz * offL, tz = _pt.z - _pt.dx * offL;
@@ -2516,7 +2565,7 @@ export function init(ctx) {
   }
 
   // ------------------------------------------------------------ bucle
-  const stats = { prof: { obs: 0, peds: 0, veh: 0, draw: 0 }, ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length, dogs: 0, signs: nSign, busStops: busStops.length, walkTarget: 0 };
+  const stats = { prof: { obs: 0, peds: 0, veh: 0, draw: 0 }, ms: 0, msMax: 0, peds: 0, vehicles: 0, init: 0, nodes: PG.good.length, lanes: RG.lanes.length, dogs: 0, signs: nSign, busStops: busStops.length, walkTarget: 0, bldFix: 0, rasterMB: R.mb };
   let frame = 0, msAcc = 0, msN = 0, walkTarget = 40, densT = 0, walkDens = 0.3;
   const walkers = peds.filter(p => p.role === 'walk');
   function update(dt) {
@@ -2617,6 +2666,14 @@ export function init(ctx) {
         v.sol = addSol(v.x, v.z, v.h, v.v, v.halfL, v.halfW, 'veh', v, false, true, 0, false);
       }
       updateVehicle(v, dt); contactPlayerCar(v, dt); contactPlayerFoot(v); nv++;
+      // salvaguarda: si por lo que sea (empujón, maniobra) alguna parte de la huella ha quedado dentro de un
+      // edificio o una fuente, vuelve a su última posición válida y replanifica desde el carril más cercano
+      if (footHard(SX, v.x, v.z, v.h, v.halfL, v.halfW)) {
+        stats.bldFix++;
+        if (v.okT !== undefined) { v.x = v.okX; v.z = v.okZ; v.h = v.okH; }
+        v.v = 0; v.off = v.offT = 0; v.passS = 0;
+        if (v.mode === 'drive' || v.mode === 'rev' || v.mode === 'hold') { v.mode = 'drive'; relane(v); }
+      } else { v.okX = v.x; v.okZ = v.z; v.okH = v.h; v.okT = simT; }
       if (v.sol) { v.sol.x = v.x; v.sol.z = v.z; v.sol.h = v.h; v.sol.v = v.v; }
     }
     const tD = performance.now();
