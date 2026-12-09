@@ -456,9 +456,9 @@ export function init(ctx) {
 
   // ════════════════════════════════════════════════════ coleccionables: azulejos dorados
   const tiles = [];
-  {
+  function buildTiles() {
     const cands = [];
-    for (const p of namedPois) cands.push({ id: 'poi:' + slug(p.n), name: p.n, x: p.p[0], z: p.p[1], pri: 0 });
+    for (const p of namedPois) cands.push({ id: 'poi:' + slug(p.n), name: p.k === 'bus_stop' ? `Parada de autobús ${p.n}` : p.n, x: p.p[0], z: p.p[1], pri: 0 });
     for (const a of namedAreas) cands.push({ id: 'area:' + slug(a.n), name: a.n, x: a.c.x, z: a.c.z, pri: 0, area: a });
     const byStreet = new Map();
     for (const a of addresses) { let l = byStreet.get(a.s); if (!l) byStreet.set(a.s, l = []); l.push(a); }
@@ -471,7 +471,12 @@ export function init(ctx) {
     }
     const spots = [];
     const tryAdd = c => {
-      const s = c.area ? snapFree(c.x, c.z, 1.0) : curbSpot(c.x, c.z); if (!s) return false;
+      let s = c.area ? snapFree(c.x, c.z, 1.0) : curbSpot(c.x, c.z); if (!s) return false;
+      if (nearStart(s, 12)) {   // que coger un azulejo no arranque un encargo
+        let q = null;
+        for (let r = 12; r < 30 && !q; r += 2) for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, x = s.x + Math.cos(a) * r, z = s.z + Math.sin(a) * r; if (!nearStart({ x, z }, 12) && free(x, z, 1.0) && roadPoint(x, z, 12)) { q = { x, z }; break; } }
+        if (!q) return false; s = q;
+      }
       if (spots.some(o => Math.hypot(o.x - s.x, o.z - s.z) < 28)) return false;
       spots.push({ id: c.id, name: c.name, x: s.x, z: s.z }); return true;
     };
@@ -544,7 +549,17 @@ export function init(ctx) {
 
   // ════════════════════════════════════════════════════ catálogo de encargos
   const defs = [];
-  const addDef = d => { if (d.start && inB(d.start.x, d.start.z) && !defs.some(o => o.id === d.id)) defs.push(d); };
+  const nearStart = (q, r) => defs.some(o => dist(o.start, q) < r);
+  // separa los puntos de inicio para que no se amontonen columnas (p. ej. en la plaza)
+  const spread = s => {
+    if (!nearStart(s, 16)) return s;
+    for (let r = 16; r < 48; r += 3) for (let k = 0; k < 18; k++) {
+      const a = k / 18 * Math.PI * 2, q = { x: s.x + Math.cos(a) * r, z: s.z + Math.sin(a) * r };
+      if (!nearStart(q, 16) && free(q.x, q.z, 1.5) && roadPoint(q.x, q.z, 14)) return { ...s, ...q };
+    }
+    return s;
+  };
+  const addDef = d => { if (!d.start || !inB(d.start.x, d.start.z) || defs.some(o => o.id === d.id)) return; if (d.kind !== 'carrera') d.start = spread(d.start); defs.push(d); };
 
   // ── vecinos y frases
   const NAMES = ['Doña Encarna', 'Manolo el del bar', 'Rocío', 'Paco «el Rubio»', 'Mari Carmen', 'El Chiqui', 'Doña Remedios', 'Antonio el fontanero',
@@ -624,7 +639,7 @@ export function init(ctx) {
   {
     const starts = [];
     const colon = findArea(/Plaza de Col/i); if (colon) { const s = areaSpot(colon); if (s) starts.push({ s, where: 'Plaza de Colón' }); }
-    for (const p of namedPois.filter(p => p.k === 'bus_stop').slice(0, 3)) { const s = poiSpot(p); if (s) starts.push({ s, where: `la parada ${p.n}` }); }
+    for (const p of namedPois.filter(p => p.k === 'bus_stop').slice(0, 3)) { const s = poiSpot(p); if (s) starts.push({ s, where: 'la parada del autobús' }); }
     if (!starts.length && HITO.ayto) starts.push({ s: snapFree(HITO.ayto.x + 30, HITO.ayto.z) || HITO.ayto, where: 'la plaza' });
     const sel = []; for (const o of starts) if (sel.length < 3 && !sel.some(q => dist(q.s, o.s) < 120)) sel.push(o);
     sel.forEach((o, i) => addDef({ id: 'taxi:' + slug(o.where), kind: 'taxi', title: i ? `Taxi de pueblo (${o.where})` : 'Taxi de pueblo', giver: 'Centralita de la tienda', start: o.s, where: o.where, need: 'coche',
@@ -911,6 +926,8 @@ export function init(ctx) {
     d.marker = makeMarker({ x: d.start.x, z: d.start.z, r: 3.4, color: COL[d.kind], icon: ICON_OF[d.kind], height: 22, iconY: 4.6, iconSize: 2.6 });
     d.armed = true;
   }
+
+  buildTiles();
 
   // ════════════════════════════════════════════════════ motor de encargos
   let active = null, gpsDef = null, npcHooked = false, lastPen = -9;

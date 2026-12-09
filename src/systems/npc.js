@@ -530,7 +530,7 @@ export function init(ctx) {
   const listeners = {};
   const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
   const ps = player.state;
-  const _nb = [], _dir = new THREE.Vector3();
+  const _nb = [], _nn = [], _dir = new THREE.Vector3();
   let simT = 0;                                  // reloj de simulación (s)
 
   // ------------------------------------------------------------ peatones: mallas instanciadas
@@ -586,13 +586,13 @@ export function init(ctx) {
   const plazaA = (town.areas || []).find(a => a.k === 'plaza' && /andaluc/i.test(a.n || ''));
   const nearPed = new Grid(4);
   function nearestNode(x, z, needLos = true) {
-    let best = null, bd = 1e9;
+    // candidatos por distancia creciente; como mucho 12 pruebas de visibilidad
     for (const r of [10, 25, 60]) {
-      for (const n of PG.grid.near(x, z, r)) {
-        const d = (n.x - x) ** 2 + (n.z - z) ** 2;
-        if (d < bd && (!needLos || R.los(x, z, n.x, n.z, 40, 3))) { bd = d; best = n; }
-      }
-      if (best) return best;
+      const L = PG.grid.near(x, z, r, _nn);
+      if (!L.length) continue;
+      L.sort((a, b) => ((a.x - x) ** 2 + (a.z - z) ** 2) - ((b.x - x) ** 2 + (b.z - z) ** 2));
+      if (!needLos) return L[0];
+      for (let k = 0; k < L.length && k < 12; k++) if (R.los(x, z, L[k].x, L[k].z, 40, 3)) return L[k];
     }
     return null;
   }
