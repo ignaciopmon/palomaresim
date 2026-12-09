@@ -706,7 +706,7 @@ export function init(ctx) {
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
       if (sign && !signDone) {
         signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43));
-        const ai = awnOf(note); if (ai >= 0 && !closed) awning(t, rowY(fl, 2.33), 3.2, ai);       // toldo que cita la ficha
+        const ai = awnOf(note); if (ai >= 0) awning(t, rowY(fl, 2.33), 3.2, ai);       // toldo que cita la ficha
         return;
       }
       if (SF && !SF.synth) { const ai = awnOf(note); if (ai >= 0 && !closed) awning(t, rowY(fl, 2.38), 3.2, ai); }

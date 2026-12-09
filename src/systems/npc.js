@@ -2446,14 +2446,18 @@ export async function init(ctx) {
   let penBy = null;
   function pen(x, z, h, hl, hw, self, skipPlayerCar = false) {
     const fx = Math.sin(h), fz = -Math.cos(h); let w = -1; penBy = null;
+    // (un coche lanzado no se para por arte de magia ante alguien a pie: si no ha frenado a tiempo, le alcanza y
+    // el atropello lo resuelve atropello.js; despacio, el veto de siempre)
+    const fast = self && self.npcV && self.v > 3 && ctx.atropello;
     for (const o of solids) {
       if (o.ped || (self && o.ref === self) || (skipPlayerCar && o.kind === 'jugador' && o.veh)) continue;
+      if (fast && o.kind === 'jugador' && o.circ) continue;
       const dx = o.x - x, dz = o.z - z, rr = hl + o.hl + 1.2; if (dx * dx + dz * dz > rr * rr) continue;
       const p = o.circ ? o.circ + (o.onWalk ? 0.12 : 0.6) - boxDist(o.x, o.z, x, z, fx, fz, hl, hw)
         : obbDepth(x, z, fx, fz, hl, hw, o.x, o.z, Math.sin(o.h), -Math.cos(o.h), o.hl, o.hw) + 0.06;
       if (p > w) { w = p; penBy = o; }
     }
-    for (const p of nearPed.near(x, z, hl + 1.5, _vp)) {
+    if (!fast) for (const p of nearPed.near(x, z, hl + 1.5, _vp)) {
       if (!p.active || p.state === 'sit' || p.state === 'busq' || p.state === 'board' || p.alightT > simT) continue;
       const q = 0.5 - boxDist(p.x, p.z, x, z, fx, fz, hl, hw); if (q > w) { w = q; penBy = p; }
     }
@@ -2795,7 +2799,7 @@ export async function init(ctx) {
     // ---- integración
     const acc = clamp(a, -8, tp.acc);
     v.braking = acc < -0.7 || (v.v < 0.15 && a < 0.05);
-    v.v = clamp(v.v + acc * dt, 0, 15);
+    v.v = clamp(v.v + acc * dt, 0, v.vcap || 15);
     if (a < 0 && v.v < 0.06) v.v = 0;
     v.off += clamp(v.offT === 0 || v.s <= v.passS || v.plan ? v.offT - v.off : -v.off, -dt * 1.1, dt * 1.1);
     steerAndMove(v, dt);
@@ -3965,6 +3969,8 @@ export async function init(ctx) {
   console.info(`npc: ${peds.length} peatones (${statics.length} en corrillos, ${peds.filter(p => p.role === 'sit').length} para bancos, ${benchSeen.size} bancos vistos), ${vehicles.length} vehículos, grafo peatonal ${PG.good.length} nodos, ${RG.lanes.length} carriles, ${nSign} stop/ceda, ${busStops.length} paradas de bus, init ${stats.init.toFixed(0)} ms`);
   return {
     update, pedestrians: peds, vehicles, stats, emit,
+    // pruebas: poner un vehículo en un carril (punto i) con velocidad sp
+    _dbg: { placeOn: (v, l, i, sp) => { releaseAll(v); corClear(v); v.active = true; placeOn(v, l, i, false); v.v = sp; v.stun = 0; v.mode = 'drive'; return v; } },
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },

@@ -445,6 +445,9 @@ function surveyScore(S, F, rule, fl) {
   if (F.door === 'madera') s += S.door2 === 'wood' || S.door2 === 'stud' ? 0.6 : 0;
   else if (F.door) s += S.door2 === 'panel' || S.door2 === 'modern' ? 0.6 : 0;
   if (F.roofEdge === 'alero_teja') s += S.tejadillo || S.chalet ? 0.3 : 0;
+  // machones de ladrillo del bloque comercial: solo si la ficha habla de ladrillo
+  if (S.pierBrick && hexOk(F.wall) && !brickish(F.wall) && !/ladrillo/i.test(F.note || '')) s -= 2.5;
+  if ((F.shop || F.shopKind) && S.kind === 'retail' && fl <= 2) s += 1;          // local de una o dos plantas
   return s;
 }
 // variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
