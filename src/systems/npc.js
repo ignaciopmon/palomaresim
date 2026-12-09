@@ -784,30 +784,40 @@ function vehicleTemplates(THREE) {
       colors: [0xb3261e, 0x2f6b8f, 0xe9ebec, 0x1d1f22, 0x3f7a3a, 0xe0c040],
     };
   }
-  // ---- autobús interurbano (Consorcio de Transportes, líneas M-15x): blanco con franja verde
+  // ---- autobús interurbano del Consorcio (líneas M-15x): blanco con faldón y filetes verdes, sin logotipos.
+  // Las puertas (que se abren), los letreros de línea y destino y el interior van aparte, por autobús (busExtra).
   {
-    const L = 11.6, W = 2.5, hl = L / 2;
+    const L = 11.6, W = 2.5, hl = L / 2, G = 0x2f8f4a, K = 0x141618;
+    const doorHole = zc => vc(box(0.03, 2.1, 1.2, W / 2 + 0.004, 1.62, zc), 0x0d0f10);
     const miscG = mergeGeometries([
-      vc(box(W + 0.03, 0.34, L - 0.5, 0, 1.12, 0.1), 0x2f8f4a),             // franja verde
-      vc(box(W + 0.03, 0.12, L - 0.5, 0, 2.95, 0.1), 0x2f8f4a),
-      vc(box(1.7, 0.26, 0.05, 0, 2.95, -hl - 0.03), 0x111111),              // letrero de destino
-      vc(box(1.1, 0.14, 0.06, -0.2, 2.95, -hl - 0.05), 0xffb020),           //   (LED ámbar)
-      vc(box(0.9, 1.9, 0.04, W / 2 + 0.01, 1.4, -hl + 1.6).rotateY(0), 0x1b252e), // puerta delantera
-      vc(box(0.9, 1.9, 0.04, W / 2 + 0.01, 1.4, 0.8), 0x1b252e),            // puerta central
-    ].map(g => g.toNonIndexed()));
+      vc(box(W + 0.03, 0.5, L - 0.3, 0, 0.86, 0.05), G),                   // faldón verde
+      vc(box(W + 0.03, 0.07, L - 0.5, 0, 1.52, 0.2), G),                   // filete bajo las ventanas
+      vc(box(W + 0.03, 0.07, L - 0.5, 0, 2.78, 0.2), G),                   // filete sobre las ventanas
+      vc(box(2.1, 0.36, 0.08, 0, 2.95, -hl - 0.03), K),                    // caja del letrero frontal
+      vc(box(W - 0.2, 0.42, 0.05, 0, 0.78, -hl - 0.03), K),                // frontal inferior (rejilla)
+      vc(box(W - 0.4, 0.3, 0.05, 0, 2.95, hl + 0.03), K),                  // letrero trasero
+      doorHole(-hl + 1.6), doorHole(0.8),
+      ...[-1, 1].map(sd => vc(box(0.06, 0.06, 0.55, sd * (W / 2 + 0.2), 2.75, -hl + 0.15), K)),          // brazos de los retrovisores
+      ...[-1, 1].map(sd => vc(box(0.1, 0.42, 0.18, sd * (W / 2 + 0.45), 2.45, -hl - 0.12), K)),          // retrovisores
+      vc(box(1.5, 0.28, 2.6, 0, 3.27, 0.8), 0xd9dcda),                     // climatizador en el techo
+    ]);
     T.bus = {
       parts: [
-        { mat: paint, geo: mergeGeometries([box(W, 2.55, L, 0, 1.78, 0), box(W - 0.2, 0.25, L - 3, 0, 3.15, 0.5)]) },
-        { mat: glass, geo: mergeGeometries([box(W + 0.02, 0.95, L - 2.2, 0, 2.2, 0.6), box(W - 0.12, 1.45, 0.06, 0, 2.0, -hl - 0.01)]) },
-        { mat: trim, geo: mergeGeometries([box(W + 0.04, 0.32, 0.16, 0, 0.62, -hl), box(W + 0.04, 0.32, 0.16, 0, 0.62, hl), box(W + 0.02, 0.2, L - 1, 0, 0.55, 0)]) },
+        { mat: paint, geo: mergeGeometries([box(W, 2.5, L, 0, 1.83, 0), box(W - 0.24, 0.12, L - 0.4, 0, 3.12, 0)]) },
+        { mat: glass, geo: mergeGeometries([
+          box(W + 0.02, 1.1, L - 3.0, 0, 2.17, 0.95),                       // ventanas laterales
+          box(W + 0.02, 1.15, 1.0, 0, 2.15, -hl + 0.55),                    // ventanilla del conductor
+          box(W - 0.12, 1.55, 0.06, 0, 2.02, -hl - 0.01),                   // parabrisas
+          box(W - 0.5, 0.75, 0.05, 0, 2.3, hl + 0.01)]) },                  // luna trasera
+        { mat: trim, geo: mergeGeometries([box(W + 0.04, 0.3, 0.18, 0, 0.6, -hl), box(W + 0.04, 0.3, 0.18, 0, 0.6, hl), box(W + 0.02, 0.18, L - 1, 0, 0.52, 0)]) },
         { mat: misc, geo: miscG },
-        { mat: head, geo: mergeGeometries([box(0.34, 0.16, 0.05, -0.9, 0.95, -hl - 0.02), box(0.34, 0.16, 0.05, 0.9, 0.95, -hl - 0.02)]) },
-        { mat: tail, geo: mergeGeometries([box(0.18, 0.5, 0.05, -1.08, 1.2, hl + 0.02), box(0.18, 0.5, 0.05, 1.08, 1.2, hl + 0.02)]) },
-        ...inds([[1.1, 0.95, -hl - 0.03, 0.16, 0.12, 0.05], [1.08, 1.6, hl + 0.03, 0.16, 0.14, 0.04], [1.26, 1.0, -hl + 1.0, 0.04, 0.08, 0.16]]),
+        { mat: head, geo: mergeGeometries([box(0.4, 0.16, 0.05, -0.92, 0.98, -hl - 0.04), box(0.4, 0.16, 0.05, 0.92, 0.98, -hl - 0.04)]) },
+        { mat: tail, geo: mergeGeometries([box(0.18, 0.55, 0.05, -1.08, 1.25, hl + 0.02), box(0.18, 0.55, 0.05, 1.08, 1.25, hl + 0.02)]) },
+        ...inds([[1.12, 1.15, -hl - 0.04, 0.16, 0.1, 0.05], [1.08, 1.68, hl + 0.03, 0.16, 0.14, 0.04], [1.26, 1.0, -hl + 2.6, 0.04, 0.08, 0.16]]),
       ],
       halfL: hl, halfW: W / 2, wheelR: 0.5, wheelW: 0.32, wheelBase: 6.0, kmax: 1 / 7.5, acc: 1.0,
       wheels: [[-1.02, -hl + 2.5, 1], [1.02, -hl + 2.5, 1], [-1.02, hl - 3.1, 0], [1.02, hl - 3.1, 0]],
-      vf: 0.85, bus: true, colors: [0xeef1ee],
+      vf: 0.85, bus: true, colors: [0xf1f3f1],
     };
   }
   // ---- tractor (afueras: huertas del Guadalquivir)
@@ -883,12 +893,16 @@ export async function init(ctx) {
   const busData = await fetch((ctx.query?.get('d') || 'data') + '/bus.json').then(r => (r.ok ? r.json() : null)).catch(() => null);
   const t0 = performance.now();
   const rand = mulberry(20240611);
+  const probe = { x: 0, z: 0 };
+  const mR = new THREE.Matrix4(), mJ = new THREE.Matrix4(), mL = new THREE.Matrix4();
+  const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   const pick = a => a[Math.floor(rand() * a.length)];
   const R = makeRaster(town);
   const PG = buildPedGraph(town, R, collider);
   const SX = makeSolids(town);
   const RG = buildRoadGraph(town, R, collider, SX);
   const listeners = {};
+  const riding = () => !!ctx.autobus?.riding;
   const emit = (name, d) => { for (const fn of listeners[name] || []) { try { fn(d); } catch (e) { console.warn(e); } } };
   const ps = player.state;
   const _nb = [], _nn = [], _vp = [], _dir = new THREE.Vector3();
@@ -1236,8 +1250,14 @@ export async function init(ctx) {
     for (const kf of [l.nkf?.[l.next.indexOf(m)] ?? 0.42, 0.55, 0.68, 0.3]) if (RG.connClear(l, m, BHL, BHW, kf)) { r = kf; break; }
     transBusC.set(k, r); return r;
   }
-  const laneInC = new Map();
-  function laneIn(l) { let r = laneInC.get(l); if (r === undefined) { r = l.pts.every((p, i) => i % 3 || inMuni(p.x, p.z)) && inMuni(l.pts[l.pts.length - 1].x, l.pts[l.pts.length - 1].z); laneInC.set(l, r); } return r; }
+  // metros de carril fuera del término (un carril que roza el límite unos metros no cuenta como «salir del pueblo»)
+  const laneOutC = new Map();
+  function laneOut(l) {
+    let r = laneOutC.get(l); if (r !== undefined) return r; r = 0;
+    for (let i = 0; i + 1 < l.pts.length; i++) { const a = l.pts[i], b = l.pts[i + 1]; if (!inMuni((a.x + b.x) / 2, (a.z + b.z) / 2)) r += b.s - a.s; }
+    laneOutC.set(l, r); return r;
+  }
+  const laneIn = l => laneOut(l) < 1;
   // pasillo: distancia (con penalización por sentido) de un punto a un trozo de la polilínea real
   function makeCorr(P) {
     const C = 25, g = new Map(), S = [];
@@ -1263,7 +1283,8 @@ export async function init(ctx) {
       for (let i = 0; i + 1 < l.pts.length; i++) { const a = l.pts[i], b = l.pts[i + 1], d = norm(b.x - a.x, b.z - a.z); sum += corr((a.x + b.x) / 2, (a.z + b.z) / 2, d.x, d.z); n++; }
       const m = sum / Math.max(1, n); c = l.len * (1 + (m / 4) ** 2) + 2;
     } else c = l.len * (l.wAvg < 5 ? 3 : 1) * (l.rank < 1 ? 3 : 1) + 4;
-    return laneIn(l) ? c : c + 1e5;
+    const out = laneOut(l);
+    return out < 1 ? c : out < 30 ? c + out * 30 : c + 1e5;
   }
   // Dijkstra entre carriles (montículo propio con coste)
   const NL = RG.lanes.length, ld = new Float64Array(NL), lst = new Int32Array(NL), lpv = new Int32Array(NL); let lgen = 0;
@@ -1312,9 +1333,10 @@ export async function init(ctx) {
       const lat = (x - a.x) * -uz + (z - a.z) * ux;
       if (right && lat < -0.5) continue;
       const dist = Math.hypot(x - a.x - ux * tc, z - a.z - uz * tc);
-      const sc = dist + (1 - dot) * 6 + (laneOkBus(l) ? 0 : 400) + (laneIn(l) ? 0 : 300) + (right && lat > 9 ? 20 : 0);
+      const sc = dist + (1 - dot) * 6 + (laneOkBus(l) ? 0 : 400) + (laneOut(l) < 30 ? 0 : 40) + (right && lat > 9 ? 20 : 0);
       const s = a.s + tc;
-      if (sc < bs && s > 3 && s < l.len - 3) { bs = sc; best = { l, s, i: q.i, x: a.x + ux * tc, z: a.z + uz * tc, lat, sc }; }
+      const ss = clamp(s, Math.min(3, l.len / 2), Math.max(l.len - 3, l.len / 2));
+      if (sc < bs) { bs = sc; best = { l, s: ss, i: q.i, x: a.x + ux * tc, z: a.z + uz * tc, lat, sc }; }
     }
     return best;
   }
@@ -1391,6 +1413,24 @@ export async function init(ctx) {
   }
   for (const m of BL.log) console.info('npc: autobús ' + m);
   const busStops = BL.stops;
+  // sitio de espera de cada parada (junto a la marquesina o al poste, en la acera de la derecha) y postes
+  // propios donde OpenStreetMap no tiene parada (y por tanto no hay marquesina)
+  const posts = [];
+  for (const st of busStops) {
+    const l = st.lane, p = l.pts[clamp(Math.round(st.s / 3), 0, l.pts.length - 1)];
+    let i = 0; while (i + 2 < l.pts.length && l.pts[i + 1].s <= st.s) i++;
+    const a = l.pts[i], b = l.pts[i + 1], d = norm(b.x - a.x, b.z - a.z), t = clamp((st.s - a.s) / Math.max(0.01, b.s - a.s), 0, 1);
+    const x0 = lerp(a.x, b.x, t), z0 = lerp(a.z, b.z, t);
+    st.dx = d.x; st.dz = d.z; st.lx = x0; st.lz = z0;
+    let spot = null;
+    for (let r = Math.max(1.2, a.rc + 0.4); r < a.rc + 4 && !spot; r += 0.3) {
+      const x = x0 - d.z * r, z = z0 + d.x * r;
+      if (R.at(x, z) === 1 && !SX.pt(x, z)) { probe.x = x; probe.z = z; if (!collider.resolve(probe, 0.3)) spot = { x, z, r }; }
+    }
+    if (!spot) spot = { x: x0 - d.z * (a.rc + 0.6), z: z0 + d.x * (a.rc + 0.6), r: a.rc + 0.6 };
+    if (!st.shelter) { st.sx = spot.x; st.sz = spot.z; posts.push({ x: spot.x, z: spot.z, h: Math.atan2(d.x, -d.z) }); }
+    else if (R.at(st.sx, st.sz) !== 1) { st.sx = spot.x; st.sz = spot.z; }
+  }
   // posición en el ciclo de la línea a partir del tiempo de horario τ ∈ [0, T)
   function busTauToS(line, tau) {
     let sPrev = 0, tPrev = 0;
@@ -1441,6 +1481,119 @@ export async function init(ctx) {
       vehicles.push(v);
     });
     for (const ms of Object.values(vMeshes)) for (const m of ms) m.instanceColor.needsUpdate = true;
+  }
+  // ---- autobús: letreros de línea y destino (LED ámbar), puertas que se abren e interior (para ir de pasajero)
+  const busX = new Map();
+  function ledTexture(w, h) {
+    const cv = document.createElement('canvas'); cv.width = w; cv.height = h;
+    const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+    return { cv, g: cv.getContext('2d'), t, text: '' };
+  }
+  function drawLed(S, line, dest) {
+    const { cv, g } = S, W = cv.width, H = cv.height;
+    g.fillStyle = '#0b0c0d'; g.fillRect(0, 0, W, H);
+    g.fillStyle = '#ffb21e'; g.textBaseline = 'middle'; g.font = `bold ${Math.round(H * 0.62)}px "DejaVu Sans Mono", monospace`;
+    g.textAlign = 'left'; g.fillText(line, H * 0.25, H * 0.53);
+    if (dest) { g.textAlign = 'right'; g.font = `bold ${Math.round(H * 0.56)}px "DejaVu Sans", sans-serif`; let fs = H * 0.56; while (g.measureText(dest).width > W * 0.6 && fs > 8) { fs -= 2; g.font = `bold ${fs}px "DejaVu Sans", sans-serif`; } g.fillText(dest, W - H * 0.25, H * 0.53); }
+    g.fillStyle = 'rgba(0,0,0,0.55)';                                     // rejilla de LED
+    for (let x = 0; x < W; x += 4) g.fillRect(x, 0, 1, H);
+    for (let y = 0; y < H; y += 4) g.fillRect(0, y, W, 1);
+    S.t.needsUpdate = true;
+  }
+  function makeBusExtra(v) {
+    const g = new THREE.Group(); g.matrixAutoUpdate = false; g.name = 'npc-bus-extra'; g.visible = false;
+    const hl = v.halfL, W = v.halfW * 2;
+    const ledMat = S => new THREE.MeshBasicMaterial({ map: S.t, toneMapped: false });
+    const front = ledTexture(512, 64), side = ledTexture(256, 48), rear = ledTexture(128, 48);
+    const fm = new THREE.Mesh(new THREE.PlaneGeometry(1.96, 0.27).rotateY(Math.PI), ledMat(front)); fm.position.set(0, 2.95, -hl - 0.075); g.add(fm);
+    const sm = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.2).rotateY(Math.PI / 2), ledMat(side)); sm.position.set(W / 2 + 0.02, 2.62, -hl + 3.1); g.add(sm);
+    const rm = new THREE.Mesh(new THREE.PlaneGeometry(0.62, 0.22), ledMat(rear)); rm.position.set(0, 2.95, hl + 0.06); g.add(rm);
+    // hojas de las puertas (dos por puerta): vidrio oscuro con marco
+    const leafG = mergeGeometries([new THREE.BoxGeometry(0.05, 2.0, 0.56).toNonIndexed()]);
+    const leafM = new THREE.MeshStandardMaterial({ color: 0x23303a, roughness: 0.15, metalness: 0.5 });
+    const frameG = new THREE.BoxGeometry(0.06, 2.04, 0.04);
+    const frameM = new THREE.MeshStandardMaterial({ color: 0xcfd3d0, roughness: 0.5 });
+    const leaves = [];
+    for (const zc of [-hl + 1.6, 0.8]) for (const sd of [-1, 1]) {
+      const m = new THREE.Mesh(leafG, leafM); m.castShadow = true;
+      const f = new THREE.Mesh(frameG, frameM); f.position.z = sd * 0.27; m.add(f);
+      m.userData = { zc, sd }; g.add(m); leaves.push(m);
+    }
+    const interior = makeBusInterior(hl, W); interior.visible = false; g.add(interior);
+    scene.add(g);
+    const X = { g, front, side, rear, leaves, interior, key: '' };
+    busX.set(v, X); return X;
+  }
+  // interior sencillo: suelo, asientos azules, barras amarillas, paneles bajo las ventanas, montantes y techo
+  function makeBusInterior(hl, W) {
+    const g = new THREE.Group(); g.name = 'npc-bus-interior';
+    const parts = new Map();
+    const add = (hex, geo) => { let L = parts.get(hex); if (!L) parts.set(hex, L = []); L.push(geo.index ? geo.toNonIndexed() : geo); };
+    const B = (w, h, d, x, y, z) => new THREE.BoxGeometry(w, h, d).translate(x, y, z);
+    const y0 = 0.62, x0 = W / 2 - 0.06;
+    add(0x5d6266, B(W - 0.1, 0.04, hl * 2 - 0.2, 0, y0, 0));                                        // suelo
+    add(0xe9ebe6, B(W - 0.1, 0.04, hl * 2 - 0.2, 0, 2.98, 0));                                      // techo
+    for (const sd of [-1, 1]) {
+      add(0xd5d8d2, B(0.04, 1.0, hl * 2 - 0.4, sd * x0, y0 + 0.5, 0));                              // paneles bajo las ventanas
+      add(0xd5d8d2, B(0.04, 0.3, hl * 2 - 0.4, sd * x0, 2.83, 0));                                  // bandeja sobre las ventanas
+      for (let z = -hl + 2.4; z < hl - 0.4; z += 1.55) add(0x22262a, B(0.05, 1.12, 0.09, sd * x0, 2.18, z));   // montantes
+      add(0xf2c200, B(0.035, 0.035, hl * 2 - 1.2, sd * (W / 2 - 0.45), 2.6, 0.3));                  // barras del techo
+    }
+    // asientos 2 + 2 con pasillo (las puertas a la derecha quedan libres)
+    for (let z = -hl + 3.0; z < hl - 0.9; z += 0.82) for (const x of [-0.85, -0.42, 0.42, 0.85]) {
+      if (x > 0 && (Math.abs(z - (-hl + 1.6)) < 1.0 || Math.abs(z - 0.8) < 0.9)) continue;
+      add(0x234a8c, B(0.4, 0.1, 0.42, x, y0 + 0.42, z));
+      add(0x234a8c, B(0.4, 0.55, 0.08, x, y0 + 0.75, z + 0.2));
+      add(0x6f7579, B(0.05, 0.4, 0.05, x, y0 + 0.2, z));
+    }
+    for (let z = -hl + 3.0; z < hl - 1; z += 2.46) add(0xf2c200, new THREE.CylinderGeometry(0.02, 0.02, 2.35, 6).translate(0.2, y0 + 1.18, z));   // barras verticales
+    // puesto del conductor
+    add(0x2b2f33, B(W - 0.2, 0.75, 0.5, 0, y0 + 0.38, -hl + 0.35));                                 // salpicadero
+    add(0x1c1f22, new THREE.TorusGeometry(0.22, 0.03, 6, 16).rotateX(-1.1).translate(-0.62, y0 + 0.95, -hl + 0.8));
+    add(0x3a3f44, B(0.5, 0.55, 0.5, -0.62, y0 + 0.3, -hl + 1.35)); add(0x3a3f44, B(0.5, 0.7, 0.1, -0.62, y0 + 0.9, -hl + 1.6));
+    add(0x2e3a52, B(0.42, 0.55, 0.28, -0.62, y0 + 1.05, -hl + 1.45));                               // conductor
+    add(0xc9a27e, new THREE.SphereGeometry(0.12, 10, 8).translate(-0.62, y0 + 1.48, -hl + 1.42));
+    add(0x22262a, B(0.06, 2.3, 0.08, 0.35, y0 + 1.15, -hl + 1.0));                                  // mampara del conductor
+    for (const [hex, gs] of parts) {
+      const m = new THREE.Mesh(mergeGeometries(gs), new THREE.MeshStandardMaterial({ color: hex, roughness: 0.75, side: THREE.DoubleSide }));
+      m.receiveShadow = true; g.add(m);
+    }
+    return g;
+  }
+  function busDest(v) {
+    const line = v.line; if (!line) return '';
+    let li = v.liApp; for (const q of v.lsegs) if (q.s <= v.s) li = q.li;
+    let di = line.signAt.length ? line.signAt[line.signAt.length - 1].di : 0;
+    for (const sa of line.signAt) if (sa.li <= li) di = sa.di;
+    return line.dirs[di] || '';
+  }
+  function renderBusExtra(v) {
+    let X = busX.get(v); if (!X) X = makeBusExtra(v);
+    X.g.visible = v.active && !!v.line;
+    if (!X.g.visible) return;
+    X.g.matrix.copy(mR); X.g.matrixWorldNeedsUpdate = true;
+    const o = v.bus.doors, hw = v.halfW;
+    for (const m of X.leaves) {
+      const { zc, sd } = m.userData, e = o * o * (3 - 2 * o);
+      m.position.set(hw + 0.03 + 0.12 * Math.min(1, o * 3), 1.6, zc + sd * (0.28 + 0.5 * e));
+    }
+    const ref = v.line.ref, dest = busDest(v), key = ref + '|' + dest;
+    if (X.key !== key) { X.key = key; drawLed(X.front, ref, dest); drawLed(X.side, ref, dest); drawLed(X.rear, ref, ''); }
+    X.interior.visible = !!v.bus.interior;
+  }
+  // postes de parada (poste gris, banderola verde con el autobús en blanco y cuadro de horarios)
+  if (posts.length) {
+    const box = (w, h, d, x, y, z, hex) => { const g = new THREE.BoxGeometry(w, h, d).translate(x, y, z).toNonIndexed(); const c = new THREE.Color(hex), n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); g.setAttribute('color', new THREE.BufferAttribute(a, 3)); return g; };
+    const cyl = new THREE.CylinderGeometry(0.045, 0.045, 2.9, 8).translate(0, 1.45, 0).toNonIndexed();
+    { const c = new THREE.Color(0x6f7579), n = cyl.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) c.toArray(a, i * 3); cyl.setAttribute('color', new THREE.BufferAttribute(a, 3)); }
+    for (const k of Object.keys(cyl.attributes)) if (!['position', 'normal', 'color'].includes(k)) cyl.deleteAttribute(k);
+    const parts = [cyl, box(0.5, 0.5, 0.04, 0, 2.55, 0, 0x1b7a4d), box(0.3, 0.12, 0.05, 0, 2.6, 0, 0xffffff), box(0.06, 0.05, 0.05, -0.09, 2.51, 0, 0xffffff), box(0.06, 0.05, 0.05, 0.09, 2.51, 0, 0xffffff),
+      box(0.36, 0.5, 0.03, 0, 1.9, 0.0, 0xf2f0e8), box(0.3, 0.04, 0.035, 0, 2.08, 0, 0x1b7a4d)];
+    for (const g of parts) for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'color'].includes(k)) g.deleteAttribute(k);
+    const pm = new THREE.InstancedMesh(mergeGeometries(parts), new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.6 }), posts.length);
+    pm.name = 'npc-bus-posts'; pm.castShadow = true;
+    posts.forEach((q, i) => { _e.set(0, -q.h + Math.PI / 2, 0, 'YXZ'); _q.setFromEuler(_e); mR.compose(_p.set(q.x, terrain.height(q.x, q.z), q.z), _q, ONE); pm.setMatrixAt(i, mR); });
+    pm.instanceMatrix.needsUpdate = true; pm.computeBoundingSphere(); scene.add(pm);
   }
   // charco de luz de los faros (un solo draw call, aditivo, solo de noche)
   const beamTex = (() => {
@@ -1896,6 +2049,7 @@ export async function init(ctx) {
   function laneAt(v) { return v.P[v.k]?.lane || v.P[v.k + 1]?.lane || v.last; }
 
   function updateVehicle(v, dt) {
+    if (v.bus) { if (v.mode !== 'bus') v.bus.doorT = 0; v.bus.doors += clamp(v.bus.doorT - v.bus.doors, -dt * 1.3, dt * 1.3); }
     track(v);
     if (v.mode !== 'rev') pathExtend(v);
     v.modeT += dt; v.honkCD -= dt; v.crashCD -= dt;
@@ -2285,8 +2439,86 @@ export async function init(ctx) {
     v.v = 0; v.braking = false; v.limit = v.mode; v.yawRate = 0;
     v.blink = v.mode === 'deliver' ? 2 : 0;
     v.parkT -= dt;
-    if (v.mode === 'bus' && v.parkT < 2) v.blink = -1;
+    if (v.mode === 'bus') return busStopLogic(v, dt);
     if (v.parkT < 0) { v.mode = 'unpark'; v.modeT = 0; }
+  }
+  // ---- autobús en la parada: abre puertas, bajan y suben vecinos (y el jugador), cierra, intermitente y sale
+  function doorPt(v, front, out = 0.9) {
+    const fx = Math.sin(v.h), fz = -Math.cos(v.h), lo = front ? v.halfL - 1.6 : -0.8, rw = v.halfW + out;
+    return { x: v.x + fx * lo - fz * rw, z: v.z + fz * lo + fx * rw };
+  }
+  function busArrive(v, st) {
+    const B = v.bus; B.at = st; B.doorT = 0; B.arrT = simT; B.off = 0; B.on = 0;
+    st.lastBus = simT;
+    // bajan 0–2 vecinos (más en el casco)
+    B.alight = rand() < 0.35 ? 0 : rand() < 0.6 ? 1 : 2;
+    emit('busStop', { x: v.x, z: v.z, vehicle: v, stop: st });
+  }
+  function busStopLogic(v, dt) {
+    const B = v.bus, st = B.at;
+    B.doorT = v.modeT > 0.9 && v.parkT > 1.8 ? 1 : 0;
+    let busy = false;
+    if (B.doors > 0.85 && st) {
+      // bajan por la puerta de en medio
+      if (B.alight > 0 && simT - (B.lastOff || 0) > 1.3) {
+        const p = walkers.find(q => !q.active && !q.lead && !q.follower);
+        if (p && busAlight(p, v)) { B.alight--; B.lastOff = simT; B.off++; } else B.alight = 0;
+      }
+      if (B.alight > 0) busy = true;
+      // suben los que esperaban
+      for (const p of peds) {
+        if (!p.active || p.busSt !== st || (p.state !== 'busq' && p.state !== 'board')) continue;
+        if (p.state === 'busq') { p.state = 'board'; p.busV = v; p.timer = 0; }
+        busy = true;
+      }
+    }
+    if (B.hold > simT) busy = true;                 // el jugador está subiendo / bajando
+    if (busy) v.parkT = Math.max(v.parkT, 2.6);
+    if (v.parkT < 2) v.blink = -1;
+    if (v.parkT < 0 && B.doors < 0.03) {
+      v.mode = 'unpark'; v.modeT = 0.8; B.at = null;
+      for (const p of peds) if (p.busSt === st && p.state === 'busq' && p.busV === v) { p.busSt = null; resume(p); }
+    }
+  }
+  function busAlight(p, v) {
+    const d = doorPt(v, false, 0.9);
+    if (R.at(d.x, d.z) === 2 || SX.pt(d.x, d.z)) { const e = doorPt(v, false, 1.6); if (R.at(e.x, e.z) === 2 || SX.pt(e.x, e.z)) return false; d.x = e.x; d.z = e.z; }
+    if (p.look !== p.baseLook) setLook(p, p.baseLook);
+    p.active = true; p.x = d.x; p.z = d.z; p.h = v.h + Math.PI / 2; p.fall = null; p.pitch = p.roll = p.lift = p.spin = 0; p.dog = null;
+    p.route = null; p.goal = null; p.lead = p.follower = p.partner = null; p.busSt = null;
+    resume(p); if (!p.active) return false;
+    if (p.route == null && routeBudget > 0) { routeBudget--; assignGoal(p, p.to); }
+    return true;
+  }
+  // vecinos esperando en las paradas cercanas por las que va a pasar un autobús
+  function busPrepare(px, pz) {
+    for (const v of vehicles) {
+      if (!v.active || !v.line) continue;
+      const q = v.bus.queue[0]; if (!q) continue;
+      const st = q.st, ds = q.s - v.s;
+      if (ds > 140 || ds < 15 || st.prepFor === v) continue;
+      if (Math.hypot(st.sx - px, st.sz - pz) > 170) continue;
+      st.prepFor = v;
+      const n = rand() < 0.3 ? 0 : rand() < 0.6 ? 1 : rand() < 0.7 ? 2 : 3;
+      for (let k = 0; k < n; k++) {
+        const p = walkers.find(o => !o.active && !o.lead && !o.follower); if (!p) break;
+        // un sitio en la acera junto al poste / la marquesina
+        let ok = false, x = 0, z = 0;
+        for (let t = 0; t < 14 && !ok; t++) {
+          x = st.sx + (rand() - 0.5) * 4; z = st.sz + (rand() - 0.5) * 4;
+          ok = R.at(x, z) === 1 && !SX.pt(x, z) && !nearPed.near(x, z, 0.8, _nb).length;
+          if (ok) { probe.x = x; probe.z = z; if (collider.resolve(probe, 0.35)) ok = false; }
+        }
+        if (!ok || visible(x, z, 0.05) && Math.hypot(x - px, z - pz) < 60) continue;
+        if (p.look !== p.baseLook) setLook(p, p.baseLook);
+        p.active = true; p.x = x; p.z = z; p.state = 'busq'; p.busSt = st; p.busV = null; p.v = 0; p.route = null; p.goal = null; p.dog = null;
+        p.fall = null; p.pitch = p.roll = p.lift = p.spin = 0; p.to = null; p.from = null;
+        p.faceX = st.lane.pts[Math.min(st.lane.pts.length - 1, 1)].x; p.faceZ = st.lane.pts[Math.min(st.lane.pts.length - 1, 1)].z;
+        const lp = st.lane.pts, ii = clamp(Math.round(st.s / 3), 0, lp.length - 1);
+        p.h = Math.atan2(lp[ii].x - x, -(lp[ii].z - z));
+        nearPed.add(p);
+      }
+    }
   }
   function unparkLogic(v, dt) {
     v.v = 0; v.blink = -1; v.limit = 'salir';
@@ -2340,7 +2572,7 @@ export async function init(ctx) {
     if (push > 0.15 && nx * fx + nz * fz > 0.4 && v.mode !== 'rev' && v.mode !== 'parked') { v.backReq = simT + 1.5; v.revWhy = 'empujon'; }
   }
   function contactPlayerFoot(v) {
-    if (ps.mode !== 'pie') return;
+    if (ps.mode !== 'pie' || riding()) return;
     const fx = Math.sin(v.h), fz = -Math.cos(v.h);
     const dx = ps.x - v.x, dz = ps.z - v.z, lo = dx * fx + dz * fz, la = dx * -fz + dz * fx;
     const hl = v.halfL + 0.35, hw = v.halfW + 0.35;
@@ -2372,6 +2604,7 @@ export async function init(ctx) {
       else if (m.material === VT.indL) m.setColorAt(v.slot, col.setHex(onL ? 0xffa81a : 0x3b2a0e));
       else if (m.material === VT.indR) m.setColorAt(v.slot, col.setHex(onR ? 0xffa81a : 0x3b2a0e));
     }
+    if (tp.bus) renderBusExtra(v);
     v.spin -= v.v * dt;
     for (let w = 0; w < tp.wheels.length; w++) {
       const [lx, lz, front, wr = tp.wheelR, ww = tp.wheelW] = tp.wheels[w];
@@ -2385,8 +2618,6 @@ export async function init(ctx) {
   }
 
   // ------------------------------------------------------------ utilidades de composición de matrices
-  const mR = new THREE.Matrix4(), mJ = new THREE.Matrix4(), mL = new THREE.Matrix4();
-  const _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
   const loc = (x, y, z, rx, ry, rz, order = 'XYZ') => { _e.set(rx, ry, rz, order); _q.setFromEuler(_e); return mL.compose(_p.set(x, y, z), _q, ONE); };
   const child = (out, parent, x, y, z, rx, ry, rz) => out.multiplyMatrices(parent, loc(x, y, z, rx, ry, rz));
 
@@ -2426,7 +2657,6 @@ export async function init(ctx) {
   function hidePed() { /* las filas se rehacen cada fotograma: basta con no dibujarlo */ }
 
   // ------------------------------------------------------------ peatones: comportamiento
-  const probe = { x: 0, z: 0 };
   const movers = [], movPool = []; let nMov = 0;            // vehículos en movimiento (incluye el del jugador)
   function addMov(x, z, h, v, halfL, halfW, ref, pl) {
     const o = movPool[nMov] || (movPool[nMov] = {}); nMov++;
@@ -2529,7 +2759,7 @@ export async function init(ctx) {
         }
       }
       // el jugador a pie empuja
-      if (ps.mode === 'pie') {
+      if (ps.mode === 'pie' && !riding()) {
         const dx = p.x - ps.x, dz = p.z - ps.z, d = Math.hypot(dx, dz);
         if (d < 0.65 && d > 1e-3) step(p, p.x + dx / d * (0.65 - d), p.z + dz / d * (0.65 - d));
       }
@@ -2702,6 +2932,25 @@ export async function init(ctx) {
         p.stuckT += dt; if (p.stuckT > 20 && !visible(p.home.x, p.home.z, 0.2) && !visible(p.x, p.z, 0.2)) { p.x = p.home.x; p.z = p.home.z; p.stuckT = 0; }
         break;
       }
+      case 'busq': {
+        // esperando el autobús en la parada: de pie, mirando de vez en cuando hacia donde viene
+        if (!p.busSt) { resume(p); break; }
+        p.wait = (p.wait || 0) + dt;
+        if (p.busSt.lastBus && simT - p.busSt.lastBus > 40 && p.busSt.prepFor?.mode !== 'bus' && !p.busSt.prepFor?.active) { p.busSt = null; resume(p); break; }
+        p.headYawT = Math.sin(p.wait * 0.4 + p.i) * 0.8;
+        walkPose(p, 0, dt); break;
+      }
+      case 'board': {
+        // subir al autobús por la puerta delantera
+        const v = p.busV;
+        if (!v || !v.active || v.mode !== 'bus' || v.bus.doors < 0.5) { p.state = 'busq'; break; }
+        const d = doorPt(v, true, 0.5), dd = Math.hypot(d.x - p.x, d.z - p.z);
+        if (dd < 0.45) { p.active = false; p.busSt = null; p.busV = null; v.bus.on++; break; }
+        speed = Math.min(L.speed, dd * 2 + 0.4);
+        moveToward(p, d.x, d.z, speed, dt); walkPose(p, speed, dt);
+        p.timer += dt; if (p.timer > 25) { p.active = false; p.busSt = null; }
+        break;
+      }
       case 'sit': {
         p.h = p.home.h; p.x = p.home.x; p.z = p.home.z;
         sitPose(p, dt); break;
@@ -2794,7 +3043,7 @@ export async function init(ctx) {
     solids.length = 0; nSol = 0; movers.length = 0; nMov = 0; sirens.length = 0;
     addSol(c.x, c.z, c.heading, c.speed, 2.03, 0.9, 'jugador', null, playerStillT > 1.5, false, 0, false);
     if (ps.mode === 'coche') addMov(c.x, c.z, c.heading, c.speed, 2.05, 0.9, null, true);
-    else addSol(ps.x, ps.z, ps.heading, ps.speed || 0, 0.4, 0.4, 'jugador', null, (ps.speed || 0) < 0.3, false, 0.4, false);
+    else if (!riding()) addSol(ps.x, ps.z, ps.heading, ps.speed || 0, 0.4, 0.4, 'jugador', null, (ps.speed || 0) < 0.3, false, 0.4, false);
     for (const v of vehicles) if (v.active) {
       v.sol = addSol(v.x, v.z, v.h, v.v, v.halfL, v.halfW, 'veh', v, false, true, 0, false);
       addMov(v.x, v.z, v.h, v.v, v.halfL, v.halfW, v, false);
@@ -2862,16 +3111,19 @@ export async function init(ctx) {
     let nv = 0, spawnBudget = 2;
     // en el casco (calles estrechas) hay menos coches circulando que en las avenidas y urbanizaciones
     const vTarget = walkDens > 0.35 ? 16 : walkDens > 0.2 ? 19 : vehicles.length;
-    let nAct = 0; for (const v of vehicles) if (v.active) nAct++;
+    let nAct = 0; for (const v of vehicles) if (v.active && !v.tp.bus) nAct++;
+    busManager(dt, px, pz);
+    if (frame % 10 === 0) busPrepare(px, pz);
     for (const v of vehicles) {
       if (v.active) {
         const d = Math.hypot(v.x - px, v.z - pz);
         if (nAct > vTarget && d > 120 && !visible(v.x, v.z, 0.2) && v.mode === 'drive' && !v.tp.bus) { releaseAll(v); v.active = false; nAct--; v.retryT = 2; continue; }
-        // solo se recolocan fuera de la vista y lejos (> 120 m)
+        // solo se recolocan fuera de la vista y lejos (> 120 m); el autobús con el jugador dentro, nunca
         const far = d > 240 && (!visible(v.x, v.z, 0.15) || d > 340);
-        const stuck = v.stall > 45 && d > 120 && !visible(v.x, v.z, 0.2);
-        if (far || stuck) { releaseAll(v); v.active = false; }
+        const stuck = v.stall > (v.tp.bus ? 90 : 45) && d > 120 && !visible(v.x, v.z, 0.2);
+        if ((far || stuck) && !(v.bus && v.bus.rider)) { releaseAll(v); v.active = false; if (v.bus) { v.line = null; v.bus.vb = null; } }
       }
+      if (!v.active && v.tp.bus) { renderBusExtra(v); continue; }
       if (!v.active) {
         v.retryT -= dt;
         if (v.retryT > 0 || spawnBudget <= 0 || nAct >= vTarget) continue;
@@ -2908,6 +3160,7 @@ export async function init(ctx) {
     for (const ms of Object.values(vMeshes)) for (const m of ms) { m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true; }
     tires.instanceMatrix.needsUpdate = true; rims.instanceMatrix.needsUpdate = true;
 
+    ctx.autobus?.post?.(dt);                   // pasajero: cámara y posición con el autobús ya movido
     const ms = performance.now() - tA;
     const pr = stats.prof; pr.obs = Math.max(pr.obs, tB - tA); pr.peds = Math.max(pr.peds, tC - tB); pr.veh = Math.max(pr.veh, tD - tC); pr.draw = Math.max(pr.draw, tA + ms - tD);
     msAcc += ms; msN++;
@@ -2928,7 +3181,21 @@ export async function init(ctx) {
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },
-    graph: { ped: PG, road: RG, raster: R },
+    graph: { ped: PG, road: RG, raster: R, solids: SX },
+    // autobuses de línea (recorrido real): para src/systems/autobus.js (ir de pasajero) y el minimapa
+    bus: {
+      lines: BL.lines, stops: BL.stops, log: BL.log,
+      active: () => vehicles.filter(v => v.active && v.line),
+      doorPt, loopS: v => busLoopS(v), dest: v => busDest(v),
+      nextStop(v) {
+        if (!v?.line) return null;
+        if (v.mode === 'bus' && v.bus.at) return v.bus.at;
+        if (v.bus.queue.length) return v.bus.queue[0].st;
+        const S = busLoopS(v); return v.line.stops.find(st => st.ls > S + 1) || v.line.stops[0];
+      },
+      hold(v, secs) { if (v?.bus) v.bus.hold = simT + secs; },
+      get simT() { return simT; },
+    },
     // espacio compartido para otros sistemas (policía): penetración de una caja con el tráfico, peatones y jugador
     traffic: { pen: (x, z, h, hl, hw, self) => pen(x, z, h, hl, hw, self), wallHits, solids, density },
   };
