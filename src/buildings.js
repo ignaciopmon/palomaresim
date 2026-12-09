@@ -160,7 +160,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // ---- censo: solares vacíos fuera (sin volumen ni colisión; f = 0 para que nadie más los trate como edificio)
   try { FAC?.prepareSurvey?.(town); } catch (e) { /* sin censo de fachadas */ }
   const rec = surveyIndex(town);
-  const SV = { tipo: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, hastialColor: 0 };
+  const SV = { tipo: 0, tipoFicha: 0, aTeja: 0, aAzotea: 0, cornisa: 0, tejaColor: 0, plantas: 0, solares: 0, porches: 0, hastialColor: 0 };
+  const SVL = { plantas: [], tipo: [] };       // detalle para depurar (window.__bldSurvey)
+  if (typeof window !== 'undefined') window.__bldSurvey = { SV, SVL };
   for (const b of town.buildings) {
     const r = rec(b); if (!r?.missing || r.conf < 2) continue;
     for (const p of b.parts) if (p.f > 0) { p.f0 = p.f; p.f = 0; }
@@ -200,9 +202,14 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       o.top = topRaw(b, pi, o);
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
-      if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
+      if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
     }
-    if (changed) SV.tipo++; if (corn) SV.cornisa++; if (A.some(o => o.hChanged)) SV.plantas++; if (A.some(o => o.tone)) SV.tejaColor++;
+    if (changed) {
+      SV.tipo++; if (r.ficha) SV.tipoFicha++; if (A.some(o => o.kind !== o.k0 && o.kind === 1)) SV.aTeja++; else SV.aAzotea++;
+      SVL.tipo.push(b.id + (r.ficha ? ' ficha ' : ' perfil ') + A.map(o => o.k0 + '>' + o.kind).join(','));
+    }
+    if (corn) SV.cornisa++; if (A.some(o => o.tone)) SV.tejaColor++;
+    if (A.some(o => o.hChanged)) { SV.plantas++; SVL.plantas.push(b.id + ' ' + A.map(o => (o.top0 ? (o.top0 - b.g1).toFixed(1) + "→" : "") + o.floors + "@" + (o.top - b.g1).toFixed(1)).join(',') + ' ficha ' + r.floors); }
     PINFO.set(b, A);
     return A;
   };

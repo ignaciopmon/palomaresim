@@ -683,6 +683,7 @@ export function buildStreet(o) {
   // farolas de las fichas de calle: farol «villa» (un conjunto por color) y poste del tendido con brazo
   const lampKinds = new Map();
   const lampSetFor = (kind, color) => {
+    if (kind === 'villa') color = color || '#18191b';
     const k = kind + (color || ''); let L = lampKinds.get(k);
     if (!L) {
       const m = kind === 'villa' ? M.geoFarolVilla(3.7, color || '#18191b') : M.geoPosteBrazo(8, false);

@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "zona": "casco, ensanche y vías principales",
+  "metodo": "Street View (sept 2026; feb 2025 donde no hay más reciente), mirando a lo largo de cada calle. Vocabulario de lamps: fernandina (columna de fundición con farol), farol_clasico (farol villa sobre fuste liso), farola_alta (báculo/columna de vial), farol_pared (farol de brazo en fachada), poste_brazo (luminaria en el poste de hormigón o madera del tendido), ninguna. tramos: bbox [x0, z0, x1, z1] en metros locales.",
+  "streets": {
+    "Calle Iglesia": {
+      "pavement": "adoquín", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "naranjos en alcorque", "treeSpecies": "naranjo", "treeSpacing": 9, "treePit": "alcorque",
+      "lamps": "fernandina", "lampColor": "verde oscuro", "lampSide": "tresbolillo", "lampSpacing": 18,
+      "bollards": "fundicion", "bollardSpacing": 4, "bins": "ninguno", "overheadWires": true, "parking": "ninguno",
+      "note": "calle mayor del casco hacia la parroquia: adoquín, naranjos encalados al tresbolillo, columnas de fundición verde oscuro y pilonas negras al borde de la acera; tendido grapado en fachadas",
+      "tramos": [
+        { "bbox": [150, -40, 320, 200], "trees": null, "treeSpecies": null, "treeSpacing": null, "lamps": "ninguna", "bollards": "ninguno", "sidewalkW": 2, "pavement": "asfalto", "note": "salida al río: tapia y campo, sin farolas a la vista, línea aérea" }
+      ]
+    },
+    "Calle Cortinales": {
+      "pavement": "adoquín", "sidewalk": "baldosa_gris", "sidewalkW": 1.6,
+      "trees": "naranjos podados en alcorque en una acera", "treeSpecies": "naranjo", "treeSpacing": 8, "treeSide": "un_lado", "treePit": "alcorque",
+      "lamps": "fernandina", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 18,
+      "bins": "ninguno", "overheadWires": true, "parking": "línea",
+      "note": "fernandinas negras en la acera de enfrente de los naranjos; coches en línea pegados a los naranjos"
+    },
+    "Calle Cervantes": {
+      "pavement": "adoquín", "sidewalk": "baldosa_gris", "sidewalkW": 1.2,
+      "trees": "ninguno", "lamps": "fernandina", "lampColor": "verde oscuro", "lampSide": "tresbolillo", "lampSpacing": 18,
+      "bollards": "fundicion", "bollardSpacing": 3, "bins": "ninguno", "overheadWires": true, "parking": "ninguno",
+      "note": "calle estrecha de casas encaladas: hileras de pilonas negras a ambos lados, columnas de fundición verde con farol y cables en fachada"
+    },
+    "Callejón Clavel": {
+      "pavement": "adoquín", "sidewalk": "baldosa_gris", "sidewalkW": 1.2,
+      "trees": "un naranjo", "treeSpecies": "naranjo", "lamps": "fernandina", "lampColor": "negro",
+      "bollards": "fundicion", "bollardSpacing": 3.5, "bins": "ninguno", "overheadWires": true, "parking": "ninguno",
+      "note": "mucho cable cruzando de poste a fachada; torre de la iglesia al fondo"
+    },
+    "Calle Isla": {
+      "pavement": "asfalto", "sidewalk": "baldosa_roja", "sidewalkW": 2.5,
+      "trees": "pinos y moreras en la franja de parque", "treeSpecies": "morera, pino",
+      "lamps": "farola_alta", "lampColor": "gris", "lampSide": "un_lado", "lampSpacing": 28,
+      "benches": true, "bins": "contenedores_superficie", "overheadWires": false, "parking": "línea",
+      "note": "tramo sur: bulevar con parque vallado (valla de madera en aspa) a un lado y adosados con seto al otro; columnas grises delgadas en el lado del parque",
+      "tramos": [
+        { "bbox": [-320, 200, -150, 380], "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5, "trees": "ninguno", "treeSpecies": null, "lamps": "farol_pared", "lampSide": "fachada", "lampSpacing": 18, "benches": false, "overheadWires": true, "parking": "línea", "note": "tramo norte (casco): faroles de brazo en fachada y postes de hormigón con tendido; guirnalda de feria" }
+      ]
+    },
+    "Calle Ignacio Gómez Millan": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "ninguno", "lamps": "poste_brazo", "lampSpacing": 30,
+      "bollards": "pilona", "bollardSpacing": 3.5, "bins": "contenedores_superficie", "overheadWires": true, "parking": "ninguno",
+      "note": "la luz va en brazos sobre los postes de hormigón y madera del tendido; pilonas metálicas en el borde de las aceras"
+    },
+    "Calle Blas Infante": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.3,
+      "trees": "ninguno", "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "bins": "ninguno", "overheadWires": true, "parking": "línea",
+      "note": "faroles negros sobre fuste en una sola acera; coches en línea en la otra"
+    },
+    "Calle Velázquez": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "ninguno", "lamps": "fernandina", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 20,
+      "overheadWires": true, "parking": "línea",
+      "note": "junto a la plaza: fernandinas negras en la acera de las casas",
+      "tramos": [
+        { "bbox": [100, 290, 300, 460], "sidewalk": "tierra", "sidewalkW": 0, "trees": "ninguno", "lamps": "ninguna", "bins": "contenedores_superficie", "parking": "ninguno", "note": "camino del cementerio entre naves y tapias: sin aceras ni farolas, contenedores verdes" }
+      ]
+    },
+    "Calle Primavera": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "ninguno (setos y árboles dentro de las parcelas)", "lamps": "poste_brazo", "lampSpacing": 35,
+      "bins": "contenedores_superficie", "overheadWires": true, "parking": "ninguno",
+      "note": "urbanización de chalets con tapias y setos altos; luminarias en los postes de hormigón del tendido"
+    },
+    "Calle Virgen del Rocío": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.3,
+      "trees": "ninguno (copas de los jardines)", "lamps": "poste_brazo", "lampSpacing": 32,
+      "overheadWires": true, "parking": "línea",
+      "note": "postes de hormigón con brazo y algún farol villa suelto; coches en línea en un lado"
+    },
+    "Calle Loma Verdejana": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 2.5,
+      "trees": "ficus podados en alcorque", "treeSpecies": "ficus", "treeSpacing": 11, "treePit": "alcorque",
+      "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "dos_lados", "lampSpacing": 26,
+      "bins": "contenedores_superficie", "overheadWires": false, "parking": "línea",
+      "note": "avenida de entrada: ficus grandes de tronco claro a ambos lados, faroles villa negros en las dos aceras, pasos de cebra con señal"
+    },
+    "Avenida de Coria": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.8,
+      "trees": "naranjos sueltos", "treeSpecies": "naranjo",
+      "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "bins": "contenedores_superficie", "overheadWires": false, "parking": "línea",
+      "note": "bordillo pintado de amarillo en los tramos estrechos; faroles villa en una acera; iglú verde de vidrio y contenedores junto a los naranjos"
+    },
+    "Calle San José": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.3,
+      "trees": "ninguno", "lamps": "farol_pared", "lampSide": "fachada",
+      "overheadWires": true, "parking": "línea",
+      "note": "postes de madera con mucho cable; faroles de brazo en fachada; farol villa en la placita del final"
+    },
+    "Calle Juan Méndez Casado": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "ninguno (palmeras en la placita)", "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "overheadWires": false, "parking": "línea",
+      "note": "adosados recientes; faroles villa en la acera de las casas"
+    },
+    "Calle las Moreras": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 2,
+      "trees": "naranjos encalados en alcorque en una acera", "treeSpecies": "naranjo", "treeSpacing": 8, "treeSide": "un_lado", "treePit": "alcorque",
+      "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "overheadWires": true, "parking": "línea",
+      "note": "naranjos en la acera de las tapias y faroles villa en la de las casas; plaza de minusválidos pintada"
+    },
+    "Calle Verano": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.6,
+      "trees": "ninguno (álamos y moreras de los jardines)", "lamps": "poste_brazo", "lampSpacing": 32,
+      "bins": "contenedores_superficie", "overheadWires": true, "parking": "ninguno",
+      "note": "postes de hormigón con luminaria de brazo y tendido; contenedores verdes contra la tapia"
+    },
+    "Calle San Sebastián": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.4,
+      "trees": "ninguno", "lamps": "farol_pared", "lampSide": "fachada", "lampSpacing": 16,
+      "overheadWires": true, "parking": "línea",
+      "note": "casas encaladas de dos plantas con faroles de brazo en fachada"
+    },
+    "Calle Virgen de los Reyes": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.2,
+      "trees": "ninguno (pinos y palmeras de los jardines)", "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "overheadWires": true, "parking": "línea",
+      "note": "chalets con setos altos; faroles villa en la acera de los setos; tendido en postes de madera en la otra"
+    },
+    "Calle Presidente Adolfo Suarez González": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.8,
+      "trees": "limpiatubos (callistemon) en alcorque en una acera", "treeSpecies": "morera", "treeSpacing": 9, "treeSide": "un_lado", "treePit": "alcorque",
+      "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "lampSpacing": 22,
+      "overheadWires": false, "parking": "línea"
+    },
+    "Calle Andalucía": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.2,
+      "trees": "ninguno", "lamps": "farol_pared", "lampSide": "fachada", "lampSpacing": 18,
+      "overheadWires": true, "parking": "línea",
+      "note": "bloques de dos y tres plantas; farol villa en ménsula de fachada"
+    },
+    "Calle Otoño": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.4,
+      "trees": "ninguno", "lamps": "poste_brazo", "lampSpacing": 32, "overheadWires": true, "parking": "ninguno"
+    },
+    "Calle Municipio de Batabano": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 2,
+      "trees": "naranjos en alcorque", "treeSpecies": "naranjo", "treeSpacing": 8, "treeSide": "un_lado", "treePit": "alcorque",
+      "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "overheadWires": false, "parking": "línea",
+      "bins": "contenedores_superficie"
+    },
+    "Calle Manuel Sanguino González": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "ninguno", "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "tresbolillo", "lampSpacing": 20,
+      "overheadWires": false, "parking": "línea"
+    },
+    "Calle Municipal Manuel Méndez Moreno": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.5,
+      "trees": "pinos y acacias en la franja de tierra", "treeSpecies": "pino, morera",
+      "lamps": "farola_alta", "lampColor": "galvanizado", "lampSide": "un_lado", "lampSpacing": 30,
+      "bins": "ninguno", "overheadWires": false, "parking": "ninguno",
+      "note": "ronda junto al río: acera en un lado, franja de tierra con árboles, columnas galvanizadas"
+    },
+    "Avenida de Almensilla": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.8,
+      "trees": "moreras sueltas", "treeSpecies": "morera",
+      "lamps": "poste_brazo", "lampSpacing": 30, "bins": "contenedores_superficie", "overheadWires": true, "parking": "línea",
+      "note": "tramo de poniente: luminarias de brazo en postes de hormigón con el tendido; contenedores en las esquinas",
+      "tramos": [
+        { "bbox": [-150, -130, 0, -50], "pavement": "asfalto", "sidewalkW": 1.4, "trees": "naranjos en alcorque", "treeSpecies": "naranjo", "treeSpacing": 9, "treeSide": "un_lado", "lamps": "farol_pared", "lampSide": "fachada", "lampSpacing": 17, "bins": "ninguno", "parking": "ninguno", "note": "tramo del casco: estrecho, faroles de brazo en fachada y naranjos en una acera" }
+      ]
+    },
+    "Calle Mairena": {
+      "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 4,
+      "trees": "palmeras y moreras/plátanos grandes", "treeSpecies": "palmera, morera",
+      "lamps": "farola_alta", "lampColor": "galvanizado", "lampSide": "dos_lados", "lampSpacing": 30,
+      "benches": true, "bins": "contenedores_superficie", "overheadWires": false, "parking": "línea",
+      "note": "bulevar de entrada desde Mairena: aceras anchas con palmeras y árboles grandes, columnas altas, bancos; glorieta con monumento y olivos"
+    },
+    "Calle Sevilla": {
+      "note": "solo se ha mirado el tramo del casco",
+      "tramos": [
+        { "bbox": [-130, -200, 20, -40], "pavement": "asfalto", "sidewalk": "baldosa_gris", "sidewalkW": 1.8, "trees": "ninguno", "bollards": "fundicion", "bollardSpacing": 3.5, "overheadWires": false, "parking": "ninguno", "note": "pilonas negras a los dos lados de la calzada; señal de peatones" }
+      ]
+    },
+    "Calle Antonio Machado": {
+      "note": "solo se ha mirado el tramo del casco",
+      "tramos": [
+        { "bbox": [-80, -140, 120, -20], "pavement": "adoquín", "sidewalk": "baldosa_gris", "sidewalkW": 1.3, "trees": "ninguno (árboles en la plaza)", "lamps": "farol_clasico", "lampColor": "negro", "lampSide": "un_lado", "overheadWires": true, "parking": "línea" }
+      ]
+    }
+  }
+}
