@@ -6,7 +6,7 @@ import { makeCollider, pointInPoly } from './collide.js';
 import { createPlayer } from './player.js';
 
 // módulos opcionales (se cargan si existen)
-const opt = import.meta.glob('./{facades,props,hud,landmarks}.js');
+const opt = import.meta.glob('./{facades,props,hud,landmarks,tapias,traffic}.js');
 const load = async n => { try { return opt[`./${n}.js`] ? await opt[`./${n}.js`]() : null; } catch (e) { console.warn('módulo', n, e); return null; } };
 
 const Q = new URLSearchParams(location.search);
@@ -36,13 +36,17 @@ scene.add(sun, sun.target);
 async function start() {
   const town = await (await fetch('data/town.json')).json();
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
+  const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
   const terrain = await loadTerrain(town.meta, renderer, town);
   scene.add(terrain.group);
   const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS);
   scene.add(blds.group);
   if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height)); } catch (e) { console.warn(e); } }
   if (lm?.buildLandmarks) { try { scene.add(lm.buildLandmarks(town, terrain.height)); } catch (e) { console.warn(e); } }
-  const collider = makeCollider(blds.segs);
+  const segs = blds.segs.slice();
+  if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height); scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height); scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  const collider = makeCollider(segs);
 
   // punto de inicio: Plaza de Andalucía, frente al Ayuntamiento (fuera de edificios)
   const solid = town.buildings.flatMap(b => b.parts.filter(p => p.f > 0).map(p => p.p));
