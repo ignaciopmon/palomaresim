@@ -1878,7 +1878,12 @@ export async function init(ctx) {
       if (!u.active) { cor.users.delete(u); continue; }
       // (solo bloquea quien está comprometido con el pasillo: dentro, en marcha o recién entrado; el que espera
       // parado fuera, aunque lo tenga reservado como parte de su tramo, no: así no se esperan dos tramos cruzados)
-      if (u !== who && s !== sg && corClash(cor, u, who) && (!u.npcV || u.corIn?.has(cor) || Math.abs(u.v) > 0.5 || simT - (u.corT || -9) < 1.5)) { jBlk = u; return false; }
+      if (u !== who && s !== sg && corClash(cor, u, who) && (!u.npcV || u.corIn?.has(cor) || Math.abs(u.v) > 0.5 || simT - (u.corT || -9) < 1.5)) {
+        // en un pasillo «del autobús» (cabe un coche junto al autobús, apurando): si el de enfrente está parado
+        // esperando a entrar en el mío (cara a cara a ambos lados de un cruce), se pasa despacio cruzándose
+        if (!cor.strict && u.npcV && u.stall > 3 && u.wf === who && who.stall > 3) continue;
+        jBlk = u; return false;
+      }
     }
     // turno: si alguien espera hace rato en la otra boca, no entra nadie más por esta
     const w = cor.want;
@@ -1912,7 +1917,7 @@ export async function init(ctx) {
   function chainOf(v, i0) {
     _ch.length = 0; const P = v.P;
     for (let i = i0; i < P.length; i++) {
-      const p = P[i]; if (p.s > v.s + 90) break;
+      const p = P[i]; if (p.s > v.s + (v.line ? 300 : 105)) break;
       if (!p.lane) continue;                     // curva de enlace: sigue el tramo
       const cl = p.lane.cl; if (!cl) break;
       for (let q = 0; q < cl.length; q += 2) if (!_ch.includes(cl[q])) _ch.push(cl[q], cl[q + 1]);
@@ -1922,7 +1927,10 @@ export async function init(ctx) {
   }
   function chainEnter(v, i0, force) {
     const ch = chainOf(v, i0);
-    if (!force) for (let q = 0; q < ch.length; q += 2) if (!v.cors.has(ch[q]) && !corFree(ch[q], ch[q + 1], v)) { corWant(ch[q], ch[q + 1], v); return false; }
+    // (también los ya reservados: hasta estar dentro, quien venga de frente comprometido manda)
+    // (con «ovr» —bloqueo circular— solo mandan los pasillos estrictos: en los del autobús se pasa apurando)
+    const ovr = v.ovrT > simT;
+    if (!force) for (let q = 0; q < ch.length; q += 2) if (!v.corIn?.has(ch[q]) && !(ovr && !ch[q].strict) && !corFree(ch[q], ch[q + 1], v)) { corWant(ch[q], ch[q + 1], v); return false; }
     for (let q = 0; q < ch.length; q += 2) if (!v.cors.has(ch[q])) { ch[q].users.set(v, ch[q + 1]); v.cors.add(ch[q]); v.corT = simT; if (ch[q].want?.who === v) ch[q].want = null; }
     return true;
   }
@@ -1933,7 +1941,7 @@ export async function init(ctx) {
   function corKeep(v) {
     _cors.clear(); let insideAny = false;
     for (let i = Math.max(0, v.k - 2); i < v.P.length; i++) {
-      const p = v.P[i]; if (p.s > v.s + 80) break;
+      const p = v.P[i]; if (p.s > v.s + (v.line ? 300 : 105)) break;
       const cl = p.lane?.cl; if (!cl) continue;
       const inside = p.s < v.s + v.halfL + 0.5 && p.s >= v.s - v.halfL - 1;
       if (inside) insideAny = true;
@@ -2138,7 +2146,9 @@ export async function init(ctx) {
   }
   function pathExtend(v) {
     let guard = 0;
-    while (v.P[v.P.length - 1].s - v.s < 75 && guard++ < 14) { const nl = chooseVehNext(v); if (!nl) break; pathAppend(v, nl); }
+    // (el autobús mira más lejos: reserva entera la calle estrecha por la que va, aunque sea larga)
+    const hor = v.line ? 300 : 110;
+    while (v.P[v.P.length - 1].s - v.s < hor && guard++ < (v.line ? 40 : 18)) { const nl = chooseVehNext(v); if (!nl) break; pathAppend(v, nl); }
     // se guardan ~60 m recorridos por si hay que recular
     let cut = 0; while (cut < v.k - 1 && v.P[cut + 1].s < v.s - 60) cut++;
     if (cut > 0) { v.P.splice(0, cut); v.k -= cut; }
@@ -2553,7 +2563,8 @@ export async function init(ctx) {
     if (!blocked) {
       for (let i = v.k; i < v.P.length; i++) {
         const p = v.P[i], ds = p.s - v.s; if (ds > 30) break;
-        const l = p.lane; if (!l?.cl || laneCorsIn(v, l)) continue;
+        const l = p.lane; if (!l?.cl) continue;
+        { let allIn = true; for (let q = 0; q < l.cl.length; q += 2) if (!v.corIn?.has(l.cl[q])) allIn = false; if (allIn) continue; }
         if (ds - v.halfL < 1.5) break;                                   // ya en la boca: corKeep la registra
         let viaJ = false; for (const j of v.J) if (j.outL === l && Math.abs(j.s1 - p.s) < 3) viaJ = true;
         if (viaJ) break;
