@@ -61,8 +61,8 @@ export function init(ctx) {
     hSkyDay: C(0xbcd6f5), hSkyDusk: C(0xa9a8d6), hSkyNight: C(0x6f86c4),
     hGndDay: C(0xb49c78), hGndDusk: C(0x9a7058), hGndNight: C(0x2a2c3a),
     fogDay: C(0xcfe0ee), fogDusk: C(0xe0b597), fogNight: C(0x1c2740),
-    zenDay: C(0x2e5fa8), zenDusk: C(0x203a72), zenNight: C(0x0d1a38),
-    horDay: C(0xa9c3e0), horDusk: C(0x6d6c95), horNight: C(0x2b3d66),
+    zenDay: C(0x2e5fa8), zenDusk: C(0x203a72), zenNight: C(0x081329),
+    horDay: C(0xa9c3e0), horDusk: C(0x6d6c95), horNight: C(0x22304f),
     glow: C(0xff8a4a),
   };
   const mix3 = (out, a, b, c, tab, tbc) => out.copy(a).lerp(b, tab).lerp(c, tbc);

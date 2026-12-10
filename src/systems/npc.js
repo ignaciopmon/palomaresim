@@ -1973,6 +1973,7 @@ export async function init(ctx) {
         // (el de enfrente lleva más de un minuto sin moverse —atascado en otro sitio—: no se le espera para
         // siempre; se entra despacio y el veto de solapes impide cualquier choque)
         if (u.npcV && u.stall > 60 && who.stall > 25) continue;
+        if (who.stall > 45 && (u.x - who.x) ** 2 + (u.z - who.z) ** 2 > 80 * 80) continue;     // (o sigue lejos tras mucho esperar)
         jBlk = u; return false;
       }
     }
@@ -2602,7 +2603,7 @@ export async function init(ctx) {
       if (!projectOnPath(v, o.x, o.z, look + o.hl + 2, _pr)) continue;
       const ds = _pr.s - v.s; if (ds < 0.4) continue;
       const c = Math.sin(o.h) * _pr.dx - Math.cos(o.h) * _pr.dz, ac = Math.abs(c), as = Math.sqrt(Math.max(0, 1 - c * c));
-      const latE = o.circ || (o.ped ? 0.3 : o.hl * as + o.hw * ac), lonE = o.circ || (o.ped ? 0.3 : o.hl * ac + o.hw * as);
+      const latE = o.circ || (o.ped ? o.hw : o.hl * as + o.hw * ac), lonE = o.circ || (o.ped ? o.hw : o.hl * ac + o.hw * as);   // (tendido en el suelo, ~0,9 m)
       const latGap = Math.abs(_pr.la - offAt(v, ds)) - latE - v.halfW;
       // cruzarse de frente en calle estrecha: se pasa despacito con poco margen (como hace todo el mundo)
       const onc = c < -0.5 && o.veh && !(o.npc && inRing(o.ref) && inRing(v));
@@ -2867,6 +2868,8 @@ export async function init(ctx) {
     else { v.waitT = 0; v.faceT = Math.max(0, v.faceT - dt); v.pedRef = null; v.pedWait = 0; }
     if (v.mode === 'rev' && mode0 !== 'rev') return;
     if (v.mode === 'hold') { a = Math.min(a, -3); v.limit = v.limit || 'espera'; }
+    // el que huye no se acerca más a la víctima tendida si no la va a rodear
+    if (L && v.fugaVict && L.o.ref === v.fugaVict && v.offT === 0 && L.gap < 6 && v.mode === 'drive') a = Math.min(a, -4);
     // ---- petición de recular (el de delante necesita sitio o el jugador empuja)
     if (v.backReq > simT && v.mode !== 'rev') {
       const j = prevJ(v);
@@ -3022,7 +3025,16 @@ export async function init(ctx) {
     } else { v.pedWait = 0; v.pedRef = null; }
     // conductor que se da a la fuga (testigos.js: v.fugaT) con la víctima tendida delante: la trata como un
     // obstáculo quieto (la rodea si cabe; si no, marcha atrás hasta el cruce anterior y por otra calle)
-    const fuga = v.fugaT > 0 && o.ped && o.ref && (o.ref.rag || o.ref.state === 'down' || o.ref.state === 'getup');
+    // (la víctima se recuerda: aunque testigos.js ya haya bajado v.fugaT, sigue sin pasarle por encima)
+    const fuga = (v.fugaT > 0 || (v.fugaVict && v.fugaVict === o.ref)) && o.ped && o.ref && (o.ref.rag || o.ref.state === 'down' || o.ref.state === 'getup');
+    if (fuga) v.fugaVict = o.ref;
+    // pegado a la víctima (no cabe la maniobra para rodearla): una marcha atrás corta, si hay sitio detrás
+    // (rodeo empezado pero sin poder moverse: dejarlo e ir a por la otra salida —atrás hasta el cruce—)
+    if (fuga && v.offT !== 0 && v.v < 0.1 && v.stillWait > 4) { v.offT = 0; v.passS = 0; v.passFailT = simT + 20; }
+    if (fuga && L.gap < 4.5 && v.v < 0.3 && v.offT === 0 && !(v.fugaRevT > simT - 8) && !behindOf(v)) {
+      v.fugaRevT = simT;
+      if (startReverse(v, v.s - clamp(10 - L.gap, 3, 8), 'fuga')) { v.waitT = 0; return; }
+    }
     const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? fuga : o.still;
     // en una glorieta todos van en el mismo sentido: lo que «parece» venir de frente es la curva del anillo
     const oncoming = L.c < -0.5 && !o.ped && !o.circ && !inRing(v) && !(o.npc && inRing(o.ref));
@@ -3071,7 +3083,7 @@ export async function init(ctx) {
     // obstáculo quieto: rodearlo por la izquierda (o por la derecha si está a la izquierda) si cabe
     // (al autobús que va a salir de la parada no se le adelanta: tiene preferencia)
     const busLeaving = o.npc && o.ref.line && (o.ref.mode === 'unpark' || (o.ref.mode === 'bus' && o.ref.parkT < 4));
-    if (v.offT === 0 && L.gap < 16 && (v.waitT > 1.2 || (o.npc && L.gap > 4)) && simT > v.passFailT && !busLeaving) {
+    if (v.offT === 0 && L.gap < 16 && (v.waitT > 1.2 || (o.npc && L.gap > 4)) && (simT > v.passFailT || fuga) && !busLeaving) {
       const cl = o.ped || o.circ ? 0.8 : 0.5, side = L.la > 0.3 ? -1 : 1;
       for (const sg of [side, -side]) {
         const cand = L.la + sg * (L.latE + v.halfW + cl);
@@ -3178,7 +3190,11 @@ export async function init(ctx) {
     }
     v.off = 0;
   }
-  function endReverse(v) { v.mode = 'hold'; v.holdT = 0; v.modeT = 0; v.v = 0; v.honked = false; }
+  function endReverse(v) {
+    // (el que huye tras atropellar: tras la marcha atrás corta, sigue intentando rodear a la víctima o irse por otro lado)
+    if (v.revWhy === 'fuga') { v.mode = 'drive'; v.modeT = 0; v.v = 0; v.waitT = 2; v.stillWait = 2.4; v.offT = 0; v.passFailT = 0; return; }
+    v.mode = 'hold'; v.holdT = 0; v.modeT = 0; v.v = 0; v.honked = false;
+  }
   // ---- aparcar / repartir
   function planPark(v) {
     const lane = laneAt(v); if (!lane || lane.e.ring || lane.vmax > 9 || v.sirenT > 0) return;
@@ -3930,7 +3946,7 @@ export async function init(ctx) {
     for (const q of ctx.policia?.controles || []) if (q.active !== false && (q.x - px) ** 2 + (q.z - pz) ** 2 < 260 * 260)
       addSol(q.x, q.z, q.h, 0, q.halfL || 2.05, q.halfW || 0.9, 'patrulla', q, true, false, 0, false);
     for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 220 * 220 && (p.cross || p.rag || p.state === 'down' || p.state === 'getup' || R.at(p.x, p.z) !== 1))
-      addSol(p.x, p.z, p.h, p.v, 0.3, 0.3, 'peaton', p, !!p.rag || p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.v < 0.2, false, 0, true);
+      addSol(p.x, p.z, p.h, p.v, p.rag || p.state === 'down' ? 0.9 : 0.3, p.rag || p.state === 'down' ? 0.9 : 0.3, 'peaton', p, !!p.rag || p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.v < 0.2, false, 0, true);
     // coches sueltos (robados, abandonados, aparcados tras un golpe: player.cars) y ambulancias: obstáculos
     for (const o of player.cars || []) if (o !== c && (o.x - px) ** 2 + (o.z - pz) ** 2 < 260 * 260)
       addSol(o.x, o.z, o.heading, o.speed, 2.03, 0.9, 'suelto', o, Math.abs(o.speed) < 0.3, false, 0, false);
