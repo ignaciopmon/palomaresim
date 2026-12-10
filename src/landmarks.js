@@ -1845,7 +1845,7 @@ export function buildLandmarks(town, groundHeight) {
   Object.assign(mats, extraMats);
   // noche: faroles encendidos y focos en la iglesia y el Ayuntamiento (materiales compartidos, sin copias)
   registerNightMaterial(mats.farol, 1, 24);          // de día, el brillo de siempre; de noche, luz cálida
-  for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.6); }
+  for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.45); }
   const group = ms.build(mats);
   group.name = 'landmarks';
   if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);

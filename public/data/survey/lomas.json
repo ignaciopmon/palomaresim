@@ -7162,6 +7162,18 @@
     "gateColor": "#b9bcbc"
    },
    "note": "s290; tapia encalada vieja con piedras incrustadas y ventanuco de ladrillo, remate de pinchos; portón de chapa gris con pintadas"
+  },
+  "0436346QB6303N": {
+   "fence": {
+    "type": "seto",
+    "color": "#3c5a2c",
+    "baseColor": "#f1efe8",
+    "baseH": 0.5,
+    "h": 2.0,
+    "gate": "chapa",
+    "gateColor": "#8a8e90"
+   },
+   "note": "Polideportivo Municipal, entrada por C. Isla 67: murete encalado bajo con seto alto detrás; pilares blancos y cancela gris de chapa en el acceso (w6/sv/a_8, rumbo 118)"
   }
  },
  "streets": {

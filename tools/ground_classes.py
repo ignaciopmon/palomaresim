@@ -35,6 +35,10 @@ PAVED = (C['acera'], C['losas'], C['adoquin'], C['bordillo'])   # pavimento que 
 CURB_H = 0.12                      # altura del bordillo (m)
 WIDE_MAX = 80.0                    # una acera/plaza pavimentada sigue elevada hasta esta distancia de la calzada
 VADO_HW, VADO_T, VADO_D = 1.5, 1.0, 1.2   # vado: semiancho del acceso, transición lateral y fondo de la rampa (m)
+# Vados DESACTIVADOS: las únicas pruebas de acceso (vías «service» de OSM que cruzan la acera, 14 en todo el
+# término) caen casi todas en entradas de aparcamiento donde la calzada ya corta la acera, y en alguna el
+# rebaje dejaba un escalón de 12 cm en la acera (Joaquín Rodrigo, −523, −509). Para activarlos: PS_VADOS=1.
+VADOS_ON = os.environ.get('PS_VADOS') == '1'
 HALO = 16.0                        # margen de la ventana (m)
 PLAZA = (30.0, 10.0)               # Plaza de Andalucía (centro del casco)
 DRIVE = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
@@ -825,7 +829,7 @@ def walk_only(todo):
     """Solo las aceras (gwalk), con las clases ya guardadas en gcls: para ajustar el realce sin reclasificar."""
     global VADOS
     import time; t0 = time.time()
-    XS = crossings(); VADOS = vados(); wsz = 0
+    XS = crossings(); VADOS = vados() if VADOS_ON else []; wsz = 0
     for (t, (R0, R1, C0, C1), _) in G.tiles(halo_m=HALO):
         if t not in todo: continue
         cls = G.window('gcls_{i}_{j}.png', R0, R1, C0, C1, base=D)[..., 0] // 16
@@ -842,7 +846,7 @@ def main():
     only = [tuple(map(int, a.split('_'))) for a in sys.argv[1:]]
     todo = only or list(G.avail)
     global VADOS
-    cob = cobble_roads(); XS = crossings(); STOPS = stop_lines(); VADOS = vados()
+    cob = cobble_roads(); XS = crossings(); STOPS = stop_lines(); VADOS = vados() if VADOS_ON else []
     print(f'vados: {len(VADOS)}', flush=True)
     print(f'calles de adoquín: {len(cob)}  pasos de peatones: {len(XS)}  líneas de detención: {len(STOPS)}  ({time.time() - t0:.0f} s)', flush=True)
     stats = np.zeros((len(CLASSES), 4)); nz = 0; wsz = 0

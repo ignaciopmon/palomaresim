@@ -460,7 +460,12 @@ def split(town, report=None, log=print, fetch=False):
                                               'motivo': f'Catastro {f} pl. con LiDAR {h:.1f} m: plantas del LiDAR ({lidar_floors(h)})'})
             groups = sorted(refs.items(), key=lambda kv: -sum(max(f, 0.3) * g.area for f, g, _ in kv[1]))
             for ref, v in groups:
-                pl = [(f, g) for f, g, _ in v]
+                # partes contiguas con las mismas plantas = un cuerpo (las casas de una hilera, que Catastro da una a
+                # una: sueltas, cada una sacaba su tejado a cuatro aguas y la hilera salía en dientes de sierra)
+                pl = []
+                for f in sorted({f for f, _, _ in v}, reverse=True):
+                    U = unary_union([g.buffer(0.08, join_style=2) for f2, g, _ in v if f2 == f]).buffer(-0.08, join_style=2)
+                    pl += [(f, q) for q in polys(U) if q.area >= 1]
                 bi = info.get(ref, {})
                 newb.append((ref, pl, bi.get('use'), bi.get('year', 0)))
             if extra:
@@ -611,8 +616,21 @@ def main():
         p = os.path.join(D, name)
         if not os.path.exists(p): continue
         J = json.load(open(p))
+        old = {i: (J.get(i) or [None])[0] for i in smap}
         for i in gone: J.pop(i, None)
-        J.update(fn(town, touched))
+        new = fn(town, touched)
+        if name == 'roofs.json':
+            # cuerpos pequeños (< 200 m²: una casa de una hilera, un torreón, un porche): tipo y color de cubierta de
+            # la ortofoto sobre tan poca superficie son ruido (placas, casetones, el vecino) y, con el censo, salían
+            # tejados sueltos en una hilera de azoteas: conservan el valor de la huella original (la hilera entera)
+            for b in town['buildings']:
+                if b['id'] not in new: continue
+                o = old.get(b.get('split') or b['id'])
+                if o is None: continue
+                for k, part in enumerate(b['parts']):
+                    if part['f'] > 0 and abs(ring_area(part['p'])) < 200 and new[b['id']][k] is not None:
+                        new[b['id']][k] = o
+        J.update(new)
         json.dump(J, open(p, 'w'), separators=(',', ':'))
         print(f'{name}: {len(touched)} ids recalculados, {len(gone)} quitados')
 

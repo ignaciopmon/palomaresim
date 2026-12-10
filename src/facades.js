@@ -1524,7 +1524,7 @@ function paintMask(S, rc) {
     const base = row === 0 ? H : H / 2;
     g.fillStyle = css; g.fillRect((col * MODULE_W + x0) * sx, base - y1 * sy, (x1 - x0) * sx, (y1 - y0) * sy);
   };
-  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)', SHOPGL = 'rgb(0,0,40)', SIGN = 'rgb(40,0,0)';
+  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)', SHOPGL = 'rgb(40,0,20)', SIGN = 'rgb(20,0,40)';
   for (let col = 0; col < FACADE_COLS; col++) {
     for (const row of [0, 1]) {
       const ground = row === 0;
@@ -1547,8 +1547,9 @@ function paintMask(S, rc) {
         }
         if (!d || /^(shop|shutter|portal)$/.test(k)) {
           if (k !== 'shop') rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE);
-          // marcas para la noche (R y B < 0,2: no tocan muro/zócalo/recercado/carpintería del censo):
-          // vidrio del escaparate (B ≈ 0,16) y rótulo pintado (R ≈ 0,16)
+          // marcas para la noche (R y B < 0,2: no tocan muro/zócalo/recercado/carpintería del censo), con R y B a
+          // la vez para que el filtrado en los bordes muro↔hueco (solo R o solo B intermedios) no las imite:
+          // vidrio del escaparate (R ≈ 0,16, B ≈ 0,08) y rótulo pintado (R ≈ 0,08, B ≈ 0,16)
           if (k === 'shop') { rect(col, row, 0.3, 0.07, MODULE_W - 0.3, 2.35, SHOPGL); }
           if ((k === 'shop' || k === 'shutter') && !S.noSign) rect(col, row, 0.25, 2.43, MODULE_W - 0.25, 2.93, SIGN);
           continue;
@@ -1770,7 +1771,8 @@ vec3 facRe( vec3 c, vec3 base, vec3 tgt ) { return tgt * clamp( facL( c ) / max(
 vec4 svTex( int e, int s ) { vec4 t = texelFetch( svPal, ivec2( ( e % 32 ) * 8 + s, e / 32 ), 0 ); return vec4( pow( t.rgb, vec3( 2.2 ) ), t.a ); }
 `;
 
-// ventanas encendidas de noche: solo el vidrio (zona «hueco» de la máscara y oscuro en la textura); cada
+// ventanas encendidas de noche: el vidrio (zona «hueco» de la máscara y oscuro en la textura) y, muy tenue, la
+// persiana bajada o el marco de esa ventana (la luz se cuela por las rendijas); cada
 // ventana (módulo × planta × paño) se enciende o no de forma estable con un hash de su posición; luz cálida
 // y alguna fría (televisor). Escaparates y rótulos pintados (marcas propias de la máscara) aparte.
 const SHADER_EMIS = /* glsl */ `
@@ -1785,10 +1787,11 @@ if ( facGlow.x + facGlow.z > 0.001 ) {
 		float fgDark = 1.0 - smoothstep( 0.03, 0.1, facL( facTex ) );
 		float fgK = fract( fgHash * 37.17 );
 		vec3 fgC = fgK < 0.16 ? vec3( 0.42, 0.56, 1.0 ) : mix( vec3( 1.0, 0.6, 0.28 ), vec3( 1.0, 0.8, 0.52 ), fgK );
-		totalEmissiveRadiance += fgC * ( fgWin * fgDark * step( fgHash, facGlow.y ) * facGlow.x * ( 0.7 + 0.8 * fract( fgHash * 91.7 ) ) * 2.2 );
-		float fgShop = smoothstep( 0.07, 0.13, facMk.b ) * ( 1.0 - smoothstep( 0.2, 0.3, facMk.b ) ) * ( 1.0 - smoothstep( 0.03, 0.07, facMk.r ) );
-		float fgSign = smoothstep( 0.07, 0.13, facMk.r ) * ( 1.0 - smoothstep( 0.2, 0.3, facMk.r ) ) * ( 1.0 - smoothstep( 0.03, 0.07, facMk.b ) );
-		totalEmissiveRadiance += facGlow.z * ( fgShop * ( vec3( 1.0, 0.84, 0.62 ) * 0.55 + facTex * 5.0 ) + fgSign * facTex * 2.5 );
+		totalEmissiveRadiance += fgC * ( fgWin * max( fgDark, 0.1 ) * step( fgHash, facGlow.y ) * facGlow.x * ( 0.7 + 0.8 * fract( fgHash * 91.7 ) ) * 2.2 );
+		vec2 fgRB = facMk.rb * 255.0;
+		float fgShop = ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.x - 40.0 ) ) ) * ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.y - 20.0 ) ) );
+		float fgSign = ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.x - 20.0 ) ) ) * ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.y - 40.0 ) ) );
+		totalEmissiveRadiance += facGlow.z * ( fgShop * ( vec3( 1.0, 0.8, 0.55 ) * 0.22 + facTex * 3.0 ) + fgSign * facTex * 1.6 );
 	}
 }
 #endif
@@ -1881,7 +1884,7 @@ function buildMaterial(idx) {
     fbTrim: { value: lin(trimBase) }, fbFrame: { value: lin(S.frame) }, fbBlind: { value: lin(S.blind || '#000000') },
   };
   mat.onBeforeCompile = sh => patchShader(sh, mat);
-  mat.customProgramCacheKey = () => 'palomares-facade-v6';
+  mat.customProgramCacheKey = () => 'palomares-facade-v7';
   return mat;
 }
 
