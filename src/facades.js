@@ -211,6 +211,12 @@ const STYLES = [
     door2: 'wood', gar: 'leaves', reja: 'forja',
     ground: ['win', 'win', 'bigdoor', 'win'], upper: ['balcony', 'win', 'balcony', 'win'],
     trimSet: ['#d8a640'], carpSet: ['#4a2f1c'], gateSet: ['#4a2f1c'] },
+  // 22 — supermercado / local grande de una pieza: escaparate corrido de aluminio, sin rótulos pintados (el rótulo
+  // y la marquesina los pone el relieve según la ficha); planta alta, si la hay, con ventanas apaisadas oscuras
+  { name: 'super', kind: 'retail', fam: 'super', modern: true, noSign: true, wall: '#f1efe8', zoc: 'paint', zocH: 0.4, zocColor: '#8c8f92', trim: '#f1efe8', trimT: 'none',
+    blind: null, frame: ANTRACITA, door: ANTRACITA, garage: '#8c8f8f', door2: 'modern', gar: 'sectional', reja: null,
+    ground: ['shop', 'shop', 'shop', 'shop'], upper: ['wLwL', 'wLwL', 'wLwL', 'wLwL'],
+    carpSet: [ANTRACITA], gateSet: ['#8c8f8f'] },
 ];
 const SI = Object.fromEntries(STYLES.map((S, i) => [S.name, i]));
 // portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
@@ -231,6 +237,9 @@ STYLES.forEach(finishStyle);
 // Fichas tomadas con Street View: { version, buildings: { id: { wall, wall2, wallMat, plinth, plinthMat, trim,
 // floors, door, doorColor, garage, garageColor, windows, shutters, shutterColor, grilles, balcony, roofEdge,
 // shop, shopKind, fence: {type, color, h, gate, gateColor}, side, faces: [{street, …}], conf, note, missing } } }.
+// Locales: shop (nombre), shopKind, front (tipo de bajo, ver shopFront), sign (texto real del rótulo si no es el
+// nombre; '' sin rótulo), signSub (segunda línea), signBg / signColor (fondo y letras), signW (ancho en m),
+// awning (color del toldo: hex o palabra; false sin toldo), canopy (marquesina corrida: true o hex).
 // Lo que trae la ficha manda; lo que falta sale de la regla por promoción. Se piden al importar el módulo
 // (mucho antes de levantar ningún edificio) y, si aún no han llegado cuando hacen falta, se leen en síncrono.
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
@@ -484,11 +493,11 @@ function surveyScore(S, F, rule, fl) {
 // variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
 const derived = new Map();
 const MAX_DERIVED = 22;
-function deriveStyle(S, garage, balc, glass = false) {
-  const key = S.index + '|' + garage + '|' + balc + (glass ? '|esc' : '');
+function deriveStyle(S, garage, balc, glass = 0) {
+  const key = S.index + '|' + garage + '|' + balc + (glass > 0 ? '|esc' : glass < 0 ? '|cierre' : '');
   if (derived.has(key)) return derived.get(key);
   if (derived.size >= MAX_DERIVED) return S.index;
-  const D = { ...S, name: S.name + (garage === 1 ? '+coch' : garage === 0 ? '-coch' : '') + (balc === 1 ? '+balc' : balc === 0 ? '-balc' : '') + (glass ? '+esc' : ''), ground: S.ground.slice(), upper: S.upper.slice() };
+  const D = { ...S, name: S.name + (garage === 1 ? '+coch' : garage === 0 ? '-coch' : '') + (balc === 1 ? '+balc' : balc === 0 ? '-balc' : '') + (glass > 0 ? '+esc' : glass < 0 ? '+cierre' : ''), ground: S.ground.slice(), upper: S.upper.slice() };
   delete D.fan; delete D.zocSet; delete D.trimSet; delete D.carpSet; delete D.gateSet;
   Object.assign(D, { zocSet: S.zocSet, trimSet: S.trimSet, carpSet: S.carpSet, gateSet: S.gateSet });
   const G = D.ground, U = D.upper;
@@ -498,7 +507,8 @@ function deriveStyle(S, garage, balc, glass = false) {
     let i = G.findIndex(k => swap[k]); if (i >= 0) G[i] = swap[G[i]];
     else { i = [3, 0, 2, 1].find(j => G[j] === 'blank' || G[j] === 'win' || G[j] === 'wLwL'); if (i == null) i = 3; G[i] = 'garage'; }
   }
-  if (glass) for (let i = 0; i < 4; i++) if (G[i] === 'shutter') G[i] = 'shop';      // escaparates acristalados, sin cierres de persiana
+  if (glass > 0) for (let i = 0; i < 4; i++) if (G[i] === 'shutter') G[i] = 'shop';  // escaparates acristalados, sin cierres de persiana
+  if (glass < 0) for (let i = 0; i < 4; i++) if (G[i] === 'shop') G[i] = 'shutter';  // locales cerrados con persiana metálica
   if (balc === 0) for (let i = 0; i < 4; i++) U[i] = { balcony: 'win', balwin: 'win2', winbal: 'win2', glasswL: 'wLwL' }[U[i]] || U[i];
   if (balc === 1 && !hasBalcony(D)) {
     const swap = { win2: 'balwin', wLwL: 'glasswL', win: 'balcony' };
@@ -508,20 +518,42 @@ function deriveStyle(S, garage, balc, glass = false) {
   derived.set(key, idx);
   return idx;
 }
+/**
+ * Tipo de bajo de un local según su ficha (`front`, o deducido de la nota):
+ *   'escaparate' local con escaparate acristalado (lo normal) · 'persiana' cerrado con persianas metálicas ·
+ *   'puerta' local tradicional del casco: puerta y ventana enrejada, sin escaparate (bares de toda la vida) ·
+ *   'super' supermercado / local grande de una pieza: escaparate corrido, marquesina y rótulo en banda ·
+ *   'nave' nave con portón y rótulo en banda.  null si no es un local.
+ */
+export function shopFront(F) {
+  if (!F || !(F.shop || F.shopKind)) return null;
+  if (/^(escaparate|persiana|puerta|super|nave)$/.test(F.front || '')) return F.front;
+  const n = F.note || '';
+  if (/supermercado|cash\b/i.test(n + ' ' + (F.shop || ''))) return 'super';
+  if (/persiana|cierre met/i.test(n) && !/escaparate/i.test(n)) return 'persiana';
+  return 'escaparate';
+}
 function surveyStyle(b, ruleIdx) {
   const F = surveyOf(b); if (!F || F.missing) return ruleIdx;
-  const rule = STYLES[ruleIdx]; if (rule.kind === 'ind' || rule.kind === 'pub') return ruleIdx;
-  const fl = maxFloors(b);
+  const rule = STYLES[ruleIdx]; if (rule.kind === 'pub' && !F.front) return ruleIdx;
+  const front = shopFront(F);
+  if (front === 'nave') return rule.kind === 'ind' ? ruleIdx : SI['nave-panel'];
+  if (rule.kind === 'ind') return ruleIdx;
+  if (front === 'super') return SI.super;
+  // plantas: las vistas en la calle (ficha con conf ≥ 2) mandan sobre las del mapa (un local de 2 plantas que el
+  // mapa da de 3 no es un bloque de pisos)
+  const fl = (+F.conf || 1) >= 2 && +F.floors > 0 ? +F.floors : maxFloors(b);
   let cands;
-  if (F.shop || F.shopKind) cands = fl >= 3 ? ['bloque-crema', 'bloque-ladrillo'] : ['comercio', 'bloque-crema', 'bloque-ladrillo'];
+  if (front && front !== 'puerta') cands = fl >= 3 ? ['bloque-crema', 'bloque-ladrillo'] : ['comercio', 'bloque-crema', 'bloque-ladrillo'];
   else cands = STYLES.slice(0, SI['nave-blanca']).filter(S => S.kind === 'res' && (S.fam !== 'bloque' || fl >= 3)).map(S => S.name);
   let best = ruleIdx, bs = -1e9;
   for (const n of cands) { const S = STYLES[SI[n]]; const s = surveyScore(S, F, rule, fl); if (s > bs + 1e-6) { bs = s; best = S.index; } }
   const S = STYLES[best];
-  const g = typeof F.garage === 'boolean' && F.garage !== hasGarage(S) && !S.block ? +F.garage : -1;
+  const g = typeof F.garage === 'boolean' && F.garage !== hasGarage(S) && !S.block && front !== 'persiana' ? +F.garage : -1;
   const bl = F.balcony && (F.balcony !== 'ninguno') !== hasBalcony(S) && fl >= 2 ? +(F.balcony !== 'ninguno') : -1;
-  // local con nombre y escaparate (la ficha no habla de persianas ni cierres): sin el cierre metálico de la textura
-  const glass = !!(F.shop || F.shopKind) && !/persiana|cierre met/i.test(F.note || '') && (S.ground || []).includes('shutter');
+  // local con escaparate: sin el cierre metálico de la textura; local cerrado: persianas en lugar de escaparates
+  const G = S.ground || [];
+  const glass = front === 'escaparate' && G.includes('shutter') ? 1 : front === 'persiana' && G.includes('shop') ? -1 : 0;
   return g < 0 && bl < 0 && !glass ? best : deriveStyle(S, g, bl, glass);
 }
 
@@ -1211,7 +1243,7 @@ function drawShop(G, S, R) {
   fill(G, alu, dx, 0.03, 1.0, 0.05);
   rough(G, 0.1, dx, 0.07, 0.95, y);
   drawRecess(G, x, y, w, h);
-  drawSign(G, S, R, 0.25, MODULE_W - 0.5);
+  if (!S.noSign) drawSign(G, S, R, 0.25, MODULE_W - 0.5);
 }
 
 function drawShutter(G, S, R) {
@@ -1230,7 +1262,7 @@ function drawShutter(G, S, R) {
   grime(G, x, h, w, 1.2);
   rough(G, 0.45, x, 0, w, h);
   drawRecess(G, x, 0, w, h);
-  drawSign(G, S, R, 0.25, MODULE_W - 0.5);
+  if (!S.noSign) drawSign(G, S, R, 0.25, MODULE_W - 0.5);
 }
 
 function drawPortal(G, S, R) {
@@ -1434,7 +1466,7 @@ function paintMask(S, rc) {
     for (const row of [0, 1]) {
       const ground = row === 0;
       if (S.kind === 'ind') {
-        if (!ground) { rect(col, row, 0, 0.5, MODULE_W, FLOOR_H, NONE); continue; }   // chapa de la nave: no se tiñe
+        if (!ground) continue;   // chapa de la nave: se tiñe con el color alto de la ficha (wall2; si no, el del muro)
         if (S.zocH) rect(col, row, 0, 0, MODULE_W, S.zocH, 'rgb(128,0,0)');
         for (const h of moduleHoles(S, col, true)) rect(col, row, h.ext.x0, h.ext.y0, h.ext.x1, h.ext.y1, NONE);
         continue;

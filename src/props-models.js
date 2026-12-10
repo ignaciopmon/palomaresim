@@ -335,12 +335,14 @@ export function geoBaculo(H = 9) {
 // farol «villa» de urbanización: fuste liso de tubo con basa y anillo, farol hexagonal de vidrio que se
 // abre hacia arriba y sombrerete abombado (Las Lomas, Loma Verdejana, Avda. de Coria…). Color del metal
 // por calle (negro casi siempre; gris o verde en algunas).
-export function geoFarolVilla(H = 3.7, color = IRON) {
-  const k = new Kit(), dark = color;
-  k.box(0.3, 0.04, 0.3, dark, { t: [0, 0.02, 0] });
-  k.lathe([[0.13, 0.04], [0.13, 0.1], [0.11, 0.14], [0.1, 0.42], [0.085, 0.5], [0.07, 0.56]], 10, dark);
-  k.cyl(0.045, 0.06, H - 0.56 - 0.15, 10, dark, { t: [0, 0.56 + (H - 0.71) / 2, 0] });
-  k.lathe([[0.06, H * 0.62 - 0.03], [0.075, H * 0.62], [0.06, H * 0.62 + 0.03]], 10, dark);
+// lantern: color del farol si es distinto del fuste (urbanizaciones de las afueras: fuste galvanizado o gris
+// y farol gris oscuro)
+export function geoFarolVilla(H = 3.7, color = IRON, lanternColor = null) {
+  const k = new Kit(), col = color, dark = lanternColor || color;
+  k.box(0.3, 0.04, 0.3, col, { t: [0, 0.02, 0] });
+  k.lathe([[0.13, 0.04], [0.13, 0.1], [0.11, 0.14], [0.1, 0.42], [0.085, 0.5], [0.07, 0.56]], 10, col);
+  k.cyl(0.045, 0.06, H - 0.56 - 0.15, 10, col, { t: [0, 0.56 + (H - 0.71) / 2, 0] });
+  k.lathe([[0.06, H * 0.62 - 0.03], [0.075, H * 0.62], [0.06, H * 0.62 + 0.03]], 10, col);
   k.lathe([[0.045, H - 0.15], [0.08, H - 0.08], [0.1, H - 0.02], [0, H - 0.02]], 10, dark);
   // farol: cuenco inferior, vidrios hexagonales abocinados, cornisa, sombrerete y pináculo
   const y0 = H;
@@ -352,6 +354,29 @@ export function geoFarolVilla(H = 3.7, color = IRON) {
   k.sphere(0.035, 6, 4, dark, { t: [0, y0 + 0.78, 0] });
   k.cyl(0, 0.015, 0.1, 4, dark, { t: [0, y0 + 0.85, 0] });
   return { geo: k.geo(), lights: [[0, y0 + 0.25, 0]], h: y0 + 0.9 };
+}
+
+// columna recta de chapa galvanizada (troncocónica, sin brazo curvo) con luminaria LED plana: en punta
+// (arm = 0, «post-top» de las urbanizaciones) o en un brazo recto corto hacia +z (avenidas y polígono).
+export function geoColumna(H = 8, arm = 0.6) {
+  const k = new Kit();
+  k.box(0.34, 0.03, 0.34, GALV, { t: [0, 0.015, 0] });
+  k.cyl(0.085, 0.1, 0.45, 10, '#7f868b', { t: [0, 0.255, 0] });
+  k.box(0.07, 0.18, 0.02, '#6c7377', { t: [0, 0.75, 0.075] });   // portezuela de registro
+  k.cyl(0.042, 0.075, H - 0.48, 10, GALV, { t: [0, 0.48 + (H - 0.48) / 2, 0] });
+  if (arm > 0.05) {
+    k.cyl(0.05, 0.05, 0.16, 8, '#7d8488', { t: [0, H - 0.08, 0] });
+    k.rod([0, H - 0.1, 0], [0, H + 0.02, arm], 0.06, GALV, 8);
+    k.box(0.26, 0.08, 0.62, '#5d6368', { t: [0, H + 0.02, arm + 0.28] });
+    k.box(0.22, 0.02, 0.52, '#fff8e6', { t: [0, H - 0.03, arm + 0.28], glow: 1.4 });
+    return { geo: k.geo(), lights: [[0, H - 0.2, arm + 0.28]], h: H + 0.1 };
+  }
+  // luminaria de punta: disco plano con difusor
+  k.cyl(0.05, 0.045, 0.2, 8, '#7d8488', { t: [0, H + 0.1, 0] });
+  k.cyl(0.3, 0.26, 0.09, 12, '#5d6368', { t: [0, H + 0.24, 0] });
+  k.cyl(0.25, 0.25, 0.02, 12, '#fff8e6', { t: [0, H + 0.19, 0], glow: 1.3 });
+  k.cyl(0.12, 0.3, 0.07, 12, '#5d6368', { t: [0, H + 0.31, 0] });
+  return { geo: k.geo(), lights: [[0, H + 0.05, 0]], h: H + 0.35 };
 }
 
 // poste de hormigón (o madera) del tendido con brazo y luminaria de vial: las calles del extrarradio
@@ -579,6 +604,17 @@ export function geoPosteMadera(H = 8) {
   k.box(1.1, 0.09, 0.09, '#5b4a3a', { t: [0, H - 0.45, 0] });
   k.rod([-0.35, H - 0.45, 0], [0, H - 0.95, 0], 0.05, '#5b4a3a');
   k.rod([0.35, H - 0.45, 0], [0, H - 0.95, 0], 0.05, '#5b4a3a');
+  for (const x of [-0.45, 0, 0.45]) k.cyl(0.03, 0.04, 0.12, 6, '#d8dcd0', { t: [x, H - 0.34 + (x === 0 ? 0.3 : 0), 0] });
+  return k.geo();
+}
+// poste troncopiramidal de hormigón del tendido de baja tensión (sin farola), misma cruceta que el de madera
+export function geoPosteHormigon(H = 8) {
+  const k = new Kit();
+  k.cyl(0.075, 0.15, H, 4, '#a7a59c', { t: [0, H / 2, 0], r: [0, Math.PI / 4, 0], flat: true });
+  k.cyl(0.14, 0.155, 0.5, 4, '#8e8c84', { t: [0, 0.25, 0], r: [0, Math.PI / 4, 0], flat: true });
+  k.box(1.1, 0.09, 0.09, '#5b5b58', { t: [0, H - 0.45, 0] });
+  k.rod([-0.35, H - 0.45, 0], [0, H - 0.95, 0], 0.05, '#5b5b58');
+  k.rod([0.35, H - 0.45, 0], [0, H - 0.95, 0], 0.05, '#5b5b58');
   for (const x of [-0.45, 0, 0.45]) k.cyl(0.03, 0.04, 0.12, 6, '#d8dcd0', { t: [x, H - 0.34 + (x === 0 ? 0.3 : 0), 0] });
   return k.geo();
 }

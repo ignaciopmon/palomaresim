@@ -250,13 +250,19 @@ const ATTRS = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['glow',
 // Las zonas de detrás pisan los campos de las de delante (calles.json, la mía, va la última).
 // Una vía sin ficha sigue la regla genérica de abajo.
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
-const STREET_ZONES = ['lomas', 'casco', 'resto', 'calles'];
+const STREET_ZONES = ['lomas', 'casco', 'resto', 'calles', 'calles_zonas'];
 const normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
   .replace(/^(c\/|c\.|cl\.?)\s*/, 'calle ').replace(/^av\.?\s|^avda\.?\s/, 'avenida ').replace(/\s+/g, ' ').trim();
 let STREETS = null, streetsAsync = null;
+// zonas del resto del municipio (resto.json: zones + buildingZone) y perfil de calle por zona
+// (calles_zonas.json: zoneProfiles): valor por defecto de las vías de la zona que no tienen ficha propia
+const ZONEDATA = { zones: null, buildingZone: null, profiles: null };
 function ingestStreets(L) {
   const M = new Map();
   for (const j of L) {
+    if (j && j.zones && typeof j.zones === 'object') ZONEDATA.zones = j.zones;
+    if (j && j.buildingZone && typeof j.buildingZone === 'object') ZONEDATA.buildingZone = j.buildingZone;
+    if (j && j.zoneProfiles && typeof j.zoneProfiles === 'object') ZONEDATA.profiles = j.zoneProfiles;
     const S = j && j.streets; if (!S || typeof S !== 'object') continue;
     for (const [n, f] of Object.entries(S)) { if (!f || typeof f !== 'object') continue; const k = normName(n); M.set(k, { ...(M.get(k) || {}), ...f }); }
   }
@@ -285,9 +291,12 @@ function speciesOf(txt) {
   for (const [re, sp] of SPECIES) { const m = t.search(re); if (m >= 0) out.push([m, sp]); }
   return [...new Set(out.sort((a, b) => a[0] - b[0]).map(o => o[1]))];
 }
+// columna: columna recta galvanizada con luminaria LED (en punta o en brazo recto corto); baculo: báculo de
+// brazo curvo
 const LAMP_KINDS = [[/ningun|sin farol|no hay/, 'ninguno'], [/pared|fachada|brazo mural/, 'pared'], [/fernand|fundici/, 'fernandina'], [/poste|tendido/, 'poste'],
-  [/villa|clasic|clásic/, 'villa'], [/alta|baculo|báculo|led|vial|columna/, 'baculo']];
-const LAMP_COLORS = { negro: '#18191b', negra: '#18191b', gris: '#5d6267', 'gris oscuro': '#3a3e42', verde: '#1f3a2c', 'verde oscuro': '#1c3127', blanco: '#d8d8d2', blanca: '#d8d8d2', galvanizado: '#8f969b' };
+  [/villa|clasic|clásic/, 'villa'], [/columna|recta/, 'columna'], [/alta|baculo|báculo|led|vial/, 'baculo']];
+const LAMP_COLORS = { negro: '#18191b', negra: '#18191b', gris: '#5d6267', 'gris oscuro': '#3a3e42', verde: '#1f3a2c', 'verde oscuro': '#1c3127', blanco: '#d8d8d2', blanca: '#d8d8d2', galvanizado: '#8f969b', 'gris claro': '#9a9fa3', marron: '#3b2f27', 'marrón': '#3b2f27' };
+const colorOf = c => (c ? LAMP_COLORS[String(c).toLowerCase()] || (/^#/.test(c) ? c : null) : null);
 const truthy = v => v === true || /^(s[ií]|true|yes|1)$/i.test(String(v ?? ''));
 const falsy = v => v === false || /^(no|ningun[oa]?|false|0|ninguno)$/i.test(String(v ?? ''));
 // ficha cruda → especificación normalizada (solo los campos que de verdad se observaron)
@@ -298,7 +307,11 @@ function normSpec(f) {
   if (f.lampSide) s.lampSide = String(f.lampSide).toLowerCase().replace(/\s+/g, '_');
   if (s.lampSide === 'fachada' && !s.lamp) s.lamp = 'pared';
   if (+f.lampSpacing > 3) s.lampSpacing = +f.lampSpacing;
-  if (f.lampColor) s.lampColor = LAMP_COLORS[String(f.lampColor).toLowerCase()] || (/^#/.test(f.lampColor) ? f.lampColor : null);
+  if (f.lampColor) s.lampColor = colorOf(f.lampColor);
+  if (f.lanternColor) s.lanternColor = colorOf(f.lanternColor);      // farol de otro color que el fuste
+  if (+f.lampHeight > 2) s.lampH = +f.lampHeight;
+  if (f.lampArm != null) s.lampArm = +f.lampArm || 0;                // columna: brazo recto (m); 0 = luminaria en punta
+  if (f.poles) s.poles = /madera/i.test(f.poles) ? 'madera' : /hormig/i.test(f.poles) ? 'hormigon' : falsy(f.poles) ? 'ninguno' : null;   // postes del tendido
   const tt = String(f.treeSpecies ?? f.trees ?? '').toLowerCase();
   if (/^\s*(ningun[oa]?|no hay|sin [aá]rboles)/.test(tt)) s.noTrees = true;
   else if (tt) { const sp = speciesOf(tt); if (sp.length) s.species = sp; }
@@ -322,18 +335,75 @@ function normSpec(f) {
 export function streetSpecs(town) {
   if (town.streetSpec) return town.streetSpec;
   const S = ensureStreets(), byName = new Map();
-  for (const [k, f] of S) {
+  const mk = f => {
     const base = normSpec(f);
     base.tramos = Array.isArray(f.tramos) ? f.tramos.filter(t => t && Array.isArray(t.bbox) && t.bbox.length === 4).map(t => ({ bbox: t.bbox, spec: normSpec({ ...f, ...t }) })) : [];
-    byName.set(k, base);
-  }
-  const roads = town.roads || [], byRoad = roads.map(r => (r.n ? byName.get(normName(r.n)) || null : null));
+    return base;
+  };
+  for (const [k, f] of S) byName.set(k, mk(f));
+  const roads = town.roads || [];
+  // ficha de la vía → perfil de su zona (zona mayoritaria de los edificios junto a la vía) → regla genérica.
+  // La ficha propia se monta sobre el perfil de la zona: lo que no se observó en la calle lo pone la zona.
+  const zoneOf = roadZones(town, roads), P = ZONEDATA.profiles || {}, merged = new Map();
+  const byRoad = roads.map((r, ri) => {
+    const nk = r.n ? normName(r.n) : '', own = nk ? S.get(nk) : null, z = zoneOf[ri];
+    const prof = z && P[z] ? { ...P[z], ...(MINOR_KINDS.has(r.k) ? MINOR_DEF : {}), ...((P[z].porTipo || {})[r.k] || {}) } : null;
+    if (!prof) return own ? byName.get(nk) : null;
+    const key = nk + '|' + z + '|' + r.k; let sp = merged.get(key);
+    if (!sp) { sp = mk({ ...prof, ...(own || {}) }); sp.zone = z; sp.fromZone = !own; for (const t of sp.tramos) t.spec.zone = z; merged.set(key, sp); }
+    return sp;
+  });
   const specOf = (ri, x, z) => {
     const s = byRoad[ri]; if (!s) return null;
     for (const t of s.tramos) { const b = t.bbox; if (x >= b[0] && x <= b[2] && z >= b[1] && z <= b[3]) return t.spec; }
     return s;
   };
-  return (town.streetSpec = { byName, byRoad, specOf, count: byName.size, normName });
+  return (town.streetSpec = { byName, byRoad, specOf, zoneOf, count: byName.size + merged.size, normName });
+}
+
+// zona (resto.json) de cada vía: la mayoritaria entre los edificios a menos de 35 m de su eje si superan a los
+// del casco/ensanche/Las Lomas (que no tienen zona); sin edificios cerca, la zona que la nombra en `roads` o
+// cuya caja la contiene; los caminos sin nada alrededor van al diseminado. Las carreteras (primary,
+// secondary…) no toman perfil de zona: tienen ficha propia o la regla genérica.
+const MAJOR_RE = /^(motorway|trunk|primary|secondary)/;
+// accesos, vías de servicio y peatonales de una zona: sin farolas, contenedores ni tendido salvo que el perfil
+// diga otra cosa para ese tipo (porTipo)
+const MINOR_KINDS = new Set(['service', 'pedestrian', 'living_street']);
+const MINOR_DEF = { lamps: 'ninguna', bins: 'ninguno', overheadWires: false, trees: null, treeSpecies: null, treeSpacing: null, parking: 'ninguno' };
+function roadZones(town, roads) {
+  const Z = ZONEDATA.zones, BZ = ZONEDATA.buildingZone;
+  if (!Z || !BZ || !ZONEDATA.profiles) return roads.map(() => null);
+  const G = 40, grid = new Map(), R = 35;
+  (town.buildings || []).forEach((b, i) => {
+    const p = b.parts?.find(q => q.p?.length > 2)?.p; if (!p) return;
+    const [x, z] = centroid(p), k = key(Math.floor(x / G), Math.floor(z / G));
+    let a = grid.get(k); if (!a) grid.set(k, a = []); a.push([x, z, BZ[b.id] || '', i]);
+  });
+  const nameZone = new Map();
+  for (const [zn, zd] of Object.entries(Z)) for (const n of zd.roads || []) if (zn !== 'diseminado' && !nameZone.has(normName(n))) nameZone.set(normName(n), zn);
+  const boxes = Object.entries(Z).filter(([zn, zd]) => zn !== 'diseminado' && Array.isArray(zd.bbox)).map(([zn, zd]) => [zn, zd.bbox, (zd.bbox[2] - zd.bbox[0]) * (zd.bbox[3] - zd.bbox[1])]).sort((a, b) => a[2] - b[2]);
+  return roads.map(r => {
+    if (!r.p || r.p.length < 2 || MAJOR_RE.test(r.k) || !(DRIVE.has(r.k) || r.k === 'track')) return null;
+    const votes = new Map(), seen = new Set(); let nz = 0, no = 0, len = 0;
+    for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], L = Math.hypot(bx - ax, bz - az); len += L;
+      for (let t = 0; t <= L; t += 10) {
+        const x = ax + (bx - ax) * (t / (L || 1)), z = az + (bz - az) * (t / (L || 1));
+        for (let gi = Math.floor((x - R) / G); gi <= Math.floor((x + R) / G); gi++) for (let gj = Math.floor((z - R) / G); gj <= Math.floor((z + R) / G); gj++) {
+          for (const q of grid.get(key(gi, gj)) || []) {
+            if (seen.has(q[3]) || (q[0] - x) ** 2 + (q[1] - z) ** 2 > R * R) continue;
+            seen.add(q[3]); if (q[2]) { nz++; votes.set(q[2], (votes.get(q[2]) || 0) + 1); } else no++;
+          }
+        }
+      }
+    }
+    if (nz >= 2 && nz > no) { let best = null, bv = 0; for (const [zn, v] of votes) if (v > bv) { bv = v; best = zn; } return best; }
+    if (nz + no > 0) return null;
+    const byName = r.n && nameZone.get(normName(r.n)); if (byName) return byName;
+    const m = r.p[Math.floor(r.p.length / 2)];
+    for (const [zn, b] of boxes) if (m[0] >= b[0] && m[0] <= b[2] && m[1] >= b[1] && m[1] <= b[3]) return zn;
+    return Math.hypot(m[0] - CORE[0], m[1] - CORE[1]) > 900 ? 'diseminado' : null;
+  });
 }
 
 // ───────────────────────── construcción ─────────────────────────
@@ -692,45 +762,52 @@ export function buildStreet(o) {
 
   // ════════════════ 2. FAROLAS ════════════════
   // farolas de las fichas de calle: farol «villa» (un conjunto por color) y poste del tendido con brazo
+  // farol villa (por color de fuste/farol y altura), columna recta (altura y brazo) y poste del tendido
+  // (hormigón o madera): un CellSet por variante, creado al primer uso
   const lampKinds = new Map();
-  const lampSetFor = (kind, color) => {
-    if (kind === 'villa') color = color || '#18191b';
-    const k = kind + (color || ''); let L = lampKinds.get(k);
+  const lampSetFor = (kind, sp = {}) => {
+    const color = kind === 'villa' ? sp.lampColor || '#18191b' : kind === 'poste' ? (sp.poles === 'madera' ? 'madera' : '') : '';
+    const lant = kind === 'villa' ? sp.lanternColor || '' : '';
+    const H = kind === 'villa' ? sp.lampH || 3.7 : kind === 'columna' ? sp.lampH || 8 : 8, arm = kind === 'columna' ? sp.lampArm ?? (H >= 7 ? 0.6 : 0) : 0;
+    const k = [kind, color, lant, H, arm].join('|'); let L = lampKinds.get(k);
     if (!L) {
-      const m = kind === 'villa' ? M.geoFarolVilla(3.7, color || '#18191b') : M.geoPosteBrazo(8, false);
-      const name = (kind === 'villa' ? 'farolVilla' : 'posteFarola') + lampKinds.size;
-      L = { m, set: sets[name] = new CellSet(name, m.geo, matMetal, { r1: kind === 'poste' ? 170 : 150 }), far: kind === 'poste' ? '#a7a59c' : color || '#1a1b1d' };
+      const m = kind === 'villa' ? M.geoFarolVilla(H, color, lant || null) : kind === 'columna' ? M.geoColumna(H, arm) : M.geoPosteBrazo(8, color === 'madera');
+      // los conjuntos «farolVilla*» los derriba el coche como una fernandina (src/systems/fisica.js); la columna
+      // recta, también de chapa, va con ellos
+      const name = (kind === 'villa' ? 'farolVilla' : kind === 'columna' ? 'farolVillaColumna' : 'posteFarola') + lampKinds.size;
+      L = { m, kind, set: sets[name] = new CellSet(name, m.geo, matMetal, { r1: kind === 'villa' ? 150 : 175 }),
+        far: kind === 'poste' ? (color === 'madera' ? '#6a5644' : '#a7a59c') : kind === 'columna' ? '#8f969b' : lant || color };
       lampKinds.set(k, L);
     }
     return L;
   };
   const posteChains = new Map();   // vía → postes con farola (llevan el tendido)
-  const addPostLamp = (kind, x, z, yaw, color, ri) => {
+  const addPostLamp = (kind, x, z, yaw, sp, ri) => {
     const y = gh(x, z) - 0.03;
     if (kind === 'baculo') { sets.baculo.add(x, y, z, yaw); addLampLights(bac.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 9.1, '#8f969b'); }
-    else if (kind === 'villa' || kind === 'poste') {
-      const L = lampSetFor(kind, color);
+    else if (kind === 'villa' || kind === 'poste' || kind === 'columna') {
+      const L = lampSetFor(kind, sp || {});
       L.set.add(x, y, z, yaw); addLampLights(L.m.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, L.m.h, L.far);
-      // choque con el coche: physics (src/systems/fisica.js) solo conoce los conjuntos 'fernandina' y 'baculo';
-      // estos van como postes fijos del índice de depuración hasta que los admita como derribables
-      (debug.postesMadera ||= []).push([x, z, yaw]);
-      if (kind === 'poste' && ri != null) { let c = posteChains.get(ri); if (!c) posteChains.set(ri, c = []); c.push({ x, y, z, yaw }); }
-      occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'villa' ? 'farolesVilla' : 'postesFarola');
+      // choque con el coche: el poste del tendido va como poste fijo del índice de depuración (fisica.js)
+      if (kind === 'poste') (debug.postesMadera ||= []).push([x, z, yaw]);
+      if (kind === 'poste' && ri != null) { let c = posteChains.get(ri); if (!c) posteChains.set(ri, c = []); c.push({ x, y, z, yaw, tips: L.m.wireTips }); }
+      occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'villa' ? 'farolesVilla' : kind === 'columna' ? 'columnas' : 'postesFarola');
       return;
     }
     else { sets.fernandina.add(x, y, z, yaw); addLampLights(fern.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 4.5, '#1a1b1d'); }
     occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'baculo' ? 'baculos' : 'fernandinas');
   };
   // farola de pie en la acera del lado sd; true si cabe
-  const LAMP_OFF = { baculo: 0.45, poste: 0.35, villa: 0.45, fernandina: 0.5 }, LAMP_W = { baculo: 1.15, poste: 0.9, villa: 1.0, fernandina: 1.0 };
-  const tryPost = (kind, smp, sd, r, color, ri) => {
+  const LAMP_OFF = { baculo: 0.45, poste: 0.35, villa: 0.45, fernandina: 0.5, columna: 0.4 }, LAMP_W = { baculo: 1.15, poste: 0.9, villa: 1.0, fernandina: 1.0, columna: 0.9 };
+  // sin acera (calles viejas y caminos): el poste o la columna van pegados a la tapia, en el borde de la calzada
+  const tryPost = (kind, smp, sd, r, sp, ri) => {
     const S = smp.side[sd === 1 ? 0 : 1], P = sidewalkPt(smp, sd, LAMP_OFF[kind], r);
     if (P.w >= LAMP_W[kind] && okSpot(P.x, P.z, 0.35, 0.3, 0.45) && !tGrid.near(P.x, P.z, 1.8) && !crossOcc.near(P.x, P.z, 3)) {
-      addPostLamp(kind, P.x, P.z, Math.atan2(-S.nx, -S.nz), color, ri); return true;
+      addPostLamp(kind, P.x, P.z, Math.atan2(-S.nx, -S.nz), sp, ri); return true;
     }
     return false;
   };
-  const LAMP_SP = { fernandina: 20, villa: 22, baculo: 30, poste: 34, pared: 17 };
+  const LAMP_SP = { fernandina: 20, villa: 22, baculo: 30, poste: 34, pared: 17, columna: 30 };
   const addWallLamp = (smp, S) => {
     if (S.bfac > 25 || S.bfac - S.fac > 0.5) return false;
     const W = wallMount(smp.x + S.nx * S.bfac, smp.z + S.nz * S.bfac, S.nx, S.nz, 0.25); if (!W) return false;
@@ -744,6 +821,7 @@ export function buildStreet(o) {
     return true;
   };
   const wallLamps = [];
+  const GEN_RES = { lampH: 6, lampArm: 0.45 }, GEN_AVE = { lampH: 9, lampArm: 0.8 };
   roads.forEach((r, ri) => {
     const list = samples[ri]; if (!list?.length || ((r.k === 'service' || r.k === 'pedestrian' || r.k === 'track') && !SPEC.byRoad[ri]?.lamp)) return;   // vías de servicio con ficha (Avda. del Aljarafe) sí
     const avenue = (r.k === 'secondary' || r.k === 'tertiary' || r.k === 'primary');
@@ -767,26 +845,30 @@ export function buildStreet(o) {
         for (const alts of groups) {
           for (const sd of alts) {
             const S = smp.side[sd === 1 ? 0 : 1];
-            if (kind !== 'pared' && mode !== 'fachada' && tryPost(kind, smp, sd, r, sp.lampColor, ri)) { placed = true; break; }
-            if ((kind === 'pared' || mode === 'fachada' || narrow) && addWallLamp(smp, S)) { placed = true; break; }
+            if (kind !== 'pared' && mode !== 'fachada' && tryPost(kind, smp, sd, r, sp, ri)) { placed = true; break; }
+            if ((kind === 'pared' || mode === 'fachada' || (narrow && !sp.zone)) && addWallLamp(smp, S)) { placed = true; break; }
           }
         }
         if (placed) { next = smp.s + SP; side = -side; }
         continue;
       }
-      const kind = !core(smp.x, smp.z) && avenue && smp.W > 9 ? 'baculo' : 'fernandina';
-      const SP = narrow ? 15 : kind === 'baculo' ? 30 : core(smp.x, smp.z) ? 18 : 24;
+      // regla genérica (vías sin ficha ni perfil de zona): fernandina y farol de pared solo en el casco; fuera,
+      // columna recta galvanizada (alta con brazo en avenidas, de 6 m en las calles)
+      const inCore = core(smp.x, smp.z);
+      const kind = inCore ? 'fernandina' : 'columna', gsp = avenue && smp.W > 9 ? GEN_AVE : GEN_RES;
+      const SP = inCore ? (narrow ? 15 : 18) : avenue && smp.W > 9 ? 32 : 28;
       if (lampOcc.near(smp.x, smp.z, SP * 0.55) || jOcc.near(smp.x, smp.z, 3.5)) continue;
       let placed = false;
       for (const sd of [side, -side]) {
         const S = smp.side[sd === 1 ? 0 : 1];
+        if (!inCore) { if (tryPost('columna', smp, sd, r, gsp, ri)) { placed = true; break; } continue; }
         if (!narrow) {
-          const P = sidewalkPt(smp, sd, kind === 'baculo' ? 0.45 : 0.5, r);
-          if (P.w >= (kind === 'baculo' ? 1.15 : 1.35) && okSpot(P.x, P.z, 0.35, 0.3, 0.45) && !tGrid.near(P.x, P.z, 1.8) && !crossOcc.near(P.x, P.z, 3)) {
+          const P = sidewalkPt(smp, sd, 0.5, r);
+          if (P.w >= 1.35 && okSpot(P.x, P.z, 0.35, 0.3, 0.45) && !tGrid.near(P.x, P.z, 1.8) && !crossOcc.near(P.x, P.z, 3)) {
             addPostLamp(kind, P.x, P.z, Math.atan2(-S.nx, -S.nz)); placed = true; break;
           }
         }
-        if (core(smp.x, smp.z) || narrow) { if (addWallLamp(smp, S)) { placed = true; break; } }
+        if (addWallLamp(smp, S)) { placed = true; break; }
       }
       if (placed) { next = smp.s + SP; side = -side; }
     }
@@ -794,9 +876,27 @@ export function buildStreet(o) {
   // plazas: fernandinas de 2–3 brazos en el interior y sencillas en el perímetro
   const brazos3 = M.geoFernandinaBrazos(3), brazos2 = M.geoFernandinaBrazos(2);
   const plazas = areas.filter(a => a.k === 'plaza');
+  const PLAZA_COL = { lampH: 4.5, lampArm: 0 };
   for (const a of plazas) {
     const A = areaOf(a.p), [cx, cz] = centroid(a.p);
-    const want = A > 1500 ? 2 : 1;
+    const want = A > 1500 ? 2 : 1, old = core(cx, cz);   // fuera del casco: columnas de punta, no fernandinas
+    if (!old) {
+      let acc = 0, next = 6;
+      for (let i = 0; i < a.p.length; i++) {
+        const p0 = a.p[i], p1 = a.p[(i + 1) % a.p.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 0.1) continue;
+        const dx = (p1[0] - p0[0]) / L, dz = (p1[1] - p0[1]) / L;
+        while (next <= acc + L) {
+          const t = next - acc; next += 3;
+          let nx = -dz, nz = dx; const ex = p0[0] + dx * t, ez = p0[1] + dz * t;
+          if (!pip(ex + nx * 0.8, ez + nz * 0.8, a.p)) { nx = -nx; nz = -nz; }
+          const x = ex + nx * 0.9, z = ez + nz * 0.9;
+          if (lampOcc.near(x, z, 16) || !okSpot(x, z, 0.4, 0.3, 1.0) || tGrid.near(x, z, 1.8)) continue;
+          addPostLamp('columna', x, z, Math.atan2(nx, nz), PLAZA_COL); next += 14;
+        }
+        acc += L;
+      }
+      continue;
+    }
     const cands = [];
     for (let i = 0; i < 40; i++) {
       const t = 0.25 + 0.5 * h2(cx, cz, 500 + i), q = a.p[Math.floor(h2(cx, cz, 600 + i) * a.p.length)];
@@ -1124,7 +1224,7 @@ export function buildStreet(o) {
     if (y - g < 2.9) return null;
     return [x, y, z];
   };
-  const poleGeo = M.geoPosteMadera(8), poleWires = M.POLE_WIRES(8);
+  const poleGeo = M.geoPosteMadera(8), poleGeoH = M.geoPosteHormigon(8), poleWires = M.POLE_WIRES(8);
   roads.forEach((r, ri) => {
     const list = samples[ri]; if (!list?.length) return;
     // casco: cables de fachada a fachada y tendidos grapados a lo largo de las fachadas
@@ -1163,17 +1263,25 @@ export function buildStreet(o) {
       const tip = (P, lx, ly) => [P.x + lx * Math.cos(P.yaw), P.y + ly, P.z - lx * Math.sin(P.yaw)];
       for (const [lx, ly] of [[-0.38, 7.86], [0.38, 7.86]]) catenary(tip(A, lx, ly), tip(B, lx, ly), 0.4, 8);
     }
-    if (PC || RS?.wires === false || RS?.lamp === 'poste') return;
+    if (PC || RS?.wires === false || RS?.lamp === 'poste' || RS?.poles === 'ninguno') return;
     const forced = RS?.wires === true;
     const rural = ['track', 'service', 'unclassified'].includes(r.k);
+    // con perfil de zona manda el perfil: sin tendido observado, no hay postes
+    if (RS?.zone && !forced) return;
     if (!rural && !forced && !(r.k === 'residential' && h2(r.p[0][0], r.p[0][1], 142) < 0.3)) return;
-    const sd = h2(r.p[0][0], r.p[0][1], 140) < 0.5 ? 1 : -1;
+    let sd = h2(r.p[0][0], r.p[0][1], 140) < 0.5 ? 1 : -1;
+    if (RS?.zone) {   // urbanizaciones: el tendido va por la acera estrecha (la ancha lleva las farolas)
+      let wa = 0, wb = 0;
+      for (const smp of list) { wa += Math.min(6, smp.side[0].fac - (smp.side[0].curb ?? hwOf(r))); wb += Math.min(6, smp.side[1].fac - (smp.side[1].curb ?? hwOf(r))); }
+      sd = wa >= wb ? -1 : 1;
+    }
+    const pGeo = RS?.poles === 'hormigon' ? poleGeoH : poleGeo;
     // tramos de postes consecutivos: solo se dibujan cadenas de 3 o más (un poste suelto no tiene sentido)
     let next = list[0].s + 5, chain = [];
     const flushChain = () => {
       if (chain.length >= 3) for (let i = 0; i < chain.length; i++) {
         const P = chain[i];
-        solid.put(poleGeo, P.x, P.y, P.z, P.yaw); occ.add(P.x, P.z, 0.3); inc('postesMadera');
+        solid.put(pGeo, P.x, P.y, P.z, P.yaw); occ.add(P.x, P.z, 0.3); inc('postesMadera');
         if (i) for (let w = 0; w < P.tips.length; w++) catenary(chain[i - 1].tips[w], P.tips[w], 0.45, 8);
       }
       chain = [];

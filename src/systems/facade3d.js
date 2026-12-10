@@ -51,10 +51,32 @@ const pick = (R, a) => a[Math.floor(R() * a.length) % a.length];
 // adosados todas iguales salvo alguna casa reformada, y a veces el zócalo alterna de color casa a casa.
 const SIGN_COL = ['#1f6a4a', '#9a2f2a', '#2b5d8a', '#3a3a3a', '#b5892f', '#6a2c5a'];
 const ANTR = '#33363a';
-const AWN = 4;      // toldos de rayas en el atlas: verde, almagra, azul, albero (y 4 lisos detrás)
-const AWN_COL = ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a', '#2a2b2d', '#e0b52a', '#b8282a', '#efe9d8'];
-const AWN_WORD = [[/toldos? (?:de )?(?:color )?negro|toldo marr[oó]n|toldo (?:gris )?oscuro/i, 4], [/toldos? amarill/i, 5], [/toldos? roj/i, 6], [/toldos? blanc|toldos? crema|toldos? beige/i, 7], [/toldos? verde/i, 0], [/toldos? azul/i, 2]];
+const AWN = 4;      // toldos al azar: los 4 primeros de rayas (verde, almagra, azul, albero)
+// toldos del atlas: 8 de rayas con blanco y 8 lisos (los de los locales salen de la ficha: awning o la nota)
+const AWN_COL = ['#2e7d57', '#9a2f2a', '#2b5d8a', '#c08a2a', '#b8282a', '#6b6f73', '#5a3a24', '#2a2b2d',
+  '#2a2b2d', '#e0b52a', '#b8282a', '#efe9d8', '#2e7d57', '#2b5d8a', '#5a3a24', '#6b6f73'];
+const AWN_N = AWN_COL.length, AWN_STRIPED = 8;
+const AWN_WORD = [[/toldos? (?:de )?(?:color )?negro|toldo (?:gris )?oscuro|toldo antracita/i, 8], [/toldos? marr[oó]n/i, 14], [/toldos? amarill/i, 9], [/toldos? roj/i, 10],
+  [/toldos? blanc|toldos? crema|toldos? beige/i, 11], [/toldos? verde/i, 0], [/toldos? azul/i, 2], [/toldos? gris/i, 15]];
 const awnOf = note => { for (const [re, i] of AWN_WORD) if (re.test(note || '')) return i; return -1; };
+// toldo de un local: ficha (awning: hex → el liso más parecido, «rayas #hex» → el de rayas; palabra; false sin
+// toldo) o, si no, lo que diga la nota
+const hexRgb = h => { const n = parseInt(h.slice(1), 16); return [n >> 16, (n >> 8) & 255, n & 255]; };
+function awnIdx(F, note) {
+  const a = F?.awning;
+  if (a === false || a === 'no' || a === 'ninguno') return -1;
+  if (typeof a === 'string' && a) {
+    const m = a.match(/#?[0-9a-f]{6}/i);
+    if (m) {
+      const c = hexRgb(m[0][0] === '#' ? m[0] : '#' + m[0]), striped = /raya/i.test(a);
+      let bi = -1, bd = 1e9;
+      for (let i = striped ? 0 : AWN_STRIPED; i < (striped ? AWN_STRIPED : AWN_N); i++) { const q = hexRgb(AWN_COL[i]), d = (q[0] - c[0]) ** 2 + (q[1] - c[1]) ** 2 + (q[2] - c[2]) ** 2; if (d < bd) { bd = d; bi = i; } }
+      return bi;
+    }
+    const w = awnOf('toldo ' + a); if (w >= 0) return w;
+  }
+  return awnOf(note);
+}
 
 const HEXC = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
 const DOOR_T = { madera: 'wood', metal: 'panel', aluminio: 'panel', forja: 'panel' };
@@ -722,17 +744,18 @@ export function init(ctx) {
       box(t, D - 0.05, yl - 0.06, W2, 0.1, 0.08, pc, true);                                    // viga
     }
     function shopAwn(t) {                                   // toldo que cita la ficha del local, bajo su rótulo (una vez)
-      const ai = SF?.shop && !awnDone ? awnOf(note) : -1;
-      if (ai >= 0) { awnDone = true; awning(Math.max(1.7, Math.min(f.len - 1.7, t)), rowY(0, 2.33), 3.2, ai); }
+      const ai = (SF?.shop || SF?.sign) && !awnDone && !canopyW ? awnIdx(SF, note) : -1;
+      if (ai >= 0) { awnDone = true; awning(Math.max(1.7, Math.min(f.len - 1.7, t)), rowY(0, 2.33), Math.min(3.2, f.len - 0.2), ai); }
     }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
-      if (sign && !signDone) {
+      if (sign && !signDone && !canopyW) {
         signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43));
         shopAwn(t);
         return;
       }
-      if (SF && !SF.synth) { const ai = awnOf(note); if (ai >= 0 && !closed && !(SF.shop && awnDone)) awning(t, rowY(fl, 2.38), 3.2, ai); }
+      if (SF && !SF.synth && !canopyW) { const ai = awnIdx(SF, note); if (ai >= 0 && !closed && !((SF.shop || SF.sign) && awnDone)) awning(t, rowY(fl, 2.38), 3.2, ai); }
       const ys2 = rowY(fl, 2.43), sc = C(Pl.sign);
+      if (S.noSign) return;
       if (SF) { box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, Cm(Pl.wall, 0.97)); return; }   // censo: sin rótulos inventados
       box(t, 0.04, ys2 + 0.25 * ys, 3.1, 0.5 * ys, 0.08, sc);                              // caja del rótulo
       const RL = rnd(strHash(f.b.id) + k * 31), lc = C(RL() < 0.7 ? '#f6f1e2' : '#f2c94c');   // letras en relieve
@@ -743,27 +766,38 @@ export function init(ctx) {
     }
     function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
       if (!cell) return;
-      const SG = cell.signs, D = 1.0, drop = 0.38, u0 = (ai % 8) * 0.125 + 0.002, o = SG.pos.length / 3;
+      const SG = cell.signs, D = 1.0, drop = 0.38, du = 1 / AWN_N, u0 = (ai % AWN_N) * du + 0.001, u1 = u0 + du - 0.002, o = SG.pos.length / 3;
       const p = [P(t - w / 2, 0.02, y), P(t + w / 2, 0.02, y), P(t + w / 2, D, y - drop), P(t - w / 2, D, y - drop), P(t - w / 2, D, y - drop - 0.22), P(t + w / 2, D, y - drop - 0.22)];
       for (const q of p) SG.pos.push(q[0], q[1], q[2]);
-      SG.uv.push(u0, 0.122, u0 + 0.121, 0.122, u0 + 0.121, 0.05, u0, 0.05, u0, 0.012, u0 + 0.121, 0.012);   // lona y faldón festoneado
+      SG.uv.push(u0, 0.122, u1, 0.122, u1, 0.05, u0, 0.05, u0, 0.012, u1, 0.012);   // lona y faldón festoneado
       SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3, o + 3, o + 2, o + 5, o + 3, o + 5, o + 4);
     }
-    function poiSign(s, t, yAt) {                           // rótulo con el nombre real del comercio
-      let w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = yAt ? 0.5 * ys : 0.55;
+    function canopyFront() {                                // marquesina corrida sobre el bajo con el rótulo en su frente
+      let D = 1.3; const h = 0.6 * ys, y = rowY(0, 2.6), tc = f.len / 2, W2 = canopyW;
+      if (!freeOut(tc - W2 / 2, tc + W2 / 2, D)) D = 0.5;
+      const cc = HEXC(SF?.canopy) ? C(HEXC(SF.canopy)) : C('#eeece6');
+      box(tc, D / 2, y + h / 2, W2, h, D, cc);
+      box(tc, D / 2, y - 0.02, W2 - 0.1, 0.04, D - 0.1, Cm(HEXC(SF?.canopy) || '#eeece6', 0.8), true);   // falso techo
+      signDone = true;
+      for (const s of sign) poiSign(s, tc, y + 0.06 * ys, { out: D, w: Math.min(W2 - 0.3, s.st.w || Math.max(4.2, W2 * 0.55)), h: h - 0.12 * ys });
+    }
+    function poiSign(s, t, yAt, o) {                        // rótulo con el nombre real del comercio
+      let w = Math.min(f.len - 0.3, o?.w || s.st.w || (s.st.cross ? 3.2 : 4.2)), h = o?.h || (yAt ? 0.5 * ys : 0.55);
+      if (s.st.w && !o) h = Math.max(h, Math.min(1.2, s.st.w / 7));
       let y = yAt ?? f.base + 2.62 * ys;
-      if (s.st.big) {                                       // nave: banda corrida o cartel grande en lo alto del frontal, sobre los portones
+      const out = o?.out || 0;
+      if (s.st.big && !o) {                                 // nave: banda corrida o cartel grande en lo alto del frontal, sobre los portones
         const H = f.top - f.base;                            // alto del frontal
-        w = Math.min(f.len - 0.4, Math.max(6, f.len * 0.92), 34); h = Math.max(1.1, Math.min(3.2, w / 5.5, H - 3.35));
+        w = Math.min(f.len - 0.4, s.st.w || Math.max(6, f.len * 0.92), 34); h = Math.max(1.1, Math.min(3.2, w / 5.5, H - 3.35));
         y = Math.max(f.base + 3.1, Math.min(f.top - h - 0.2, f.base + 7));
         t = f.len / 2;
       }
       const tt = Math.max(w / 2 + 0.1, Math.min(f.len - w / 2 - 0.1, t));
-      box(tt, 0.04, y + h / 2, w + 0.06, h + 0.06, 0.08, C(s.st.bg));
+      box(tt, 0.04 + out, y + h / 2, w + 0.06, h + 0.06, 0.08, C(s.st.bg));
       const L = tt - rs * w / 2, Rr = tt + rs * w / 2;      // el texto se lee de izquierda a derecha desde la calle
       if (!cell) return;
       if (cell.signPos) cell.signPos.push([s.poi.n, ...W(tt, 0).map(v => +v.toFixed(1))]);
-      cell.reqs.push({ quad: [P(L, 0.085, y), P(Rr, 0.085, y), P(Rr, 0.085, y + h), P(L, 0.085, y + h)], w, h, s });
+      cell.reqs.push({ quad: [P(L, 0.085 + out, y), P(Rr, 0.085 + out, y), P(Rr, 0.085 + out, y + h), P(L, 0.085 + out, y + h)], w, h, s });
       if (s.st.cross) {                                     // cruz verde en banderola
         const tx = Math.min(f.len - 0.2, tt + w / 2 + 0.1), yc = y + 0.9, cw = 0.8;
         box(tx, 0.2, yc, 0.06, 0.06, 0.4, C('#555'), true);
@@ -840,12 +874,13 @@ export function init(ctx) {
   const emis = document.createElement('canvas'); emis.width = emis.height = AT;
   const g = atlas.getContext('2d'), ge = emis.getContext('2d');
   g.fillStyle = '#777'; g.fillRect(0, 0, AT, AT); ge.fillStyle = '#000'; ge.fillRect(0, 0, AT, AT);
-  // toldos: 4 de rayas (verde, almagra, azul, albero) y 4 lisos (negro, amarillo, rojo, crema), 256 px cada uno
+  // toldos: 8 de rayas con blanco y 8 lisos, 128 px cada uno (8 franjas)
+  const AWW = AT / AWN_N;
   AWN_COL.forEach((c, i) => {
-    const x0 = i * 256, plain = i >= AWN, n = 8, sw = 256 / n, c2 = plain ? c : '#f1ecdc';
+    const x0 = i * AWW, plain = i >= AWN_STRIPED, n = 8, sw = AWW / n, c2 = plain ? c : '#f1ecdc';
     for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? c2 : c; g.fillRect(x0 + k * sw, 1792, sw + 1, 256); }
-    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0, 1792, 256, 12);
-    g.fillStyle = '#777'; g.fillRect(x0, 2048 - 20, 256, 20);
+    g.fillStyle = 'rgba(0,0,0,0.22)'; g.fillRect(x0, 1792, AWW, 12);
+    g.fillStyle = '#777'; g.fillRect(x0, 2048 - 20, AWW, 20);
     for (let k = 0; k < n; k++) { g.fillStyle = k % 2 ? c2 : c; g.beginPath(); g.arc(x0 + (k + 0.5) * sw, 2048 - 72, sw / 2, 0, Math.PI); g.fill(); }
   });
   {
