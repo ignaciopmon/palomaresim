@@ -1,7 +1,7 @@
 {
  "version": 1,
  "zona": "casco, ensanche y vías principales",
- "metodo": "Street View (sept 2026; feb 2025 donde no hay más reciente), mirando a lo largo de cada calle. Vocabulario de lamps: fernandina (columna de fundición con farol), farol_clasico (farol villa sobre fuste liso), farola_alta (báculo/columna de vial), farol_pared (farol de brazo en fachada), poste_brazo (luminaria en el poste de hormigón o madera del tendido), ninguna. tramos: bbox [x0, z0, x1, z1] en metros locales.",
+ "metodo": "Street View (sept 2026; feb 2025 donde no hay más reciente), mirando a lo largo de cada calle. Vocabulario de lamps: fernandina (columna de fundición con farol), farol_clasico (farol villa sobre fuste liso), farola_alta (báculo/columna de vial), farol_pared (farol de brazo en fachada), poste_brazo (luminaria en el poste de hormigón o madera del tendido), ninguna. tramos: bbox [x0, z0, x1, z1] en metros locales. columna_recta (columna recta galvanizada con luminaria LED; lampHeight, lampArm).",
  "streets": {
   "Calle Iglesia": {
    "pavement": "adoquín",
@@ -279,7 +279,8 @@
    "lampSpacing": 22,
    "overheadWires": true,
    "parking": "línea",
-   "note": "naranjos en la acera de las tapias y faroles villa en la de las casas; plaza de minusválidos pintada"
+   "note": "naranjos en la acera de las tapias y faroles villa en la de las casas; plaza de minusválidos pintada",
+   "bins": "ninguno"
   },
   "Calle Verano": {
    "pavement": "asfalto",
@@ -440,7 +441,7 @@
    "sidewalkW": 4,
    "trees": "palmeras y moreras/plátanos grandes",
    "treeSpecies": "palmera, morera",
-   "lamps": "farola_alta",
+   "lamps": "columna_recta",
    "lampColor": "galvanizado",
    "lampSide": "dos_lados",
    "lampSpacing": 30,
@@ -448,7 +449,7 @@
    "bins": "contenedores_superficie",
    "overheadWires": false,
    "parking": "línea",
-   "note": "bulevar de entrada desde Mairena: aceras anchas con palmeras y árboles grandes, columnas altas, bancos; glorieta con monumento y olivos",
+   "note": "bulevar de entrada desde Mairena: aceras anchas con palmeras y árboles grandes, columnas altas, bancos; glorieta con monumento y olivos; columna recta galvanizada (vista sept 2026, no báculo curvo)",
    "tramos": [
     {
      "bbox": [
@@ -469,7 +470,9 @@
      "parking": null,
      "overheadWires": null
     }
-   ]
+   ],
+   "lampHeight": 9,
+   "lampArm": 0.7
   },
   "Calle Sevilla": {
    "note": "solo se ha mirado el tramo del casco",
@@ -520,31 +523,37 @@
    "treeSpecies": "ficus",
    "treeSpacing": 9,
    "treePit": "alcorque",
-   "lamps": "farola_alta",
+   "lamps": "columna_recta",
    "lampColor": "galvanizado",
    "lampSide": "dos_lados",
    "lampSpacing": 32,
    "bins": "contenedores_superficie",
    "overheadWires": false,
-   "note": "(calles.json completa la ficha de lomas.json) columnas galvanizadas altas y delgadas en las aceras exteriores; mediana de seto sin farolas; ficus de tronco claro en las dos aceras; vías de servicio con aparcamiento en línea"
+   "note": "(calles.json completa la ficha de lomas.json) columnas galvanizadas altas y delgadas en las aceras exteriores; mediana de seto sin farolas; ficus de tronco claro en las dos aceras; vías de servicio con aparcamiento en línea; columna recta galvanizada (vista sept 2026, no báculo curvo)",
+   "lampHeight": 9,
+   "lampArm": 0.7
   },
   "Carretera de Almensilla": {
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2,
-   "lamps": "farola_alta",
+   "lamps": "columna_recta",
    "lampColor": "galvanizado",
    "lampSide": "un_lado",
    "lampSpacing": 35,
    "overheadWires": false,
-   "note": "(completa lomas.json) junto a Las Escobanas hay acera con columnas galvanizadas en el lado de las casas; el otro lado es arcén de tierra con olivos, eucaliptos y malla"
+   "note": "(completa lomas.json) junto a Las Escobanas hay acera con columnas galvanizadas en el lado de las casas; el otro lado es arcén de tierra con olivos, eucaliptos y malla; columna recta galvanizada (vista sept 2026, no báculo curvo)",
+   "lampHeight": 9,
+   "lampArm": 0.6
   },
   "Calle Gelves": {
-   "lamps": "farola_alta",
+   "lamps": "columna_recta",
    "lampColor": "galvanizado",
    "lampSide": "dos_lados",
    "lampSpacing": 32,
    "overheadWires": false,
-   "note": "(completa lomas.json) columnas galvanizadas en las dos aceras; parque vallado con malla a un lado, chalets nuevos al otro"
+   "note": "(completa lomas.json) columnas galvanizadas en las dos aceras; parque vallado con malla a un lado, chalets nuevos al otro; columna recta galvanizada (vista sept 2026, no báculo curvo)",
+   "lampHeight": 9,
+   "lampArm": 0.6
   },
   "Calle Indiana": {
    "pavement": "asfalto",
