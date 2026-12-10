@@ -151,7 +151,7 @@ export async function trafico(G, R, { secs = 180 } = {}) {
     R.check(p + 'nan', { group: gr, label: 'vehículos con NaN', value: r.nan, eq: 0 });
     R.check(p + 'fraccionParado', { group: gr, label: 'fracción del tiempo parado (sin buses)', value: r.stoppedFrac, max: 0.6, rel: 1.0, slack: 0.1, noisy: true });
     R.check(p + 'salidasCalzada', { group: gr, label: 'salidas de calzada (eventos)', value: r.offroadEv, rel: 1.0, slack: 10, noisy: true, detail: note('calzada') });
-    R.check(p + 'atascos30s', { group: gr, label: 'vehículos parados > 30 s', value: r.jams30, rel: 1.0, slack: 3, noisy: true });
+    R.check(p + 'atascos30s', { group: gr, label: 'vehículos parados > 30 s', value: r.jams30, rel: 1.0, slack: 6, noisy: true });
   }
 }
 

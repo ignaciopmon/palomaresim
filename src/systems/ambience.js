@@ -57,9 +57,9 @@ export function init(ctx) {
   const sunV = new THREE.Vector3(), moonV = new THREE.Vector3(), lightV = new THREE.Vector3();
   const C = (h) => new THREE.Color(h);
   const col = {
-    sunHigh: C(0xfff1d6), sunMid: C(0xffd3a0), sunLow: C(0xff8a45), moon: C(0x9fb6ff),
-    hSkyDay: C(0xcfe4ff), hSkyDusk: C(0xb9b6dc), hSkyNight: C(0x6f86c4),
-    hGndDay: C(0x9a8c70), hGndDusk: C(0x8a6e58), hGndNight: C(0x2a2c3a),
+    sunHigh: C(0xfff3e0), sunMid: C(0xffc98a), sunLow: C(0xff8240), moon: C(0x9fb6ff),
+    hSkyDay: C(0xbcd6f5), hSkyDusk: C(0xa9a8d6), hSkyNight: C(0x6f86c4),
+    hGndDay: C(0xb49c78), hGndDusk: C(0x9a7058), hGndNight: C(0x2a2c3a),
     fogDay: C(0xcfe0ee), fogDusk: C(0xe0b597), fogNight: C(0x1c2740),
     zenDay: C(0x2e5fa8), zenDusk: C(0x203a72), zenNight: C(0x0d1a38),
     horDay: C(0xa9c3e0), horDusk: C(0x6d6c95), horNight: C(0x2b3d66),
@@ -265,8 +265,9 @@ export function init(ctx) {
     if (e > -1.6) {
       lightV.copy(sunV);
       if (lightV.y < 0.06) { lightV.y = 0.06; }
-      sun.intensity = 2.6 * sunK * (0.75 + 0.25 * sstep(4, 30, e));
-      mix3(sun.color, col.sunLow, col.sunMid, col.sunHigh, sstep(0, 10, e), sstep(10, 32, e));
+      // sol andaluz: duro a mediodía, dorado y largo por la tarde (el tono cálido dura hasta ~25° de altura)
+      sun.intensity = 3.3 * sunK * (0.72 + 0.28 * sstep(4, 35, e));
+      mix3(sun.color, col.sunLow, col.sunMid, col.sunHigh, sstep(0, 12, e), sstep(12, 40, e));
     } else {
       lightV.copy(moonV);
       if (lightV.y < 0.5) lightV.y = 0.5;   // luna "alta" para sombras legibles
@@ -280,7 +281,8 @@ export function init(ctx) {
     // hemisferio
     mix3(hemi.color, col.hSkyNight, col.hSkyDusk, col.hSkyDay, sstep(-8, 0, e), sstep(2, 14, e));
     mix3(hemi.groundColor, col.hGndNight, col.hGndDusk, col.hGndDay, sstep(-8, 0, e), sstep(2, 14, e));
-    hemi.intensity = lerp(0.95, 1.15, dayK) + 0.3 * duskK;
+    // relleno del cielo + rebote del suelo: menos que el sol para que la sombra se lea (≈ 1:4 a mediodía)
+    hemi.intensity = lerp(0.95, 0.62, dayK) + 0.25 * duskK + 0.18 * dayK * (1 - sstep(8, 30, e));
 
     // cielo físico
     const u = sky.material.uniforms;

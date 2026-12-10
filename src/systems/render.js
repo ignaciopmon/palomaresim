@@ -60,7 +60,21 @@ export function init(ctx) {
     gtao.blendIntensity = 0.9;
     composer.addPass(gtao);
     }
-    composer.addPass(new OutputPass());
+    composer.addPass(makeOutput());
+  }
+  // salida: tone mapping + sRGB (OutputPass) con un toque de gradación y tramado en la MISMA pasada (coste ~0):
+  // +6 % de saturación (teja, albero, almagra), sombras apenas más frías que las luces y ruido de ±0,5/255
+  // para que el degradado del cielo no se rompa en bandas. Sin viñeta.
+  function makeOutput() {
+    const out = new OutputPass();
+    out.material.fragmentShader = out.material.fragmentShader.replace(/}\s*$/, `
+      vec3 c = gl_FragColor.rgb; float y = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(y), c, 1.06);
+      c *= mix(vec3(0.985, 0.995, 1.02), vec3(1.01, 1.0, 0.985), smoothstep(0.1, 0.7, y));
+      c += (fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) - 0.5) / 255.0;
+      gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+    }`);
+    return out;
   }
   build(); refreshEnv();
   addEventListener('resize', () => composer?.setSize(innerWidth, innerHeight));
@@ -89,12 +103,52 @@ export function init(ctx) {
     tEl.textContent = msg; tEl.style.display = 'block'; tT = msg.length > 40 ? 4 : 2;
   }
   if (level === 'baja') toast('Calidad gráfica: baja (G para cambiar)');
+  // --- sombra del sol: el encuadre sigue a la CÁMARA (no al jugador: también vale con cámara libre) y se
+  // adelanta en la dirección de la vista; el centro se ajusta a la rejilla de téxeles en el plano de la luz,
+  // así los bordes no "hierven" al moverse. Mismo mapa y misma pasada que antes: coste añadido nulo.
+  const _f = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
+  function fitShadow() {
+    const half = level === 'baja' ? 95 : 100, sm = sun.shadow.mapSize.x, scam = sun.shadow.camera;
+    if (scam.right !== half) { scam.left = scam.bottom = -half; scam.right = scam.top = half; scam.near = 1; scam.far = 800; scam.updateProjectionMatrix(); }
+    camera.getWorldDirection(_f); _f.y = 0; const l = _f.length();
+    _c.copy(camera.position); if (l > 1e-3) _c.addScaledVector(_f, half * 0.42 / l);
+    _c.y = ctx.terrain?.height ? ctx.terrain.height(_c.x, _c.z) : camera.position.y - 2;
+    _x.crossVectors(UP, sunDir); if (_x.lengthSq() < 1e-6) _x.set(1, 0, 0); _x.normalize(); _y.crossVectors(sunDir, _x);
+    const tx = 2 * half / sm, a = _c.dot(_x), b = _c.dot(_y);
+    _c.addScaledVector(_x, Math.round(a / tx) * tx - a).addScaledVector(_y, Math.round(b / tx) * tx - b);
+    sun.target.position.copy(_c); sun.position.copy(_c).addScaledVector(sunDir, 400);
+    // sesgo proporcional al téxel: sin acné en fachadas ni sombras despegadas en aleros
+    sun.shadow.normalBias = tx * 1.1; sun.shadow.bias = -0.00025;
+  }
+
+  // --- perspectiva aérea: la niebla toma el color del cielo hacia donde se mira (más cálida a contraluz del
+  // sol bajo) y su densidad depende de la hora: neblina al amanecer, calima a mediodía, aire limpio a la tarde.
+  const fogWarm = new THREE.Color(0xf3c08e), fogCool = new THREE.Color(0xb7c6d8), fogNoon = new THREE.Color(0xdfe2df), _sh = new THREE.Vector3();
+  const sst = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function atmos() {
+    const sp = sky.material.uniforms.sunPosition.value, e = Math.asin(Math.max(-1, Math.min(1, sp.y))) * 57.2958;
+    const hour = ctx.ambience?.hour ?? 12, morning = hour < 13.75 ? 1 : 0;
+    const dayK = sst(-4, 8, e), lowK = dayK * (1 - sst(6, 28, e)), noonK = sst(35, 60, e);
+    // reflejos / relleno del cielo (el hemisferio aporta el resto): más bajo a mediodía para que la sombra se lea
+    scene.environmentIntensity = 0.05 + 0.3 * dayK - 0.05 * noonK;
+    if (!scene.fog) return;
+    camera.getWorldDirection(_f); _f.y = 0; _f.normalize(); _sh.set(sp.x, 0, sp.z).normalize();
+    const toSun = Math.max(0, _f.dot(_sh)), away = Math.max(0, -_f.dot(_sh));
+    const fc = scene.fog.color;          // ambience deja aquí el color base de la hora cada fotograma
+    fc.lerp(fogNoon, 0.35 * noonK);
+    fc.lerp(fogWarm, 0.5 * lowK * toSun * toSun);
+    fc.lerp(fogCool, 0.25 * lowK * away);
+    let near = 350, far = 2600;
+    near -= 200 * lowK * morning + 60 * noonK; far -= 1100 * lowK * morning + 350 * noonK;   // amanecer brumoso, calima
+    if (dayK < 0.5) { near = 220; far = 2200; }
+    if (FOG0) { if (level === 'baja') { near = Math.min(near, 250); far = Math.min(far, 1700); } scene.fog.near = near; scene.fog.far = far; }
+  }
+
   ctx.renderFrame = dt => {
     if (auto) autoTick();
     if (lastSun.angleTo(sunDir) > 0.035) refreshEnv();
     if (tT > 0 && (tT -= dt) <= 0) tEl.style.display = 'none';
-    // el relleno del cielo ya lo aporta el environment: el hemisferio queda como apoyo suave
-    scene.environmentIntensity = 0.42 * Math.max(0.25, Math.min(1, hemi.intensity));
+    fitShadow(); atmos();
     if (composer) composer.render(dt); else renderer.render(scene, camera);
   };
   return { get level() { return level; }, refreshEnv };
