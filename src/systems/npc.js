@@ -1970,6 +1970,9 @@ export async function init(ctx) {
         // esperando a entrar en el mío (cara a cara a ambos lados de un cruce), se pasa despacio cruzándose
         // (en uno estricto, cara a cara así pasa uno —el autobús, o el de menor número— y el otro le cede reculando)
         if (u.npcV && u.stall > 3 && u.wf === who && who.stall > 3 && (!cor.strict || (wide(who) && !wide(u)) || (wide(who) === wide(u) && who.id < u.id))) continue;
+        // (el de enfrente lleva más de un minuto sin moverse —atascado en otro sitio—: no se le espera para
+        // siempre; se entra despacio y el veto de solapes impide cualquier choque)
+        if (u.npcV && u.stall > 60 && who.stall > 25) continue;
         jBlk = u; return false;
       }
     }
