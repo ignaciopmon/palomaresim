@@ -3,7 +3,7 @@
 // Todo va en InstancedMesh / mallas fusionadas (un draw call por tipo de objeto).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { buildStreet, setStreetGlow } from './props-street.js';
+import { buildStreet, setStreetGlow, vegZoneAt } from './props-street.js';
 
 // ---------------------------------------------------------------- utilidades
 function rng(seed) {
@@ -166,12 +166,21 @@ function leafTexture() {
   for (let i = 0; i < 70; i++) {
     const x = S * (0.36 + R() * 0.58), y = S * (0.06 + R() * 0.88), l = 16 + R() * 20, w = l * (0.32 + R() * 0.2), v = 190 + R() * 65 | 0;
     g.save(); g.translate(x, y); g.rotate(R() * Math.PI * 2);
-    g.fillStyle = `rgb(${v - 30},${v},${v - 45})`; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
+    const yl = R() * 22 | 0; g.fillStyle = `rgb(${v - 18 + yl},${v},${v - 30})`; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-l / 2, 0); g.lineTo(l / 2, 0); g.stroke(); g.restore();
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
+// los verdes de la vegetación real del Aljarafe son apagados (polvo, sol fuerte): se les quita saturación
+const _hsl = {};
+function mute(c, k = 0.72) { const o = new THREE.Color(c); o.getHSL(_hsl); return o.setHSL(_hsl.h, _hsl.s * k, _hsl.l); }
+// estrecha la geometría con la altura (y0..y1 → factor 1..k): ciprés en huso, copas cónicas
+function taper(g, y0, y1, k) {
+  const P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) { const f = 1 + (k - 1) * THREE.MathUtils.clamp((P.getY(i) - y0) / (y1 - y0), 0, 1); P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); }
+  return g;
+}
 // masa de follaje: núcleo irregular de sombreado suave + ramilletes de hojas que rompen la silueta
 function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   const g0 = new THREE.IcosahedronGeometry(1, detail);
@@ -184,7 +193,7 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
     const n = (1 + (h2(x * 7.3 + y * 3.1, z * 5.7 - y * 2.3, seed) - 0.5) * 2 * wobble) * core;
     pos.setXYZ(i, x * n * radius, y * n * radius * squash, z * n * radius);
   }
-  const cd = new THREE.Color(dark), cl = new THREE.Color(light);
+  const cd = mute(dark), cl = mute(light);
   const tmp = new THREE.Color();
   const shadeAt = (x, y, z, k0 = 0) => {
     const k = THREE.MathUtils.clamp(y / (radius * squash) * 0.5 + 0.5 + (h2(x * 9, z * 9, seed + 5) - 0.5) * 0.25 + k0, 0, 1);
@@ -228,20 +237,25 @@ function trunk(r0, r1, h, color, sides = 6) {
   return paint(g, color);
 }
 
+// naranja en el árbol de noviembre a abril (la época real de la fruta en las calles de Sevilla)
+const ORANGE_SEASON = (() => { const m = new Date().getMonth(); return m >= 10 || m <= 3; })();
 function geoNaranjo() {
-  const parts = [trunk(0.13, 0.09, 1.9, '#5b4a3a')];
-  const canopy = blob(1.35, 1, 11, '#1f4a22', '#3f7a2c', 0.88, 0.12);
-  canopy.translate(0, 2.75, 0);
+  const parts = [trunk(0.13, 0.09, 1.7, '#5e5246')];
+  // copa recortada de alcorque: algo aplanada por abajo, con un par de lóbulos que rompen la bola
+  const canopy = blob(1.3, 1, 11, '#21391f', '#4d6b33', 0.84, 0.16);
+  canopy.translate(0, 2.65, 0);
   parts.push(canopy);
+  const l1 = blob(0.75, 1, 12, '#233c21', '#55743a', 0.8, 0.18); l1.translate(0.75, 3.15, 0.3); parts.push(l1);
+  const l2 = blob(0.7, 1, 13, '#203620', '#4d6b33', 0.8, 0.18); l2.translate(-0.6, 2.35, -0.65); parts.push(l2);
   // naranjas
   const R = rng(77);
-  for (let i = 0; i < (LEAF_CARDS ? 12 : 0); i++) {
+  for (let i = 0; i < (LEAF_CARDS ? (ORANGE_SEASON ? 22 : 3) : 0); i++) {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
     const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.3;
     const o = new THREE.IcosahedronGeometry(0.065, 0);
-    o.translate(Math.cos(th) * rr, 2.75 + y * 0.88, Math.sin(th) * rr);
-    parts.push(paint(o, '#f08a1c'));
+    o.translate(Math.cos(th) * rr, 2.65 + y * 0.88, Math.sin(th) * rr);
+    parts.push(paint(o, ORANGE_SEASON ? '#e8841e' : '#6f8a3a'));
   }
   return mergeTree(parts);
 }
@@ -269,32 +283,39 @@ function geoMorera() {
   return mergeTree(parts);
 }
 
+// olivo: tronco corto, grueso y retorcido que se abre en varios brazos; copa abierta, con huecos, gris plateada
 function geoOlivo() {
-  const parts = [trunk(0.3, 0.2, 1.3, '#57493b', 5)];
-  const b1 = trunk(0.16, 0.08, 1.3, '#57493b', 5);
-  xform(b1, { t: [0, 1.1, 0], r: [0.7, 0.5, 0] });
-  parts.push(paint(b1, '#57493b'));
-  const b2 = trunk(0.16, 0.08, 1.3, '#57493b', 5);
-  xform(b2, { t: [0, 1.1, 0], r: [0.7, 3.4, 0] });
-  parts.push(paint(b2, '#57493b'));
-  [[0.7, 2.6, 0.4, 1.45], [-0.8, 2.7, -0.3, 1.5], [0, 3.3, 0, 1.3]].forEach(([x, y, z, r], i) => {
-    const b = blob(r, 1, 50 + i, '#55683f', '#a3b08a', 0.78, 0.18);
+  const parts = [], bark = '#5b5248';
+  const t0 = trunk(0.34, 0.24, 0.9, bark, 6); xform(t0, { r: [0.08, 0, 0.1] }); parts.push(t0);
+  for (const [a, tilt, l] of [[0.4, 0.55, 1.7], [2.5, 0.65, 1.6], [4.3, 0.5, 1.5], [5.6, 0.3, 1.3]]) {
+    const b = trunk(0.17, 0.07, l, bark, 5);
+    xform(b, { t: [0, 0.75, 0], r: [tilt, a, 0] });
+    parts.push(b);
+  }
+  [[1.0, 2.3, 0.5, 1.15, 0.7], [-1.0, 2.4, -0.5, 1.2, 0.68], [0.2, 2.25, -1.2, 1.0, 0.7], [-0.4, 2.3, 1.1, 1.0, 0.72], [0.1, 3.0, 0.1, 1.05, 0.62]].forEach(([x, y, z, r, sq], i) => {
+    const b = blob(r, 1, 50 + i, '#4a5440', '#a7ad94', sq, 0.24);
     b.translate(x, y, z);
     parts.push(b);
   });
   return mergeTree(parts);
 }
 
+// pino piñonero: tronco largo, algo inclinado y rojizo, que se abre arriba en tres brazos; copa en sombrilla,
+// ancha, plana por debajo y hecha de varias masas oscuras con huecos entre ellas
 function geoPino() {
-  // pino piñonero: tronco alto y copa en sombrilla
-  const parts = [trunk(0.26, 0.17, 6.2, '#7a5a44', 6)];
-  [[0, 7.3, 0, 3.1, 0.42], [1.6, 6.9, 0.8, 1.9, 0.45], [-1.5, 6.9, -1.0, 2.0, 0.45], [-0.4, 6.8, 1.7, 1.7, 0.45]].forEach(
-    ([x, y, z, r, s], i) => {
-      const b = blob(r, 1, 70 + i, '#1f4226', '#4d7a36', s, 0.13);
-      b.translate(x, y, z);
-      parts.push(b);
-    },
-  );
+  const bark = '#6e5040';
+  const t0 = trunk(0.28, 0.18, 5.6, bark, 7); xform(t0, { r: [0.06, 0, -0.05] });
+  const parts = [t0];
+  for (const [a, tilt] of [[0.3, 0.55], [2.4, 0.6], [4.3, 0.5]]) {
+    const b = trunk(0.13, 0.07, 2.0, bark, 5); xform(b, { t: [0.25, 5.3, 0], r: [tilt, a, 0] }); parts.push(b);
+  }
+  const lobes = [[0.2, 7.2, 0, 2.2, 0.38], [2.2, 6.9, 0.7, 1.55, 0.42], [-2.0, 6.95, -0.9, 1.65, 0.42], [-0.6, 6.85, 2.1, 1.45, 0.42],
+    [0.9, 6.8, -2.1, 1.5, 0.4], [-2.1, 7.1, 1.3, 1.2, 0.45], [2.0, 7.25, -1.3, 1.25, 0.45]];
+  lobes.forEach(([x, y, z, r, s], i) => {
+    const b = blob(r, 1, 70 + i, '#1f2c22', '#506446', s, 0.2);
+    b.translate(x, y, z);
+    parts.push(b);
+  });
   return mergeTree(parts);
 }
 
@@ -314,26 +335,27 @@ function geoPalmera() {
   // hojas: conos aplastados en tres coronas
   const R = rng(1234);
   const rings = [
-    [7, 0.55, 3.1, '#3f7a2f'],
-    [9, 1.15, 3.5, '#2f6a2a'],
-    [9, 1.75, 3.3, '#285a26'],
+    [7, 0.45, 3.0, '#5d7a3c'],
+    [9, 1.0, 3.5, '#4c6a35'],
+    [9, 1.55, 3.3, '#3f5a2e'],
+    [6, 2.2, 2.6, '#7b7a4c'],          // hojas secas colgando
   ];
   for (const [count, tilt, len, col] of rings) {
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + R() * 0.5;
       const t = tilt + (R() - 0.5) * 0.25;
       // dos tramos para que la hoja se arquee
-      const s1 = new THREE.ConeGeometry(0.42, len * 0.55, 4, 1, true);
-      s1.scale(1, 1, 0.12);
-      s1.translate(0, len * 0.275, 0);
-      // el primer tramo es un "rombo" truncado: lo dejamos como cono invertido corto
-      xform(s1, { r: [0, 0, Math.PI] });
-      s1.translate(0, len * 0.55, 0);
-      const s2 = new THREE.ConeGeometry(0.42, len * 0.6, 4, 1, true);
-      s2.scale(1, 1, 0.12);
-      s2.translate(0, len * 0.3, 0);
-      xform(s2, { t: [0, len * 0.55, 0], r: [0.55, 0, 0] });
-      const frond = mergeGeometries([s1.toNonIndexed(), s2.toNonIndexed()]);
+      // hoja arqueada: tres tramos planos que se doblan hacia abajo (raquis + foliolos como lámina)
+      const segs = [], L = [len * 0.4, len * 0.35, len * 0.3], W = [0.5, 0.42, 0.22];
+      let y = 0, z = 0, ang = 0;
+      for (let k = 0; k < 3; k++) {
+        const g = new THREE.PlaneGeometry(W[k] * 2, L[k], 1, 1);
+        g.translate(0, L[k] / 2, 0); g.deleteAttribute('uv');
+        xform(g, { t: [0, y, z], r: [ang, 0, 0] });
+        y += Math.cos(ang) * L[k]; z += Math.sin(ang) * L[k]; ang += 0.42 + (k === 2 ? 0.3 : 0);
+        segs.push(g.toNonIndexed());
+      }
+      const frond = mergeGeometries(segs);
       xform(frond, { t: [0, H + 0.2, 0], r: [t, a, 0] });
       parts.push(paint(frond, col));
     }
@@ -368,12 +390,13 @@ function geoFicus() {
   return mergeTree(parts);
 }
 
-// ciprés: columna estrecha y alta de verde oscuro
+// ciprés (Cupressus sempervirens): huso estrecho y alto, más ancho en el tercio inferior y en punta de llama,
+// verde muy oscuro; es también el seto alto típico tras las tapias
 function geoCipres() {
-  const parts = [trunk(0.13, 0.08, 0.9, '#5a4a3a', 5)];
-  [[0, 2.1, 1.0, 1.6], [0, 4.2, 0.85, 1.5], [0, 6.0, 0.6, 1.3], [0, 7.4, 0.35, 1.2]].forEach(([x, y, r, s], i) => {
-    const b = blob(r, 1, 180 + i, '#1a3320', '#3d5f33', s, 0.1); b.translate(x, y, 0); parts.push(b);
-  });
+  const parts = [trunk(0.12, 0.08, 0.6, '#4f4236', 5)];
+  const b = blob(1, 1, 180, '#16231a', '#3e5236', 3.9, 0.09); b.translate(0, 4.2, 0);
+  taper(b, 2.2, 8.1, 0.18); b.scale(0.95, 1, 0.95); parts.push(b);
+  const b2 = blob(0.55, 1, 181, '#18261b', '#41563a', 2.2, 0.12); b2.translate(0.25, 3.0, 0.15); parts.push(b2);
   return mergeTree(parts);
 }
 
@@ -393,7 +416,7 @@ function instanced(name, geo, mat, list, { cast = true, receive = false } = {}) 
     _e.set(it.tiltX || 0, it.yaw || 0, it.tiltZ || 0, 'YXZ');
     _q.setFromEuler(_e);
     const s = it.s ?? 1;
-    _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(s, s * (it.sy ?? 1), s));
+    _m.compose(_p.set(it.x, it.y, it.z), _q, _s.set(s * (it.ax ?? 1), s * (it.sy ?? 1), s * (it.az ?? 1)));
     mesh.setMatrixAt(i, _m);
     if (it.tint) mesh.setColorAt(i, it.tint);
   }
@@ -432,7 +455,7 @@ export function buildProps(town, groundHeight, opt = {}) {
     for (const part of b.parts || []) {
       if (!(part.f > 0) || !part.p || part.p.length < 3) continue;
       const bb = bbox(part.p);
-      bGrid.insertBox(bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2, { p: part.p, bb });
+      bGrid.insertBox(bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2, { p: part.p, bb, h: part.h > 0 ? part.h : part.f * 3 + 0.8 });
     }
   }
   const inBuilding = (x, z, margin = 0) => {
@@ -480,8 +503,9 @@ export function buildProps(town, groundHeight, opt = {}) {
   const allTrees = [];         // registros {type, x, z, r, hgt, ...}: las fichas de calle (props-street.js) pueden cambiar la especie
   const tGrid = new Grid(8);
   const tint = (x, z) => {
-    const v = 0.86 + h2(x, z, 3) * 0.26;
-    return new THREE.Color(v * (0.96 + h2(x, z, 4) * 0.08), v, v * (0.92 + h2(x, z, 5) * 0.1));
+    // cada ejemplar con su tono: más o menos luz y un sesgo amarillento (seco) o azulado (umbría)
+    const v = 0.8 + h2(x, z, 3) * 0.34, w = h2(x, z, 4) - 0.5;
+    return new THREE.Color(v * (1 + w * 0.22), v * (1 + w * 0.06), v * (0.94 - w * 0.12 + h2(x, z, 5) * 0.08));
   };
   // árboles reales detectados en la ortofoto (tools/detect_trees.py): [x, z, radio de copa, altura LiDAR]
   const BASE_H = { naranjo: 3.8, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
@@ -491,16 +515,19 @@ export function buildProps(town, groundHeight, opt = {}) {
     const type = t.type, x = t.x, z = t.z, big = type === 'palmera' || type === 'pino';
     if (t.r > 0) {
       t.s = Math.min(2.3, Math.max(0.6, t.r / BASE_R[type]));
+      if (type === 'palmera') t.s = Math.min(1.35, t.s);          // la copa de la palmera no ensancha el estípite
       t.sy = t.hgt > 0 ? Math.min(1.9, Math.max(0.55, t.hgt / (BASE_H[type] * t.s))) : 0.92 + h2(x, z, 6) * 0.2;
       if (type === 'cipres') { t.s = Math.min(1.6, Math.max(0.7, t.r / 1.4)); t.sy = t.hgt > 0 ? Math.min(2.2, Math.max(0.6, t.hgt / (BASE_H.cipres * t.s))) : 1; }
     } else {
       t.s = (big ? 0.85 : 0.78) + h2(x, z, 2) * (big ? 0.35 : 0.5);
       t.sy = 0.92 + h2(x, z, 6) * 0.2;
     }
+    // arbolado joven (ficha de calle) o LiDAR de menos de 3 m: arbolito de 2-3 m con copa pequeña
+    if (t.young || (t.hgt > 0 && t.hgt < 3 && t.src !== 'real')) { t.s = Math.min(t.s, 0.42 + h2(x, z, 10) * 0.16); t.sy = Math.min(1.25, Math.max(t.sy, 1.05)); }
     return t;
   };
-  const addTree = (type, x, z, r = 0, hgt = 0, src = 'osm') => {
-    const t = sizeTree({ type, x, z, r, hgt, src, y: gh(x, z) - 0.06, yaw: h2(x, z, 1) * Math.PI * 2, tiltX: (h2(x, z, 7) - 0.5) * 0.06, tiltZ: (h2(x, z, 8) - 0.5) * 0.06, tint: tint(x, z) });
+  const addTree = (type, x, z, r = 0, hgt = 0, src = 'osm', young = false) => {
+    const t = sizeTree({ type, x, z, r, hgt, src, young, ax: 0.86 + h2(x, z, 11) * 0.28, az: 0.86 + h2(x, z, 12) * 0.28, y: gh(x, z) - 0.06, yaw: h2(x, z, 1) * Math.PI * 2, tiltX: (h2(x, z, 7) - 0.5) * 0.06, tiltZ: (h2(x, z, 8) - 0.5) * 0.06, tint: tint(x, z) });
     allTrees.push(t); tGrid.addPoint(x, z);
     return t;
   };
@@ -513,6 +540,33 @@ export function buildProps(town, groundHeight, opt = {}) {
     return TYPES[i];
   };
 
+  // olivares y huertos de OSM (orchard): sus árboles detectados son olivos
+  const oGrid = new Grid(32);
+  for (const a of town.areas || []) if ((a.k === 'orchard') && a.p?.length > 2) { const bb = bbox(a.p); oGrid.insertBox(bb[0], bb[1], bb[2], bb[3], { p: a.p, bb }); }
+  const inOrchard = (x, z) => (oGrid.at(x, z) || []).some(c => x >= c.bb[0] && x <= c.bb[2] && z >= c.bb[1] && z <= c.bb[3] && pointInPoly(x, z, c.p));
+  // especie de un árbol detectado según su forma LiDAR (radio de copa r, altura h), el uso del suelo y lo que
+  // dice la nota de su zona en el censo (más pinos, palmeras, cipreses u olivos)
+  const pickW = (x, z, w, zv) => {
+    let tot = 0; const e = Object.entries(w).map(([k, v]) => { const q = v * (zv?.[k] ?? 1); tot += q; return [k, q]; });
+    let u = h2(x, z, 9) * tot;
+    for (const [k, q] of e) { if (u < q) return k; u -= q; }
+    return e[e.length - 1][0];
+  };
+  const classify = (x, z, r, h) => {
+    if (inOrchard(x, z)) return h2(x, z, 13) < 0.92 ? 'olivo' : 'cipres';
+    const zv = vegZoneAt(x, z);
+    if (!(h > 0)) return r < 1.9 ? pickW(x, z, { naranjo: 0.55, olivo: 0.15, cipres: 0.15, palmera: 0.1, morera: 0.05 }, zv)
+      : r < 3.3 ? pickW(x, z, { naranjo: 0.2, morera: 0.3, olivo: 0.25, pino: 0.1, palmera: 0.1, jacaranda: 0.05 }, zv)
+      : pickW(x, z, { morera: 0.45, pino: 0.4, olivo: 0.1, ficus: 0.05 }, zv);
+    if (h >= 8.5 && r >= 2.8) return pickW(x, z, { pino: 0.62, morera: 0.28, ficus: 0.05, palmera: 0.05 }, zv);      // copa alta y ancha: pino piñonero
+    if (h >= 6 && r < 1.6) return pickW(x, z, { cipres: 0.7, palmera: 0.3 }, zv);                                       // alto y estrecho
+    if (h >= 6 && r < 2.8) return pickW(x, z, { palmera: 0.35, cipres: 0.2, morera: 0.25, pino: 0.15, jacaranda: 0.05 }, zv);
+    if (h >= 6) return pickW(x, z, { morera: 0.45, pino: 0.3, jacaranda: 0.1, ficus: 0.1, olivo: 0.05 }, zv);
+    if (h > 3) return r < 1.7 ? pickW(x, z, { naranjo: 0.42, cipres: 0.25, olivo: 0.15, palmera: 0.12, morera: 0.06 }, zv)
+      : pickW(x, z, { olivo: 0.32, morera: 0.25, naranjo: 0.2, palmera: 0.1, jacaranda: 0.08, pino: 0.05 }, zv);
+    return r < 2 ? pickW(x, z, { naranjo: 0.5, olivo: 0.25, cipres: 0.12, palmera: 0.13 }, zv)                          // bajos (≤3 m)
+      : pickW(x, z, { olivo: 0.45, naranjo: 0.3, palmera: 0.25 }, zv);
+  };
   const real = town.realTrees || [];
   for (const t of real) {
     let [x, z, r, hgt] = t;
@@ -526,8 +580,7 @@ export function buildProps(town, groundHeight, opt = {}) {
       if (!found) continue;
       [x, z] = found;
     }
-    const type = r < 1.9 ? pick(x, z, [0.8, 0.05, 0.1, 0, 0.05]) : r < 3.3 ? pick(x, z, [0.25, 0.35, 0.3, 0.05, 0.05]) : pick(x, z, [0, 0.55, 0.1, 0.35, 0]);
-    addTree(type, x, z, r, hgt, 'real');
+    addTree(classify(x, z, r, hgt), x, z, r, hgt, 'real');
   }
   // árboles cartografiados (alcorques de calle y plaza): sobre todo naranjos
   for (const t of town.trees || []) {
@@ -573,10 +626,38 @@ export function buildProps(town, groundHeight, opt = {}) {
     town, gh, half, inBuilding, tGrid, roadHalfWidth,
     trees: allTrees.map(q => [q.x, q.z]),
     treeRecs: allTrees,
-    retype: (t, type) => { if (!trees[type] || t.type === type) return; t.type = type; sizeTree(t); },
-    addTree: (type, x, z, r) => addTree(trees[type] ? type : 'naranjo', x, z, r || 0, 0, 'calle'),
+    retype: (t, type, young) => { if (!trees[type]) return; if (young || (t.hgt > 0 && t.hgt < 3)) t.young = young = true; if (t.type === type && !young) return; t.type = type; sizeTree(t); },
+    addTree: (type, x, z, r, young) => addTree(trees[type] ? type : 'naranjo', x, z, r || 0, 0, 'calle', !!young),
   });
-  const counts = {};
+  // copas que se meten en un edificio: el árbol se aparta un poco de la fachada y, si no cabe, se queda en
+  // arbolito (en la realidad, junto a la fachada solo hay arbolitos jóvenes o copas podadas). Las copas que pasan
+  // por encima del tejado (pinos, palmeras sobre casas de una planta) se dejan.
+  const CROWN_LOW = { naranjo: 0.3, morera: 0.4, olivo: 0.3, pino: 0.55, palmera: 0.8, jacaranda: 0.4, ficus: 0.45, cipres: 0.08 };
+  const nearB = (x, z, R) => {
+    let best = null; const seen = new Set();
+    for (const [dx, dz] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) {
+      const cs = bGrid.at(x + dx, z + dz); if (!cs) continue;
+      for (const c of cs) {
+        if (seen.has(c)) continue; seen.add(c);
+        if (x < c.bb[0] - R || x > c.bb[2] + R || z < c.bb[1] - R || z > c.bb[3] + R) continue;
+        const p = c.p;
+        for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const q = segDist(x, z, p[j][0], p[j][1], p[i][0], p[i][1]); if (!best || q[0] < best[0]) best = [q[0], q[1], q[2], c.h]; }
+      }
+    }
+    return best;
+  };
+  let clipped = 0;
+  for (const t of allTrees) {
+    if (t.drop) continue;
+    const R = BASE_R[t.type] * t.s * Math.max(t.ax, t.az) * 0.85, H = BASE_H[t.type] * t.s * t.sy;
+    let b = nearB(t.x, t.z, R);
+    if (!b || b[0] >= R || H * CROWN_LOW[t.type] > b[3] + 0.6) continue;
+    const dx = t.x - b[1], dz = t.z - b[2], dl = Math.hypot(dx, dz) || 1, mv = Math.min(1.6, R - b[0]);
+    const nx = t.x + dx / dl * mv, nz = t.z + dz / dl * mv;
+    if (!inBuilding(nx, nz, 0.3) && !onRoad(nx, nz, 0.3)) { t.x = nx; t.z = nz; t.y = gh(nx, nz) - 0.06; b = nearB(nx, nz, R); }
+    if (b && b[0] < R) { const k = Math.max(0.45, (b[0] + 0.35) / R); t.s *= k; t.sy = Math.min(1.9, t.sy / Math.sqrt(k)); clipped++; }
+  }
+  const counts = { copasRecortadas: clipped };
   for (const t of allTrees) if (!t.drop) trees[t.type].push(t);
 
   const treeMat = makeTreeMat();

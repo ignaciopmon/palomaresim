@@ -248,6 +248,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
       if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
+      // el LiDAR manda en la altura, pero la fachada lleva las plantas vistas en la calle (un local de 2 plantas
+      // altas no se pinta como un bloque de 3)
+      else if (r.floors < part.f) o.floors = r.floors;
     }
     if (A.some(o => o.ruin)) { SV.ruinas++; SVL.ruinas.push(b.id); }
     if (!r?.ficha && A.some(o => o.k0 === 1 && o.kind === 0)) { SV.aPeto++; SVL.aPeto.push(b.id); }

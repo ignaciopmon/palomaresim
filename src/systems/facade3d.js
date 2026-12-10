@@ -489,7 +489,7 @@ export function init(ctx) {
     const balDone = new Set();
     const sign = poiFace.get(f);
     // marquesina corrida sobre el bajo (ficha canopy, o supermercado de una pieza): lleva el rótulo en su frente
-    const canopyW = sign && (SF?.canopy || S.fam === 'super') && f.len >= 3 ? Math.min(f.len - 0.3, 24) : 0;
+    const canopyW = sign && (SF?.canopy || (S.fam === 'super' && SF?.canopy !== false)) && f.len >= 3 ? Math.min(f.len - 0.3, 24) : 0;
     let signDone = false, terraceDone = false, awnDone = false;
     for (let k = k0; k <= k1; k++) {
       const c4 = ((k % COLS) + COLS) % COLS, m0 = k * MODULE_W - f.u0;     // t del borde izquierdo del módulo
@@ -750,7 +750,8 @@ export function init(ctx) {
     }
     function shopAwn(t) {                                   // toldo que cita la ficha del local, bajo su rótulo (una vez)
       const ai = (SF?.shop || SF?.sign) && !awnDone && !canopyW ? awnIdx(SF, note) : -1;
-      if (ai >= 0) { awnDone = true; awning(Math.max(1.7, Math.min(f.len - 1.7, t)), rowY(0, 2.33), Math.min(3.2, f.len - 0.2), ai); }
+      const aw = Math.min(+SF?.awningW || 3.2, f.len - 0.2);
+      if (ai >= 0) { awnDone = true; awning(Math.max(aw / 2 + 0.1, Math.min(f.len - aw / 2 - 0.1, t)), rowY(0, 2.33), aw, ai); }
     }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
       if (sign && !signDone && !canopyW) {

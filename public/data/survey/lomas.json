@@ -497,7 +497,11 @@
    "shop": "Tecniclima Aljarafe",
    "shopKind": "taller",
    "conf": 3,
-   "note": "nave blanca con portón gris azulado y rótulo; s124"
+   "note": "nave blanca con portón gris azulado y rótulo; s124",
+   "sign": "TECNICLIMA ALJARAFE",
+   "signBg": "#f4f2ec",
+   "signColor": "#2a6fb5",
+   "signW": 3.5
   },
   "OV008578": {
    "wall": "#3d3f42",
@@ -567,7 +571,12 @@
    "roofEdge": "peto",
    "windows": "aluminio_blanco",
    "conf": 3,
-   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda"
+   "note": "CEIP «La Regüela»: bloque largo de 2 plantas gris claro, franja ocre en planta baja, letrero de colores; naves bajas ocres a la izquierda",
+   "shop": "CEIP La Regüela",
+   "shopKind": "otro",
+   "signBg": "#f4f2ec",
+   "signColor": "#2a6fb5",
+   "signW": 5.0
   },
   "OV008330": {
    "wall": "#e6e4de",
@@ -2349,7 +2358,11 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "RioCars",
+   "signSub": "Chapa · Pintura · Mecánica",
+   "signBg": "#f4f2ec",
+   "signColor": "#1f5fc0"
   },
   "OV008579": {
    "wall": "#e2e0da",
@@ -2379,7 +2392,11 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "Talleres Rubio & Niño",
+   "signBg": "#f4f2ec",
+   "signColor": "#2a2a2a",
+   "signW": 5.0
   },
   "OV010083": {
    "wall": "#8f9db0",
@@ -2413,7 +2430,12 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "GEPYSA",
+   "signSub": "INTEGRAL S.L.",
+   "signBg": "#2a5aa8",
+   "signColor": "#ffffff",
+   "signW": 6.0
   },
   "OV010088": {
    "wall": "#1e1e1e",
@@ -2426,7 +2448,11 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "SPARTAN CLASSIC",
+   "signSub": "TRAINING CENTER",
+   "signBg": "#1e1e1e",
+   "signColor": "#e04040"
   },
   "OV010096": {
    "wall": "#7fcf6a",
@@ -2438,7 +2464,11 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "Talleres ILDE",
+   "signBg": "#2a7a3a",
+   "signColor": "#ffffff",
+   "signW": 4.0
   },
   "OV008575": {
    "wall": "#ecebe6",
@@ -2451,7 +2481,11 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "NEUMÁTICOS LUQUE",
+   "signSub": "Mecánica Rápida",
+   "signBg": "#1f4fa0",
+   "signColor": "#ffffff"
   },
   "OV008574": {
    "wall": "#2a2c30",
@@ -2464,7 +2498,12 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "Safari",
+   "signSub": "SAFARI CLUB",
+   "signBg": "#b8d84a",
+   "signColor": "#2a6a2a",
+   "signW": 5.0
   },
   "OV010104": {
    "wall": "#f1efe8",
@@ -2488,7 +2527,11 @@
    "conf": 2,
    "note": "s292; nave melocotón con portones rojo y gris, rótulos de yoga y flamenco",
    "shop": "Centro integral: yoga, pilates, masajes / escuela de baile",
-   "shopKind": "otro"
+   "shopKind": "otro",
+   "sign": "CENTRO INTEGRAL",
+   "signSub": "YOGA · PILATES · MASAJES · REIKI",
+   "signBg": "#f1efe8",
+   "signColor": "#8a8580"
   },
   "OV010090": {
    "wall": "#efd2a0",
@@ -2501,7 +2544,8 @@
    "conf": 2,
    "note": "s292; nave melocotón con portones rojo y gris, rótulos de yoga y flamenco",
    "shop": "Centro integral: yoga, pilates, masajes / escuela de baile",
-   "shopKind": "otro"
+   "shopKind": "otro",
+   "sign": ""
   },
   "OV010091": {
    "wall": "#efd2a0",
@@ -2514,7 +2558,8 @@
    "conf": 2,
    "note": "s292; nave melocotón con portones rojo y gris, rótulos de yoga y flamenco",
    "shop": "Centro integral: yoga, pilates, masajes / escuela de baile",
-   "shopKind": "otro"
+   "shopKind": "otro",
+   "sign": ""
   },
   "OV010084": {
    "wall": "#efebe0",
@@ -2747,7 +2792,9 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "signBg": "#f4f2ec",
+   "signColor": "#c8282d"
   },
   "OV010097": {
    "wall": "#e0dfda",
@@ -2758,7 +2805,12 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "sign": "T&D",
+   "signSub": "Tuners and Drifters",
+   "signBg": "#f4f2ec",
+   "signColor": "#c8282d",
+   "signW": 4.0
   },
   "OV010099": {
    "wall": "#c9c2a0",
@@ -2770,7 +2822,9 @@
    "roofEdge": "peto",
    "garage": true,
    "windows": "aluminio_blanco",
-   "grilles": "plana"
+   "grilles": "plana",
+   "signBg": "#e8eef4",
+   "signColor": "#2a5aa8"
   },
   "OV008536": {
    "wall": "#b8302c",
@@ -3196,7 +3250,12 @@
    "shop": "Santomás / Cash Fresh",
    "shopKind": "tienda",
    "conf": 3,
-   "note": "s204; edificio comercial: planta baja con pérgola de lamas oscuras (cafetería «Santomás») y supermercado «Cash Fresh» con fachada azul; planta alta blanca con ventanas y cornisa terracota. En el mapa figura de 1 planta pero tiene 2"
+   "note": "s204; edificio comercial: planta baja con pérgola de lamas oscuras y letras blancas «SANTOMÁS» (cafetería) y supermercado «Cash Fresh» con fachada azul; planta alta blanca con ventanas y cornisa terracota. En el mapa figura de 1 planta pero tiene 2",
+   "sign": "SANTOMÁS",
+   "signBg": "#2a2c30",
+   "signColor": "#ffffff",
+   "canopy": "#2a2c30",
+   "front": "super"
   },
   "OV008636": {
    "wall": "#efe9dc",

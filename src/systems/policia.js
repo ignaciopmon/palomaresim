@@ -673,6 +673,94 @@ export function init(ctx) {
     }
   }
 
+  // ================================================================ control de carretera
+  // Con lío ≥ 2 y huyendo en coche a la vista, la central monta un control por delante: dos patrullas cruzadas
+  // en V sobre la calzada (fuera de cámara, ~130–190 m más allá por el carril que lleva el jugador; con
+  // preferencia por las salidas del pueblo) y dos agentes a pie a los lados dando el alto. Si paras cerca, te
+  // multan/detienen como en una persecución; si lo embistes, es «embestir a la patrulla». Se recoge al pasarlo,
+  // al acabar el lío o a los dos minutos. (El tráfico de npc.js aún no lo ve como obstáculo: ver informe.)
+  const controles = [];          // los dos coches (para choques: player.js los suma a otherVehicles)
+  const ctrl = { on: false, x: 0, z: 0, fx: 0, fz: 0, t: 0, cd: 20, cars: [], agents: [], passed: false };
+  for (let i = 0; i < 2; i++) {
+    const mesh = makePatrolCar(); mesh.visible = false; scene.add(mesh);
+    const c = { id: 10 + i, mesh, x: 0, z: 0, y: 0, h: 0, v: 0, steer: 0, yawRate: 0, pitch: 0, roll: 0, active: false, mode: 'aparcada', type: 'patrol', tp: { patrol: true }, halfL: CAR_DIMS.length / 2, halfW: CAR_DIMS.width / 2, lights: true, siren: false, control: true };
+    ctrl.cars.push(c); controles.push(c);
+    const ag = makeAgent(); ctrl.agents.push(ag);
+  }
+  function followLane(l, i, dist) {
+    // avanza dist metros por el carril (y los siguientes, los más rectos), devuelve el punto y el rumbo
+    let acc = 0, guard = 0;
+    for (;;) {
+      if (++guard > 400) return null;
+      if (i >= l.pts.length - 1) {
+        if (!l.next?.length) return null;
+        const d1 = l.d1 || { x: 0, z: 0 }; let best = l.next[0], bd = -9;
+        for (const o of l.next) { const al = (o.d0?.x || 0) * d1.x + (o.d0?.z || 0) * d1.z; if (al > bd) { bd = al; best = o; } }
+        l = best; i = 0; continue;
+      }
+      const a = l.pts[i], b = l.pts[i + 1], sl = Math.hypot(b.x - a.x, b.z - a.z);
+      if (acc + sl >= dist) { const k = (dist - acc) / (sl || 1); return { x: a.x + (b.x - a.x) * k, z: a.z + (b.z - a.z) * k, fx: (b.x - a.x) / (sl || 1), fz: (b.z - a.z) / (sl || 1), l }; }
+      acc += sl; i++;
+    }
+  }
+  function tryControl() {
+    if (pp.speed < 8) return false;
+    const n0 = nearestLane(pp.x, pp.z, 25, pp.fx, pp.fz, false, false); if (!n0) return false;
+    let best = null, bs = -1e9;
+    for (const D of [130, 150, 170, 190]) {
+      const q = followLane(n0.l, n0.i, D); if (!q) continue;
+      if (onCamera(q.x, q.z, 0.1) && Math.hypot(q.x - pp.x, q.z - pp.z) < 160) continue;
+      if (R.at(q.x, q.z) !== 2) continue;
+      // anchura de la calzada a cada lado (para cruzar los coches sin meterlos en una tapia)
+      const rx = -q.fz, rz = q.fx; let wl = 0, wr = 0;
+      for (let k = 0.5; k < 6; k += 0.5) { if (!wr && (R.at(q.x + rx * k, q.z + rz * k) !== 2 || collider.clearance(q.x + rx * k, q.z + rz * k, 1.5) < 0.6)) wr = k; if (!wl && (R.at(q.x - rx * k, q.z - rz * k) !== 2 || collider.clearance(q.x - rx * k, q.z - rz * k, 1.5) < 0.6)) wl = k; }
+      wl = wl || 6; wr = wr || 6;
+      if (wl + wr < 5) continue;
+      const sc = (casco(q.x, q.z) ? 0 : 40) + Math.min(wl + wr, 9) - Math.abs(D - 160) * 0.05;
+      if (sc > bs) { bs = sc; best = { ...q, wl, wr }; }
+    }
+    if (!best) return false;
+    const rx = -best.fz, rz = best.fx, mid = (best.wr - best.wl) / 2, h0 = Math.atan2(best.fx, -best.fz);
+    ctrl.on = true; ctrl.t = 0; ctrl.passed = false; ctrl.x = best.x + rx * mid; ctrl.z = best.z + rz * mid; ctrl.fx = best.fx; ctrl.fz = best.fz;
+    ctrl.cars.forEach((c, k) => {
+      const sd = k ? 1 : -1, lat = sd * 1.45, lon = k ? 1.1 : -1.1;
+      c.x = ctrl.x + rx * lat + best.fx * lon; c.z = ctrl.z + rz * lat + best.fz * lon;
+      c.h = h0 + Math.PI / 2 + sd * 0.55; c.y = terrain.height(c.x, c.z); c.v = 0; c.choque = null; c.active = true; c.lights = true;
+    });
+    ctrl.agents.forEach((a, k) => {
+      const sd = k ? 1 : -1, q = { x: ctrl.x + rx * sd * (Math.min(k ? best.wr : best.wl, 5) - 0.6) - best.fx * 3.5, z: ctrl.z + rz * sd * (Math.min(k ? best.wr : best.wl, 5) - 0.6) - best.fz * 3.5 };
+      collider.resolve(q, 0.4); a.position.set(q.x, terrain.height(q.x, q.z), q.z); a.rotation.y = -Math.atan2(-best.fx, best.fz); a.visible = true;
+    });
+    stats.controles = (stats.controles || 0) + 1;
+    notify('<b>Control policial</b><small>Han cortado la carretera más adelante</small>', 'is-hunt');
+    emit('control', { x: ctrl.x, z: ctrl.z });
+    return true;
+  }
+  function endControl() { ctrl.on = false; ctrl.cd = 45; for (const c of ctrl.cars) { c.active = false; c.mesh.visible = false; } for (const a of ctrl.agents) a.visible = false; }
+  function controlTick(dt, night) {
+    ctrl.cd -= dt;
+    const lv = nivel();
+    if (!ctrl.on) { if (lv >= 2 && pp.car && seenT < 4 && ctrl.cd <= 0 && grace <= 0 && !sensitive()) { if (!tryControl()) ctrl.cd = 3; } return; }
+    ctrl.t += dt;
+    const dx = pp.x - ctrl.x, dz = pp.z - ctrl.z, d = Math.hypot(dx, dz), along = dx * ctrl.fx + dz * ctrl.fz;
+    if (along > 25) ctrl.passed = true;
+    const gone = (lv === 0 || ctrl.t > 120 || (ctrl.passed && d > 90)) && !onCamera(ctrl.x, ctrl.z, 0.1);
+    if (gone || (lv === 0 && d > 60) || d > 450) { endControl(); return; }
+    // los coches: quietos (un empujón los desplaza y se frenan en seco)
+    for (const c of ctrl.cars) {
+      if (c.choque) { c.x += (c.choque.vx || 0) * dt; c.z += (c.choque.vz || 0) * dt; c.h += (c.choque.w || 0) * dt; const k = Math.max(0, 1 - dt * 4); c.choque.vx *= k; c.choque.vz *= k; c.choque.w = (c.choque.w || 0) * k; if (Math.hypot(c.choque.vx, c.choque.vz) < 0.05) c.choque = null; }
+      render(c, dt, night);
+    }
+    // agentes: de cara al que llega, con el brazo en alto (dando el alto) mientras se acerca
+    for (const a of ctrl.agents) {
+      animatePerson(a, dt, 0);
+      a.rotation.y = -Math.atan2(pp.x - a.position.x, -(pp.z - a.position.z));
+      const arm = a.userData?.armR || a.userData?.arms?.[1]; if (arm && d < 80 && !ctrl.passed) arm.rotation.x = -2.6;
+    }
+    // parar ante el control = te has entregado
+    if (lv >= 1 && d < 16 && pp.speed < 1 && grace <= 0) { nearT += dt; if (nearT > 1.5) { fineNow(lv, false, ctrl.cars[0]); ctrl.t = 1e3; } }
+  }
+
   // ================================================================ estado del lío
   let heat = 0, lastLevel = 0, seenT = 1e9, lostSaid = true, grace = 0, mainReason = 'general';
   const lastKnown = { x: 0, z: 0, vx: 0, vz: 0, t: -1e9 };
@@ -1288,6 +1376,7 @@ export function init(ctx) {
     const night = ctx.ambience?.night ?? 0;
     for (const v of patrols) if (v.active) { steerPatrol(v, dt); separate(v, dt); }
     for (const v of patrols) render(v, dt, night);
+    controlTick(dt, night);
     // agente del sermón
     if (agentT > 0) { agentT -= dt; animatePerson(agent, dt, 0); if (agentT <= 0) agent.visible = false; }
     else agentTick(dt);
@@ -1311,11 +1400,11 @@ export function init(ctx) {
     update,
     get nivel() { return nivel(); },
     get lio() { return heat; },
-    patrullas: patrols,
+    patrullas: patrols, controles, get control() { return ctrl; },
     limpiar() { const antes = nivel(); clearAll(); payRing.visible = false; if (antes) emit('nivel', { nivel: 0, antes }); },
     avisar, get sospechoso() { return susp; }, get agente() { return ag; }, get avisos() { return avisos; },
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     stats,
-    _debug: { infraction, witness, setLio: v => { heat = clamp(v, 0, MAXLIO); }, fine: (voluntaria = false) => fineNow(Math.max(1, nivel()), voluntaria, patrols.find(v => v.active)), ayto, stops, zones, lastKnown, get seenT() { return seenT; }, get hidden() { return hidden; }, onewayAt, casco, inZone, plan, nearestLane, route, spawnPatrol },
+    _debug: { tryControl, endControl, infraction, witness, setLio: v => { heat = clamp(v, 0, MAXLIO); }, fine: (voluntaria = false) => fineNow(Math.max(1, nivel()), voluntaria, patrols.find(v => v.active)), ayto, stops, zones, lastKnown, get seenT() { return seenT; }, get hidden() { return hidden; }, onewayAt, casco, inZone, plan, nearestLane, route, spawnPatrol },
   };
 }

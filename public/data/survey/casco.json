@@ -551,7 +551,12 @@
    "shop": "BAR ESCALERA",
    "shopKind": "bar",
    "conf": 3,
-   "note": "toldo negro \"LA ESCALERA\"; puerta de madera acristalada"
+   "note": "toldo negro \"LA ESCALERA\" (Cruzcampo) sobre la puerta; puerta de madera acristalada, ventana con reja y puerta metálica negra; placa «BAR ESCALERA» (igl1_2)",
+   "front": "puerta",
+   "sign": "LA ESCALERA",
+   "signBg": "#3a3c3f",
+   "signColor": "#ffffff",
+   "awning": "#2a2b2d"
   },
   "0749520QB6304N": {
    "wall": "#f4f2ec",
@@ -577,7 +582,8 @@
    "shop": "La Tiendecita",
    "shopKind": "tienda",
    "conf": 3,
-   "note": "cornisas y vuelos de balcón en albero; toldo amarillo"
+   "note": "cornisas y vuelos de balcón en albero; toldo amarillo",
+   "awning": "#e0b52a"
   },
   "0749522QB6304N": {
    "wall": "#f4f2ec",
@@ -1882,7 +1888,10 @@
    "balcony": "forja",
    "shop": "CARNICERÍA RAFAEL UCLÉS",
    "shopKind": "tienda",
-   "conf": 3
+   "conf": 3,
+   "signBg": "#f4f2ec",
+   "signColor": "#1f4f9a",
+   "note": "banda blanca con letras azules «CARNICERÍA RAFAEL UCLÉS» y teléfono; puerta y escaparate de aluminio (sv nueva v_1)"
   },
   "0547827QB6304N": {
    "wall": "#f4f2ec",
@@ -1912,7 +1921,10 @@
    "shop": "+ Q Wapa",
    "shopKind": "otro",
    "conf": 3,
-   "note": "línea almagra sobre el zócalo y cornisa almagra; rótulo negro"
+   "note": "línea almagra sobre el zócalo y cornisa almagra; rótulo negro con letras blancas sobre ventana con persiana y puerta (g24_0)",
+   "front": "puerta",
+   "signBg": "#3a3a3a",
+   "signColor": "#ffffff"
   },
   "0648113QB6304N": {
    "wall": "#f4f2ec",
@@ -3991,7 +4003,8 @@
    "garageColor": "#9a9c9e",
    "shopKind": "otro",
    "conf": 2,
-   "note": "local con persiana metálica, sin rótulo"
+   "note": "local con persiana metálica, sin rótulo",
+   "front": "persiana"
   },
   "0648112QB6304N": {
    "wall": "#d4ac72",
@@ -4025,7 +4038,10 @@
    "shop": "Óptica PALOMARES VISIÓN",
    "shopKind": "tienda",
    "conf": 3,
-   "note": "toldos blancos; recercados de ladrillo en los escaparates"
+   "note": "toldos blancos; recercados de ladrillo en los escaparates; rótulo blanco «Óptica PALOMARES VISIÓN» con letras azules (shp1_0)",
+   "signBg": "#f4f2ec",
+   "signColor": "#2a6fb5",
+   "awning": "#efe9d8"
   },
   "0649343QB6304N": {
    "wall": "#f4f2ec",
@@ -4055,7 +4071,13 @@
    "shop": "Casa Foncu",
    "shopKind": "bar",
    "conf": 3,
-   "note": "cartel blanco con copa de vino"
+   "note": "cartel blanco con «Casa Foncu» en rojo y copa de vino entre dos ventanas enrejadas; sin escaparate (shp1_3)",
+   "front": "puerta",
+   "sign": "Casa Foncu",
+   "signSub": "DE PELÍCULA",
+   "signBg": "#f4f2ec",
+   "signColor": "#b0302a",
+   "signW": 1.5
   },
   "0748817QB6304N": {
    "wall": "#f4f2ec",
@@ -4066,7 +4088,9 @@
    "shop": "Cristalería y Aluminios ROVI",
    "shopKind": "taller",
    "conf": 3,
-   "note": "escaparates de aluminio; rótulo blanco"
+   "note": "escaparates de aluminio; rótulo blanco",
+   "signBg": "#f4f2ec",
+   "signColor": "#b0302a"
   },
   "0748818QB6304N": {
    "wall": "#b8584a",
@@ -4089,7 +4113,12 @@
    "shop": "CENTRO DE MAYORES",
    "shopKind": "otro",
    "conf": 3,
-   "note": "rótulo con letras verdes y escudo; reja verde"
+   "note": "rótulo con letras verdes y escudo; reja verde",
+   "front": "puerta",
+   "signSub": "PALOMARES DEL RÍO",
+   "signBg": "#f4f2ec",
+   "signColor": "#2e8b4a",
+   "signW": 5.0
   },
   "0849701QB6304N": {
    "wall": "#f4f2ec",
@@ -4116,7 +4145,9 @@
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
    "shop": "EXHALA",
    "shopKind": "otro",
-   "conf": 3
+   "conf": 3,
+   "signBg": "#f4f2ec",
+   "signColor": "#1f4f9a"
   },
   "0451416QB6305S": {
    "wall": "#dc9a6e",
@@ -4131,7 +4162,11 @@
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
    "shop": "Lorena",
    "shopKind": "otro",
-   "conf": 2
+   "conf": 2,
+   "sign": "Mercería Lorena",
+   "signBg": "#f2dede",
+   "signColor": "#b03030",
+   "awning": "rayas #2e7d57"
   },
   "0451417QB6305S": {
    "wall": "#dc9a6e",
@@ -4146,7 +4181,9 @@
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
    "shop": "AUTOESCUELA DOBLE M",
    "shopKind": "otro",
-   "conf": 3
+   "conf": 3,
+   "signBg": "#ffffff",
+   "signColor": "#c8262a"
   },
   "0451419QB6305S": {
    "wall": "#e8b0a0",
@@ -4158,10 +4195,15 @@
    "garage": true,
    "garageColor": "#9a9c9e",
    "balcony": "forja",
-   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "note": "toldo grande burdeos con letras blancas «CAFETERÍA GRAN VÍA» que cubre la terraza (shp3_1); planta alta crema-rosada",
    "shop": "CAFETERÍA GRAN VÍA",
    "shopKind": "bar",
-   "conf": 3
+   "conf": 3,
+   "front": "escaparate",
+   "signBg": "#6e2a2e",
+   "signColor": "#f4efe6",
+   "awning": "#6e2a2e",
+   "awningW": 6.5
   },
   "0451420QB6305S": {
    "wall": "#ecdcb8",
@@ -4173,10 +4215,15 @@
    "garage": true,
    "garageColor": "#9a9c9e",
    "balcony": "forja",
-   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "note": "toldo grande burdeos con letras blancas «PEPÍN E HIJOS» sobre la terraza (shp3_2)",
    "shop": "PEPÍN E HIJOS",
    "shopKind": "bar",
-   "conf": 3
+   "conf": 3,
+   "front": "escaparate",
+   "signBg": "#6e2a2e",
+   "signColor": "#f4efe6",
+   "awning": "#6e2a2e",
+   "awningW": 6.5
   },
   "0451421QB6305S": {
    "wall": "#ecdcb8",
@@ -4188,10 +4235,15 @@
    "garage": true,
    "garageColor": "#9a9c9e",
    "balcony": "forja",
-   "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
+   "note": "toldo grande burdeos con letras blancas «PEPÍN E HIJOS» sobre la terraza (shp3_3)",
    "shop": "PEPÍN E HIJOS",
    "shopKind": "bar",
-   "conf": 2
+   "conf": 2,
+   "front": "escaparate",
+   "signBg": "#6e2a2e",
+   "signColor": "#f4efe6",
+   "awning": "#6e2a2e",
+   "awningW": 6.5
   },
   "0451422QB6305S": {
    "wall": "#f4f2ec",
@@ -4203,7 +4255,10 @@
    "shop": "CaixaBank",
    "shopKind": "banco",
    "conf": 3,
-   "note": "esquina; bajo aplacado de piedra gris clara"
+   "note": "esquina; bajo aplacado de piedra gris clara; banda oscura con letras blancas «CaixaBank» sobre la puerta acristalada del cajero (shp3_4)",
+   "front": "escaparate",
+   "signBg": "#20262e",
+   "signColor": "#ffffff"
   },
   "0451424QB6305S": {
    "wall": "#b5b0a6",
@@ -4436,7 +4491,10 @@
    "shop": "CAFETERÍA CHURRERÍA \"IRLANDÉS\"",
    "shopKind": "bar",
    "conf": 3,
-   "note": "quiosco con toldo marrón y terraza en el parque"
+   "note": "quiosco con toldo marrón y terraza en el parque",
+   "signBg": "#6b3a2a",
+   "signColor": "#f4efe6",
+   "awning": "#6b3a2a"
   },
   "OV007033": {
    "wall": "#b0604a",

@@ -7,14 +7,37 @@ import { createPlayer } from './player.js';
 import { makeStream } from './stream.js';
 
 // módulos opcionales (se cargan si existen)
-const opt = import.meta.glob('./{facades,props,hud,landmarks,tapias,traffic}.js');
+const opt = import.meta.glob('./{props,hud,landmarks,tapias}.js');
+// facades y traffic ya van en el fichero principal (los importan buildings.js y player.js): sin import dinámico
+for (const [k, m] of Object.entries(import.meta.glob('./{facades,traffic}.js', { eager: true }))) opt[k] = async () => m;
 const systemMods = import.meta.glob('./systems/*.js');
 const load = async n => { try { return opt[`./${n}.js`] ? await opt[`./${n}.js`]() : null; } catch (e) { console.warn('módulo', n, e); return null; } };
 
 const Q = new URLSearchParams(location.search);
 const DATA = Q.get('d') || 'data';
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+// error de arranque visible en la pantalla de carga (WebGL2 ausente, datos que no llegan…)
+function fatal(title, detail) {
+  const box = document.querySelector('#load .box') || document.body;
+  box.innerHTML = '';
+  const h = document.createElement('div'); h.textContent = title; h.style.cssText = 'font-weight:600;margin-bottom:12px';
+  const d = document.createElement('div'); d.textContent = detail; d.style.cssText = 'font-size:14px;color:#5a6a8f;letter-spacing:0;line-height:1.45';
+  const b = document.createElement('button'); b.textContent = 'Reintentar'; b.onclick = () => location.reload();
+  b.style.cssText = 'margin-top:16px;font:14px system-ui;padding:6px 16px;border-radius:6px;border:1px solid #1d3f8f;background:#fff;color:#1d3f8f;cursor:pointer';
+  box.append(h, d, b);
+}
+// calidad gráfica elegida (tecla G, guardada) o detectada en una partida anterior: «baja» aligera también la construcción
+const QUALITY = (() => { const q = Q.get('calidad') || (() => { try { return localStorage.getItem('palomaresim.calidad'); } catch { return null; } })(); return ['alta', 'media', 'baja'].includes(q) ? q : 'media'; })();
+const LOW = QUALITY === 'baja';
+if (LOW && !Q.has('relieve')) Q.set('relieve', '0');          // sin relieve 3D de fachadas (el sistema facade3d lo lee de ctx.query)
+let renderer;
+try {
+  if (!document.createElement('canvas').getContext('webgl2')) throw new Error('webgl2');
+  renderer = new THREE.WebGLRenderer({ canvas, antialias: !LOW, powerPreference: 'high-performance' });
+} catch (e) {
+  fatal('Este navegador no puede mostrar el juego', 'Hace falta WebGL 2 (Chrome, Edge, Firefox o Safari recientes, con la aceleración por hardware activada). Comprueba en chrome://gpu o about:support que WebGL 2 está disponible y actualiza los controladores de la tarjeta gráfica.');
+  throw e;
+}
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
@@ -32,7 +55,7 @@ sky.material.uniforms.turbidity.value = 3; sky.material.uniforms.rayleigh.value 
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.8;
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9a8c70, 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(LOW ? 2048 : 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 const sc = sun.shadow.camera; sc.left = sc.bottom = -110; sc.right = sc.top = 110; sc.near = 1; sc.far = 600;
 scene.add(sun, sun.target);
 
@@ -44,8 +67,11 @@ const WEIGHT = [5, 3, 4, 2, 25, 9, 8, 3, 1, 2, 2, 26, 10];     // reparto aproxi
 const ACC = WEIGHT.map((w, i) => WEIGHT.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const LABEL = { datos: 'Datos del pueblo', modulos: 'Código', terreno: 'Terreno y ortofoto', edificios: 'Edificios', props: 'Árboles y mobiliario', hitos: 'Monumentos', tapias: 'Tapias y azulejos', aparcados: 'Coches aparcados', colision: 'Colisiones', jugador: 'Jugador', hud: 'Mapa', sistemas: 'Vecinos, tráfico y misiones', entorno: 'Calles cercanas' };
 const tick = () => new Promise(r => setTimeout(r, 0));          // deja pintar la pantalla de carga entre fases
+const PERF = Q.has('perf') || Q.has('prof');
+performance.mark('carga:inicio');
 const phase = async name => {
   if (Q.get('prof') && window.gc) window.gc();
+  performance.mark('carga:' + name); try { performance.measure('fase:' + name, { start: phT, end: performance.now() }); } catch { }
   const t = performance.now(); PH.push({ name, ms: Math.round(t - phT), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
   const k = STEPS.indexOf(name), nxt = STEPS[k + 1];
   if (k >= 0 && barEl) { barEl.style.width = Math.round(ACC[k] / ACC[ACC.length - 1] * 100) + '%'; if (msgEl && nxt) msgEl.textContent = LABEL[nxt] + '…'; }
@@ -58,8 +84,24 @@ const BUDGET = +(Q.get('budget') ?? 4);       // ms de construcción por fotogra
 
 async function start() {
   if (msgEl) msgEl.textContent = LABEL.datos + '…';
-  const json = async (f, opt) => { try { const r = await fetch(DATA + '/' + f); if (!r.ok) throw new Error(r.status); return await r.json(); } catch (e) { if (opt) return null; throw e; } };
-  const [town, roofKinds, lidar, realTrees] = await Promise.all([json('town.json'), json('roofs.json', 1), json('heights.json', 1), json('trees.json', 1)]);
+  // descarga con progreso real (bytes recibidos) para el fichero grande; los opcionales pueden faltar
+  const json = async (f, opt, onBytes) => {
+    try {
+      const r = await fetch(DATA + '/' + f);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      if (!onBytes || !r.body) return await r.json();
+      const rd = r.body.getReader(), parts = []; let n = 0;
+      for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); n += value.length; onBytes(n); }
+      const all = new Uint8Array(n); let o = 0; for (const v of parts) { all.set(v, o); o += v.length; }
+      return JSON.parse(new TextDecoder().decode(all));
+    } catch (e) {
+      if (opt) { console.info('dato opcional ausente:', f, e.message); return null; }
+      const err = new Error(`no se pudo cargar ${DATA}/${f} (${e.message})`); err.dataFile = f; throw err;
+    }
+  };
+  const TOWN_MB = 6.7;                                       // tamaño aproximado de town.json sin comprimir
+  const onTown = n => { if (barEl) barEl.style.width = Math.min(WEIGHT[0], n / (TOWN_MB * 1048576) * WEIGHT[0]) / ACC[ACC.length - 1] * 100 + '%'; if (msgEl) msgEl.textContent = `${LABEL.datos}… ${(n / 1048576).toFixed(1)} MB`; };
+  const [town, roofKinds, lidar, realTrees] = await Promise.all([json('town.json', 0, onTown), json('roofs.json', 1), json('heights.json', 1), json('trees.json', 1)]);
   if (realTrees) town.realTrees = realTrees;
   await phase('datos');
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
@@ -68,7 +110,7 @@ async function start() {
   const terrain = await loadTerrain(town.meta, renderer, town, { stream });
   scene.add(terrain.group);
   await phase('terreno');
-  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, { stream });
+  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, LOW ? { stream, near: 340 } : { stream });
   scene.add(blds.group);
   await phase('edificios');
   if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height, { stream })); } catch (e) { console.warn(e); } }
@@ -109,14 +151,14 @@ async function start() {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
-  const ctx = { stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
+  const ctx = { quality: QUALITY, stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
   const systems = [];
   const sysList = Object.entries(systemMods);
   for (const [si, [path, imp]] of sysList.entries()) {
     const name = path.match(/([^/]+)\.js$/)[1];
     if (barEl) barEl.style.width = Math.round((ACC[10] + WEIGHT[11] * si / sysList.length) / ACC[ACC.length - 1] * 100) + '%';
     if (msgEl) msgEl.textContent = LABEL.sistemas + ' (' + name + ')…';
-    try { const m = await imp(); const sys = m.init ? await m.init(ctx) : null; if (sys) { systems.push(sys); ctx[name] = sys; } } catch (e) { console.warn('sistema', path, e); }
+    try { const m = await imp(); const sys = m.init ? await m.init(ctx) : null; if (sys) { sys._name = name; systems.push(sys); ctx[name] = sys; } } catch (e) { console.warn('sistema', path, e); }
     if (Q.get('prof') && window.gc) window.gc();
     PH.push({ name: 'sys:' + name, ms: Math.round(performance.now() - phT), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 }); await tick(); phT = performance.now();
   }
@@ -141,6 +183,10 @@ async function start() {
   stream.flush(+(Q.get('flushms') ?? 6000), 250);
   await phase('entorno');
   PH.push({ name: 'total', ms: Math.round(performance.now() - T0), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
+  if (PERF) {                                               // ?perf=1 → resumen de la carga en consola
+    console.info(`[perf] carga completa en ${(PH[PH.length - 1].ms / 1000).toFixed(1)} s · calidad ${QUALITY}`);
+    console.table(PH.map(p => ({ fase: p.name, ms: p.ms, heapMB: p.heap })));
+  }
   loadEl?.remove();
 
   let frameN = 0;
@@ -157,13 +203,21 @@ async function start() {
     parkedUpd?.(camera.position.x, camera.position.z);       // coches aparcados cercanos (y los que mueve la física)
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
-    props?.updateProps?.(dt, camera);
-    for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn(e); } } }
-    hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps });
+    guard('props', () => props?.updateProps?.(dt, camera));
+    for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn('sistema con error (sigue el juego):', sys._name, e); } } }
+    guard('hud', () => hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps }));
     if (!draw) return;
-    if (ctx.renderFrame) ctx.renderFrame(dt); else renderer.render(scene, camera);   // un sistema puede sustituir el render (postprocesado)
+    if (ctx.renderFrame) { if (!guard('render', () => ctx.renderFrame(dt))) renderer.render(scene, camera); }   // un sistema puede sustituir el render (postprocesado)
+    else renderer.render(scene, camera);
   }
+  // una excepción en una pieza no para el bucle: aviso único en consola y se sigue con lo demás
+  const warned = new Set();
+  function guard(name, fn) { try { fn(); return true; } catch (e) { if (!warned.has(name)) { warned.add(name); console.warn('error en', name, '(sigue el juego):', e); } return false; } }
   G.step = frame;
   renderer.setAnimationLoop(() => frame(Math.min(clock.getDelta(), 0.05)));
 }
-start().catch(e => { console.error(e); if (msgEl) msgEl.textContent = 'Error: ' + e.message; else if (loadEl) loadEl.textContent = 'Error: ' + e.message; });
+start().catch(e => {
+  console.error(e);
+  if (e.dataFile) fatal('No se han podido descargar los datos del pueblo', `Falla ${e.dataFile}: ${e.message}. Comprueba la conexión y vuelve a intentarlo; si publicas el juego, revisa que la carpeta data/ se ha subido junto a index.html.`);
+  else fatal('El juego no ha podido arrancar', String(e?.message || e));
+});

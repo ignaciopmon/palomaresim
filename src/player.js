@@ -378,6 +378,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const c = gctx();
     for (const v of c?.npc?.vehicles || []) if (v.active) out.push(v);
     for (const v of c?.policia?.patrullas || []) if (v.active) out.push(v);
+    for (const v of c?.policia?.controles || []) if (v.active) out.push(v);
     return out;
   }
   const otherBuf = [];

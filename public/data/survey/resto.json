@@ -10465,7 +10465,7 @@
    "shop": "Cash Fresh · Horno San Tomás",
    "shopKind": "tienda",
    "signColor": "#ffffff",
-   "signBg": "#3a3d40",
+   "signBg": "#2a4fa0",
    "wall": "#b5654a",
    "wallMat": "ladrillo",
    "wall2": "#e8dcc0",
@@ -10473,7 +10473,10 @@
    "roofEdge": "peto",
    "windows": "aluminio_oscuro",
    "conf": 2,
-   "note": "t2, s184. Av. del Aljarafe 2. Edificio comercial de 2 plantas: planta baja de ladrillo rojo visto con escaparates, franja alta crema con ventanas oscuras; en el extremo este fachada blanca con banda gris oscuro y letras blancas «SAN TOMÁS» (obrador/cafetería; OSM «San tomás»); supermercado rotulado «CASH FRESH» en Google (OSM «Mas»); también un local «MAS FORMA». Mapa: 3 plantas → en realidad 2. Aparcamiento en batería delante."
+   "note": "t2, s184. Av. del Aljarafe 2. Edificio comercial de 2 plantas: planta baja de ladrillo rojo visto con escaparates, franja alta crema con ventanas oscuras; en el extremo este fachada blanca con banda gris oscuro y letras blancas «SAN TOMÁS» (obrador/cafetería; OSM «San tomás»); supermercado rotulado «CASH FRESH» en Google (OSM «Mas»); también un local «MAS FORMA». Mapa: 3 plantas → en realidad 2. Aparcamiento en batería delante.",
+   "sign": "CASH FRESH",
+   "canopy": "#2a4fa0",
+   "front": "super"
   },
   "OV010076": {
    "shop": "",
@@ -10537,7 +10540,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010055": {
    "shop": "CEIP Ágora",
@@ -10555,7 +10559,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010056": {
    "shop": "CEIP Ágora",
@@ -10573,7 +10578,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010057": {
    "shop": "CEIP Ágora",
@@ -10591,7 +10597,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010058": {
    "shop": "CEIP Ágora",
@@ -10609,7 +10616,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010059": {
    "shop": "CEIP Ágora",
@@ -10627,7 +10635,8 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV010073": {
    "shop": "CEIP Ágora",
@@ -10645,24 +10654,26 @@
     "gate": "forja",
     "gateColor": "#f1efe8"
    },
-   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio."
+   "note": "t9 (C/ Manzanilla 19). Pabellones blancos de 1 planta con porches de chapa de colores (rojo, azul, verde, amarillo); valla de barrotes blancos sobre murete blanco; toldos en el patio.",
+   "sign": ""
   },
   "OV008923": {
    "shop": "Dia",
    "shopKind": "tienda",
-   "signColor": "#e2231a",
+   "signColor": "#c8262a",
    "signBg": "#ffffff",
    "wall": "#4a4d52",
    "floors": 1,
    "roofEdge": "peto",
    "conf": 2,
-   "note": "t3 (ago 2022). OSM «Maxi Dia». Nave de chapa gris oscuro con cartel blanco «Dia» en rojo; murete gris."
+   "note": "t3 (ago 2022). OSM «Maxi Dia». Nave de chapa gris oscuro con cartel blanco «Dia» en rojo; murete gris.",
+   "signW": 3.0
   },
   "OV011718": {
    "shop": "Farmacia",
    "shopKind": "farmacia",
-   "signColor": "#ffffff",
-   "signBg": "#2e8b3a",
+   "signColor": "#1f8a3a",
+   "signBg": "#f4f2ec",
    "wall": "#f1efe8",
    "wallMat": "encalado",
    "floors": 1,
@@ -10682,7 +10693,8 @@
    "roofEdge": "alero_teja",
    "grilles": "forja",
    "conf": 3,
-   "note": "s9, t4 (Ctra. Coria 12). Edificio blanco encalado alargado de 1 planta con rejas; letrero verde «FARMACIA» y cruz verde; buzón de Correos amarillo delante. Mapa: 2 plantas en OV011718 → 1."
+   "note": "s9, t4 (Ctra. Coria 12). Edificio blanco encalado alargado de 1 planta con rejas; letrero verde «FARMACIA» y cruz verde; buzón de Correos amarillo delante. Mapa: 2 plantas en OV011718 → 1.",
+   "sign": ""
   },
   "OV013283": {
    "shop": "ERG",
@@ -10715,7 +10727,8 @@
     "gate": "chapa",
     "gateColor": "#8a8e90"
    },
-   "note": "t6, s16. Portada de bloque gris con placa y muro blanco; el pabellón es una nave blanca con franja azul tras malla verde de simple torsión; mucho arbolado."
+   "note": "t6, s16. Portada de bloque gris con placa y muro blanco; el pabellón es una nave blanca con franja azul tras malla verde de simple torsión; mucho arbolado.",
+   "sign": ""
   },
   "OV011020": {
    "conf": 0,
@@ -10743,7 +10756,10 @@
     "gate": "chapa",
     "gateColor": "#2f62b0"
    },
-   "note": "t10 (C/ Guadiamar 51). Guardería en casa blanca de 1 planta con teja; tapia amarilla con paños de chapa grecada roja, verde, azul y amarilla; puerta de chapa azul; cartel ilustrado."
+   "note": "t10 (C/ Guadiamar 51). Guardería en casa blanca de 1 planta con teja; tapia amarilla con paños de chapa grecada roja, verde, azul y amarilla; puerta de chapa azul; cartel ilustrado.",
+   "signBg": "#f4f2ec",
+   "signColor": "#2a5aa8",
+   "signW": 2.0
   },
   "OV009489": {
    "shop": "CEI Hippo",
@@ -10752,7 +10768,8 @@
    "floors": 1,
    "roofEdge": "peto",
    "conf": 1,
-   "note": "t11 (C/ Zafairón 128). Módulo blanco cúbico de 1 planta tras malla; no se ve rótulo."
+   "note": "t11 (C/ Zafairón 128). Módulo blanco cúbico de 1 planta tras malla; no se ve rótulo.",
+   "sign": ""
   },
   "OV014044": {
    "shop": "Club Deportivo Estévez Sports",
@@ -10769,7 +10786,8 @@
     "gate": "forja",
     "gateColor": "#2a2a2a"
    },
-   "note": "t12-t13 (SE-657, Gelves). Tapia de bloque crema con pilares y verja; caseta prefabricada blanca/azul; pistas con malla y toldo verde; cipreses."
+   "note": "t12-t13 (SE-657, Gelves). Tapia de bloque crema con pilares y verja; caseta prefabricada blanca/azul; pistas con malla y toldo verde; cipreses.",
+   "sign": ""
   },
   "OV014045": {
    "shop": "",
@@ -10790,7 +10808,11 @@
    "doorColor": "#5a4030",
    "grilles": "forja",
    "conf": 3,
-   "note": "s204 (C/ Ignacio Gómez Millán 59, esquina). Local de 1 planta de ladrillo amarillo visto con cenefa de azulejo azul; puertas de aluminio marrón con rejas de forja; rótulo en marquesina blanca con letras rojas «PANADERIA Y ALIMENTACION» en las dos caras. No está en OSM."
+   "note": "s204 (C/ Ignacio Gómez Millán 59, esquina). Local de 1 planta de ladrillo amarillo visto con cenefa de azulejo azul; puertas de aluminio marrón con rejas de forja; rótulo en marquesina blanca con letras rojas «PANADERIA Y ALIMENTACION» en las dos caras. No está en OSM.",
+   "front": "puerta",
+   "sign": "PANADERÍA Y ALIMENTACIÓN",
+   "canopy": "#f4f2ec",
+   "signW": 6.0
   },
   "OV008956": {
    "shop": "Asador El Huerto del Portugués",
@@ -10807,13 +10829,15 @@
     "gate": "chapa",
     "gateColor": "#8a4a3a"
    },
-   "note": "s207 (C/ I. Gómez Millán 34). Google sitúa aquí el asador; no se ve rótulo. Tapia de ladrillo amarillo visto con paños rosa-salmón, gran portón de chapa marrón-rojizo; edificio de ladrillo/ocre con arcos y balaustrada en la azotea; pinos grandes."
+   "note": "s207 (C/ I. Gómez Millán 34). Google sitúa aquí el asador; no se ve rótulo. Tapia de ladrillo amarillo visto con paños rosa-salmón, gran portón de chapa marrón-rojizo; edificio de ladrillo/ocre con arcos y balaustrada en la azotea; pinos grandes.",
+   "sign": ""
   },
   "OV011347": {
    "shop": "Confitería Calvo",
    "shopKind": "tienda",
    "conf": 0,
-   "note": "u0-u1: Google sitúa «Confitería Calvo» en C/ Juan Ramón Jiménez 140, pero desde la calle solo se ve una casa de 1 planta tras tapia de ladrillo rojo con paños almagra y portón marrón; ningún rótulo (obrador doméstico)."
+   "note": "u0-u1: Google sitúa «Confitería Calvo» en C/ Juan Ramón Jiménez 140, pero desde la calle solo se ve una casa de 1 planta tras tapia de ladrillo rojo con paños almagra y portón marrón; ningún rótulo (obrador doméstico).",
+   "sign": ""
   },
   "OV002586": {
    "shop": "Kora Olives",
@@ -10858,19 +10882,24 @@
    "floors": 2,
    "roofEdge": "peto",
    "conf": 3,
-   "note": "p0, s259, p39. Nave con banda roja superior y letras blancas «PANIFICADORA LEPANTO»; fachada blanca con franjas rojas y ventanas."
+   "note": "p0, s259, p39. Nave con banda roja superior y letras blancas «PANIFICADORA LEPANTO»; fachada blanca con franjas rojas y ventanas.",
+   "sign": ""
   },
   "OV013326": {
    "shop": "La Jungla",
    "shopKind": "otro",
-   "signColor": "#2a2a2a",
+   "signColor": "#2a7a3a",
    "signBg": "#f1efe8",
    "wall": "#d8bf7a",
    "floors": 3,
    "windows": "aluminio_oscuro",
    "roofEdge": "peto",
    "conf": 2,
-   "note": "p3, p43 (C/ Formación 8). Edificio de 3 plantas de revoco ocre-amarillo con ventanales de aluminio azul oscuro; en el bajo salón de celebraciones infantil «LA JUNGLA» (vinilos de selva verdes y gorila) y «…PARQUE DE BOLAS». Mapa: 4 plantas → 3."
+   "note": "p3, p43 (C/ Formación 8). Edificio de 3 plantas de revoco ocre-amarillo con ventanales de aluminio azul oscuro; en el bajo salón de celebraciones infantil «LA JUNGLA» (vinilos de selva verdes y gorila) y «…PARQUE DE BOLAS». Mapa: 4 plantas → 3.",
+   "front": "super",
+   "canopy": false,
+   "sign": "LA JUNGLA",
+   "signSub": "PARQUE DE BOLAS"
   },
   "OV013311": {
    "shop": "Roca",
@@ -10882,7 +10911,9 @@
    "roofEdge": "peto",
    "windows": "aluminio_oscuro",
    "conf": 2,
-   "note": "p12, s267. Edificio de oficinas de 3 plantas ocre-amarillo con torre cilíndrica y ventanas azul oscuro; letras grises «Roca»."
+   "note": "p12, s267. Edificio de oficinas de 3 plantas ocre-amarillo con torre cilíndrica y ventanas azul oscuro; letras grises «Roca».",
+   "front": "super",
+   "canopy": false
   },
   "OV013306": {
    "shop": "J.C.T.",
@@ -10944,7 +10975,9 @@
     "gate": "chapa",
     "gateColor": "#2f4fa8"
    },
-   "note": "p21 (C/ Prosperidad 5). Nave con banda superior azul marino y rótulo blanco «vulco» + «NEUMÁTICOS Y MECÁNICA»."
+   "note": "p21 (C/ Prosperidad 5). Nave con banda superior azul marino y rótulo blanco «vulco» + «NEUMÁTICOS Y MECÁNICA».",
+   "sign": "vulco",
+   "signSub": "NEUMÁTICOS Y MECÁNICA"
   },
   "OV014372": {
    "shop": "Pasión Caravanas & Autocaravanas",
@@ -10955,7 +10988,9 @@
    "wall2": "#8a9a9c",
    "floors": 2,
    "conf": 3,
-   "note": "p24 (Av. de la Industria 5). Nave de bloque crema con chapa gris arriba; gran lona-rótulo «Pasión – CARAVANAS & AUTOCARAVANAS – Alquiler, Venta, Reparación» en verde agua sobre blanco; autocaravanas aparcadas."
+   "note": "p24 (Av. de la Industria 5). Nave de bloque crema con chapa gris arriba; gran lona-rótulo «Pasión – CARAVANAS & AUTOCARAVANAS – Alquiler, Venta, Reparación» en verde agua sobre blanco; autocaravanas aparcadas.",
+   "sign": "Pasión",
+   "signSub": "CARAVANAS & AUTOCARAVANAS · Alquiler · Venta · Reparación"
   },
   "OV014371": {
    "shop": "distribuciones mylar",
@@ -10967,7 +11002,9 @@
    "floors": 3,
    "roofEdge": "peto",
    "conf": 3,
-   "note": "p25, s257. Edificio de oficinas de 3 plantas revestido de panel azul marino con antepechos de panel rojo; rótulo blanco «distribuciones mylar» y logo rojo circular; bajo de bloque crema. Mapa: 2 plantas → 3."
+   "note": "p25, s257. Edificio de oficinas de 3 plantas revestido de panel azul marino con antepechos de panel rojo; rótulo blanco «distribuciones mylar» y logo rojo circular; bajo de bloque crema. Mapa: 2 plantas → 3.",
+   "front": "super",
+   "canopy": false
   },
   "OV014367": {
    "shop": "BodyFit Center",
@@ -10988,7 +11025,10 @@
    "floors": 4,
    "roofEdge": "peto",
    "conf": 2,
-   "note": "p27, s266 (C/ Formación 6 / Prosperidad). Edificio de oficinas de 4 plantas de revoco blanco-gris con bandas de ventanas; bajos acristalados con vinilos «Cabas» blancos sobre morado y rótulo gris «AUTO Cabas» (concesionario)."
+   "note": "p27, s266 (C/ Formación 6 / Prosperidad). Edificio de oficinas de 4 plantas de revoco blanco-gris con bandas de ventanas; bajos acristalados con vinilos «Cabas» blancos sobre morado y rótulo gris «AUTO Cabas» (concesionario).",
+   "front": "super",
+   "canopy": false,
+   "sign": "AUTO Cabas"
   },
   "OV013316": {
    "shop": "Tarragó · Kora Aluminios",
@@ -11009,7 +11049,9 @@
     "gate": "forja",
     "gateColor": "#c03030"
    },
-   "note": "p11 (Av. de la Industria 14). Nave de bloque crema con banda roja, puerta seccional y verja rojas; carteles de marcas y «TARRAGÓ»; cartel azul marino «KORA ALUMINIOS» sobre el murete."
+   "note": "p11 (Av. de la Industria 14). Nave de bloque crema con banda roja, puerta seccional y verja rojas; carteles de marcas y «TARRAGÓ»; cartel azul marino «KORA ALUMINIOS» sobre el murete.",
+   "sign": "KORA ALUMINIOS",
+   "signSub": "TARRAGÓ"
   },
   "OV013345": {
    "shop": "AND & OR",
@@ -11029,7 +11071,9 @@
     "gate": "forja",
     "gateColor": "#8a8e90"
    },
-   "note": "p16, p20, s261, s264 (Av. de Europa 10 / C/ Suiza). Sede de panel gris claro con ventanas verticales estrechas, esquina curva, bandas de plaqueta negra; rótulo azul en lo alto y letras «AND & OR» en la entrada de vidrio con marco espejo."
+   "note": "p16, p20, s261, s264 (Av. de Europa 10 / C/ Suiza). Sede de panel gris claro con ventanas verticales estrechas, esquina curva, bandas de plaqueta negra; rótulo azul en lo alto y letras «AND & OR» en la entrada de vidrio con marco espejo.",
+   "front": "super",
+   "canopy": false
   },
   "OV013319": {
    "shop": "Oficina de Expedición",
@@ -11065,7 +11109,9 @@
    "wall2": "#7a8a9a",
    "floors": 2,
    "conf": 2,
-   "note": "p5 (C/ Tecnología 2). Nave de bloque beige con chapa gris-azulada arriba y letras blancas «Layher» + «INFRAESTR…»."
+   "note": "p5 (C/ Tecnología 2). Nave de bloque beige con chapa gris-azulada arriba y letras blancas «Layher» + «INFRAESTR…».",
+   "sign": "Layher",
+   "signSub": "INFRAESTRUCTURAS"
   },
   "OV014359": {
    "wall": "#d8c49a",
@@ -11084,13 +11130,15 @@
    "wall2": "#3a6db0",
    "floors": 2,
    "conf": 2,
-   "note": "p5, p6 (C/ Progreso 57). Nave de bloque blanco-crema con chapa azul arriba; rótulo grande en letras negras «FRANCISCO FERNÁNDEZ» y debajo «RED NUEVOTALLER» en rojo; taller mecánico."
+   "note": "p5, p6 (C/ Progreso 57). Nave de bloque blanco-crema con chapa azul arriba; rótulo grande en letras negras «FRANCISCO FERNÁNDEZ» y debajo «RED NUEVOTALLER» en rojo; taller mecánico.",
+   "sign": "FRANCISCO FERNÁNDEZ",
+   "signSub": "RED NUEVOTALLER"
   },
   "OV013350": {
    "shop": "Alquiler y venta de autocaravanas",
    "shopKind": "taller",
    "signColor": "#2a4a9a",
-   "signBg": "#3a5f8f",
+   "signBg": "#dfe6ee",
    "wall": "#3a5f8f",
    "floors": 2,
    "conf": 2,
@@ -11103,7 +11151,8 @@
     "gate": "forja",
     "gateColor": "#2f4fa8"
    },
-   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón."
+   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón.",
+   "sign": "ALQUILER Y VENTA AUTOCARAVANAS"
   },
   "OV013349": {
    "shop": "Alquiler y venta de autocaravanas",
@@ -11122,7 +11171,8 @@
     "gate": "forja",
     "gateColor": "#2f4fa8"
    },
-   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón."
+   "note": "s178 (C/ Italia 84). Nave de 2 plantas de chapa azul con escaparate abajo y franja de plaqueta de ladrillo; rótulo azul desvaído «ALQUILER Y VENTA AUTOCARAVANAS» + web; verja azul, pilares rosa-salmón.",
+   "sign": ""
   },
   "LIDAR00020": {
    "floors": 3,

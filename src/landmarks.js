@@ -769,8 +769,11 @@ function buildTownHall(ms, town, gh) {
       const [pu] = F.uv(...P);
       if (front && pu > tw0 && pu < tw1) continue;
       const gy = gh(...P) - base;
-      windowAt(ms, em.m, sx, gy + 1.0, 1.25, 1.9, { frame: front ? 'albero' : null, bars: true });
-      windowAt(ms, em.m, sx, 3.95, 1.25, front ? 2.1 : 1.6, { frame: front ? 'albero' : null, bars: !front, balcony: front && j % 2 === 0 });
+      // Street View: en la fachada a la plaza, la planta baja son huecos altos de cerrajería oscura casi
+      // hasta el suelo (sobre el zócalo de ladrillo bajo) y la alta, balcones con carpintería de madera, sin recercados albero
+      if (front) windowAt(ms, em.m, sx, gy + 0.35, 1.6, 2.55, { frame: 'hierro', bars: true });
+      else windowAt(ms, em.m, sx, gy + 1.0, 1.25, 1.9, { bars: true });
+      windowAt(ms, em.m, sx, 3.95, 1.25, front ? 2.1 : 1.6, { frame: front ? 'madera' : null, bars: !front, balcony: front });
     }
   }
   // fachada de la torre (z local = +v = hacia la plaza)
@@ -847,16 +850,16 @@ function buildTownHall(ms, town, gh) {
       box(ms, 'cal', m, sx * (cen / 2 + mul_w / 2), my0 + mh / 2, zf + 0.15, mul_w, mh, 0.3);
       // dintel albero del hueco lateral
       const xs = sx * (cen / 2 + mul_w + side / 2);
-      box(ms, 'albero', m, xs, my0 + mh - 0.55, zf + 0.15, side + 0.02, 0.5, 0.3);
+      box(ms, 'cal', m, xs, my0 + mh - 0.55, zf + 0.15, side + 0.02, 0.5, 0.3);   // Street View: mirador todo encalado
       box(ms, 'cal', m, xs, my0 + mh - 0.15, zf + 0.15, side + 0.02, 0.3, 0.3);
     }
     const ra = cen / 2, spring = my0 + mh - 0.3 - ra;
     if (spring > my0 + 0.6) ms.geo('cal', archFillGeo(ra, my0 + mh - spring, 0.3), mul(m, tr(0, spring, zf)));
-    ms.geo('albero', archRingGeo(ra - 0.01, ra + 0.1, 0.06), mul(m, tr(0, spring, zf + 0.29)));
+    ms.geo('cal', archRingGeo(ra - 0.01, ra + 0.1, 0.06), mul(m, tr(0, spring, zf + 0.29)));
     box(ms, 'cal', m, 0, my0 + 0.45, zf + 0.15, MW - 2 * pw, 0.9, 0.3);   // pretil del mirador
   }
-  box(ms, 'albero', T, 0, my0 + mh + 0.12, 0, MW + 0.5, 0.24, MW + 0.5);
-  ms.geo('teja', pyramidGeo(4, (MW + 0.9) / Math.SQRT2, 1.35, Math.PI / 4), mul(T, tr(0, my0 + mh + 0.24, 0)));
+  box(ms, 'cal', T, 0, my0 + mh + 0.12, 0, MW + 0.5, 0.24, MW + 0.5);
+  ms.geo('teja', pyramidGeo(4, (MW + 1.3) / Math.SQRT2, 1.25, Math.PI / 4), mul(T, tr(0, my0 + mh + 0.2, 0)));
   box(ms, 'cal', T, 0, my0 + 0.05, 0, MW - 0.1, 0.1, MW - 0.1);
   box(ms, 'cal', T, 0, my0 + mh - 0.1, 0, MW - 0.1, 0.2, MW - 0.1);   // techo del mirador
 

@@ -217,6 +217,12 @@ const STYLES = [
     blind: null, frame: ANTRACITA, door: ANTRACITA, garage: '#8c8f8f', door2: 'modern', gar: 'sectional', reja: null,
     ground: ['shop', 'shop', 'shop', 'shop'], upper: ['wLwL', 'wLwL', 'wLwL', 'wLwL'],
     carpSet: [ANTRACITA], gateSet: ['#8c8f8f'] },
+  // 23 — colegio / guardería / instituto: pabellón enfoscado de ventanales de aluminio con reja plana, puerta de
+  // dos hojas, sin balcones ni forja (CEIP La Regüela, Vicente Aleixandre, Ágora)
+  { name: 'colegio', kind: 'pub', fam: 'moderno', modern: true, wall: '#f1efe8', zoc: 'paint', zocH: 1.0, zocColor: '#d9a55c', trim: '#f1efe8', trimT: 'none',
+    blind: null, frame: '#e4e3de', door: '#3f5f9a', garage: '#3f5f9a', door2: 'panel', gar: 'sectional', reja: 'plana',
+    ground: ['winL', 'winL', 'door', 'winL'], upper: ['winL', 'winL', 'winL', 'winL'],
+    carpSet: ['#3f5f9a'], gateSet: ['#3f5f9a'] },
 ];
 const SI = Object.fromEntries(STYLES.map((S, i) => [S.name, i]));
 // portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
@@ -239,7 +245,7 @@ STYLES.forEach(finishStyle);
 // shop, shopKind, fence: {type, color, h, gate, gateColor}, side, faces: [{street, …}], conf, note, missing } } }.
 // Locales: shop (nombre), shopKind, front (tipo de bajo, ver shopFront), sign (texto real del rótulo si no es el
 // nombre; '' sin rótulo), signSub (segunda línea), signBg / signColor (fondo y letras), signW (ancho en m),
-// awning (color del toldo: hex o palabra; false sin toldo), canopy (marquesina corrida: true o hex).
+// awning (color del toldo: hex, «rayas #hex» o palabra; false sin toldo), awningW (ancho del toldo en m), canopy (marquesina corrida: true o hex).
 // Lo que trae la ficha manda; lo que falta sale de la regla por promoción. Se piden al importar el módulo
 // (mucho antes de levantar ningún edificio) y, si aún no han llegado cuando hacen falta, se leen en síncrono.
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
@@ -535,10 +541,14 @@ export function shopFront(F) {
 }
 function surveyStyle(b, ruleIdx) {
   const F = surveyOf(b); if (!F || F.missing) return ruleIdx;
-  const rule = STYLES[ruleIdx]; if (rule.kind === 'pub' && !F.front) return ruleIdx;
+  const rule = STYLES[ruleIdx];
+  // centros de enseñanza (ficha que lo dice): pabellón de ventanales, no la fachada de edificio público del casco
+  const EDU = /colegio|\bCEIP?\b|instituto|\bIES\b|guarder|escuela infantil/i;
+  if (EDU.test(F.shop || '') || (rule.kind === 'pub' && EDU.test(F.note || ''))) return SI.colegio;
+  if (rule.kind === 'pub' && !F.front) return ruleIdx;
   const front = shopFront(F);
   if (front === 'nave') return rule.kind === 'ind' ? ruleIdx : SI['nave-panel'];
-  if (rule.kind === 'ind') return ruleIdx;
+  if (rule.kind === 'ind' && !F.front) return ruleIdx;      // nave del mapa: lo sigue siendo salvo que la ficha diga otro bajo
   if (front === 'super') return SI.super;
   // plantas: las vistas en la calle (ficha con conf ≥ 2) mandan sobre las del mapa (un local de 2 plantas que el
   // mapa da de 3 no es un bloque de pisos)

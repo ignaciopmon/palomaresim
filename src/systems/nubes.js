@@ -34,6 +34,7 @@ export function init(ctx) {
   return {
     update(dt) {
       uni.uTime.value += dt; dome.position.copy(ctx.camera.position);
+      dome.scale.setScalar(Math.min(1, ctx.camera.far * 0.9 / 3300));   // con distancia de dibujo corta (calidad baja) la cúpula no se recorta; el shader solo usa la dirección
       uni.uSun.value.copy(ctx.sunDir);
       const night = ctx.ambience?.night ?? 0, day = ctx.ambience?.day ?? 0;
       if (day !== lastDay) { lastDay = day; uni.uCover.value = [0.5, 0.42, 0.58, 0.46, 0.38, 0.54, 0.62][day % 7]; }
