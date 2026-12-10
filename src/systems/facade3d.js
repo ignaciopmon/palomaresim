@@ -286,8 +286,11 @@ export function init(ctx) {
         const sc = segDist(mx, mz, a[0], a[1], c[0], c[1]) + (1 - par) * 10;
         if (sc < bs) { bs = sc; best = n; }
       }
+      f.streetD = bs;
       return best;
     };
+    // ¿la fachada da a un patio o a la trasera de otra casa? (hay otro edificio justo delante)
+    const blocked = f => { const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2; return [1.5, 4, 7].some(o => { const x = mx + f.nx * o, z = mz + f.nz * o; return inBuilding(x, z) && !inOwn(f.b, x, z); }); };
     const norm = v => String(v || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/^(calle|c\.|c\/|avenida|av\.|plaza)\s+/, '').trim();
     const SHOP_ST = {
       bar: SIGN_POI.bar, farmacia: SIGN_POI.pharmacy, tienda: SIGN_POI.convenience,
@@ -299,7 +302,7 @@ export function init(ctx) {
       f.street = streetOf(f);
       if (!(F.shop || F.sign) || F.sign === '' || F.missing) continue;
       const cur = shopFaces.get(f.b.id), side = F.side && norm(F.side);
-      const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) + (f.street ? 50 : 0);   // la fachada a una calle
+      const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) + (f.street ? 50 - 2 * f.streetD : 0) - (blocked(f) ? 60 : 0);   // la fachada a una calle, cerca y despejada
       if (!cur || sc > cur.sc) shopFaces.set(f.b.id, { f, sc, F });
     }
     for (const { f, F } of shopFaces.values()) {
@@ -792,6 +795,7 @@ export function init(ctx) {
       if (s.st.w && !o) h = Math.max(h, Math.min(1.2, s.st.w / 7));
       let y = yAt ?? f.base + 2.62 * ys;
       const out = o?.out || 0;
+      if (!o && !s.st.big) y = Math.max(f.base + 2.3, Math.min(y, f.top - h - 0.06));      // que no asome por encima del peto
       if (s.st.big && !o) {                                 // nave: banda corrida o cartel grande en lo alto del frontal, sobre los portones
         const H = f.top - f.base;                            // alto del frontal
         w = Math.min(f.len - 0.4, s.st.w || Math.max(6, f.len * 0.92), 34); h = Math.max(1.1, Math.min(3.2, w / 5.5, H - 3.35));

@@ -919,15 +919,15 @@
    "conf": 2
   },
   "OV007115": {
-   "wall": "#b0553a",
-   "wallMat": "ladrillo",
-   "floors": 2,
-   "door": "madera",
-   "doorColor": "#3a6b4a",
-   "grilles": "plana",
-   "balcony": "forja",
    "conf": 2,
-   "note": "ladrillo rojo visto, puerta y barandas verdes; al lado solar con malla verde"
+   "note": "SOLAR (igl4_3, igl2_4): en la esquina Cjón. Clavel / C. Cortinales hay un solar cerrado con malla de obra verde; el volumen del IGN no existe. La casa de ladrillo rojo con puerta y barandas verdes que se le había apuntado es la vecina 0749556",
+   "missing": true,
+   "fence": {
+    "type": "malla",
+    "color": "#3f8a4a",
+    "h": 2.0,
+    "gate": "ninguna"
+   }
   },
   "0748858QB6304N": {
    "wall": "#e0a08a",
@@ -1750,7 +1750,9 @@
    "shop": "CLÍNICA ESTRELLA DENTAL",
    "shopKind": "otro",
    "conf": 3,
-   "note": "dos locales: clínica dental (rótulo azul) y clínica de salud (rótulo gris)"
+   "note": "dos locales: clínica dental (rótulo azul) y clínica de salud (rótulo gris)",
+   "signBg": "#1f4f9a",
+   "signColor": "#ffffff"
   },
   "0543307QB6304S": {
    "wall": "#f4f2ec",
@@ -2640,7 +2642,8 @@
    "floors": 2,
    "shopKind": "tienda",
    "conf": 3,
-   "note": "bajo comercial con escaparate verde agua y toldo; mural pintado con un pájaro"
+   "note": "bajo comercial con escaparate verde agua y toldo; mural pintado con un pájaro",
+   "awning": "#2e7d57"
   },
   "OV007337": {
    "wall": "#f4f2ec",
@@ -4296,7 +4299,9 @@
    "floors": 2,
    "shopKind": "farmacia",
    "conf": 2,
-   "note": "bajo de chapa antracita; cruz verde en báculo; rótulo no legible"
+   "note": "bajo de chapa antracita; cruz verde en báculo; rótulo no legible",
+   "shop": "FARMACIA",
+   "front": "escaparate"
   },
   "0749550QB6304N": {
    "wall": "#d2aa6a",
@@ -4531,6 +4536,17 @@
    "grilles": "plana",
    "conf": 2,
    "note": "guardería (POI CEI La Escuela de Cuca); rótulo no visto"
+  },
+  "0749556QB6304N": {
+   "wall": "#b0553a",
+   "wallMat": "ladrillo",
+   "floors": 2,
+   "door": "madera",
+   "doorColor": "#3a6b4a",
+   "grilles": "plana",
+   "balcony": "forja",
+   "conf": 2,
+   "note": "ladrillo rojo visto, puerta y barandas verdes (igl4_3); al lado el solar con malla verde (OV007115). Ficha movida desde OV007115"
   }
  },
  "profiles": {
