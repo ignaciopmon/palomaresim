@@ -369,12 +369,27 @@ function buildRoadGraph(town, R, collider, SX) {
       }
     }
   }
+  // extremos cortados en el límite del término (src/termino.js corta las vías 25 m más allá de la linde): ahí el
+  // tráfico entra y sale del mapa (carriles fuente/sumidero), no es un fondo de saco
+  const MP = town.muni?.p;
+  const borderNode = n => {
+    if (!MP || n.edges.length !== 1) return false;
+    if (!town.muni.inside(n.x, n.z, 0)) return true;
+    for (let i = 0, m = MP.length; i < m; i++) {
+      const [ax, az] = MP[i], [bx, bz] = MP[(i + 1) % m], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1e-9;
+      const t = clamp(((n.x - ax) * dx + (n.z - az) * dz) / L2, 0, 1);
+      if (Math.hypot(n.x - ax - dx * t, n.z - az - dz * t) < 40) return true;
+    }
+    return false;
+  };
+  for (const n of nodes.values()) n.border = borderNode(n);
   // fuera fondos de saco (sin sitio para dar la vuelta): poda iterativa de nodos de grado 1
   for (let changed = true; changed;) {
     changed = false;
     for (let i = edges.length - 1; i >= 0; i--) {
       const e = edges[i];
       if (e.a.edges.length > 1 && e.b.edges.length > 1) continue;
+      if ((e.a.border && e.b.edges.length > 1) || (e.b.border && e.a.edges.length > 1)) continue;
       edges.splice(i, 1); changed = true;
       for (const n of [e.a, e.b]) n.edges.splice(n.edges.indexOf(e), 1);
     }
@@ -684,30 +699,35 @@ function buildRoadGraph(town, R, collider, SX) {
     l.nkf = kfs; l.ncp = cps;
     connCut += n0 - l.next.length;
   }
-  // nos quedamos con la mayor componente fuertemente conexa (Kosaraju)
-  const n = lanes.length, order = [], seen = new Uint8Array(n);
-  for (let i = 0; i < n; i++) {
+  // nos quedamos con la mayor componente fuertemente conexa (Kosaraju). Los extremos cortados del término
+  // cuentan como un único nodo virtual «fuera» (n): se sale por uno y se puede volver a entrar por cualquier otro
+  const n = lanes.length, order = [], seen = new Uint8Array(n + 1);
+  const srcL = lanes.filter(l => l.from.border).map(l => l.id);
+  const succ = i => (i === n ? srcL : lanes[i].to.border ? [n] : lanes[i].next.map(m => m.id));
+  for (let i = 0; i <= n; i++) {
     if (seen[i]) continue;
-    const st = [[i, 0]]; seen[i] = 1;
+    const st = [[i, 0, succ(i)]]; seen[i] = 1;
     while (st.length) {
-      const top = st[st.length - 1], l = lanes[top[0]];
-      if (top[1] < l.next.length) { const m = l.next[top[1]++].id; if (!seen[m]) { seen[m] = 1; st.push([m, 0]); } }
+      const top = st[st.length - 1];
+      if (top[1] < top[2].length) { const m = top[2][top[1]++]; if (!seen[m]) { seen[m] = 1; st.push([m, 0, succ(m)]); } }
       else { order.push(top[0]); st.pop(); }
     }
   }
-  const prev = lanes.map(() => []); lanes.forEach(l => l.next.forEach(m => prev[m.id].push(l.id)));
-  const comp = new Int32Array(n).fill(-1); let nc = 0; const sizes = [];
-  for (let k = n - 1; k >= 0; k--) {
+  const prev = Array.from({ length: n + 1 }, () => []); for (let i = 0; i <= n; i++) for (const m of succ(i)) prev[m].push(i);
+  const comp = new Int32Array(n + 1).fill(-1); let nc = 0; const sizes = [];
+  for (let k = n; k >= 0; k--) {
     const i = order[k]; if (comp[i] >= 0) continue;
     const st = [i]; comp[i] = nc; let sz = 0;
-    while (st.length) { const u = st.pop(); sz += lanes[u].len; for (const v of prev[u]) if (comp[v] < 0) { comp[v] = nc; st.push(v); } }
+    while (st.length) { const u = st.pop(); sz += u < n ? lanes[u].len : 0; for (const v of prev[u]) if (comp[v] < 0) { comp[v] = nc; st.push(v); } }
     sizes.push(sz); nc++;
   }
   const best = sizes.indexOf(Math.max(...sizes));
   const live = lanes.filter(l => comp[l.id] === best);
+  for (const l of live) { l.sink = !!l.to.border; l.src = !!l.from.border; }
+  fstat.sinks = live.filter(l => l.sink).length; fstat.srcs = live.filter(l => l.src).length;
   for (const l of live) { const keep = l.next.map(m => comp[m.id] === best); l.next = l.next.filter((m, i) => keep[i]); l.nkf = l.nkf.filter((k, i) => keep[i]); l.ncp = l.ncp.filter((k, i) => keep[i]); }
   for (const nd of nodes.values()) nd.deg = nd.edges.length;
-  console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados`);
+  console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados, ${fstat.srcs} entradas y ${fstat.sinks} salidas en el límite del término`);
   const buckets = new Buckets(40);
   for (const l of live) for (let i = 0; i + 1 < l.pts.length; i += 2) if (l.len - l.pts[i].s > 6) buckets.add(l.pts[i].x, l.pts[i].z, { lane: l, i });
   return { lanes: live, nodes, edges, buckets, dropped, fstat, connCut, connClear };
@@ -2309,6 +2329,7 @@ export async function init(ctx) {
       if (l.contra) x *= 0.06;                                                  // calle estrecha a contramano «efectiva»
       else if (l.narrow) x *= 0.5;                                              // mejor por las colectoras
       if (l.trap) x *= 0.03;                                                    // calle que acaba en media vuelta
+      if (l.sink) x *= v.tp.patrol ? 0.001 : 0.6;                                // sale del término (se va del mapa)
       if (l.d0.x * v.last.d1.x + l.d0.z * v.last.d1.z < -0.5) x *= 0.12;        // giro muy cerrado (casi media vuelta)
       if (l.dens > 0.35 && !l.avenida && l.rank < 2) x *= 0.55;                 // casco: mejor por las avenidas
       else if (l.avenida) x *= 1.4;
@@ -2387,7 +2408,8 @@ export async function init(ctx) {
     {
       const it = RG.buckets.sample(cx, cz, minD, maxD, rand, q => q.lane.pts[q.i], (q) => {
         const p = q.lane.pts[q.i];
-        if (!initial && visible(p.x, p.z, 0.15)) return false;
+        // (a la vista, solo entrando por el final de una vía cortada en el límite del término)
+        if (!initial && visible(p.x, p.z, 0.15) && !(q.lane.src && q.i === 0)) return false;
         if (tp.tractor && q.lane.dens > 0.05) return false;
         if (tp.moto === undefined && q.lane.wAvg < 3.6) return false;
         if (q.lane.contra && rand() < 0.85) return false;
@@ -2775,7 +2797,8 @@ export async function init(ctx) {
     v.inBox = entered;
     if (!blocked) for (const j of pend) { const W = waiters.get(j.node); if (W) W.delete(j); }
     // ---- fin de la ruta (sin salida): parar
-    if (rem < 40) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
+    // (salvo si la ruta sale del término: sigue hasta el final del tramo cortado y ahí deja el mapa)
+    if (rem < 40 && !(v.last?.sink && !v.tp.patrol)) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
     // ---- autobús de línea: la siguiente parada de la cola es su plan (la puerta delantera a la altura del poste)
     if (v.line && !v.plan) {
       while (v.bus.queue.length && v.bus.queue[0].s - (v.halfL - 2.2) < v.s - 2) v.bus.queue.shift();
@@ -3973,6 +3996,10 @@ export async function init(ctx) {
         v.sol = addSol(v.x, v.z, v.h, v.v, v.halfL, v.halfW, 'veh', v, false, true, 0, false);
       }
       updateVehicle(v, dt); contactPlayerCar(v, dt); contactPlayerFoot(v); nv++;
+      // llegó al final de una vía cortada en el límite del término: sale del mapa (y otro entrará por otra)
+      if (v.active && v.last?.sink && !v.line && (v.mode === 'drive' || v.mode === 'hold') && v.P[v.P.length - 1].s - v.s < 1.5 && !(v.bus && v.bus.rider)) {
+        releaseAll(v); corClear(v); v.active = false; v.retryT = 1; stats.exits = (stats.exits || 0) + 1; if (v.sol) v.sol.x = 1e9; continue;
+      }
       if (v.stall > 20 && simT > v.unstickT && v.active) unstick(v);
       // salvaguarda: si por lo que sea (empujón, maniobra) alguna parte de la huella ha quedado dentro de un
       // edificio o una fuente, vuelve a su última posición válida y replanifica desde el carril más cercano

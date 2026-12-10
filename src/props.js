@@ -241,9 +241,10 @@ function trunk(r0, r1, h, color, sides = 6) {
 const ORANGE_SEASON = (() => { const m = new Date().getMonth(); return m >= 10 || m <= 3; })();
 // naranjo de alineación (Street View de la Plaza de Andalucía y del casco): fuste limpio de ~2 m ENCALADO hasta
 // ~1.5 m y copa pequeña recortada en bola (≈2.6 m de diámetro, de 2 a 4.2 m de altura), verde claro y densa
-function geoNaranjo() {
+// (el encalado es cosa del arbolado público: el naranjo de un jardín privado lleva el tronco al natural)
+function geoNaranjo(encalado = true) {
   const parts = [trunk(0.12, 0.085, 2.25, '#6a5e52')];
-  parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7));     // encalado
+  if (encalado) parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7));     // encalado
   // copa recortada: bola algo aplanada por abajo, con un lóbulo que rompe la silueta
   const canopy = blob(1.22, 1, 11, '#35552a', '#7c9f48', 0.85, 0.15);
   canopy.translate(0, 3.1, 0);
@@ -500,7 +501,7 @@ export function buildProps(town, groundHeight, opt = {}) {
   };
 
   // --- árboles
-  const TYPES = ['naranjo', 'morera', 'olivo', 'pino', 'palmera', 'jacaranda', 'ficus', 'cipres'];
+  const TYPES = ['naranjo', 'naranjojardin', 'morera', 'olivo', 'pino', 'palmera', 'jacaranda', 'ficus', 'cipres'];
   const trees = Object.fromEntries(TYPES.map(t => [t, []]));
   const allTrees = [];         // registros {type, x, z, r, hgt, ...}: las fichas de calle (props-street.js) pueden cambiar la especie
   const tGrid = new Grid(8);
@@ -510,8 +511,8 @@ export function buildProps(town, groundHeight, opt = {}) {
     return new THREE.Color(v * (1 + w * 0.22), v * (1 + w * 0.06), v * (0.94 - w * 0.12 + h2(x, z, 5) * 0.08));
   };
   // árboles reales detectados en la ortofoto (tools/detect_trees.py): [x, z, radio de copa, altura LiDAR]
-  const BASE_H = { naranjo: 4.2, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
-  const BASE_R = { naranjo: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2, jacaranda: 2.6, ficus: 2.2, cipres: 1.0 };
+  const BASE_H = { naranjo: 4.2, naranjojardin: 4.2, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
+  const BASE_R = { naranjo: 1.4, naranjojardin: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2, jacaranda: 2.6, ficus: 2.2, cipres: 1.0 };
   // escala de la instancia: de la copa y altura medidas (si las hay) o al azar
   const sizeTree = t => {
     const type = t.type, x = t.x, z = t.z, big = type === 'palmera' || type === 'pino';
@@ -525,7 +526,7 @@ export function buildProps(town, groundHeight, opt = {}) {
       t.sy = 0.92 + h2(x, z, 6) * 0.2;
     }
     // naranjo de alcorque: siempre recortado a copa pequeña (el LiDAR funde copas vecinas y daba bolas de 4–5 m)
-    if (type === 'naranjo') { t.s = Math.min(t.s, 1.0); t.sy = Math.min(1.12, Math.max(0.9, t.sy)); }
+    if (type === 'naranjo' || type === 'naranjojardin') { t.s = Math.min(t.s, 1.0); t.sy = Math.min(1.12, Math.max(0.9, t.sy)); }
     // arbolado joven (ficha de calle) o LiDAR de menos de 3 m: arbolito de 2-3 m con copa pequeña
     if (t.young || (t.hgt > 0 && t.hgt < 3 && t.src !== 'real')) { t.s = Math.min(t.s, 0.42 + h2(x, z, 10) * 0.16); t.sy = Math.min(1.25, Math.max(t.sy, 1.05)); }
     return t;
@@ -640,7 +641,7 @@ export function buildProps(town, groundHeight, opt = {}) {
   // copas que se meten en un edificio: el árbol se aparta un poco de la fachada y, si no cabe, se queda en
   // arbolito (en la realidad, junto a la fachada solo hay arbolitos jóvenes o copas podadas). Las copas que pasan
   // por encima del tejado (pinos, palmeras sobre casas de una planta) se dejan.
-  const CROWN_LOW = { naranjo: 0.3, morera: 0.4, olivo: 0.3, pino: 0.55, palmera: 0.8, jacaranda: 0.4, ficus: 0.45, cipres: 0.08 };
+  const CROWN_LOW = { naranjo: 0.3, naranjojardin: 0.3, morera: 0.4, olivo: 0.3, pino: 0.55, palmera: 0.8, jacaranda: 0.4, ficus: 0.45, cipres: 0.08 };
   const nearB = (x, z, R) => {
     let best = null; const seen = new Set();
     for (const [dx, dz] of [[0, 0], [R, 0], [-R, 0], [0, R], [0, -R]]) {
@@ -666,10 +667,18 @@ export function buildProps(town, groundHeight, opt = {}) {
     if (b && b[0] < R) { const k = Math.max(0.45, (b[0] + 0.35) / R); t.s *= k; t.sy = Math.min(1.9, t.sy / Math.sqrt(k)); clipped++; }
   }
   const counts = { copasRecortadas: clipped };
+  // naranjos dentro de una parcela catastral (jardín, patio) que no es parque ni plaza: tronco sin encalar
+  const pGrid = new Grid(32), pubGrid = new Grid(32);
+  for (const pa of town.parcels || []) if (pa.p?.length >= 3) { const bb = bbox(pa.p); pGrid.insertBox(bb[0], bb[1], bb[2], bb[3], { p: pa.p, bb }); }
+  for (const a of town.areas || []) if (/^(park|plaza|playground|pedestrian)$/.test(a.k) && a.p?.length >= 3) { const bb = bbox(a.p); pubGrid.insertBox(bb[0], bb[1], bb[2], bb[3], { p: a.p, bb }); }
+  const inG = (G, x, z) => (G.at(x, z) || []).some(c => x >= c.bb[0] && x <= c.bb[2] && z >= c.bb[1] && z <= c.bb[3] && pointInPoly(x, z, c.p));
+  let jard = 0;
+  for (const t of allTrees) if (!t.drop && t.type === 'naranjo' && t.src === 'real' && inG(pGrid, t.x, t.z) && !inG(pubGrid, t.x, t.z)) { t.type = 'naranjojardin'; jard++; }
+  counts.naranjosJardin = jard;
   for (const t of allTrees) if (!t.drop) trees[t.type].push(t);
 
   const treeMat = makeTreeMat();
-  const treeGeo = { naranjo: geoNaranjo, morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera, jacaranda: geoJacaranda, ficus: geoFicus, cipres: geoCipres };
+  const treeGeo = { naranjo: geoNaranjo, naranjojardin: () => geoNaranjo(false), morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera, jacaranda: geoJacaranda, ficus: geoFicus, cipres: geoCipres };
   treeLOD.length = treeSuper.length = 0; treeStream = opt.stream || null;
   for (const type of TYPES) {
     counts[type] = trees[type].length;

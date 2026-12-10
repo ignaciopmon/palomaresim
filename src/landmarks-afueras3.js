@@ -341,7 +341,9 @@ function buildRotondasCesped(H, far, near, town, gh) {
 // bancos, un parterre circular en el centro, corteza, arbustos redondeados y cipreses recortados. La segunda
 // (La Laguna / La Estrella) conserva grandes árboles en los parterres (copas del LiDAR).
 function laguna(H, far, near, town, gh, X, Z, R, ri, ro, rc, seed, nb) {
-  const Rr = mulberry(seed), ms = near(X, Z, 280), y0 = ringAvg(gh, X, Z, R - 1), g = (x, z) => Math.max(y0, gh(x, z) - 0.05);
+  // la solería llega hasta el bordillo de la isleta (Street View): va por encima de la acera elevada del suelo
+  // modelado (bordillo de 12 cm), que si no asomaba como un anillo de baldosa gris entre la plaza y la calzada
+  const Rr = mulberry(seed), ms = near(X, Z, 280), y0 = ringAvg(gh, X, Z, R - 1), g = (x, z) => Math.max(y0, gh(x, z) + 0.06);
   annulus(far, 'impreso', g, X, Z, rc, R, 0.15);
   annulus(far, 'mantillo', g, X, Z, 0, rc, 0.2);
   edgeArc(far, g, X, Z, rc, 0, Math.PI * 2, 0.32, 0.18, C(0xdedad0));
@@ -354,8 +356,9 @@ function laguna(H, far, near, town, gh, X, Z, R, ri, ro, rc, seed, nb) {
     // arbustos y algún ciprés recortado
     for (let i = 0; i < nb; i++) {
       const t = a0 + 0.08 + Rr() * (a1 - a0 - 0.16), r = ri + 0.9 + Rr() * (ro - ri - 1.8), x = X + r * Math.cos(t), z = Z + r * Math.sin(t);
-      if (Rr() < 0.25) bush(ms, Rr, x, g(x, z) + 0.2, z, 1.2 + Rr() * 0.4, 2.0 + Rr() * 1.0, C(0x2f4a24));
-      else bush(ms, Rr, x, g(x, z) + 0.2, z, 0.9 + Rr() * 0.9, 0.6 + Rr() * 0.7);
+      // Street View (C/ Claveles, sept. 2026): matas grandes y frondosas (1,5–2,5 m) y cipreses recortados
+      if (Rr() < 0.25) bush(ms, Rr, x, g(x, z) + 0.2, z, 1.3 + Rr() * 0.5, 2.6 + Rr() * 1.2, C(0x2f4a24));
+      else bush(ms, Rr, x, g(x, z) + 0.2, z, 1.7 + Rr() * 1.3, 1.4 + Rr() * 1.1);
     }
     // banco en la senda diagonal, mirando al centro
     const b = a + Math.PI / 4, rb = (ri + ro) / 2, bx = X + (rb) * Math.cos(b) + 1.3 * Math.cos(b + Math.PI / 2), bz = Z + rb * Math.sin(b) + 1.3 * Math.sin(b + Math.PI / 2);
