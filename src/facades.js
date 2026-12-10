@@ -324,11 +324,22 @@ function synthFrom(pr, key, blockP = 0) {
   if (Array.isArray(ps)) { F.plinth = ps[0]; if (ps[1] !== undefined) F.plinthMat = ps[1]; if (ps[2] != null) F.plinthH = ps[2]; }
   const fs = pickD(pr.fenceSet, h01(key, 'pfence'));
   const fp = pr.fence;
-  if (fs && typeof fs === 'object' && fs.type) F.fence = { ...fs };
+  if (fs && typeof fs === 'object' && fs.type) {
+    // valla tipo de la zona (tipo, material, paños, colores vistos juntos); sus campos pueden ser a su vez
+    // distribuciones ([[valor, peso]…]) y `hedge` una probabilidad
+    F.fence = {};
+    for (const [k, v] of Object.entries(fs)) {
+      if (k === 'hedge' && typeof v === 'number') F.fence.hedge = h01(key, 'pfshedge') < v;
+      else if (k === 'wire' && typeof v === 'number') F.fence.wire = h01(key, 'pfswire') < v;
+      else if (Array.isArray(v) && Array.isArray(v[0])) { const x = pickD(v, h01(key, 'pfs' + k)); if (x !== undefined && x !== null) F.fence[k] = x; }
+      else F.fence[k] = v;
+    }
+  }
   else if (fp && typeof fp === 'object') {
     const fe = {};
-    for (const f of ['type', 'color', 'baseColor', 'h', 'gate', 'gateColor']) { const v = scal(fp[f]) ?? pickD(fp[f], h01(key, 'pf' + f)); if (v !== undefined) fe[f] = v; }
+    for (const f of ['type', 'color', 'baseColor', 'h', 'gate', 'gateColor', 'panel', 'gatePanel', 'mat', 'matColor', 'pil', 'pilColor', 'baseH', 'hedgeH', 'cope']) { const v = scal(fp[f]) ?? pickD(fp[f], h01(key, 'pf' + f)); if (v !== undefined) fe[f] = v; }
     if (typeof fp.hedge === 'number') fe.hedge = h01(key, 'pfhedge') < fp.hedge;
+    if (typeof fp.wire === 'number') fe.wire = h01(key, 'pfwire') < fp.wire;
     // tapias y muretes: solo los colores claros de la lista (los oscuros son de cancelas, chapas y mallas);
     // mallas: los oscuros / verdes
     const cols = Array.isArray(fp.color) ? fp.color.filter(e => Array.isArray(e) && hexOk(e[0])) : [];
@@ -401,7 +412,9 @@ export function prepareSurvey(town) {
     }
     let pr = null, key = b.id, ukey = '';
     if (bestZ) { pr = ZPROF.get(zone + '/' + bestZ); ukey = zone + '/' + bestZ; }
-    else if (best && (!ZONE_P.length || inZoneP(cx, cz, 30))) {   // el perfil de calle solo vale dentro de la zona censada (hay calles homónimas)
+    // el perfil de calle solo vale dentro de la zona censada (hay calles homónimas) y, si la casa es de una zona del
+    // resto con perfil propio, solo si está bien medido (n ≥ 4: p. ej. C. Loma Verdejana tiene 2 fichas del casco)
+    else if (best && (!ZONE_P.length || inZoneP(cx, cz, 30)) && !(zone && ZPROF.has(zone) && (+PROFILES.get(normStreet(best))?.n || 0) < 4)) {
       pr = PROFILES.get(normStreet(best)); ukey = best; }
     else if (zone && ZPROF.has(zone)) { pr = ZPROF.get(zone); ukey = zone; }
     else { pr = ZONE_P.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]); ukey = '*'; }
@@ -421,14 +434,16 @@ const normStreet = s => String(s || '').toLowerCase().normalize('NFD').replace(/
 const HEX = /^#?[0-9a-f]{6}$/i;
 const hexOk = v => typeof v === 'string' && HEX.test(v.trim());
 const hex = v => (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()).toLowerCase();
-const brickish = v => { const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h); return h.h < 0.12 && h.s > 0.3 && h.l > 0.25 && h.l < 0.6; };
+// (HSL en sRGB, el espacio en el que se apuntaron los colores: en lineal los rosas y melocotones pintados salían «de ladrillo»)
+const brickish = v => { const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h, THREE.SRGBColorSpace); return h.h < 0.12 && h.s > 0.3 && h.l > 0.25 && h.l < 0.6; };
 // color de ladrillo visto: rojo / naranja / rosado (Las Lomas) o, para «ladrillo_amarillo», el amarillo-beige de la
 // cara vista (no el crema ni el albero claro de las casas pintadas)
 const brickColor = (v, mat) => {
   if (!hexOk(v)) return false;
-  const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h);
+  const c = new THREE.Color(hex(v)), h = {}; c.getHSL(h, THREE.SRGBColorSpace);
   if (brickish(v) || (h.h < 0.075 && h.s > 0.35 && h.l < 0.75)) return true;
-  return mat === 'ladrillo_amarillo' && h.h >= 0.07 && h.h < 0.15 && h.s > 0.28 && h.l > 0.42 && h.l < 0.74;
+  // (el albero y el melocotón pintados son más saturados o más claros: #e0b860, #e8b890)
+  return mat === 'ladrillo_amarillo' && h.h >= 0.075 && h.h < 0.14 && h.s > 0.28 && h.s < 0.62 && h.l > 0.5 && h.l < 0.715;
 };
 // ¿ladrillo visto? solo si la ficha lo dice con conf ≥ 2 (y no habla de ladrillo pintado / enfoscado) o el color es de ladrillo
 function isBrick(F) {
@@ -468,7 +483,7 @@ function surveyScore(S, F, rule, fl) {
 }
 // variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
 const derived = new Map();
-const MAX_DERIVED = 18;
+const MAX_DERIVED = 22;
 function deriveStyle(S, garage, balc, glass = false) {
   const key = S.index + '|' + garage + '|' + balc + (glass ? '|esc' : '');
   if (derived.has(key)) return derived.get(key);
@@ -626,6 +641,11 @@ export function prepareFacades(town, opt = {}) {
   if (prepared || !town?.buildings) return;
   prepared = true;
   ensureSurvey(); prepareSurvey(town);
+  if (typeof window !== 'undefined' && /[?&]dbgfac=1/.test(location.search)) window.__facadeDbg = id => {   // depuración: estilo y ficha de un edificio
+    const b = town.buildings.find(o => o.id === id); if (!b) return null;
+    const F = surveyOf(b), S = STYLES[styleIndex(b)], rule = STYLES[infoOf(b).r ?? styleIndex(b)];
+    return { style: S.name, F, scores: F ? STYLES.slice(0, SI['nave-blanca']).map(T => [T.name, +surveyScore(T, F, rule, maxFloors(b)).toFixed(2)]) : null, derived: [...derived.keys()] };
+  };
   const B = town.buildings, n = B.length;
   const par = new Int32Array(n).map((_, i) => i);
   const find = i => { while (par[i] !== i) { par[i] = par[par[i]]; i = par[i]; } return i; };

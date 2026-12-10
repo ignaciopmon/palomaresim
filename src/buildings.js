@@ -77,10 +77,12 @@ function orthoLik(edge, k0, col) {
   return (1 - P1) * (edge === 'alero_teja' ? lr : 1);
 }
 // ¿el perfil es de azoteas con peto? (≥ 70 % con n ≥ 6, o uniforme y mayoritariamente peto)
+// En esas vías la ortofoto tampoco manda cuando ve la azotea «parda» (gris sucio con algo de rojo): son azoteas
 function petoZone(r) {
   const L = r.roofEdgeD; if (!L) return false;
   let t = 0, p = 0; for (const e of L) if (Array.isArray(e)) { t += +e[1] || 0; if (e[0] === 'peto') p += +e[1] || 0; }
-  return t > 0 && ((p / t >= 0.7 && r.n >= 6) || (r.uniform && p / t > 0.5));
+  // (≥ 85 % con n ≥ 3: subperfiles de una vía, p. ej. «haciendas/Calle Hacienda de Regla», de cubos blancos con azotea)
+  return t > 0 && ((p / t >= 0.7 && r.n >= 6) || (p / t >= 0.85 && r.n >= 3) || (r.uniform && p / t > 0.5));
 }
 // color de ortofoto claramente de teja roja saturada (no la confunde con solería ni con tela)
 const tejaRoja = col => !!col && col[0] - col[2] >= 48 && col[0] >= col[1] * 1.22;
@@ -148,7 +150,8 @@ function surveyIndex(town) {
         let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
         const zn = bZone.get(b.id), M = 60;
         const stProf = n => { const ns = normStreet(n); if (zn && prof.has('zs:' + zn + '/' + ns)) return prof.get('zs:' + zn + '/' + ns);
-          const L = prof.get(ns); return Array.isArray(L) ? L.find(e => !e.bb || (cx >= e.bb[0] - M && cx <= e.bb[2] + M && cz >= e.bb[1] - M && cz <= e.bb[3] + M))?.pr || null : null; };
+          const L = prof.get(ns), q = Array.isArray(L) ? L.find(e => !e.bb || (cx >= e.bb[0] - M && cx <= e.bb[2] + M && cz >= e.bb[1] - M && cz <= e.bb[3] + M))?.pr || null : null;
+          return q && zn && prof.has('zona:' + zn) && (+q.n || 0) < 4 ? null : q; };   // perfil de calle flojo: manda el de la zona
         let best = null, bd = 35, pr = null;
         for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const [a, c, n] of grid.get((Math.floor(cx / G) + i) * 100003 + Math.floor(cz / G) + j) || []) {
           const d = sd(cx, cz, a, c); if (d < bd) { const q = stProf(n); if (q) { bd = d; best = n; pr = q; } }
@@ -158,8 +161,11 @@ function surveyIndex(town) {
         if (pr) {
           const key = pr.uniform ? 'u:' + (best || bZone.get(b.id) || '*') + ':' + b.id.slice(0, 5) : b.id;
           const wall = pickD(pr.wall2, h01(key, 51)) || pickD(pr.wall, h01(key, 52)), roof = pickD(pr.roof, h01(key, 53));
+          // remate sorteado por facades.js junto con el resto del «modelo» de casa de la zona (almagra con azotea,
+          // crema con teja…): así la cubierta casa con la fachada
+          let edgeSynth = null; try { const SF = FAC?.surveyOf?.(b); if (SF?.synth && /^(peto|alero_teja|cornisa)$/.test(SF.roofEdge || '')) edgeSynth = SF.roofEdge; } catch (e) { /* */ }
           o = { ficha: false, conf: 0, roofEdgeD: Array.isArray(pr.roofEdge) ? pr.roofEdge : null, roof: hexOk(roof) ? roof : null, wall: hexOk(wall) ? wall : null,
-            porch: probOf(pr.porch), floors: 0, missing: false, key, uniform: !!pr.uniform, n: +pr.n || 0 };
+            porch: probOf(pr.porch), floors: 0, missing: false, key, uniform: !!pr.uniform, n: +pr.n || 0, edgeSynth };
         }
       }
     }
@@ -215,11 +221,12 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           // perfil: se sortea por id (o por hilera si es uniforme). La ortofoto, cuando la hay, manda salvo en un
           // caso: «azotea» de color pardo-rojizo, que según las fichas es casi siempre teja oscura o sucia (contrastado
           // con Street View: los cambios de tipo contra la ortofoto fuera de ese caso salían mal 3 de cada 4)
-          if (k0 === undefined) edge = pickD(r.roofEdgeD, h01(r.key, 54));
+          if (k0 === undefined) edge = r.edgeSynth || pickD(r.roofEdgeD, h01(r.key, 54));
           // caso inverso: vía o zona de azoteas con peto (≥ 70 %, n ≥ 6, o hilera uniforme de peto) → azotea aunque la
           // ortofoto diga teja, salvo teja rojiza saturada
           else if (k0 === 1 && petoZone(r) && !tejaRoja(o.col)) edge = 'peto';
-          else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col)]), h01(r.key, 54));
+          else if (k0 === 0 && petoZone(r)) edge = 'peto';
+          else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col) * (e[0] === r.edgeSynth ? 3 : 1)]), h01(r.key, 54));
         }
         // alero de teja sobre una cubierta que la ortofoto ve clara (cal, solería, tela): azotea con tejaroz a la
         // calle, lo típico del casco; si la ortofoto la ve parda, tejado de teja entero

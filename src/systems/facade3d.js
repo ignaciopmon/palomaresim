@@ -752,9 +752,10 @@ export function init(ctx) {
     function poiSign(s, t, yAt) {                           // rótulo con el nombre real del comercio
       let w = Math.min(f.len - 0.3, s.st.cross ? 3.2 : 4.2), h = yAt ? 0.5 * ys : 0.55;
       let y = yAt ?? f.base + 2.62 * ys;
-      if (s.st.big) {                                       // nave: rótulo grande en lo alto del frontal
-        w = Math.min(f.len - 0.6, Math.max(5, f.len * 0.8), 18); h = Math.max(0.8, Math.min(1.9, w / 7));
-        y = Math.max(f.base + 3.2, Math.min(f.top - h - 0.35, f.base + 6.5));
+      if (s.st.big) {                                       // nave: banda corrida o cartel grande en lo alto del frontal, sobre los portones
+        const H = f.top - f.base;                            // alto del frontal
+        w = Math.min(f.len - 0.4, Math.max(6, f.len * 0.92), 34); h = Math.max(1.1, Math.min(3.2, w / 5.5, H - 3.35));
+        y = Math.max(f.base + 3.1, Math.min(f.top - h - 0.2, f.base + 7));
         t = f.len / 2;
       }
       const tt = Math.max(w / 2 + 0.1, Math.min(f.len - w / 2 - 0.1, t));

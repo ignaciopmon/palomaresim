@@ -662,7 +662,10 @@
    "shop": "PALOMARES DEL RÍO",
    "shopKind": "otro",
    "conf": 3,
-   "note": "escaparates grandes con vinilo azul; impostas albero"
+   "note": "escaparates grandes con vinilo azul; impostas albero",
+   "signBg": "#dce8f2",
+   "signColor": "#2a6fb5",
+   "side": "Calle Cortinales"
   },
   "0749524QB6304N": {
    "wall": "#f4f2ec",
@@ -934,7 +937,8 @@
    "shop": "ASADOR EL HUERTO DEL PORTUGUÉS",
    "shopKind": "bar",
    "conf": 3,
-   "note": "rótulo en letras sobre friso blanco; porche/pérgola blanca; persiana metálica gris"
+   "note": "rótulo en letras sobre friso blanco; porche/pérgola blanca; persiana metálica gris",
+   "side": "Calle Velázquez"
   },
   "0848101QB6304N": {
    "wall": "#f4f2ec",

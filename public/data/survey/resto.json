@@ -2434,13 +2434,13 @@
   "OV009086": "cuatrovientos",
   "OV009087": "cuatrovientos",
   "OV009088": "cuatrovientos",
-  "OV009090": "diseminado",
-  "OV009091": "diseminado",
-  "OV009092": "diseminado",
-  "OV009093": "diseminado",
-  "OV009094": "diseminado",
-  "OV009095": "diseminado",
-  "OV009096": "diseminado",
+  "OV009090": "musicos",
+  "OV009091": "musicos",
+  "OV009092": "musicos",
+  "OV009093": "musicos",
+  "OV009094": "musicos",
+  "OV009095": "musicos",
+  "OV009096": "musicos",
   "OV009097": "musicos",
   "OV009098": "musicos",
   "OV009099": "musicos",
@@ -2448,7 +2448,7 @@
   "OV009101": "musicos",
   "OV009102": "musicos",
   "OV009104": "musicos",
-  "OV009105": "diseminado",
+  "OV009105": "musicos",
   "OV009106": "cuatrovientos",
   "OV009107": "cuatrovientos",
   "OV009108": "cuatrovientos",
@@ -5511,7 +5511,144 @@
     ["cesped", 2],
     ["tierra", 2]
    ],
-   "note": "s0-s23: muestra de 20 parcelas. Tapias de ladrillo amarillo visto con celosía de hormigón o de ladrillo calado y pilares rematados, tapias blancas lisas de 2 m (a veces sobre zócalo de mampostería), muretes de ladrillo rojo en espiga con seto de ciprés encima, cañizo/estacas; cancelas casi siempre de chapa verde oscuro. Alguna casa almagra o salmón y algún chalet de 2 plantas con porche de arcos."
+   "note": "s0-s23: muestra de 20 parcelas. Tapias de ladrillo amarillo visto con celosía de hormigón o de ladrillo calado y pilares rematados, tapias blancas lisas de 2 m (a veces sobre zócalo de mampostería), muretes de ladrillo rojo en espiga con seto de ciprés encima, cañizo/estacas; cancelas casi siempre de chapa verde oscuro. Alguna casa almagra o salmón y algún chalet de 2 plantas con porche de arcos.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "perf",
+      "color": "#e8e0cc",
+      "h": 1.8,
+      "baseH": 0.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 3],
+       ["#5a3f2c", 1]
+      ],
+      "hedge": 0.5
+     },
+     4
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "cope": "teja",
+      "gate": [
+       ["chapa", 3],
+       ["forja", 1]
+      ],
+      "gateColor": [
+       ["#5a3f2c", 2],
+       ["#2f4a3a", 2],
+       ["#8a8e90", 2],
+       ["#1e1f21", 1]
+      ],
+      "hedge": 0.5
+     },
+     6
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "panel": "chapa",
+      "color": "#2f4a3a",
+      "h": 2.0,
+      "baseH": 0.9,
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "canizo",
+      "color": "#a08060",
+      "h": 1.8,
+      "baseH": 1.0,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": [
+       ["#d9a27a", 1],
+       ["#d8b070", 1]
+      ],
+      "h": 1.8,
+      "cope": "teja",
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a",
+      "hedge": 0.6
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "h": 2.6,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#b9ab95",
+      "mat": "bloque",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "lamas",
+      "color": "#4a3a30",
+      "h": 1.7,
+      "gate": "chapa",
+      "gateColor": "#4a3a30"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#d9b47c",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "color": "#2f4a26",
+      "h": 2.2
+     },
+     2
+    ]
+   ]
   },
   "flores/Calle Isla": {
    "n": 4,
@@ -5544,6 +5681,10 @@
     "gateColor": [
      ["#2f4a3a", 2],
      ["#5a3f2c", 1]
+    ],
+    "mat": [
+     ["ladrillo_amarillo", 2],
+     [null, 2]
     ]
    },
    "garden": [
@@ -5663,7 +5804,132 @@
     ["arbolado", 5],
     ["tierra", 2]
    ],
-   "note": "s134-s149: tapias encaladas blancas de 1,5-2 m (a veces con seto de ciprés recortado encima), muretes de ladrillo rojo/amarillo visto con celosía calada de ladrillo o bloque blanco; casas de 1 planta encaladas con porche de arcos de ladrillo, zócalo de azulejo marrón en las más viejas, tejado de teja árabe."
+   "note": "s134-s149: tapias encaladas blancas de 1,5-2 m (a veces con seto de ciprés recortado encima), muretes de ladrillo rojo/amarillo visto con celosía calada de ladrillo o bloque blanco; casas de 1 planta encaladas con porche de arcos de ladrillo, zócalo de azulejo marrón en las más viejas, tejado de teja árabe.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#5a3f2c", 1],
+       ["#2f4a3a", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     5
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "perf",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 2.4,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#8faa8a",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#d9b47c",
+      "h": 1.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.5,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#dcb45a",
+      "h": 1.8,
+      "hedge": 0.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "panel": "perf",
+      "color": "#f4f2ec",
+      "h": 1.6,
+      "baseH": 0.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "panel": "chapa",
+      "color": "#5a3f2c",
+      "h": 1.8,
+      "pil": "ladrillo",
+      "gate": "madera",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "perf",
+      "color": "#b8664a",
+      "h": 1.6,
+      "hedge": 0.7,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ]
+   ]
   },
   "estrellas": {
    "n": 16,
@@ -5783,7 +6049,171 @@
     ["cesped", 1],
     ["tierra", 1]
    ],
-   "note": "s96-s113: murete de ladrillo amarillo (a veces en espiga) con reja negra o celosía de ladrillo terracota; tapias almagra/burdeos con puertas del mismo color; tapias blancas de 2 m; tapias de bloque crema o arena con remate de teja; empalizadas de madera."
+   "note": "s96-s113: murete de ladrillo amarillo (a veces en espiga) con reja negra o celosía de ladrillo terracota; tapias almagra/burdeos con puertas del mismo color; tapias blancas de 2 m; tapias de bloque crema o arena con remate de teja; empalizadas de madera.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#9a3a32",
+      "pil": "ladrillo",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#9a3a32",
+      "hedge": 0.5
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.8,
+      "h": 2.6,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "ladrillo_amarillo",
+      "cope": "teja",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#e3d3aa",
+      "panel": "reja",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "pil": "bloque",
+      "gate": "forja",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "color": "#2f4a3a",
+      "panel": "reja",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#5a6a5a",
+      "hedge": 0.6
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "perf",
+      "color": "#b8664a",
+      "h": 1.7,
+      "baseH": 0.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "color": "#6e2a2e",
+      "panel": "reja",
+      "h": 1.8,
+      "pil": "ladrillo",
+      "gate": "forja",
+      "gateColor": "#6e2a2e"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": [
+       ["#8a8e90", 1],
+       ["#4a4d50", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#3a3c3e",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#3a3c3e"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#d9b45a",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.7,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "panel": "lamas",
+      "color": "#6b4a30",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#d9c3a0",
+      "pil": "ladrillo",
+      "h": 2.0,
+      "gate": "forja",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ]
+   ]
   },
   "aves": {
    "n": 9,
@@ -5868,7 +6298,107 @@
     ["arbolado", 4],
     ["tierra", 1]
    ],
-   "note": "s222-s231; algún aplacado de pizarra/piedra marrón en tapias nuevas; empalizada de PVC blanca sobre tapia; cuneta con pirules en la carretera."
+   "note": "s222-s231; algún aplacado de pizarra/piedra marrón en tapias nuevas; empalizada de PVC blanca sobre tapia; cuneta con pirules en la carretera.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#6a5f55",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#8a6a60", 1],
+       ["#8a8e90", 1]
+      ],
+      "gatePanel": "lamas"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#e0d2b0",
+      "h": 2.0
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "canizo",
+      "color": "#9a7a5a",
+      "h": 1.8,
+      "baseH": 1.0,
+      "pil": "ladrillo_amarillo",
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.9,
+      "h": 2.4,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "matColor": "#d9bc94",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "hedge": 0.8,
+      "h": 1.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.4,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 2.0
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#d6b48a",
+      "cope": "teja",
+      "h": 2.0,
+      "gate": "madera",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "perf",
+      "color": "#2f5a34",
+      "h": 1.8,
+      "pil": "ladrillo_amarillo"
+     },
+     1
+    ]
+   ]
   },
   "haciendas": {
    "n": 18,
@@ -5982,7 +6512,98 @@
     ["tierra", 2],
     ["arbolado", 2]
    ],
-   "note": "s114-s133: el patrón más repetido (Hacienda de Regla, Hacienda Sta. María, Laurel, Canela, Las Canelas) es tapia blanca de ~1,2 m con lamas antracita encima hasta 1,8 m y puerta antracita; casas blancas modernas de volúmenes con barandilla de vidrio. Naranjos jóvenes en aceras grises anchas."
+   "note": "s114-s133: el patrón más repetido (Hacienda de Regla, Hacienda Sta. María, Laurel, Canela, Las Canelas) es tapia blanca de ~1,2 m con lamas antracita encima hasta 1,8 m y puerta antracita; casas blancas modernas de volúmenes con barandilla de vidrio. Naranjos jóvenes en aceras grises anchas.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 1.85,
+      "panel": "lamas",
+      "color": "#3e4246",
+      "gate": "chapa",
+      "gateColor": "#3e4246",
+      "gatePanel": "lamas"
+     },
+     7
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#f4f2ec",
+      "gatePanel": "lamas"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#3e4246", 2],
+       ["#4a4d50", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": [
+       ["chapa", 1],
+       ["madera", 1]
+      ],
+      "gateColor": [
+       ["#5a3f2c", 1],
+       ["#3e4246", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "chapa",
+      "color": "#a83a2e",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#a83a2e"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#c9805c",
+      "h": 2.2,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "color": "#2f4a26",
+      "h": 2.4
+     },
+     1
+    ]
+   ]
   },
   "haciendas/Calle Pimienta": {
    "n": 3,
@@ -6026,7 +6647,12 @@
     "gateColor": [
      ["#a83a2e", 1],
      ["#7a6a5a", 1]
-    ]
+    ],
+    "mat": [
+     ["ladrillo_amarillo", 1],
+     [null, 2]
+    ],
+    "panel": "chapa"
    },
    "note": "casas viejas de 1 planta encaladas con cornisa almagra; murete de ladrillo amarillo con chapa roja; sin acera en tramos"
   },
@@ -6056,40 +6682,10 @@
     "gateColor": [
      ["#5a3f2c", 1],
      ["#3e4246", 1]
-    ]
+    ],
+    "mat": "bloque"
    },
    "note": "tapias de bloque blanco pintado de 2 m con pilastras; muro gris liso de la trasera del Cash Barea"
-  },
-  "haciendas/Calle Hacienda de San Rafael": {
-   "n": 2,
-   "uniform": false,
-   "wall": [
-    ["#b8473d", 1],
-    ["#d9a29a", 1]
-   ],
-   "floors": [
-    [2, 2]
-   ],
-   "roofEdge": [
-    ["alero_teja", 2]
-   ],
-   "fence": {
-    "type": [
-     ["tapia", 2]
-    ],
-    "color": [
-     ["#d0605a", 2]
-    ],
-    "h": 1.2,
-    "hedge": 0.8,
-    "gate": [
-     ["chapa", 2]
-    ],
-    "gateColor": [
-     ["#2f4a3a", 2]
-    ]
-   },
-   "note": "pareados almagra y rosa con tapia rosa-almagra baja y seto"
   },
   "olivas": {
    "n": 7,
@@ -6192,7 +6788,72 @@
     ["pavimento", 2],
     ["arbolado", 2]
    ],
-   "note": "s162-s170. Modelo A (Manzanilla, Verdial 63, Gordal 52): almagra #c05442 con antepechos corridos crema, azotea con pérgola, toldos rayados rojo-blanco. Modelo B (Verdial 37, Gordal 54): crema #ecd8b0, teja, contraventanas verde oscuro, pérgola de cochera; tapia blanca/crema con rejilla verde o negra."
+   "note": "s162-s170. Modelo A (Manzanilla, Verdial 63, Gordal 52): almagra #c05442 con antepechos corridos crema, azotea con pérgola, toldos rayados rojo-blanco. Modelo B (Verdial 37, Gordal 54): crema #ecd8b0, teja, contraventanas verde oscuro, pérgola de cochera; tapia blanca/crema con rejilla verde o negra.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#d9cfb8",
+      "baseH": 1.0,
+      "h": 1.8,
+      "panel": [
+       ["lamas", 3],
+       ["canizo", 1]
+      ],
+      "color": "#7a5a3a",
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#7a5a3a",
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": [
+       ["#f1efe8", 1],
+       ["#ecd8b0", 1]
+      ],
+      "baseH": 1.2,
+      "h": 1.8,
+      "panel": "perf",
+      "color": [
+       ["#3f5a44", 1],
+       ["#2a2a2a", 1]
+      ],
+      "gate": "chapa",
+      "gateColor": [
+       ["#3f5a44", 1],
+       ["#2a2a2a", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "bloque",
+      "baseColor": "#e8e0cc",
+      "baseH": 1.0,
+      "h": 2.2
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "lamas",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ]
+   ]
   },
   "aljarafe_oeste": {
    "n": 3,
@@ -6349,7 +7010,149 @@
     ["arbolado", 5],
     ["cesped", 2]
    ],
-   "note": "s40-s59: rasgo típico = murete almagra o rosa con balaustrada blanca de hormigón (Guadalete, Guadalbullón, Genil), pilares de ladrillo amarillo con remate de teja; tapias de bloque crema sobre zócalo almagra; tapias blancas de bloque split sobre mampostería; setos de ciprés muy altos; cocheras con cubierta curva de chapa."
+   "note": "s40-s59: rasgo típico = murete almagra o rosa con balaustrada blanca de hormigón (Guadalete, Guadalbullón, Genil), pilares de ladrillo amarillo con remate de teja; tapias de bloque crema sobre zócalo almagra; tapias blancas de bloque split sobre mampostería; setos de ciprés muy altos; cocheras con cubierta curva de chapa.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": [
+       ["#9e3a30", 3],
+       ["#a84a3a", 2],
+       ["#d9a29a", 1],
+       ["#6e2a2e", 1]
+      ],
+      "panel": "balaustre",
+      "color": "#f4f2ec",
+      "h": 1.5,
+      "baseH": 0.75,
+      "pil": "ladrillo_amarillo",
+      "cope": "teja",
+      "gate": [
+       ["forja", 1],
+       ["chapa", 1]
+      ],
+      "gateColor": [
+       ["#8a8e90", 2],
+       ["#5a3f2c", 1]
+      ],
+      "hedge": 0.4
+     },
+     5
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#e3cfa0",
+      "baseColor": "#a84a3a",
+      "h": 1.9,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": [
+       ["#5a3f2c", 1],
+       ["#b08a60", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#f1efe8",
+      "baseColor": "#8a8478",
+      "h": 1.7,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": [
+       ["#5a3f2c", 1],
+       ["#8a8e90", 1],
+       ["#2f4a3a", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.9,
+      "h": 2.8,
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "pil": "ladrillo_amarillo"
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo_amarillo",
+      "baseH": 1.0,
+      "h": 2.0,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": [
+       ["#f1efe8", 1],
+       ["#5a3f2c", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "lamas",
+      "color": [
+       ["#2f4a3a", 1],
+       ["#4a3a30", 1]
+      ],
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 1],
+       ["#4a3a30", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": [
+       ["#d98a68", 1],
+       ["#d4a45a", 1]
+      ],
+      "cope": "teja",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#f1efe8"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#9a948a",
+      "h": 1.8,
+      "hedge": 0.6,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ]
+   ]
   },
   "diamantino": {
    "n": 9,
@@ -6448,7 +7251,88 @@
     ["cesped", 2],
     ["pavimento", 1]
    ],
-   "note": "s268-s277 (y s85)."
+   "note": "s268-s277 (y s85).",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#e2d6bc",
+      "baseH": 0.8,
+      "panel": "chapa",
+      "color": "#2f4a3a",
+      "h": 2.0,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#e2d6bc",
+      "baseH": 1.0,
+      "panel": "canizo",
+      "color": "#8a6a4a",
+      "h": 1.8,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "malla",
+      "baseColor": "#f1efe8",
+      "baseH": 0.6,
+      "panel": "perf",
+      "color": "#2f5a34",
+      "h": 1.9,
+      "pil": "bloque"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#a8302a",
+      "pil": "color",
+      "pilColor": "#a8302a",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.9,
+      "h": 2.6
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "panel": "lamas",
+      "color": "#7a7470",
+      "h": 1.8,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#7a7470"
+     },
+     2
+    ]
+   ]
   },
   "musicos": {
    "n": 16,
@@ -6560,7 +7444,112 @@
     ["cesped", 2],
     ["pavimento", 2]
    ],
-   "note": "s78-s95 (+s176, s201). Pareados almagra #b8473d con imposta y recercados blancos, rejas blancas; tapias de bloque split crema con paños de chapa lamas gris o reja; tapias de mampostería de piedra (E. Granados), ladrillo rústico con portada en arco y teja (J. Turina 6), casas modernas blancas de cubierta plana (I. Albéniz 6, J. Rodrigo 54)."
+   "note": "s78-s95 (+s176, s201). Pareados almagra #b8473d con imposta y recercados blancos, rejas blancas; tapias de bloque split crema con paños de chapa lamas gris o reja; tapias de mampostería de piedra (E. Granados), ladrillo rústico con portada en arco y teja (J. Turina 6), casas modernas blancas de cubierta plana (I. Albéniz 6, J. Rodrigo 54).",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#dccaa0",
+      "panel": [
+       ["reja", 2],
+       ["lamas", 1],
+       ["balaustre", 1]
+      ],
+      "color": [
+       ["#8a8e90", 2],
+       ["#f4f2ec", 1],
+       ["#2a2a2a", 1]
+      ],
+      "h": 1.7,
+      "baseH": 0.9,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": [
+       ["#6a7a8a", 1],
+       ["#5a3f2c", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     6
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#dccaa0",
+      "h": 1.6,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": [
+       ["#6a7a8a", 1],
+       ["#5a3f2c", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#8a7a68",
+      "hedge": 0.6,
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "h": 2.8,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "cope": "teja",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#8a8e90", 1],
+       ["#f1efe8", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "ladrillo_amarillo",
+      "cope": "teja",
+      "h": 2.0,
+      "gate": "madera",
+      "gateColor": "#8a2a24"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#e6d3ae",
+      "panel": "lamas",
+      "color": "#4a4e52",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#4a4e52",
+      "gatePanel": "lamas"
+     },
+     1
+    ]
+   ]
   },
   "musicos/Calle Nuestro Padre Jesús de las Penas": {
    "n": 4,
@@ -6615,7 +7604,10 @@
     ],
     "gateColor": [
      ["#8a8e90", 1]
-    ]
+    ],
+    "mat": "bloque",
+    "panel": "lamas",
+    "pil": "bloque"
    },
    "note": "promoción de pareados almagra idénticos (La Virreina): impostas blancas, alero teja; tapia de bloque split blanco-crema con paños de chapa lamas gris"
   },
@@ -6714,7 +7706,113 @@
     ["arbolado", 4],
     ["cesped", 2]
    ],
-   "note": "s210-s221."
+   "note": "s210-s221.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "matColor": "#d8b890",
+      "panel": "reja",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "baseH": 1.0,
+      "pil": "ladrillo_amarillo",
+      "hedge": 0.9,
+      "hedgeH": 2.8,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo_amarillo",
+      "matColor": "#d9b09a",
+      "baseH": 1.0,
+      "h": 2.8,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 2.2,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.5,
+      "gate": "chapa",
+      "gateColor": [
+       ["#3a5a8a", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#e3d0b4",
+      "hedge": 0.9,
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "panel": "reja",
+      "color": "#c8c8c4",
+      "h": 1.7,
+      "pil": "ladrillo",
+      "gate": "forja",
+      "gateColor": "#c8c8c4"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "chapa",
+      "color": "#2f5a40",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#2f5a40"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "bloque",
+      "baseColor": "#e3d3b0",
+      "baseH": 1.5,
+      "h": 3.0
+     },
+     1
+    ]
+   ]
   },
   "cuatrovientos": {
    "n": 13,
@@ -6827,7 +7925,106 @@
     ["tierra", 2],
     ["pavimento", 1]
    ],
-   "note": "s196-s209."
+   "note": "s196-s209.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": [
+       [1.4, 1],
+       [2.0, 2]
+      ],
+      "gate": "chapa",
+      "gateColor": [
+       ["#1e1f21", 1],
+       ["#f1efe8", 1],
+       ["#8a6a2a", 1]
+      ]
+     },
+     4
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "h": 2.4,
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.7,
+      "hedge": 0.6,
+      "gate": "forja",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#d8a08a",
+      "baseColor": "#b8664a",
+      "h": 2.0,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#7a3a2a"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#6a5a48",
+      "h": 2.0
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#e3d3b0",
+      "panel": "balaustre",
+      "color": "#f4f2ec",
+      "h": 1.5
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#a8402f",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#2f4a3a",
+      "h": 1.9,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ]
+   ]
   },
   "verdejana": {
    "n": 6,
@@ -6908,7 +8105,24 @@
    "garden": [
     ["pavimento", 1]
    ],
-   "note": "s310-s315; pérgolas de madera en las entradas; C/ Andalucía 8 es casa de pueblo encalada con portada de azulejo"
+   "note": "s310-s315; pérgolas de madera en las entradas; C/ Andalucía 8 es casa de pueblo encalada con portada de azulejo",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#4a4a48",
+      "h": 1.7,
+      "gate": "chapa",
+      "gateColor": "#4a4a48",
+      "gatePanel": "lamas",
+      "hedge": 0.4
+     },
+     4
+    ]
+   ]
   },
   "zorrero": {
    "n": 9,
@@ -6991,7 +8205,84 @@
     ["arbolado", 6],
     ["tierra", 2]
    ],
-   "note": "s150-s161."
+   "note": "s150-s161.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 1],
+       ["#5a3f2c", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     5
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "malla",
+      "baseColor": "#f1efe8",
+      "baseH": 0.8,
+      "panel": "perf",
+      "color": "#6b4a30",
+      "h": 1.9
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "panel": "lamas",
+      "color": "#6b4426",
+      "h": 1.5,
+      "baseH": 0.7,
+      "pilColor": "#f1efe8",
+      "pil": "blanco",
+      "gate": "madera",
+      "gateColor": "#6b4426"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "matColor": "#8a8a84",
+      "panel": "perf",
+      "color": "#b8423a",
+      "h": 1.7
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#d8b070",
+      "pil": "ladrillo",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#3a3c3e"
+     },
+     1
+    ]
+   ]
   },
   "riopudio": {
    "n": 14,
@@ -7087,7 +8378,106 @@
     ["arbolado", 4],
     ["cesped", 1]
    ],
-   "note": "s24-s39. Tapias de bloque visto gris o crema de 2 m son lo más frecuente; churrería con letrero pintado en C/ 11."
+   "note": "s24-s39. Tapias de bloque visto gris o crema de 2 m son lo más frecuente; churrería con letrero pintado en C/ 11.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#d9cdb0",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": [
+       ["#8a8e90", 1],
+       ["#1e1f21", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#6a6a66",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": [
+       ["#c9a43a", 1],
+       ["#d1a43a", 1]
+      ],
+      "h": 2.1,
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "malla",
+      "panel": "perf",
+      "color": "#2f5a34",
+      "h": 1.8,
+      "baseH": 0.3,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     4
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "h": 2.2,
+      "gate": "forja",
+      "gateColor": "#6e2a2e"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "canizo",
+      "color": "#8a7050",
+      "h": 1.8,
+      "baseH": 0.9,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#a8a8a2",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "pil": "ladrillo_amarillo",
+      "cope": "teja",
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ]
+   ]
   },
   "sur_corredor": {
    "n": 5,
@@ -7143,7 +8533,74 @@
     ["tierra", 4],
     ["arbolado", 2]
    ],
-   "note": "s244-s251; caminos de tierra, olivar."
+   "note": "s244-s251; caminos de tierra, olivar.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#e0b050",
+      "baseColor": "#b8664a",
+      "pil": "ladrillo",
+      "h": 2.0,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": "#d9bf80",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "malla",
+      "baseColor": "#9a3a30",
+      "baseH": 0.6,
+      "color": "#8a8e90",
+      "pil": "ladrillo",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "color": "#2f4a26",
+      "h": 2.4
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#cfc3a8",
+      "panel": "perf",
+      "color": "#e4e4e4",
+      "h": 1.8
+     },
+     1
+    ]
+   ]
   },
   "rural_oeste": {
    "n": 7,
@@ -7211,7 +8668,73 @@
     ["arbolado", 5],
     ["tierra", 2]
    ],
-   "note": "s186-s195."
+   "note": "s186-s195.",
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "perf",
+      "color": "#f4f2ec",
+      "h": 1.8,
+      "baseH": 0.9,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "panel": "reja",
+      "color": "#1e1f21",
+      "h": 1.8,
+      "baseH": 0.9,
+      "pil": "ladrillo_amarillo",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "pilColor": "#b05030",
+      "pil": "color",
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "bloque",
+      "color": [
+       ["#e2c98a", 1],
+       ["#e0d2b0", 1]
+      ],
+      "h": 2.5,
+      "wire": 0.7,
+      "pil": "ladrillo",
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "color": "#2f4a26",
+      "h": 2.4
+     },
+     2
+    ]
+   ]
   },
   "jardinillo": {
    "n": 8,
@@ -7278,7 +8801,84 @@
    "garden": [
     ["arbolado", 5]
    ],
-   "note": "s286-s295."
+   "note": "s286-s295.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#dcb86a",
+      "baseH": 1.0,
+      "panel": "chapa",
+      "color": "#1e1f21",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.9,
+      "h": 2.6
+     },
+     3
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "ladrillo",
+      "h": 2.0,
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#b8664a",
+      "pil": "ladrillo",
+      "h": 2.0,
+      "cope": "teja",
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "canizo",
+      "color": "#7a5a3a",
+      "h": 2.0
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#cfc8bc",
+      "h": 1.8
+     },
+     1
+    ]
+   ]
   },
   "valle_verde": {
    "n": 6,
@@ -7335,7 +8935,65 @@
     ["arbolado", 3],
     ["cesped", 1]
    ],
-   "note": "s316-s321."
+   "note": "s316-s321.",
+   "fenceSet": [
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 0.8,
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.8,
+      "hedge": 1.0,
+      "pil": "ladrillo"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#e8c050",
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.7,
+      "pil": "color",
+      "pilColor": "#b05030"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "ladrillo",
+      "h": 2.0,
+      "pil": "ladrillo",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ]
+   ]
   },
   "ctra_mairena": {
    "n": 5,
@@ -7386,7 +9044,45 @@
     ["tierra", 4],
     ["arbolado", 2]
    ],
-   "note": "s304-s309."
+   "note": "s304-s309.",
+   "fenceSet": [
+    [
+     {
+      "type": "malla",
+      "panel": "perf",
+      "color": "#2f5a34",
+      "h": 1.8,
+      "baseH": 0.3
+     },
+     2
+    ],
+    [
+     {
+      "type": "malla",
+      "color": "#8a8e90",
+      "h": 1.8
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "seto",
+      "color": "#2f4a26",
+      "h": 2.4
+     },
+     1
+    ]
+   ]
   },
   "carramolos": {
    "n": 0,
@@ -7630,7 +9326,86 @@
     ["pavimento", 3],
     ["arbolado", 2]
    ],
-   "note": "s232-s243 + t17-t19, s179."
+   "note": "s232-s243 + t17-t19, s179.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": [
+       ["#5a3f2c", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "lamas",
+      "color": "#1e1f21",
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": "#1e1f21",
+      "gatePanel": "lamas"
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 2.2
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#ecc98a",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.7,
+      "pil": "color",
+      "pilColor": "#9a9488"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "baseH": 0.6,
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.5
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#4a4a48",
+      "h": 2.0
+     },
+     1
+    ]
+   ]
   },
   "hasekura": {
    "n": 16,
@@ -7742,7 +9517,95 @@
     ["pavimento", 6],
     ["arbolado", 1]
    ],
-   "note": "s60-s77 + t21. Muy repetitivo: tapia de ~1,6 m con paños de lamas verticales oscuras y pérgola sobre la entrada."
+   "note": "s60-s77 + t21. Muy repetitivo: tapia de ~1,6 m con paños de lamas verticales oscuras y pérgola sobre la entrada.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": [
+       ["#4a4d50", 2],
+       ["#5a3f2c", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": [
+       ["#f1efe8", 2],
+       ["#e8d8b8", 1]
+      ],
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": [
+       ["#4a3a30", 2],
+       ["#1e1f21", 1]
+      ],
+      "h": 1.7,
+      "gate": "chapa",
+      "gateColor": [
+       ["#4a3a30", 2],
+       ["#1e1f21", 1]
+      ],
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": [
+       ["#c9705a", 1],
+       ["#d9a29a", 1]
+      ],
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#8a8070",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#f1efe8"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#e8d8b8",
+      "color": "#8a8e90",
+      "panel": "reja",
+      "h": 1.6,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ]
+   ]
   },
   "diseminado": {
    "n": 10,
@@ -7780,7 +9643,7 @@
     "type": [
      ["tapia", 3],
      ["malla", 3],
-     ["ninguna", 2]
+     ["reja_sobre_murete", 1]
     ],
     "color": [
      ["#f1efe8", 3],
@@ -7801,6 +9664,565 @@
     ["arbolado", 2]
    ],
    "note": "heterogéneo; ver fichas"
+  },
+  "haciendas/Calle Hacienda de Regla": {
+   "n": 4,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 6]
+   ],
+   "wallMat": [
+    ["pintura", 6]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 1]
+   ],
+   "windows": [
+    ["aluminio_oscuro", 5],
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["ninguna", 4],
+    ["persiana", 2]
+   ],
+   "shutterColor": [
+    ["#3e4246", 1]
+   ],
+   "grilles": [
+    ["ninguna", 4],
+    ["plana", 1]
+   ],
+   "balcony": [
+    ["vidrio", 3],
+    ["ninguno", 2]
+   ],
+   "door": [
+    ["aluminio", 1]
+   ],
+   "doorColor": [
+    ["#3e4246", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#3e4246", 2],
+    ["#f1efe8", 1]
+   ],
+   "porch": 0.0,
+   "plinth": [
+    [null, 1]
+   ],
+   "roofEdge": [
+    ["peto", 4]
+   ],
+   "roof": [
+    ["#bdbdb5", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 1.85,
+      "panel": "lamas",
+      "color": "#3e4246",
+      "gate": "chapa",
+      "gateColor": "#3e4246",
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#f4f2ec",
+      "gatePanel": "lamas"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ]
+   ],
+   "note": "s120, s122, s126, s131: viviendas modernas blancas de 1-2 plantas, cubierta plana con peto, barandillas de vidrio, carpintería antracita; tapia blanca de 1,2 m con lamas antracita (o blancas en el nº 63)"
+  },
+  "haciendas/Calle Laurel": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 6]
+   ],
+   "wallMat": [
+    ["pintura", 6]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 1]
+   ],
+   "windows": [
+    ["aluminio_oscuro", 5],
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["ninguna", 4],
+    ["persiana", 2]
+   ],
+   "shutterColor": [
+    ["#3e4246", 1]
+   ],
+   "grilles": [
+    ["ninguna", 4],
+    ["plana", 1]
+   ],
+   "balcony": [
+    ["vidrio", 3],
+    ["ninguno", 2]
+   ],
+   "door": [
+    ["aluminio", 1]
+   ],
+   "doorColor": [
+    ["#3e4246", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#3e4246", 2],
+    ["#f1efe8", 1]
+   ],
+   "porch": 0.0,
+   "plinth": [
+    [null, 1]
+   ],
+   "roofEdge": [
+    ["peto", 6],
+    ["alero_teja", 1]
+   ],
+   "roof": [
+    ["#bdbdb5", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 1.85,
+      "panel": "lamas",
+      "color": "#3e4246",
+      "gate": "chapa",
+      "gateColor": "#3e4246",
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#f4f2ec",
+      "gatePanel": "lamas"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ]
+   ],
+   "note": "s116, s117, s129: adosados y casas modernas blancas de cubierta plana (Laurel 29 y 68); algún pareado de teja (Laurel 42)"
+  },
+  "haciendas/Calle Canela": {
+   "n": 1,
+   "uniform": true,
+   "wall": [
+    ["#f1efe8", 6]
+   ],
+   "wallMat": [
+    ["pintura", 6]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 1]
+   ],
+   "windows": [
+    ["aluminio_oscuro", 5],
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["ninguna", 4],
+    ["persiana", 2]
+   ],
+   "shutterColor": [
+    ["#3e4246", 1]
+   ],
+   "grilles": [
+    ["ninguna", 4],
+    ["plana", 1]
+   ],
+   "balcony": [
+    ["vidrio", 3],
+    ["ninguno", 2]
+   ],
+   "door": [
+    ["aluminio", 1]
+   ],
+   "doorColor": [
+    ["#3e4246", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#3e4246", 2],
+    ["#f1efe8", 1]
+   ],
+   "porch": 0.0,
+   "plinth": [
+    [null, 1]
+   ],
+   "roofEdge": [
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#bdbdb5", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 1.85,
+      "panel": "lamas",
+      "color": "#3e4246",
+      "gate": "chapa",
+      "gateColor": "#3e4246",
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#f4f2ec",
+      "gatePanel": "lamas"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ]
+   ],
+   "note": "s123: casa moderna blanca de cubierta plana tras tapia blanca lisa"
+  },
+  "haciendas/Calle Hacienda las Cardenas": {
+   "n": 1,
+   "uniform": true,
+   "wall": [
+    ["#f1efe8", 6]
+   ],
+   "wallMat": [
+    ["pintura", 6]
+   ],
+   "floors": [
+    [2, 4],
+    [1, 1]
+   ],
+   "windows": [
+    ["aluminio_oscuro", 5],
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["ninguna", 4],
+    ["persiana", 2]
+   ],
+   "shutterColor": [
+    ["#3e4246", 1]
+   ],
+   "grilles": [
+    ["ninguna", 4],
+    ["plana", 1]
+   ],
+   "balcony": [
+    ["vidrio", 3],
+    ["ninguno", 2]
+   ],
+   "door": [
+    ["aluminio", 1]
+   ],
+   "doorColor": [
+    ["#3e4246", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#3e4246", 2],
+    ["#f1efe8", 1]
+   ],
+   "porch": 0.0,
+   "plinth": [
+    [null, 1]
+   ],
+   "roofEdge": [
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#bdbdb5", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.2,
+      "h": 1.85,
+      "panel": "lamas",
+      "color": "#3e4246",
+      "gate": "chapa",
+      "gateColor": "#3e4246",
+      "gatePanel": "lamas"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 1.0,
+      "panel": "lamas",
+      "color": "#f4f2ec",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#f4f2ec",
+      "gatePanel": "lamas"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ]
+   ],
+   "note": "s128: viviendas blancas de 1-2 plantas de cubierta plana; tapia blanca con lamas verticales grises"
+  },
+  "olivas/Calle Manzanilla": {
+   "n": 3,
+   "uniform": true,
+   "wall": [
+    ["#c05442", 1]
+   ],
+   "wall2": [
+    ["#efe4cc", 1]
+   ],
+   "trim": [
+    ["#efe4cc", 1]
+   ],
+   "wallMat": [
+    ["pintura", 1]
+   ],
+   "floors": [
+    [2, 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 1]
+   ],
+   "shutters": [
+    ["persiana", 1]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 1]
+   ],
+   "grilles": [
+    ["ninguna", 1]
+   ],
+   "balcony": [
+    ["obra", 1]
+   ],
+   "roofEdge": [
+    ["peto", 1]
+   ],
+   "roof": [
+    ["#a0a4a6", 1]
+   ],
+   "garage": 0.4,
+   "garageColor": [
+    ["#5a3f2c", 1]
+   ],
+   "door": [
+    ["aluminio", 1]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#d9cfb8",
+      "baseH": 1.0,
+      "h": 1.8,
+      "panel": "lamas",
+      "color": "#7a5a3a",
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#7a5a3a",
+      "gatePanel": "lamas"
+     },
+     1
+    ]
+   ],
+   "note": "s163, w0 (Manzanilla 9-19): pareados almagra #c05442 con antepechos corridos crema, azotea con pérgola y toldos rayados; tapia de bloque split crema con lamas marrón"
+  },
+  "haciendas/Calle Hacienda San Rafael": {
+   "n": 2,
+   "uniform": false,
+   "wall": [
+    ["#b8473d", 1],
+    ["#d9a29a", 1]
+   ],
+   "floors": [
+    [2, 2]
+   ],
+   "roofEdge": [
+    ["alero_teja", 2]
+   ],
+   "fence": {
+    "type": [
+     ["tapia", 2]
+    ],
+    "color": [
+     ["#d0605a", 2]
+    ],
+    "h": 1.2,
+    "hedge": 0.8,
+    "gate": [
+     ["chapa", 2]
+    ],
+    "gateColor": [
+     ["#2f4a3a", 2]
+    ]
+   },
+   "note": "pareados almagra y rosa con tapia rosa-almagra baja y seto"
+  },
+  "musicos/Calle Enrique Granados": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#a8443a", 3]
+   ],
+   "wall2": [
+    [null, 1]
+   ],
+   "trim": [
+    ["#f1efe8", 3]
+   ],
+   "floors": [
+    [2, 3]
+   ],
+   "windows": [
+    ["aluminio_blanco", 2]
+   ],
+   "shutters": [
+    ["persiana", 2]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 1]
+   ],
+   "grilles": [
+    ["forja", 2]
+   ],
+   "balcony": [
+    ["obra", 2],
+    ["forja", 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 3]
+   ],
+   "roof": [
+    ["#a8573a", 1]
+   ],
+   "fenceSet": [
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "bloque",
+      "baseColor": "#dccaa0",
+      "baseH": 1.0,
+      "panel": "reja",
+      "color": "#8a8e90",
+      "h": 1.6,
+      "pil": "bloque",
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     3
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "bloque",
+      "baseColor": "#dccaa0",
+      "baseH": 1.2,
+      "h": 2.2
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "mat": "piedra",
+      "color": "#8a7a68",
+      "h": 1.6,
+      "hedge": 0.6,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ]
+   ],
+   "note": "s79, s89, s94: pareados almagra #a8443a con impostas y recercados blancos, rejas blancas, alero de teja; tapia de bloque split crema con pilares, algún muro de piedra con seto"
   }
  },
  "streets": {
@@ -8772,6 +11194,26 @@
    "missing": true,
    "conf": 1,
    "note": "s296 y w1 (2025-2026): campo de hierba alta con una valla publicitaria; no se ve ningún edificio en esa posición (probable falso positivo LIDAR)."
+  },
+  "OV009096": {
+   "wall": "#f1efe8",
+   "trim": "#8a8a88",
+   "floors": 2,
+   "roofEdge": "alero_teja",
+   "roof": "#a8573a",
+   "balcony": "obra",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "color": "#8a8e90",
+    "baseColor": "#e2d6bc",
+    "h": 1.7,
+    "gate": "chapa",
+    "gateColor": "#8a8e90",
+    "mat": "bloque",
+    "panel": "reja"
+   },
+   "conf": 2,
+   "note": "v5: pareado blanco con cornisa gris y alero de teja entre los pareados almagra; tapia de bloque split crema con reja gris"
   }
  }
 }
