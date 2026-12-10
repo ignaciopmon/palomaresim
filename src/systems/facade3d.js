@@ -297,13 +297,13 @@ export function init(ctx) {
     for (const f of faces) {
       const F = surveyOf(f.b); if (!F) continue;
       f.street = streetOf(f);
-      if (!F.shop || F.missing) continue;
+      if (!(F.shop || F.sign) || F.sign === '' || F.missing) continue;
       const cur = shopFaces.get(f.b.id), side = F.side && norm(F.side);
       const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) + (f.street ? 50 : 0);   // la fachada a una calle
       if (!cur || sc > cur.sc) shopFaces.set(f.b.id, { f, sc, F });
     }
     for (const { f, F } of shopFaces.values()) {
-      const kind = SHOP_ST[F.shopKind] ? F.shopKind : 'otro', text = String(F.shop).slice(0, 40);
+      const kind = SHOP_ST[F.shopKind] ? F.shopKind : 'otro', text = String(F.sign || F.shop).slice(0, 40);
       let st = kind === 'farmacia' && /farmacia/i.test(text) ? { ...SIGN_POI.pharmacy, text: n => n, sub: undefined } : SHOP_ST[kind];
       // colores reales del rótulo (ficha: signBg fondo, signColor letras)
       const hx = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
@@ -321,7 +321,9 @@ export function init(ctx) {
         }
       }
       if (facadeStyle(f.b).kind === 'ind') st = { ...st, big: true, terrace: false };
-      poiFace.set(f, [{ poi: { n: text, k: 'censo-' + kind, p: [(f.a[0] + f.c[0]) / 2, (f.a[1] + f.c[1]) / 2] }, st }]);
+      if (F.signSub) st = { ...st, sub: () => String(F.signSub).slice(0, 60) };
+      if (+F.signW > 0) st = { ...st, w: +F.signW };
+      poiFace.set(f, [{ poi: { n: text, k: 'censo-' + kind + (F.signSub ? '|' + F.signSub : ''), p: [(f.a[0] + f.c[0]) / 2, (f.a[1] + f.c[1]) / 2] }, st }]);
     }
   }
 
@@ -486,6 +488,8 @@ export function init(ctx) {
     let nPaves = 0, carDone = false;
     const balDone = new Set();
     const sign = poiFace.get(f);
+    // marquesina corrida sobre el bajo (ficha canopy, o supermercado de una pieza): lleva el rótulo en su frente
+    const canopyW = sign && (SF?.canopy || S.fam === 'super') && f.len >= 3 ? Math.min(f.len - 0.3, 24) : 0;
     let signDone = false, terraceDone = false, awnDone = false;
     for (let k = k0; k <= k1; k++) {
       const c4 = ((k % COLS) + COLS) % COLS, m0 = k * MODULE_W - f.u0;     // t del borde izquierdo del módulo
@@ -504,6 +508,7 @@ export function init(ctx) {
       }
     }
     if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
+    if (canopyW && !signDone) canopyFront();
     if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); shopAwn(f.len / 2); }
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
     // la ficha con color de recercado/imposta en un pareado o chalet: imposta corrida entre plantas de ese color
@@ -840,11 +845,11 @@ export function init(ctx) {
     function indGate(kind, t, fl) {
       const y0 = rowY(fl, 0);
       if (kind === 1) {                                     // portón de nave con nervios verticales
-        const hh = 2.85 * ys, gc = C(S.gate);
-        frame(t, y0, 3.2, hh, 0.08, 0.06, Cm(S.gate, 0.6), false);
+        const gcol = SF && !SF.synth && HEXC(SF.garageColor) ? HEXC(SF.garageColor) : S.gate, hh = 2.85 * ys, gc = C(gcol);
+        frame(t, y0, 3.2, hh, 0.08, 0.06, Cm(gcol, 0.6), false);
         box(t, 0.015, y0 + hh / 2, 3.2, hh, 0.03, gc);
-        for (let x = -1.44; x <= 1.45; x += 0.32) box(t + x, 0.035, y0 + hh / 2, 0.03, hh, 0.012, Cm(S.gate, 0.75), true);
-        box(t, 0.035, y0 + hh * 0.5, 3.2, 0.06, 0.02, Cm(S.gate, 0.7), true);
+        for (let x = -1.44; x <= 1.45; x += 0.32) box(t + x, 0.035, y0 + hh / 2, 0.03, hh, 0.012, Cm(gcol, 0.75), true);
+        box(t, 0.035, y0 + hh * 0.5, 3.2, 0.06, 0.02, Cm(gcol, 0.7), true);
         zocIntervals.push([zcur, t - 1.7]); zcur = t + 1.7;
       } else if (kind === 3) {
         box(t, 0.07, rowY(fl, 1.88), 1.9, 0.05, 0.14, C('#9a9c98'));

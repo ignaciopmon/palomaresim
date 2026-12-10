@@ -1303,6 +1303,21 @@ export function buildStreet(o) {
     flushChain();
   });
 
+  // ── validación: ninguna pieza de pie en calzada, isleta, edificio o parcela (las tapas de registro van en
+  //    la calzada a propósito; los faroles de pared, en la fachada) → counts.malColocados / debug.malColocados
+  {
+    const bad = {}, chk = (k, x, z) => {
+      const w = inRoadway(x, z) ? 'calzada' : islandAt(x, z) ? 'isleta' : inBuilding(x, z, 0) ? 'edificio' : inParcel(x, z) ? 'parcela' : null;
+      if (w) { (bad[k + ':' + w] ||= []).push([x, z]); }
+    };
+    for (const [k, st] of Object.entries(sets)) {
+      if (k === 'farolPared' || k === 'farolLejos' || k === 'alcorque' || !st.pos) continue;
+      for (let i = 0; i < st.pos.length; i += 2) chk(k, st.pos[i], st.pos[i + 1]);
+    }
+    for (const [k, L] of Object.entries(debug)) if (!/tapa|alcorque|farolesPared|direccionProhibida|arboles/.test(k)) for (const q of L) chk(k, q[0], q[1]);
+    counts.malColocados = Object.values(bad).reduce((a, L) => a + L.length, 0);
+    if (counts.malColocados) { debug.malColocados = Object.values(bad).flat(); counts.malColocadosPorTipo = Object.fromEntries(Object.entries(bad).map(([k, L]) => [k, L.length])); }
+  }
   // ── mallas ──
   for (const s of Object.values(sets)) { s.build(group); counts['n_' + s.name] = s.count; }
   solid.build(group); flat.build(group);
