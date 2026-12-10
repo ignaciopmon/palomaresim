@@ -13,7 +13,7 @@
 // .count a media distancia) + 1 de forja + 1 de tejas + 1 de rótulos (si hay); la coronación lejana
 // va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
-import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H } from '../facades.js';
+import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H, setWindowGlow, setShopGlow, nightCurves } from '../facades.js';
 import { pointInPoly, inPolygon } from '../collide.js';
 import { freeAfterUpload, disposeTree, slice } from '../stream.js';
 
@@ -154,8 +154,23 @@ const SIGN_POI = {
   hairdresser: { bg: '#2a2a2a', fg: '#ffffff', text: n => n },
 };
 
+// noche: ventanas, escaparates, rótulos y focos de los hitos siguen la hora del ciclo de luz (ambience), como
+// las farolas; se lee la hora cada fotograma (barato) y solo se tocan uniforms compartidos
+function nightDriver(ctx) {
+  let last = '';
+  return sign => {
+    const amb = ctx.ambience; if (!amb) return;
+    const dark = Math.sqrt(Math.max(0, Math.min(1, amb.night ?? 0)));
+    const N = nightCurves(amb.hour ?? 12, dark), key = N.win.toFixed(3) + N.frac.toFixed(3) + N.shop.toFixed(3);
+    if (key === last) return; last = key;
+    setWindowGlow(N.win, N.frac); setShopGlow(N.shop);
+    if (sign) sign.emissiveIntensity = 0.35 + 1.1 * N.shop;
+  };
+}
+
 export function init(ctx) {
-  const faces = ctx.blds?.faces; if (!faces?.length || ctx.query.get('relieve') === '0') return null;
+  const night = nightDriver(ctx);
+  const faces = ctx.blds?.faces; if (!faces?.length || ctx.query.get('relieve') === '0') return { update() { night(null); } };
   const { town, terrain } = ctx;
   const gh = (x, z) => terrain.height(x, z);
   // estilos por promoción: se agrupan los edificios antes de pintar ninguna textura (fracción de azotea por edificio)
@@ -1048,6 +1063,7 @@ export function init(ctx) {
       get built() { let n = 0, f = 0; for (const c of cells.values()) if (c.group) n++; for (const T of far.values()) if (T.mesh) f++; return { near: n, far: f }; } },
     plan,
     update() {      // relieve cerca; piezas finas a media distancia; coronación hasta FAR_VIS
+      night(signMat);
       const px = cam.position.x, pz = cam.position.z;
       if (!all && (px - lx) ** 2 + (pz - lz) ** 2 > 100) { lx = px; lz = pz; plan(px, pz); }
       for (const T of builtFar) T.mesh.visible = Math.hypot(px - T.cx, pz - T.cz) < FAR_VIS + FAR_CELL * 0.71;

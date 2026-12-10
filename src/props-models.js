@@ -150,9 +150,12 @@ export function streetMaterial(opts = {}) {
           upAx = (modelMatrix * instanceMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz;
         #endif
         float upL = length(upAx);
-        vGlow = upL > 1e-5 ? glow * smoothstep(0.55, 0.8, upAx.y / upL) : 0.0;`);
-    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; uniform float uGlowK;')
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += vec3(1.0, 0.74, 0.40) * vGlow * uGlowK;');
+        vGlow = upL > 1e-5 ? glow * smoothstep(0.55, 0.8, upAx.y / upL) : 0.0;
+        vLed = step(1.25, glow);`).replace('varying float vGlow;', 'varying float vGlow; varying float vLed;');
+    // glow ≥ 1.25: luminaria LED (columnas, báculos, postes del tendido) → blanco neutro; < 1.25: farol clásico
+    // (fernandinas, faroles de pared y de villa) → cálido
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying float vGlow; varying float vLed; uniform float uGlowK;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += mix(vec3(1.0, 0.74, 0.40), vec3(1.0, 0.93, 0.82), vLed) * vGlow * uGlowK;');
   };
   m.customProgramCacheKey = () => 'street-glow';
   return m;
@@ -413,12 +416,59 @@ export function geoSoterrado() {
 }
 
 // farol lejano (todos los tipos de poste): fuste y farol en cajas; escala vertical = altura real
-export function geoFarolLejos() {
+export function geoFarolLejos(led = false) {
   const k = new Kit();   // blanco: se tiñe por instancia (hierro o galvanizado)
   k.box(0.14, 0.86, 0.14, '#ffffff', { t: [0, 0.43, 0] });
-  k.box(0.34, 0.12, 0.34, '#ffffff', { t: [0, 0.92, 0], glow: 1 });
+  k.box(0.34, 0.12, 0.34, '#ffffff', { t: [0, 0.92, 0], glow: led ? 1.3 : 1 });
   k.box(0.4, 0.03, 0.4, '#ffffff', { t: [0, 0.995, 0] });
   return k.geo();
+}
+
+// halo de las farolas de noche: cuadrado que mira siempre a la cámara (se orienta en el sombreador), con
+// mezcla aditiva y sin escribir profundidad; un InstancedMesh por conjunto. La posición del prototipo es
+// toda (0,0,0) y las esquinas van en `corner`: así las pasadas que pintan la escena con otro material
+// (sombras, GTAO) lo ven como un punto sin área. Tamaño (diámetro, m) = escala de la instancia; color por
+// instancia (LED neutro o cálido). Se enciende con el mismo mando que los vidrios (setStreetGlow).
+export const haloUniform = { value: 0 };
+export function geoHalo() {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(18), 3));
+  g.setAttribute('corner', new THREE.Float32BufferAttribute([-0.5, -0.5, 0.5, -0.5, 0.5, 0.5, -0.5, -0.5, 0.5, 0.5, -0.5, 0.5], 2));
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 2);
+  return g;
+}
+export function haloMaterial() {
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uK: haloUniform },
+    vertexShader: `attribute vec2 corner; uniform float uK; varying vec2 vC; varying vec3 vCol; varying float vA;
+      void main() {
+        mat4 im = mat4(1.0);
+        #ifdef USE_INSTANCING
+          im = instanceMatrix;
+        #endif
+        vec4 mv = viewMatrix * modelMatrix * im * vec4(0.0, 0.0, 0.0, 1.0);
+        float d = max(-mv.z, 0.1), s = length(im[0].xyz);
+        // un poco hacia la cámara para no cortarse con la propia luminaria; algo mayor de lejos para que se vea
+        mv.xyz *= max(d - 0.45 * s, 0.05) / d;
+        mv.xy += corner * s * (1.0 + d / 110.0);
+        gl_Position = projectionMatrix * mv;
+        vC = corner * 2.0;
+        vCol = vec3(1.0, 0.8, 0.55);
+        #ifdef USE_INSTANCING_COLOR
+          vCol = instanceColor;
+        #endif
+        vA = uK * mix(0.35, 1.0, smoothstep(2.0, 14.0, d)) * (1.0 - smoothstep(380.0, 600.0, d));
+      }`,
+    fragmentShader: `varying vec2 vC; varying vec3 vCol; varying float vA;
+      void main() {
+        float r2 = dot(vC, vC); if (r2 > 1.0) discard;
+        float a = (exp(-r2 * 5.0) * 0.8 + exp(-r2 * 40.0) * 0.6) * (1.0 - r2);
+        gl_FragColor = vec4(vCol, a * vA);
+      }`,
+    transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false,
+  });
+  m.visible = false;
+  return m;
 }
 
 // ───────────────────────── mobiliario ─────────────────────────

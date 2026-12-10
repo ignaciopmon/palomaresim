@@ -373,9 +373,12 @@ export function init(ctx) {
     u.ring2.scale.setScalar(u.ringR * (0.25 + 0.75 * k)); u.ring2.material.opacity = (1 - k) * 0.5 * dim;
     // haz: mira a la cámara (solo gira en vertical), más ancho y alto de lejos, casi invisible de cerca
     const near = 0.04 + 0.96 * smooth(3, 12, dCam);
-    const w = Math.max(0.6, dCam * 0.009), h = Math.max(u.height, dCam * 0.13);
+    // de noche el haz no puede ser un rayo de colores en el cielo: más bajo, más estrecho y muy tenue
+    // (de día, igual que siempre)
+    const nk = clamp(ctx.ambience?.night ?? 0, 0, 1);
+    const w = Math.max(0.6, dCam * 0.009 * (1 - 0.5 * nk)), h0 = Math.max(u.height, dCam * 0.13), h = h0 + (Math.min(h0, u.height * 1.25) - h0) * nk;
     u.beam.rotation.y = Math.atan2(dx, dz); u.beam.scale.set(w, h, 1);
-    u.beam.material.uniforms.uA.value = (0.55 + 0.3 * smooth(60, 250, dCam)) * dim * near;
+    u.beam.material.uniforms.uA.value = (0.55 + 0.3 * smooth(60, 250, dCam)) * dim * near * (1 - 0.8 * nk);
     u.disc.material.uniforms.uA.value = 0.6 + 0.4 * near;
     u.ring.material.opacity = 0.85 * dim;
     if (u.sp) {

@@ -31,7 +31,10 @@ CLASSES = ['tierra', 'asfalto', 'adoquin', 'acera', 'losas', 'albero', 'cesped',
 C = {n: i for i, n in enumerate(CLASSES)}
 ROADC = (C['asfalto'], C['adoquin'])
 RAISE_OK = (C['acera'], C['losas'], C['cesped'], C['albero'], C['jardin'], C['patio'], C['asfalto'], C['adoquin'], C['bordillo'])
+PAVED = (C['acera'], C['losas'], C['adoquin'], C['bordillo'])   # pavimento que sigue a la cota de la acera
 CURB_H = 0.12                      # altura del bordillo (m)
+WIDE_MAX = 80.0                    # una acera/plaza pavimentada sigue elevada hasta esta distancia de la calzada
+VADO_HW, VADO_T, VADO_D = 1.5, 1.0, 1.2   # vado: semiancho del acceso, transición lateral y fondo de la rampa (m)
 HALO = 16.0                        # margen de la ventana (m)
 PLAZA = (30.0, 10.0)               # Plaza de Andalucía (centro del casco)
 DRIVE = {'motorway', 'trunk', 'primary', 'secondary', 'tertiary', 'unclassified', 'residential', 'living_street',
@@ -127,6 +130,39 @@ def crossings():
         a = march(x, z, nx, nz, inside); b = march(x, z, -nx, -nz, inside)
         if a is None or b is None or a + b > 24: continue
         out.append({'c': (x, z), 'u': u, 'n': (nx, nz), 'a': a, 'b': b})
+    return out
+
+VADOS = None
+TER_PLAZA = Polygon([(10.73, 16.06), (13.17, 15.42), (33.41, 10.11), (38.69, 27.41), (24.6, 33.49), (16.41, 36.55)])   # = TERRACES (src/terrain.js)
+
+def vados():
+    """Vados (bordillo rebajado frente a un acceso de vehículos), solo donde hay evidencia: una vía «service»
+    de OSM (entrada a cochera, nave o aparcamiento) que cruza la acera desde la calzada hacia una parcela o
+    explanada. Devuelve (x, z, u, n, semiancho): punto en el bordillo, dirección del bordillo y normal hacia
+    dentro de la acera."""
+    sw = shapely.union_all([P(p) for p in town['sidewalks']])
+    rb = road_geom.boundary
+    out = []
+    for r in ROADS:
+        if r['k'] != 'service': continue
+        ln = LineString(r['p'])
+        if not ln.intersects(sw): continue
+        cr = ln.intersection(sw).difference(road_geom)
+        for g in shapely.get_parts(cr):
+            if g.geom_type != 'LineString' or not 0.6 < g.length < 14: continue
+            a, b = Point(g.coords[0]), Point(g.coords[-1])
+            da, db = road_geom.distance(a), road_geom.distance(b)
+            if min(da, db) > 0.3 or max(da, db) < 0.6: continue          # debe arrancar en el bordillo y entrar
+            p, q = (a, b) if da < db else (b, a)
+            # normal hacia dentro: perpendicular al bordillo en p, del lado de la acera
+            c = rb.interpolate(rb.project(p)); t0 = rb.project(p)
+            e0, e1 = rb.interpolate(t0 - 1.0), rb.interpolate(t0 + 1.0)
+            ux, uz = e1.x - e0.x, e1.y - e0.y; l = math.hypot(ux, uz)
+            if l < 1e-3: continue
+            ux, uz = ux / l, uz / l; nx, nz = -uz, ux
+            if (q.x - c.x) * nx + (q.y - c.y) * nz < 0: nx, nz = -nx, -nz
+            if any(math.hypot(c.x - v[0], c.y - v[1]) < 4 for v in out): continue
+            out.append((c.x, c.y, (ux, uz), (nx, nz), VADO_HW))
     return out
 
 def stop_lines():
@@ -539,7 +575,7 @@ def classify(ij, win, cob, XS, STOPS):
     maj1 = oh.argmax(2).astype(np.uint8)
 
     # ---------------------------------------------------------- aceras elevadas y bordillo
-    walkmesh = build_walk(i, j, cls, sdf, xs, zs, XS)
+    walkmesh = build_walk(i, j, cls, xs, zs, XS, road, walk)
 
     ia, ib = a0, a1; ja, jb = b0, b1
     out = np.zeros((a1 - a0, b1 - b0, 3), np.uint8)
@@ -558,18 +594,52 @@ def classify(ij, win, cob, XS, STOPS):
     return stats, nzeb, walkmesh
 
 # ------------------------------------------------------------------ aceras elevadas
-def build_walk(i, j, cls, sdf, xs, zs, XS):
+def wide_paving(cls, road, pub, xs, zs):
+    """Pavimento público (acera, losas, adoquín) unido a la acera junto a la calzada: sigue a la cota de la
+    acera, plano, hasta la fachada, el lindero o el borde del pavimento (sin rampa a 5–9 m del bordillo).
+    Devuelve la máscara (ventana) y su polígono (solo lo que pasa de 7 m de la calzada)."""
+    if road is None or pub is None or not road.any(): return None, Polygon()
+    dr = ndi.distance_transform_edt(~road) / K
+    near = pub & (dr < 5) & np.isin(cls, RAISE_OK)
+    pav = pub & np.isin(cls, PAVED) & (dr < WIDE_MAX)
+    pav = ndi.binary_opening(pav, structure=disk(1))
+    lab, n = ndi.label(pav | near)
+    if not n: return None, Polygon()
+    keep = np.zeros(n + 1, bool); keep[np.unique(lab[near & pav])] = True; keep[0] = False
+    reg = keep[lab] & pav
+    holes = ndi.binary_fill_holes(reg) & ~reg
+    reg |= holes & ~big_only(holes, 3.0)          # alcorques y tapas pequeños: dentro
+    reg &= pub
+    # Plaza de Andalucía: la terraza (src/terrain.js) manda; ahí se queda como estaba
+    tb = TER_PLAZA.buffer(4.0).bounds
+    if xs[0] < tb[2] and xs[-1] > tb[0] and zs[0] < tb[3] and zs[-1] > tb[1]:
+        XX, ZZ = np.meshgrid(xs, zs)
+        reg &= ~shapely.contains_xy(TER_PLAZA.buffer(4.0), XX, ZZ)
+    far = reg & (dr > 7)
+    if not far.any(): return reg, Polygon()
+    boxes = []
+    h2 = 0.5 / K
+    for r in np.nonzero(far.any(1))[0]:
+        row = far[r].astype(np.int8); d = np.diff(np.concatenate([[0], row, [0]]))
+        st, en = np.nonzero(d == 1)[0], np.nonzero(d == -1)[0]
+        for a, b in zip(st, en): boxes.append(box(xs[a] - h2, zs[r] - h2, xs[b - 1] + h2, zs[r] + h2))
+    poly = shapely.union_all(np.array(boxes, dtype=object)).buffer(0.3, join_style='mitre').simplify(0.2)
+    return reg, poly
+
+def build_walk(i, j, cls, xs, zs, XS, road=None, pub=None):
     x0 = -HALF + i * S; zN = HALF - (j + 1) * S
     tile = box(x0, zN, x0 + S, zN + S)
     ws = [P(p) for p in town['sidewalks']]
     walk = shapely.union_all([g for g in ws if g.intersects(tile)]) if ws else Polygon()
     walk = walk.intersection(tile)
     if walk.is_empty: return None
+    reg, regp = wide_paving(cls, road, pub, xs, zs)
     near_road = road_geom.intersection(tile.buffer(12)).buffer(9.0, resolution=3)
+    if not regp.is_empty: near_road = near_road.union(regp)
     walk = walk.intersection(near_road)
     if walk.is_empty: return None
     walk = shapely.segmentize(walk, 1.5)
-    # zonas de rebaje (pasos de peatones): malla de 0,5 m
+    # zonas de rebaje (pasos de peatones y vados): malla de 0,5 m
     rebs = []
     for c in XS:
         x, z = c['c']
@@ -577,7 +647,9 @@ def build_walk(i, j, cls, sdf, xs, zs, XS):
         for sgn, t in ((1, c['a']), (-1, c['b'])):
             px, pz = x + c['n'][0] * t * sgn, z + c['n'][1] * t * sgn
             rebs.append((px, pz, c['u'], (c['n'][0] * sgn, c['n'][1] * sgn)))
-    fine = shapely.union_all([Point(r[0], r[1]).buffer(3.5, resolution=4) for r in rebs]) if rebs else Polygon()
+    vds = [v for v in (VADOS or []) if x0 - 10 < v[0] < x0 + S + 10 and zN - 10 < v[1] < zN + S + 10]
+    fine = shapely.union_all([Point(r[0], r[1]).buffer(3.5, resolution=4) for r in rebs] +
+                             [Point(v[0], v[1]).buffer(v[4] + VADO_T + 1.0, resolution=4) for v in vds]) if rebs or vds else Polygon()
     # triángulos de la malla del terreno (4 m, diagonal de (i+1,j) a (i,j+1) como en src/terrain.js)
     pieces = []
     gx0 = math.floor((walk.bounds[0] + HALF) / 4); gx1 = math.ceil((walk.bounds[2] + HALF) / 4)
@@ -627,12 +699,23 @@ def build_walk(i, j, cls, sdf, xs, zs, XS):
         for dx in (-1, 0, 1):
             ok |= np.isin(cls[np.clip(ri + dy, 0, len(zs) - 1), np.clip(ci + dx, 0, len(xs) - 1)], RAISE_OK)
     raise_ *= ok
+    if reg is not None:         # pavimento ancho: plano a la cota de la acera
+        rd = ndi.binary_dilation(reg, iterations=3)
+        raise_ = np.where(rd[ri, ci], CURB_H, raise_)
     for (px, pz, u, n) in rebs:
         rx, rz = V[:, 0] - px, V[:, 1] - pz
         da = np.abs(rx * u[0] + rz * u[1]); dc = rx * n[0] + rz * n[1]
         near = (da < 3.2) & (dc > -0.6) & (dc < 3.0)
         low = np.maximum(smoothstep(1.5, 2.3, da), smoothstep(0.9, 1.9, dc))
         raise_ = np.where(near, 0.02 + (raise_ - 0.02) * low, raise_)
+    # vados: el bordillo baja a 2 cm en todo el ancho del acceso y la acera sube en rampa corta (VADO_D m de
+    # fondo); a los lados, transición de VADO_T m
+    for (px, pz, u, n, hw) in vds:
+        rx, rz = V[:, 0] - px, V[:, 1] - pz
+        da = np.abs(rx * u[0] + rz * u[1]); dc = rx * n[0] + rz * n[1]
+        near = (da < hw + VADO_T + 0.2) & (dc > -0.6) & (dc < VADO_D + 0.6)
+        low = np.maximum(smoothstep(hw, hw + VADO_T, da), smoothstep(0.15, VADO_D, dc))
+        raise_ = np.where(near, np.minimum(raise_, 0.02 + (raise_ - 0.02) * low), raise_)
     raise_ = np.where(raise_ < 0.004, 0, raise_)
     keept = raise_[Tri].max(1) > 0.004
     Tri = Tri[keept]
@@ -721,12 +804,29 @@ def work(args):
     sz = save_walk(ij[0], ij[1], wm)
     return ij, st, nz, sz
 
+def walk_only(todo):
+    """Solo las aceras (gwalk), con las clases ya guardadas en gcls: para ajustar el realce sin reclasificar."""
+    global VADOS
+    import time; t0 = time.time()
+    XS = crossings(); VADOS = vados(); wsz = 0
+    for (t, (R0, R1, C0, C1), _) in G.tiles(halo_m=HALO):
+        if t not in todo: continue
+        cls = G.window('gcls_{i}_{j}.png', R0, R1, C0, C1, base=D)[..., 0] // 16
+        xs, zs = win_xy(R0, R1, C0, C1)
+        road = raster('road', R0, R1, C0, C1); walk = raster('walk', R0, R1, C0, C1) & ~road
+        wsz += save_walk(t[0], t[1], build_walk(t[0], t[1], cls, xs, zs, XS, road, walk))
+    print(f'aceras {len(todo)} teselas, {wsz / 1e6:.1f} MB, vados {len(VADOS)}  ({time.time() - t0:.0f} s)')
+
 def main():
     import multiprocessing as mp, time
     t0 = time.time()
+    if sys.argv[1:2] == ['--walk']:
+        return walk_only([tuple(map(int, a.split('_'))) for a in sys.argv[2:]] or list(G.avail))
     only = [tuple(map(int, a.split('_'))) for a in sys.argv[1:]]
     todo = only or list(G.avail)
-    cob = cobble_roads(); XS = crossings(); STOPS = stop_lines()
+    global VADOS
+    cob = cobble_roads(); XS = crossings(); STOPS = stop_lines(); VADOS = vados()
+    print(f'vados: {len(VADOS)}', flush=True)
     print(f'calles de adoquín: {len(cob)}  pasos de peatones: {len(XS)}  líneas de detención: {len(STOPS)}  ({time.time() - t0:.0f} s)', flush=True)
     stats = np.zeros((len(CLASSES), 4)); nz = 0; wsz = 0
     with mp.Pool(int(os.environ.get('PS_JOBS', min(4, os.cpu_count() or 1)))) as pool:

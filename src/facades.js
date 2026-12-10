@@ -1475,7 +1475,7 @@ function paintMask(S, rc) {
     const base = row === 0 ? H : H / 2;
     g.fillStyle = css; g.fillRect((col * MODULE_W + x0) * sx, base - y1 * sy, (x1 - x0) * sx, (y1 - y0) * sy);
   };
-  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)';
+  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)', SHOPGL = 'rgb(0,0,40)', SIGN = 'rgb(40,0,0)';
   for (let col = 0; col < FACADE_COLS; col++) {
     for (const row of [0, 1]) {
       const ground = row === 0;
@@ -1489,7 +1489,14 @@ function paintMask(S, rc) {
       if (S.imposta) rect(col, row, 0, FLOOR_H - 0.2, MODULE_W, FLOOR_H - 0.02, TRIM);
       for (const h of moduleHoles(S, ground ? S.ground[col] : S.upper[col], ground)) {
         const { k, cx, d, ext } = h;
-        if (!d || /^(shop|shutter|portal)$/.test(k)) { rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE); continue; }
+        if (!d || /^(shop|shutter|portal)$/.test(k)) {
+          rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE);
+          // marcas para la noche (R y B < 0,2: no tocan muro/zócalo/recercado/carpintería del censo):
+          // vidrio del escaparate (B ≈ 0,16) y rótulo pintado (R ≈ 0,16)
+          if (k === 'shop') { rect(col, row, 0.3, 0.07, MODULE_W - 0.3, 2.35, SHOPGL); }
+          if ((k === 'shop' || k === 'shutter') && !S.noSign) rect(col, row, 0.25, 2.43, MODULE_W - 0.25, 2.93, SIGN);
+          continue;
+        }
         const x0 = cx - d.w / 2, x1 = cx + d.w / 2;
         if (k === 'win' || k === 'balcony') {
           const t = 0.13, sill = k === 'win' && S.patTrim;
@@ -1517,6 +1524,30 @@ function paintMask(S, rc) {
 // ---------------------------------------------------------------- rejilla de ids y paleta del censo
 // svId: rejilla (RG8, id de 16 bits) de los edificios con ficha; svPal: 8 colores por edificio (sRGB, alfa = hay dato):
 //   0 muro · 1 planta alta · 2 zócalo · 3 recercado · 4 carpintería de ventanas · 5 persianas · 6 altura del zócalo (R/255·4 m)
+// mando de la noche, compartido por todos los materiales de fachada (un solo uniform)
+const GLOW_UNI = { facGlow: { value: new THREE.Vector3(0, 0, 0) } };
+const NIGHT_MATS = [];                                   // materiales de hitos que se encienden de noche: [mat, día, noche]
+/** Ventanas encendidas (k 0..1; frac = fracción de ventanas con luz, por defecto ~30 %). */
+export function setWindowGlow(k, frac = 0.3) { const v = GLOW_UNI.facGlow.value; v.x = Math.max(0, Math.min(1, k)); v.y = Math.max(0, Math.min(1, frac)); }
+/** Escaparates y rótulos encendidos (0..1); también los focos de los hitos registrados con registerNightMaterial. */
+export function setShopGlow(k) {
+  k = Math.max(0, Math.min(1, k)); GLOW_UNI.facGlow.value.z = k;
+  for (const [m, i0, i1] of NIGHT_MATS) m.emissiveIntensity = i0 + (i1 - i0) * k;
+}
+/** Material de hito cuyo emisivo sigue a la noche (intensidad de día i0 → de noche i1). */
+export function registerNightMaterial(m, i0, i1) { NIGHT_MATS.push([m, i0, i1]); m.emissiveIntensity = i0 + (i1 - i0) * GLOW_UNI.facGlow.value.z; }
+/**
+ * Curvas de la noche según la hora (0..24) y la oscuridad (0 día … 1 noche cerrada): win = intensidad de
+ * las ventanas, frac = fracción encendida (≈30 % al anochecer, pocas de madrugada), shop = escaparates,
+ * rótulos y focos (del anochecer a la 1; apagados de madrugada).
+ */
+export function nightCurves(hour, dark) {
+  const ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  const h = ((hour % 24) + 24) % 24, late = h < 12 ? h : h - 24;      // horas desde medianoche (−12..12)
+  const frac = late < -1 ? 0.32 : late < 2.5 ? 0.32 - 0.26 * ss(-1, 2.5, late) : 0.06 + 0.12 * ss(4.5, 6.5, late);
+  const shop = dark * (late < 0 ? 1 : 1 - ss(0, 1, late));
+  return { win: dark, frac, shop };
+}
 const SV_UNI = { svIdx: { value: null }, svId: { value: null }, svPal: { value: null }, svGrid: { value: new THREE.Vector4(0, 0, 1, 0) } };
 const WIN_COL = { aluminio_blanco: '#ecebe6', pvc: '#f0efea', aluminio_oscuro: '#3a3c3f', madera: '#6b4426' };
 /** Colores reales que el shader pondrá a un edificio (o null): para el relieve y el volumen lejano. */
@@ -1626,7 +1657,9 @@ const SHADER_MAP = /* glsl */ `
 	facRow = clamp( facRow, 0.006, 0.994 );
 	facUv.y = ( facFloor < 1.0 ? 0.0 : 0.5 ) + facRow * 0.5;
 	vec4 sampledDiffuseColor = textureGrad( map, facUv, facDx, facDy );
+	vec3 facTex = sampledDiffuseColor.rgb;
 	#ifdef USE_ROUGHNESSMAP
+	vec4 facMk = textureGrad( roughnessMap, facUv, facDx, facDy );     // máscara: una sola lectura (censo, rugosidad y noche)
 	// censo casa a casa: el edificio se busca en la rejilla de ids (un poco dentro del muro) y sus colores
 	// reales sustituyen a los de la textura compartida donde la máscara (canales R y B del roughnessMap) dice
 	// muro / zócalo / recercado / carpintería; se conserva el dibujo (luminancia) de la textura
@@ -1640,7 +1673,7 @@ const SHADER_MAP = /* glsl */ `
 			vec2 idv = ti < 0 ? vec2( 0.0 ) : texelFetch( svId, ivec2( ( ti % 256 ) * 16 + gi.x % 16, ( ti / 256 ) * 16 + gi.y % 16 ), 0 ).rg;
 			int e = int( idv.r * 255.0 + 0.5 ) + 256 * int( idv.g * 255.0 + 0.5 );
 			if ( e > 0 ) {
-				vec4 mk = textureGrad( roughnessMap, facUv, facDx, facDy );
+				vec4 mk = facMk;
 				vec3 c = sampledDiffuseColor.rgb, o = c;
 				bool up = facFloor >= 1.0;
 				vec4 w1 = svTex( e, 0 ), w2 = svTex( e, 1 ), pl = svTex( e, 2 ), tr = svTex( e, 3 ), fr = svTex( e, 4 ), bl = svTex( e, 5 );
@@ -1674,16 +1707,42 @@ uniform sampler2D svId;
 uniform sampler2D svPal;
 uniform vec4 svGrid;
 uniform vec3 fbWall, fbWall2, fbPlinth, fbTrim, fbFrame, fbBlind;
+uniform vec3 facGlow;     // noche: x intensidad de las ventanas encendidas, y fracción encendida, z escaparates y rótulos
+float facHash( vec4 p ) { p = fract( p * vec4( 0.1031, 0.1030, 0.0973, 0.1099 ) ); p += dot( p, p.wzxy + 33.33 ); return fract( ( p.x + p.y ) * ( p.z + p.w ) ); }
 float facL( vec3 c ) { return dot( c, vec3( 0.2126, 0.7152, 0.0722 ) ); }
 vec3 facRe( vec3 c, vec3 base, vec3 tgt ) { return tgt * clamp( facL( c ) / max( facL( base ), 0.02 ), 0.0, 1.6 ); }
 vec4 svTex( int e, int s ) { vec4 t = texelFetch( svPal, ivec2( ( e % 32 ) * 8 + s, e / 32 ), 0 ); return vec4( pow( t.rgb, vec3( 2.2 ) ), t.a ); }
+`;
+
+// ventanas encendidas de noche: solo el vidrio (zona «hueco» de la máscara y oscuro en la textura); cada
+// ventana (módulo × planta × paño) se enciende o no de forma estable con un hash de su posición; luz cálida
+// y alguna fría (televisor). Escaparates y rótulos pintados (marcas propias de la máscara) aparte.
+const SHADER_EMIS = /* glsl */ `
+#include <emissivemap_fragment>
+#if defined( USE_MAP ) && defined( USE_ROUGHNESSMAP )
+if ( facGlow.x + facGlow.z > 0.001 ) {
+	vec2 fgN = vFacN.xz; float fgL = length( fgN );
+	if ( fgL > 0.5 ) {
+		fgN /= fgL;
+		float fgHash = facHash( vec4( floor( vMapUv.x * 4.0 ), floor( facFloor ), floor( dot( vFacW.xz, fgN ) * 0.5 + 0.5 ), floor( atan( fgN.y, fgN.x ) * 4.0 + 0.5 ) ) );
+		float fgWin = smoothstep( 0.2, 0.42, facMk.b ) * ( 1.0 - smoothstep( 0.6, 0.85, facMk.b ) );
+		float fgDark = 1.0 - smoothstep( 0.03, 0.1, facL( facTex ) );
+		float fgK = fract( fgHash * 37.17 );
+		vec3 fgC = fgK < 0.16 ? vec3( 0.42, 0.56, 1.0 ) : mix( vec3( 1.0, 0.6, 0.28 ), vec3( 1.0, 0.8, 0.52 ), fgK );
+		totalEmissiveRadiance += fgC * ( fgWin * fgDark * step( fgHash, facGlow.y ) * facGlow.x * ( 0.7 + 0.8 * fract( fgHash * 91.7 ) ) * 2.2 );
+		float fgShop = smoothstep( 0.07, 0.13, facMk.b ) * ( 1.0 - smoothstep( 0.2, 0.3, facMk.b ) ) * ( 1.0 - smoothstep( 0.03, 0.07, facMk.r ) );
+		float fgSign = smoothstep( 0.07, 0.13, facMk.r ) * ( 1.0 - smoothstep( 0.2, 0.3, facMk.r ) ) * ( 1.0 - smoothstep( 0.03, 0.07, facMk.b ) );
+		totalEmissiveRadiance += facGlow.z * ( fgShop * ( vec3( 1.0, 0.84, 0.62 ) * 0.55 + facTex * 5.0 ) + fgSign * facTex * 2.5 );
+	}
+}
+#endif
 `;
 
 const SHADER_ROUGH = /* glsl */ `
 float roughnessFactor = roughness;
 #ifdef USE_ROUGHNESSMAP
 	#ifdef USE_MAP
-		roughnessFactor *= textureGrad( roughnessMap, facUv, facDx, facDy ).g;
+		roughnessFactor *= facMk.g;
 	#else
 		roughnessFactor *= texture2D( roughnessMap, vRoughnessMapUv ).g;
 	#endif
@@ -1697,7 +1756,7 @@ const SHADER_BUMP = THREE.ShaderChunk.bumpmap_pars_fragment.replace(
   'float facBumpFade = 1.0 - smoothstep( 0.003, 0.012, max( length( dSTdx ), length( dSTdy ) ) );\n\t\treturn vec2( dBx, dBy ) * facBumpFade;');
 
 function patchShader(shader, mat) {
-  Object.assign(shader.uniforms, SV_UNI, mat.userData.fb);
+  Object.assign(shader.uniforms, SV_UNI, GLOW_UNI, mat.userData.fb);
   shader.vertexShader = shader.vertexShader
     .replace('#include <common>', '#include <common>\nvarying vec3 vFacW;\nvarying vec3 vFacN;')
     .replace('#include <project_vertex>', '#include <project_vertex>\n\tvFacW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvFacN = mat3( modelMatrix ) * objectNormal;');
@@ -1705,7 +1764,8 @@ function patchShader(shader, mat) {
     .replace('#include <common>', '#include <common>\n' + SHADER_PARS_F)
     .replace('#include <bumpmap_pars_fragment>', SHADER_BUMP)
     .replace('#include <map_fragment>', SHADER_MAP)
-    .replace('#include <roughnessmap_fragment>', SHADER_ROUGH);
+    .replace('#include <roughnessmap_fragment>', SHADER_ROUGH)
+    .replace('#include <emissivemap_fragment>', SHADER_EMIS);
 }
 
 const cache = new Map();
@@ -1765,7 +1825,7 @@ function buildMaterial(idx) {
     fbTrim: { value: lin(trimBase) }, fbFrame: { value: lin(S.frame) }, fbBlind: { value: lin(S.blind || '#000000') },
   };
   mat.onBeforeCompile = sh => patchShader(sh, mat);
-  mat.customProgramCacheKey = () => 'palomares-facade-v5';
+  mat.customProgramCacheKey = () => 'palomares-facade-v6';
   return mat;
 }
 

@@ -238,6 +238,7 @@ class DynMerged {
   }
 }
 const ATTRS = [['position', 3], ['normal', 3], ['color', 3], ['uv', 2], ['glow', 1]];
+const HALO_MAT = M.haloMaterial(), HALO_LED = '#fff0dc', HALO_WARM = '#ffb866';
 
 // ───────────────────────── calles observadas (public/data/survey/*.json → streets) ─────────────────────────
 // Cada censo puede traer un apartado `streets: { "Nombre de la vía": {…} }` mirado en Street View:
@@ -582,6 +583,8 @@ export function buildStreet(o) {
     baculo: new CellSet('baculo', bac.geo, matMetal, { r1: 170 }),
     farolPared: new CellSet('farol-pared', wall.geo, matMetal, { r1: 110 }),
     farolLejos: new CellSet('farol-lejos', M.geoFarolLejos(), matMetal, { r0: 150, r1: 520, cast: false }),
+    farolLejosLed: new CellSet('farol-lejos-led', M.geoFarolLejos(true), matMetal, { r0: 150, r1: 520, cast: false }),
+    halo: new CellSet('halo', M.geoHalo(), HALO_MAT, { r1: 560, cast: false }),
     banco: new CellSet('banco', M.geoBanco(), matMatte, { r1: 110 }),
     papelera: new CellSet('papelera', M.geoPapelera(), matMetal, { r1: 85 }),
     bolardo: new CellSet('bolardo', M.geoBolardo(), matMetal, { r1: 75 }),
@@ -597,9 +600,15 @@ export function buildStreet(o) {
   const inc = k => { counts[k] = (counts[k] || 0) + 1; if (lastPut) (debug[k] ||= []).push(lastPut); };
   const cnt = k => { counts[k] = (counts[k] || 0) + 1; };
   const lampOcc = new Occ(12);
-  const addLampLights = (lights, x, y, z, yaw) => {
+  // luz de cada farola (ambience.js) y su halo nocturno: LED de columnas, báculos y postes en blanco neutro;
+  // faroles clásicos (fernandinas, de pared, de villa) en cálido
+  const addLampLights = (lights, x, y, z, yaw, led = false, hs = 1) => {
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    for (const [lx, ly, lz] of lights) lampPositions.push([x + lx * c + lz * s, y + ly, z - lx * s + lz * c]);
+    for (const [lx, ly, lz] of lights) {
+      const px = x + lx * c + lz * s, py = y + ly, pz = z - lx * s + lz * c;
+      lampPositions.push([px, py, pz]);
+      sets.halo.add(px, py, pz, 0, (led ? 2.4 : 1.7) * hs, 1, led ? HALO_LED : HALO_WARM);
+    }
   };
 
   // ════════════════ 1. SEÑALES ════════════════
@@ -811,10 +820,11 @@ export function buildStreet(o) {
   const posteChains = new Map();   // vía → postes con farola (llevan el tendido)
   const addPostLamp = (kind, x, z, yaw, sp, ri) => {
     const y = gh(x, z) - 0.03;
-    if (kind === 'baculo') { sets.baculo.add(x, y, z, yaw); addLampLights(bac.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 9.1, '#8f969b'); }
+    if (kind === 'baculo') { sets.baculo.add(x, y, z, yaw); addLampLights(bac.lights, x, y, z, yaw, true, 1.2); sets.farolLejosLed.add(x, y, z, yaw, 1, 9.1, '#8f969b'); }
     else if (kind === 'villa' || kind === 'poste' || kind === 'columna') {
       const L = lampSetFor(kind, sp || {});
-      L.set.add(x, y, z, yaw); addLampLights(L.m.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, L.m.h, L.far);
+      const led = kind !== 'villa';
+      L.set.add(x, y, z, yaw); addLampLights(L.m.lights, x, y, z, yaw, led, led ? Math.min(1.2, L.m.h / 7) : 1); (led ? sets.farolLejosLed : sets.farolLejos).add(x, y, z, yaw, 1, L.m.h, L.far);
       // choque con el coche: el poste del tendido va como poste fijo del índice de depuración (fisica.js)
       if (kind === 'poste') (debug.postesMadera ||= []).push([x, z, yaw]);
       if (kind === 'poste' && ri != null) { let c = posteChains.get(ri); if (!c) posteChains.set(ri, c = []); c.push({ x, y, z, yaw, tips: L.m.wireTips }); }
@@ -1387,4 +1397,8 @@ function makeUpdater(group, sets, solid, flat, matMetal) {
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)
 const armario = M.geoArmario();
 const tapaRed = M.geoTapa('red').geo(), tapaRed2 = M.geoTapa('red2').geo(), tapaCuad = M.geoTapa('cuad').geo();
-export const setStreetGlow = k => { M.glowUniform.value = 3.2 * THREE.MathUtils.clamp(k, 0, 1); };
+export const setStreetGlow = k => {
+  k = THREE.MathUtils.clamp(k, 0, 1);
+  M.glowUniform.value = 3.2 * k;
+  M.haloUniform.value = 0.75 * k; HALO_MAT.visible = k > 0.02;   // de día el halo ni se dibuja
+};
