@@ -102,7 +102,7 @@ export function carMaterials(color = CAR_COLORS[0], opts = {}) {
   return {
     // barniz: capa transparente brillante sobre la pintura (los viejos, más mates)
     paint: old ? new THREE.MeshStandardMaterial({ color, roughness: 0.55, metalness: 0.05 })
-      : new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.12 }),
+      : new THREE.MeshPhysicalMaterial({ color, roughness: 0.42, metalness: 0.28, clearcoat: 0.7, clearcoatRoughness: 0.12, envMapIntensity: 1.3 }),
     // lunas tintadas semitransparentes: dejan ver el interior oscuro (asientos, salpicadero) sin reflejar de más
     glass: glassMat(),
     trim: new THREE.MeshStandardMaterial({ color: 0x18191b, roughness: 0.72 }),
