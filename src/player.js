@@ -57,28 +57,28 @@ const CAR_CIRCLES = (() => {
 // modelo), vía, huella (círculos de colisión), potencia, altura del CdG y suspensión con la misma frecuencia
 // propia. El compacto es exactamente CAR. Masas en orden de marcha de turismos del parque español.
 const KIND_PHYS = {
-  //            kg    kW   CdG(m)  v máx  Cx·A rel.
-  compacto:    [1250, 66,  0.58,  32,   1],
-  utilitario:  [1040, 55,  0.56,  31,   0.92],
-  berlina:     [1420, 85,  0.55,  33,   1.02],
-  suv:         [1560, 92,  0.68,  32,   1.18],
-  monovolumen: [1500, 81,  0.64,  31,   1.15],
-  todoterreno: [1780, 80,  0.74,  29,   1.35],
-  antiguo:     [ 830, 34,  0.54,  27,   0.95],
-  furgoneta:   [1700, 70,  0.76,  30,   1.4],
-  furgon:      [2650, 103, 0.85,  30,   1.75],
+  //            kg    kW   CdG(m)  v máx  Cx·A rel.  agarre rel. (neumático comercial/mixto/viejo, CdG alto)
+  compacto:    [1250, 66,  0.58,  32,   1,     1],
+  utilitario:  [1040, 55,  0.56,  31,   0.92,  1],
+  berlina:     [1420, 85,  0.55,  33,   1.02,  1],
+  suv:         [1560, 92,  0.68,  32,   1.18,  0.95],
+  monovolumen: [1500, 81,  0.64,  31,   1.15,  0.95],
+  todoterreno: [1780, 80,  0.74,  29,   1.35,  0.86],
+  antiguo:     [ 830, 34,  0.54,  27,   0.95,  0.85],
+  furgoneta:   [1700, 70,  0.76,  30,   1.4,   0.87],
+  furgon:      [2650, 103, 0.85,  30,   1.75,  0.84],
 };
 const SPECS = new Map();
 export function carSpec(kind) {
   if (!CAR_KINDS[kind] || !KIND_PHYS[kind]) kind = 'compacto';
   let K = SPECS.get(kind); if (K) return K;
-  const sp = CAR_KINDS[kind], [m, kW, hCG, vMax, cdk] = KIND_PHYS[kind], r = m / CAR.m;
+  const sp = CAR_KINDS[kind], [m, kW, hCG, vMax, cdk, muK] = KIND_PHYS[kind], r = m / CAR.m;
   const L = sp.L, W = sp.W, gyr = (L * L + W * W) / (CAR_DIMS.length ** 2 + CAR_DIMS.width ** 2);
   K = { ...CAR, kind, m, power: kW * 1000 * CAR.power / 66000, fEng: CAR.fEng * r * Math.min(1.1, (kW / 66) / r * 0.5 + 0.5), vMax, hCG,
     Iz: CAR.Iz * r * gyr, Ip: CAR.Ip * r * (L / CAR_DIMS.length) ** 2, Ir: CAR.Ir * r * (W / CAR_DIMS.width) ** 2,
     a: sp.fz, b: -sp.rz, wheelBase: sp.fz - sp.rz, track: sp.track, wheelR: sp.R,
     k: CAR.k * r, damp: CAR.damp * r, brakeF: CAR.brakeF * r, fRev: CAR.fRev * r, engBrake: CAR.engBrake * r, engBrakeK: CAR.engBrakeK * r,
-    cd: CAR.cd * cdk, HL: L / 2, HWD: W / 2 };
+    cd: CAR.cd * cdk, muK, HL: L / 2, HWD: W / 2 };
   K.wheels = [[K.a, -K.track / 2], [K.a, K.track / 2], [-K.b, -K.track / 2], [-K.b, K.track / 2]];
   K.circles = (() => {
     const out = [[K.HL - 0.95, 0, 0.7], [0, 0, 0.7], [-(K.HL - 0.95), 0, 0.7]];
@@ -87,7 +87,7 @@ export function carSpec(kind) {
     for (let i = 1; i < 3; i++) { const l = -Lt + 2 * Lt * i / 3; out.push([O, l, 0.3], [-O, l, 0.3]); }
     return out;
   })();
-  if (kind === 'compacto') Object.assign(K, CAR, { kind, HL, HWD, wheelR: CAR_DIMS.wheelR, track: CAR_DIMS.track, circles: CAR_CIRCLES, wheels: WHEELS });
+  if (kind === 'compacto') Object.assign(K, CAR, { kind, muK: 1, HL, HWD, wheelR: CAR_DIMS.wheelR, track: CAR_DIMS.track, circles: CAR_CIRCLES, wheels: WHEELS });
   K.REST = K.m * G / 4 / K.k;
   K.dims = dimsOf(K.HL, K.HWD, K.wheels);
   SPECS.set(kind, K);
@@ -1178,7 +1178,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const beta = vAbs > 2 ? Math.atan2(c.vl, vAbs) : 0;
     // límite de giro "inteligente": el ángulo que da el máximo agarre a esta velocidad (con teclado no se
     // pasa de vueltas y el morro no se va recto); en derrape se permite más para el contravolante
-    const muS = (wst[0].surf.mu + wst[1].surf.mu) / 2;
+    const muS = (wst[0].surf.mu + wst[1].surf.mu) / 2 * K.muK;
     let sMax = Math.min(K.steerMax, K.wheelBase * muS * G / Math.max(vAbs * vAbs, 1) + K.alphaF * 1.15);
     if (Math.abs(beta) > 0.12) sMax = Math.min(K.steerMax, Math.max(sMax, Math.abs(beta) + 0.2));   // derrape: más contravolante
     let sT = side * sMax;
@@ -1228,8 +1228,8 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const FzF = wst[0].F + wst[1].F, FzR = wst[2].F + wst[3].F;
       // sensibilidad a la carga: el agarre por kN baja algo con la carga (estabiliza la transferencia)
       const FzF0 = K.m * G * K.b / (K.a + K.b), FzR0 = K.m * G - FzF0;
-      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * ef.muF * clamp(1 - 0.12 * (FzF / FzF0 - 1), 0.8, 1.12);
-      const muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * ef.muR * clamp(1 - 0.12 * (FzR / FzR0 - 1), 0.8, 1.12);
+      const muF = (wst[0].surf.mu + wst[1].surf.mu) / 2 * K.muK * ef.muF * clamp(1 - 0.12 * (FzF / FzF0 - 1), 0.8, 1.12);
+      const muR = (wst[2].surf.mu + wst[3].surf.mu) / 2 * K.muK * ef.muR * clamp(1 - 0.12 * (FzR / FzR0 - 1), 0.8, 1.12);
       const rr = (wst[0].surf.rr + wst[1].surf.rr + wst[2].surf.rr + wst[3].surf.rr) / 4;
       const rwd = c.drive !== 'FWD';
       const muFz = ax_ => ax_ ? muR * FzR : muF * FzF;

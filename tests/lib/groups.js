@@ -17,6 +17,7 @@ export async function arranque(G, R) {
   R.check('arranque.sistemasConExcepcion', { group: gr, label: 'sistemas/módulos que lanzaron en init', value: ini.length, eq: 0, detail: ini.slice(0, 3).join(' | ') });
   const o = await G.ev(() => {
     const g = window.__game, t = g.town || {};
+    if (window.gc) { window.gc(); window.gc(); }     // heap tras GC (Chromium con --js-flags=--expose-gc): menos ruido
     return {
       heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null,
       b: t.buildings?.length, p: t.parcels?.length, r: t.roads?.filter(r => r.k !== 'fuera' && r.p?.length).length, fuera: t.roads?.filter(r => r.k === 'fuera').length,
