@@ -3147,9 +3147,9 @@
    "note": "s192; hilera de adosados de ladrillo rosado con miradores bajos rematados en blanco; porches blancos; pilares blancos con buzones; cancelas verdes; vallas de cañizo y lona marrón"
   },
   "OV007531": {
-   "wall": "#c8704e",
+   "wall": "#cf8a70",
    "wallMat": "ladrillo",
-   "wall2": "#c8704e",
+   "wall2": "#cf8a70",
    "trim": "#e0cfa8",
    "plinth": "#f1efe8",
    "plinthMat": "pintado",
@@ -3160,7 +3160,13 @@
    "shutters": "persiana",
    "shutterColor": "#f1efe8",
    "conf": 3,
-   "note": "s194; bloque de pisos de ladrillo rojo con bandas de ladrillo amarillo; bajos con paños blancos y portal; Av. del Aljarafe 1"
+   "note": "s194 (C. Albaida 6): ladrillo con bandas de ladrillo amarillo y bajos con paños blancos y portal; frente a la rotonda Av. de Coria / Av. del Aljarafe (w6/fin/02 y 03, sb/fin/G02, G03): esquina redondeada con torreón en ladrillo SALMÓN y locales de escaparate oscuro en el bajo (BAZAR, NATURA); Av. del Aljarafe 1",
+   "shop": "BAZAR",
+   "shopKind": "tienda",
+   "front": "escaparate",
+   "signBg": "#2e3033",
+   "signColor": "#ffffff",
+   "side": "Carretera de Coria"
   },
   "OV007554": {
    "wall": "#f1efe8",
@@ -3979,27 +3985,6 @@
   "OV008944": {
    "conf": 1,
    "note": "s290; no visible tras la tapia"
-  },
-  "@-231,598": {
-   "wall": "#cf8a70",
-   "wallMat": "ladrillo",
-   "wall2": "#cf8a70",
-   "trim": "#e8dccb",
-   "floors": 4,
-   "roofEdge": "peto",
-   "windows": "aluminio_blanco",
-   "shutters": "persiana",
-   "shutterColor": "#f1efe8",
-   "shop": "BAZAR",
-   "shopKind": "tienda",
-   "front": "escaparate",
-   "signBg": "#2e3033",
-   "signColor": "#ffffff",
-   "plinth": "#e8dccb",
-   "plinthMat": "pintado",
-   "plinthH": 0.4,
-   "conf": 2,
-   "note": "ficha POR POSICIÓN (esquina redondeada frente a la rotonda Av. de Coria / Av. del Aljarafe, para el trozo que salga al partir la manzana OV007531): ladrillo salmón, torreón de esquina de 4 plantas, bajos con locales de escaparate oscuro (BAZAR, NATURA) (w6/fin/04, 05; w6/sv/a_3, a_4)"
   },
   "@-212,558": {
    "obra": true,
