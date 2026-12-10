@@ -260,7 +260,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (r?.ruin) { o.ruin = true; o.kind = undefined; o.top = Math.min(o.top, b.g1 + 1.9); o.floors = 0; continue; }
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
-      if (r.floors - est >= 0.7 || (r.floorsFix ? est - r.floors >= 0.35 : !hasL && est - r.floors >= 1))   // floorsFix: la ficha manda sobre el LiDAR (marquesinas, depósitos)
+      if (r.floors - est >= 0.7 || (r.floorsFix ? est - r.floors >= 0.15 : !hasL && est - r.floors >= 1))   // floorsFix: la ficha manda sobre el LiDAR (marquesinas, depósitos; Cash Fresh: LiDAR 8 m = 2,24 plantas, son 2 bajas)
  { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
       // el LiDAR manda en la altura, pero la fachada lleva las plantas vistas en la calle (un local de 2 plantas
       // altas no se pinta como un bloque de 3)

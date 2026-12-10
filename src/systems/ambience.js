@@ -11,6 +11,12 @@
 //                           opts: { volume, x, z (posición → paneo/atenuación), duration, pitch }
 //   audio.muted / audio.toggleMute()
 //
+// Mezcla: volumen general en localStorage 'palomaresim.volumen' (0..1, evento 'palomaresim:volumen');
+// la pausa del HUD (evento 'palomaresim:pausa') baja todo a cero. El fondo depende del sitio: murmullo
+// según lo poblada que esté la zona (y más en la Plaza de Andalucía), tráfico lejano cerca de las avenidas,
+// viento suave en el campo, chicharras en las horas de calor de verano (junio–septiembre; ?mes=7 para
+// probarlo) y grillos de noche. Para medir sin oírlo: export simularAudio(ac, destino, escenario, segundos).
+//
 // Controles: T avanza 1 h · Mayús+T retrocede 1 h · H claxon (en coche) · N silencia/activa el sonido.
 // URL: ?hora=21.5 (hora inicial) · ?dia=20 (minutos reales por día de juego).
 
@@ -36,6 +42,8 @@ export function init(ctx) {
   const dayMinutes = Number.isFinite(qd) && qd > 0 ? qd : 20;
   const rate = 24 / (dayMinutes * 60);            // horas de juego por segundo real
   let day = new Date().getDay();
+  const qm = parseInt(Q.get('mes'), 10);
+  const MONTH = qm >= 1 && qm <= 12 ? qm - 1 : new Date().getMonth();   // 0 = enero
   let lastBellHour = Math.floor(hour);
 
   // ───────────────────────────────────────────── astronomía
@@ -203,14 +211,15 @@ export function init(ctx) {
   Object.assign(clockEl.style, {
     position: 'fixed', top: '10px', left: '74px', zIndex: 21, pointerEvents: 'none', userSelect: 'none',
     font: '500 11px/1.25 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif', fontVariantNumeric: 'tabular-nums',
-    color: 'rgba(255,255,255,0.88)', background: 'rgba(18,22,29,0.42)', padding: '2px 8px 3px', borderRadius: '6px',
+    color: 'rgba(255,255,255,0.94)', background: 'rgba(16,20,28,0.72)', padding: '2px 8px 3px', borderRadius: '6px',
     letterSpacing: '0.02em', transition: 'opacity .2s',
   });
   document.body.appendChild(clockEl);
   let clockTxt = '', hudCheck = 0, clockLeft = 74;
 
   // ───────────────────────────────────────────── audio
-  const audio = createAudio(THREE);
+  const audio = createAudio();
+  const env = makeEnv(ctx.town);
 
   // ───────────────────────────────────────────── teclado
   let hornHeld = false;
@@ -248,7 +257,7 @@ export function init(ctx) {
     const night = 1 - sstep(-10, -1, e);
     const lampK = 1 - sstep(-3, 3, e);
     const gold = sstep(-1, 2, e) * (1 - sstep(10, 20, e));
-    Object.assign(S, { e, night, lampK, gold, dayK });
+    Object.assign(S, { e, night, lampK, gold, dayK, hour });
 
     // luz direccional: sol de día, luna de noche (cruce con intensidad ~0 para que no salte la sombra)
     const sunK = sstep(-1.5, 3, e);
@@ -412,7 +421,7 @@ export function init(ctx) {
         ctx.npc.on('crash', ev => audio.play('crash', { x: ev?.x, z: ev?.z, volume: ev?.strength ?? 0.8 }));
       } catch { /* opcional */ }
     }
-    audio.update(dt, { state: player.state, camera, S, flock: birds[0]?.pos, hornHeld });
+    audio.update(dt, { state: player.state, camera, S, flock: birds[0]?.pos, hornHeld, env: env.at(camera.position.x, camera.position.z, dt), month: MONTH });
   }
 
   return {
@@ -425,10 +434,80 @@ export function init(ctx) {
   };
 }
 
+// ════════════════════════════════════════════════════════════ ENTORNO SONORO
+// Qué se oye depende del sitio: densidad de edificios (pueblo / afueras), cercanía a avenidas y a la plaza.
+// Rejillas de 50 m precalculadas una vez; la consulta se repite cada 0,4 s y se suaviza.
+const PLAZA = { x: 32, z: 20 };
+function makeEnv(town) {
+  const C = 50, dens = new Map(), road = new Map();
+  for (const b of town?.buildings || []) {
+    const p = b.parts?.[0]?.p; if (!p || !p.length) continue;
+    const k = Math.floor(p[0][0] / C) + ',' + Math.floor(p[0][1] / C); dens.set(k, (dens.get(k) || 0) + 1);
+  }
+  const MAJOR = { primary: 1, secondary: 1, tertiary: 0.8, trunk: 1 };
+  for (const r of town?.roads || []) {
+    const w = MAJOR[r.k]; if (!w || !r.p) continue;
+    for (const q of r.p) { const k = Math.floor(q[0] / C) + ',' + Math.floor(q[1] / C); let L = road.get(k); if (!L) road.set(k, L = []); L.push(q[0], q[1], w); }
+  }
+  const out = { town: 0.5, avenue: 0, plaza: 0, field: 0 };
+  let t = 0, first = true;
+  function at(x, z, dt) {
+    t -= dt || 0; if (t > 0 && !first) return out; t = 0.4;
+    const gx = Math.floor(x / C), gz = Math.floor(z / C);
+    let n = 0, best = 1e9;
+    for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) {
+      const k = (gx + i) + ',' + (gz + j);
+      if (Math.abs(i) <= 1 && Math.abs(j) <= 1) n += dens.get(k) || 0;
+      const L = road.get(k); if (L) for (let q = 0; q < L.length; q += 3) { const d = Math.hypot(L[q] - x, L[q + 1] - z) / L[q + 2]; if (d < best) best = d; }
+    }
+    const tn = clamp(n / 40, 0, 1), av = clamp(1 - (best - 15) / 140, 0, 1), pl = clamp(1 - (Math.hypot(x - PLAZA.x, z - PLAZA.z) - 25) / 70, 0, 1);
+    const k = first ? 1 : 0.35; first = false;
+    out.town += (tn - out.town) * k; out.avenue += (av - out.avenue) * k; out.plaza += (pl - out.plaza) * k;
+    out.field = clamp(1 - out.town * 1.6, 0, 1);
+    return out;
+  }
+  return { at };
+}
+
+// ════════════════════════════════════════════════════════════ MEDIDA SIN OÍRLO
+// Monta el audio sobre un OfflineAudioContext y simula «segundos» de juego en un escenario
+// ({ hour, dayK, night, e, env: {town, avenue, plaza, field}, inCar, speed, month, bellAt }), llamando a
+// update() cada 50 ms de tiempo de audio (suspend/resume). Devuelve el búfer y cuántas fuentes siguen
+// vivas a lo largo del tiempo (para ver que no crecen).
+export async function simularAudio(ac, escenario = {}, segundos = 120) {
+  const E = escenario, created = { n: 0 }, alive = { n: 0 }, curve = [];
+  for (const f of ['createOscillator', 'createBufferSource']) {
+    const orig = ac[f].bind(ac);
+    ac[f] = () => { const n = orig(); created.n++; const st = n.start.bind(n); n.start = (...a) => { alive.n++; n.addEventListener('ended', () => alive.n--); return st(...a); }; return n; };
+  }
+  const A = createAudio(ac);
+  const fakeCam = { position: { x: 0, z: 0 }, matrixWorld: { elements: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1] } };
+  const car = { speed: E.speed || 0, accLong: E.inCar ? 1.5 : 0, vl: 0, hit: 0, x: 0, z: 0 };
+  const state = { mode: E.inCar ? 'coche' : 'pie', speed: E.inCar ? 0 : (E.walk ?? 1.4), car };
+  const S = { e: E.e ?? 40, dayK: E.dayK ?? 1, night: E.night ?? 0, hour: E.hour ?? 12 };
+  const dt = 0.05, N = Math.floor(segundos / dt);
+  for (let i = 1; i < N; i++) {
+    const t = i * dt;
+    ac.suspend(t).then(() => {
+      A.update(dt, { state, camera: fakeCam, S, flock: { x: 30, z: 20 }, hornHeld: false, env: E.env, month: E.month ?? 6 });
+      if (E.bellAt != null && Math.abs(t - E.bellAt) < dt / 2) A.ringHour(E.bells || 12, { x: 60, z: 0 });
+      if (i % 20 === 0) curve.push(alive.n);
+      ac.resume();
+    });
+  }
+  const buffer = await ac.startRendering();
+  return { buffer, created: created.n, alive: curve };
+}
+
 // ════════════════════════════════════════════════════════════ AUDIO PROCEDURAL
-function createAudio(THREE) {
+const VOL_KEY = 'palomaresim.volumen';
+const readVolume = () => { try { const v = parseFloat(localStorage.getItem(VOL_KEY)); return Number.isFinite(v) ? clamp(v, 0, 1) : 1; } catch { return 1; } };
+// injected: (Offline)AudioContext ya creado (pruebas); dest: nodo de salida (por defecto, ac.destination)
+function createAudio(injected, dest) {
   let ac = null, master, sfx, amb, engBus, noiseBuf, brownBuf;
-  let muted = false;
+  let muted = false, paused = false, volume = typeof localStorage !== 'undefined' ? readVolume() : 1;
+  const masterLevel = () => (muted || paused ? 0 : 0.9 * volume);
+  let traffic = null, wind = null, cicada = null;
   const L = { x: 0, z: 0, rx: 1, rz: 0 };   // oyente (cámara) y vector derecha
   let eng = null, roll = null, screech = null, murmur = null, horn = null;
   let stepAcc = 0, birdT = 1, cricketT = [0.3, 0.7, 1.1], cooT = 6, lastHit = 0, hitCool = 0;
@@ -439,17 +518,22 @@ function createAudio(THREE) {
       else if (ac.state === 'suspended') ac.resume();
     } catch (e) { console.warn('audio', e); }
   };
-  addEventListener('pointerdown', ensure, true);
-  addEventListener('keydown', ensure, true);
-  addEventListener('touchstart', ensure, true);
+  if (!injected) {
+    addEventListener('pointerdown', ensure, true);
+    addEventListener('keydown', ensure, true);
+    addEventListener('touchstart', ensure, true);
+    addEventListener('palomaresim:volumen', e => { volume = clamp(+e.detail?.volume || 0, 0, 1); applyMaster(); });
+    addEventListener('palomaresim:pausa', e => { paused = !!e.detail?.paused; applyMaster(0.08); if (paused && horn) hornOff(); });
+  }
+  function applyMaster(tc = 0.05) { if (master) master.gain.setTargetAtTime(masterLevel(), ac.currentTime, tc); }
 
   function build() {
-    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
-    ac = new AC();
+    if (injected) ac = injected;
+    else { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return; ac = new AC(); }
     const comp = ac.createDynamicsCompressor();
     comp.threshold.value = -14; comp.ratio.value = 4; comp.attack.value = 0.004; comp.release.value = 0.2;
-    master = ac.createGain(); master.gain.value = muted ? 0 : 0.9;
-    master.connect(comp).connect(ac.destination);
+    master = ac.createGain(); master.gain.value = masterLevel();
+    master.connect(comp).connect(dest || ac.destination);
     sfx = ac.createGain(); sfx.connect(master);
     amb = ac.createGain(); amb.gain.value = 0.9; amb.connect(master);
     engBus = ac.createGain(); engBus.connect(master);
@@ -480,6 +564,17 @@ function createAudio(THREE) {
     // murmullo lejano del pueblo
     murmur = { n: loop(brownBuf), f: bq('lowpass', 380, 0.5), g: gain(0) };
     murmur.n.connect(murmur.f).connect(murmur.g).connect(amb);
+    // tráfico lejano de avenida: rumor grave con un vaivén lento (coches que pasan a lo lejos)
+    traffic = { n: loop(brownBuf), f: bq('lowpass', 230, 0.6), g: gain(0), lfo: osc('sine', 0.09), d: gain(0) };
+    traffic.n.connect(traffic.f).connect(traffic.g).connect(amb); traffic.lfo.connect(traffic.d).connect(traffic.g.gain);
+    // viento suave del campo
+    wind = { n: loop(noiseBuf), f: bq('bandpass', 520, 0.45), g: gain(0), lfo: osc('sine', 0.13), d: gain(0) };
+    wind.n.connect(wind.f).connect(wind.g).connect(amb); wind.lfo.connect(wind.d).connect(wind.g.gain);
+    // chicharras: ruido agudo pulsado (≈ 45 Hz) con ráfagas lentas
+    cicada = { n: loop(noiseBuf), f: bq('bandpass', 6200, 3.5), am: gain(0), pulse: osc('square', 46), pd: gain(0.5), g: gain(0), lfo: osc('sine', 0.21), d: gain(0) };
+    cicada.n.connect(cicada.f).connect(cicada.am).connect(cicada.g).connect(amb);
+    cicada.pulse.connect(cicada.pd).connect(cicada.am.gain); cicada.am.gain.value = 0.5;
+    cicada.lfo.connect(cicada.d).connect(cicada.g.gain);
   }
 
   // helpers de nodos
@@ -497,13 +592,15 @@ function createAudio(THREE) {
       vol *= (opts.ref ?? 14) / ((opts.ref ?? 14) + d);
       pan = d > 0.5 ? clamp((dx * L.rx + dz * L.rz) / d, -1, 1) * 0.85 : 0;
     }
-    const g = gain(vol);
+    const g = gain(vol), chain = [g];
     let node = g;
-    if (d > 40) { const f = bq('lowpass', Math.max(700, 9000 * Math.exp(-d / 260)), 0.7); g.connect(f); node = f; }
-    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(bus); }
+    if (d > 40) { const f = bq('lowpass', Math.max(700, 9000 * Math.exp(-d / 260)), 0.7); g.connect(f); node = f; chain.push(f); }
+    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; node.connect(p); p.connect(bus); chain.push(p); }
     else node.connect(bus);
-    // autodesconexión
-    setTimeout(() => { try { g.disconnect(); } catch { /* */ } }, ((opts.life ?? 4) + 1) * 1000);
+    // autodesconexión de toda la cadena (ganancia, filtro y paneo) cuando ya ha sonado
+    const life = ((opts.life ?? 4) + 1) * 1000;
+    if (injected && injected.suspend) pendingKill.push([ac.currentTime + life / 1000, chain]);
+    else setTimeout(() => { for (const n of chain) { try { n.disconnect(); } catch { /* */ } } }, life);
     return g;
   }
   function tone(dst, type, f0, f1, t0, dur, peak, att = 0.005) {
@@ -612,9 +709,11 @@ function createAudio(THREE) {
     tone(o, 'sine', 120, 55, t, 0.07, run ? 0.5 : 0.35, 0.003);
   }
 
+  const pendingKill = [];   // (solo pruebas offline: el tiempo es el del contexto, no el del reloj)
   const gearTop = [8, 14, 21, 29, 40, 60];
-  function update(dt, { state, camera, S, flock, hornHeld }) {
-    if (!ac || ac.state !== 'running') return;
+  function update(dt, { state, camera, S, flock, hornHeld, env, month }) {
+    if (!ac || (ac.state !== 'running' && !injected)) return;
+    if (pendingKill.length && pendingKill[0][0] <= ac.currentTime) { while (pendingKill.length && pendingKill[0][0] <= ac.currentTime) for (const n of pendingKill.shift()[1]) { try { n.disconnect(); } catch { /* */ } } }
     // oyente
     const e = camera.matrixWorld.elements;
     L.x = camera.position.x; L.z = camera.position.z;
@@ -654,13 +753,26 @@ function createAudio(THREE) {
       if (stepAcc >= 1) { stepAcc -= 1; step(t + 0.01, run); }
     } else stepAcc = 0.6;
 
-    // ambiente
-    const day = S.dayK, night = S.night;
-    set(murmur.g.gain, 0.05 * day + 0.012, 0.5);
+    // ambiente según hora y sitio
+    const day = S.dayK, night = S.night, E = env || { town: 0.5, avenue: 0, plaza: 0, field: 0 };
+    const hourAmb = S.hour ?? 12;
+    // murmullo: más en zonas pobladas y en la plaza; casi nada de madrugada
+    const late = night * (hourAmb > 1 && hourAmb < 6.5 ? 1 : 0.5);
+    set(murmur.g.gain, (0.012 + 0.045 * day * (0.35 + 0.65 * E.town) + 0.05 * day * E.plaza) * (1 - 0.6 * late), 0.6);
+    set(murmur.f.frequency, 300 + 220 * E.plaza, 0.6);
+    // tráfico lejano: junto a las avenidas, más de día
+    set(traffic.g.gain, 0.06 * E.avenue * (0.25 + 0.75 * day) * (inCar ? 0.5 : 1), 0.8); set(traffic.d.gain, 0.02 * E.avenue * (0.25 + 0.75 * day), 0.8);
+    // viento del campo: solo fuera del casco
+    set(wind.g.gain, 0.018 * E.field, 1); set(wind.d.gain, 0.012 * E.field, 1);
+    // chicharras: verano (junio–septiembre), horas de calor, más en las afueras y los parques
+    const summer = month >= 5 && month <= 8 ? 1 : 0;
+    const heat = summer * day * sstep(10.5, 13, hourAmb) * (1 - sstep(19.5, 21, hourAmb));
+    const cic = heat * (0.35 + 0.65 * (1 - E.town * 0.7)) * (inCar ? 0.35 : 1);
+    set(cicada.g.gain, 0.022 * cic, 1.2); set(cicada.d.gain, 0.01 * cic, 1.2);
     birdT -= dt;
     if (birdT <= 0) {
       const dawn = clamp(1 - Math.abs(S.e - 8) / 14, 0, 1);
-      const rate = day * (0.5 + 1.5 * dawn);
+      const rate = day * (0.5 + 1.5 * dawn) * (0.6 + 0.6 * (1 - E.town)) * (1 - 0.5 * E.avenue) * (1 - 0.6 * heat);
       birdT = rate > 0.05 ? (0.4 + Math.random() * 2.2) / rate : 2;
       if (rate > 0.05) chirpBird(t + 0.02, Math.random() * 1.6 - 0.8, 0.025 + Math.random() * 0.04);
     }
@@ -673,16 +785,17 @@ function createAudio(THREE) {
       cricketT[i] -= dt;
       if (cricketT[i] <= 0) {
         cricketT[i] = 0.45 + Math.random() * 0.5;
-        if (night > 0.3) cricket(t + 0.02, (i - 1) * 0.7, 0.018 * night * (0.6 + Math.random() * 0.6));
+        if (night > 0.3) cricket(t + 0.02, (i - 1) * 0.7, 0.018 * night * (0.6 + Math.random() * 0.6) * (0.6 + 0.7 * (1 - E.town)));
       }
     }
   }
 
   function toggleMute() {
     muted = !muted;
-    if (master) master.gain.setTargetAtTime(muted ? 0 : 0.9, ac.currentTime, 0.05);
+    applyMaster();
   }
 
+  if (injected) build();
   return {
     play, ringHour, hornOn, hornOff, update, toggleMute,
     get muted() { return muted; }, get ready() { return !!ac && ac.state === 'running'; },

@@ -1979,7 +1979,12 @@
    "floors": 3,
    "shop": "CAJA RURAL",
    "shopKind": "banco",
-   "conf": 3
+   "conf": 3,
+   "front": "escaparate",
+   "signBg": "#1e7a48",
+   "signColor": "#ffffff",
+   "canopy": "#1e7a48",
+   "note": "w5/sv/caja_1 (C. Ignacio Gómez Millán 2, sept. 2026): bajo acristalado con banda verde corrida que dobla la esquina y letras blancas «CAJA RURAL»"
   },
   "0748815QB6304N": {
    "wall": "#f4f2ec",
@@ -4116,6 +4121,8 @@
    "grilles": "forja",
    "shop": "CENTRO DE MAYORES",
    "shopKind": "otro",
+   "porch": false,
+   "garage": false,
    "conf": 3,
    "note": "rótulo con letras verdes y escudo; reja verde",
    "front": "puerta",
@@ -4207,7 +4214,8 @@
    "signBg": "#6e2a2e",
    "signColor": "#f4efe6",
    "awning": "#6e2a2e",
-   "awningW": 6.5
+   "awningW": 6.5,
+   "signOnAwning": true
   },
   "0451420QB6305S": {
    "wall": "#ecdcb8",
@@ -4227,7 +4235,8 @@
    "signBg": "#6e2a2e",
    "signColor": "#f4efe6",
    "awning": "#6e2a2e",
-   "awningW": 6.5
+   "awningW": 6.5,
+   "signOnAwning": true
   },
   "0451421QB6305S": {
    "wall": "#ecdcb8",
@@ -4247,7 +4256,8 @@
    "signBg": "#6e2a2e",
    "signColor": "#f4efe6",
    "awning": "#6e2a2e",
-   "awningW": 6.5
+   "awningW": 6.5,
+   "signOnAwning": true
   },
   "0451422QB6305S": {
    "wall": "#f4f2ec",

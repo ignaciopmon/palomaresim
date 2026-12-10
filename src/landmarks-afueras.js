@@ -173,6 +173,14 @@ function muralTex() {
   });
 }
 // malla de simple torsión (vallas de pistas) con transparencia
+// valla de barrotes verticales (paño de 1 m: 8 barrotes, pasamanos arriba y abajo); color por vértice
+export function barrotesTex() {
+  return tex(64, 64, (g, w, h) => {
+    g.clearRect(0, 0, w, h); g.fillStyle = '#ffffff';
+    for (let i = 0; i < 8; i++) g.fillRect(i * w / 8 + 2, 0, 3, h);
+    g.fillRect(0, 0, w, 4); g.fillRect(0, h - 4, w, 4);
+  }, 1, 1);
+}
 export function mallaTex() {
   return tex(64, 64, (g, w, h) => {
     g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(70,80,70,1)'; g.lineWidth = 3;
@@ -1010,6 +1018,7 @@ export function buildAfueras(town, gh, H) {
     policarb: std(0xeef4f6, { roughness: 0.2, transparent: true, opacity: 0.32, side: THREE.DoubleSide, depthWrite: false }),
     cipres: std(0x2f4a28, { roughness: 1, flatShading: true }),
     malla: std(0x46504a, { map: mallaTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.3 }),
+    barrotes: std(0xffffff, { map: barrotesTex(), alphaTest: 0.4, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.25, vertexColors: true }),
     grecada: std(0xd9dcde, { bumpMap: grecT, bumpScale: 4, roughness: 0.45, metalness: 0.4, side: THREE.DoubleSide }),
     caucho: std(0x9a3a2e, { roughness: 1 }),
     olivo: std(0x8d9a6a, { roughness: 1, flatShading: true }),

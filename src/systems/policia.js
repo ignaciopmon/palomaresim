@@ -780,11 +780,13 @@ export function init(ctx) {
   }
   // ¿hay testigos? peatón o patrulla a < 40 m con línea de vista
   function witness(x, z, extraPed) {
-    for (const v of patrols) if (v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && los(v.x, v.z, x, z)) return { tipo: 'patrulla', v };
+    // línea de visión: ni edificios (ráster) ni tapias altas en medio (collider.sightBlocked)
+    const sees = (ax, az, st = 2) => los(ax, az, x, z, st) && !collider.sightBlocked?.(ax, az, x, z);
+    for (const v of patrols) if (v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && sees(v.x, v.z, 1.5)) return { tipo: 'patrulla', v };
     if (extraPed && extraPed.active) return { tipo: 'vecino' };
     for (const p of npc.pedestrians) {
       if (!p.active || p.state === 'down') continue;
-      const d = Math.hypot(p.x - x, p.z - z); if (d < WITNESS_R && los(p.x, p.z, x, z, 2)) return { tipo: 'vecino', p };
+      const d = Math.hypot(p.x - x, p.z - z); if (d < WITNESS_R && sees(p.x, p.z)) return { tipo: 'vecino', p };
     }
     return null;
   }
@@ -957,7 +959,7 @@ export function init(ctx) {
         const pan = ac.createStereoPanner ? ac.createStereoPanner() : null;
         o.connect(f); o2.connect(g2).connect(f); f.connect(g); if (pan) g.connect(pan).connect(ac.destination); else g.connect(ac.destination);
         o.start(); o2.start();
-        sir = { o, o2, g, pan, hi: false, t: 0 };
+        sir = { o, o2, g, pan, f, hi: false, t: 0, base: 655 };
       } else if (ac.state === 'suspended') ac.resume();
     } catch (e) { console.warn('policia: audio', e); }
   };
@@ -973,10 +975,15 @@ export function init(ctx) {
     sir.g.gain.setTargetAtTime(vol, t, 0.08);
     if (!vol) return;
     sir.t -= dt;
-    if (sir.t <= 0) {                                   // dos tonos alternos
-      sir.t = 0.48; sir.hi = !sir.hi; const f = sir.hi ? 870 : 655;
-      sir.o.frequency.setTargetAtTime(f, t, 0.012); sir.o2.frequency.setTargetAtTime(f, t, 0.012);
-    }
+    if (sir.t <= 0) { sir.t = 0.48; sir.hi = !sir.hi; sir.base = sir.hi ? 870 : 655; }   // dos tonos alternos
+    // efecto Doppler (la patrulla que se acerca suena más aguda; la que se aleja, más grave) y, de lejos, más
+    // apagada (los agudos se pierden con la distancia y los edificios)
+    const ux = (camera.position.x - best.x) / Math.max(bd, 1), uz = (camera.position.z - best.z) / Math.max(bd, 1);
+    const vs = (best.v || 0) * (Math.sin(best.h) * ux - Math.cos(best.h) * uz);
+    const lc = ps.mode === 'coche' ? ps.car : null, vl = lc ? -(Math.sin(lc.heading) * lc.speed * ux - Math.cos(lc.heading) * lc.speed * uz) : 0;
+    const dop = clamp((343 + vl) / (343 - vs), 0.88, 1.12), fq = sir.base * dop;
+    sir.o.frequency.setTargetAtTime(fq, t, 0.012); sir.o2.frequency.setTargetAtTime(fq, t, 0.012);
+    sir.f.frequency.setTargetAtTime(900 + 1500 * clamp(1 - bd / 180, 0, 1), t, 0.1);
     if (sir.pan) {
       camera.getWorldDirection(_dir); const rx = -_dir.z, rz = _dir.x, l = Math.hypot(rx, rz) || 1;
       const dx = best.x - camera.position.x, dz = best.z - camera.position.z;

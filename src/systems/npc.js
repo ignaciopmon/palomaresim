@@ -1424,6 +1424,9 @@ export async function init(ctx) {
   // (y las que solo llevan a una de esas)
   for (const l of RG.lanes) l.trap = l.next.length > 0 && l.next.every(o => l.d1.x * o.d0.x + l.d1.z * o.d0.z < -0.5);
   for (let it = 0, ch = true; ch && it < 8; it++) { ch = false; for (const l of RG.lanes) if (!l.trap && l.next.length && l.next.every(o => o.trap || l.d1.x * o.d0.x + l.d1.z * o.d0.z < -0.5)) { l.trap = true; ch = true; } }
+  // carriles que solo llevan fuera del término (la patrulla de ronda no se va del pueblo)
+  for (const l of RG.lanes) l.exitOnly = !!l.sink;
+  for (let it = 0, ch = true; ch && it < 30; it++) { ch = false; for (const l of RG.lanes) if (!l.exitOnly && l.next.length && l.next.every(o => o.exitOnly)) { l.exitOnly = true; ch = true; } }
   // ------------------------------------------------------------ líneas reales de autobús (public/data/bus.json)
   // Recorrido del Consorcio (api.ctan.es) dentro del término: se casa la polilínea real con el grafo de carriles
   // (Dijkstra con coste de pasillo: lejos de la polilínea o a contramano sale carísimo), parada a parada; en los
@@ -2316,7 +2319,7 @@ export async function init(ctx) {
       v.liApp = j; return L[j];
     }
     if (v.route && v.route.length) { const r = v.route.shift(); if (nx.includes(r) && !(r.closed > simT)) return r; v.route = null; }
-    let open = nx.filter(l => !(l.closed > simT) && l !== v.avoid);
+    let open = nx.filter(l => !(l.closed > simT) && l !== v.avoid && !(v.tp.patrol && l.exitOnly));
     if (!open.length) open = nx.filter(l => l !== v.avoid);
     if (!open.length) return null;
     const px = ps.mode === 'coche' ? ps.car.x : ps.x, pz = ps.mode === 'coche' ? ps.car.z : ps.z;
@@ -2674,7 +2677,9 @@ export async function init(ctx) {
     for (const q of sirens) {
       const dx = v.x - q.x, dz = v.z - q.z, d2 = dx * dx + dz * dz; if (d2 > 46 * 46) continue;
       const qf = Math.sin(q.h) * fx - Math.cos(q.h) * fz, ahead = dx * Math.sin(q.h) - dz * Math.cos(q.h);
-      if ((ahead > 0 && qf > 0.3) || (ahead > 0 && qf < -0.3 && (q.x - v.x) * fx + (q.z - v.z) * fz > 0)) { v.sirenT = 1.6; break; }
+      if ((ahead > 0 && qf > 0.3) || (ahead > 0 && qf < -0.3 && (q.x - v.x) * fx + (q.z - v.z) * fz > 0)) {
+        v.sirenT = 1.6; v.sirenQ = q; v.sirenLa = Math.abs(dx * Math.cos(q.h) + dz * Math.sin(q.h)); v.sirenD = Math.sqrt(d2); v.sirenSame = qf > 0.3; break;
+      }
     }
     if (v.mode === 'parked' || v.mode === 'deliver' || v.mode === 'bus') return parkedLogic(v, dt);
     if (v.mode === 'unpark') return unparkLogic(v, dt);
@@ -2726,7 +2731,10 @@ export async function init(ctx) {
     }
     // (con «ovr», concedido al romper un bloqueo circular, las reglas lógicas no mandan unos segundos: el veto
     // de solapes sigue impidiendo cualquier choque)
-    const ovr = v.ovrT > simT;
+    // con la sirena pegada detrás, las reglas de turno del cruce no detienen (hay que abrirle paso; el veto de
+    // solapes sigue impidiendo cualquier choque)
+    const sirenPush = v.sirenT > 0 && v.sirenSame && (v.sirenLa || 0) < 2.4 && v.sirenD < 35;
+    const ovr = v.ovrT > simT || sirenPush;
     let jb = null;
     for (const j of pend) {
       const d = j.s0 - v.s - v.halfL;
@@ -2736,6 +2744,12 @@ export async function init(ctx) {
       const entRing = j.outL.e.ring;
       const minor = !!j.sign || entRing || j.inL.rank < (j.node.maxIn || 0);
       let ok = true; jBlk = null;
+      // una ambulancia o una patrulla con sirena se acerca al cruce: no entrar, dejarle hueco
+      if (sirens.length && !sirenPush && d > -1) for (const q of sirens) {
+        if (q === v || q.drv === v || q.ref === v || !(Math.abs(q.v) > 0.8)) continue;
+        const dx = j.node.x - q.x, dz = j.node.z - q.z, dq = Math.hypot(dx, dz);
+        if (dq < 38 && dq > 2 && dx * Math.sin(q.h) - dz * Math.cos(q.h) > 0) { ok = false; v.jwhy = 'sirena'; break; }
+      }
       if (j.sign === 'stop' && !j.stopped && !ovr) {
         if (v.v < 0.25 && (d < 2.2 || (d < 9 && v.stall > 1.5))) { j.stopT += dt; if (j.stopT > 0.9) j.stopped = true; }
         ok = false; v.jwhy = 'stop';
@@ -2798,7 +2812,7 @@ export async function init(ctx) {
     if (!blocked) for (const j of pend) { const W = waiters.get(j.node); if (W) W.delete(j); }
     // ---- fin de la ruta (sin salida): parar
     // (salvo si la ruta sale del término: sigue hasta el final del tramo cortado y ahí deja el mapa)
-    if (rem < 40 && !(v.last?.sink && !v.tp.patrol)) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
+    if (rem < 40 && !v.last?.sink) { const ac = idm(v, v0, rem - v.halfL - 1, 0, 0.5, 0.5); if (ac < a) a = ac; }
     // ---- autobús de línea: la siguiente parada de la cola es su plan (la puerta delantera a la altura del poste)
     if (v.line && !v.plan) {
       while (v.bus.queue.length && v.bus.queue[0].s - (v.halfL - 2.2) < v.s - 2) v.bus.queue.shift();
@@ -2831,11 +2845,17 @@ export async function init(ctx) {
     if (v.sirenT > 0 && !inBox && v.mode === 'drive') {
       const room = rcAhead(v, 12) - v.halfW - 0.2, sq = -clamp(room, 0, 2.6);
       v.blink = 1; v.limit = 'sirena';
-      // si cabe, a la derecha y casi parado; si la calle no deja sitio, seguir hasta donde se pueda apartar
-      if (room > 0.6 || (L && L.o.kind === 'patrulla' && L.c < -0.5)) {
+      // separación lateral que necesita la ambulancia o la patrulla para pasar (su huella + la nuestra + margen)
+      const q = v.sirenQ, need = (q?.halfW || 1) + v.halfW + 0.45, la = v.sirenLa || 0;
+      if (la >= need) { /* ya no estorba (otro carril): sigue, sin acelerar */ v0 = Math.min(v0, Math.max(3, v.v)); }
+      // si apartándose a la derecha le deja sitio (o viene de frente por una calle estrecha): arrimarse y parar
+      else if (la + room >= need || (!v.sirenSame && room > 0.6) || (L && L.o.kind === 'patrulla' && L.c < -0.5)) {
         if (v.offT > sq || v.offT === 0) { v.offT = sq; v.passS = v.s + 6; }
-        v0 = Math.min(v0, 1.0); a = Math.min(a, idm(v, 1.0, Infinity, 0, 0, 0));
+        const st = Math.abs(v.off - sq) < 0.3 ? 0 : 1.2;
+        v0 = Math.min(v0, st); a = Math.min(a, st ? idm(v, st, Infinity, 0, 0, 0) : -3);
       }
+      // si la calle no deja sitio, seguir a la marcha normal hasta donde se pueda apartar (no tapón a 1 km/h);
+      // y sin quedarse a esperar turno en un cruce con la sirena pegada detrás (el veto de solapes sigue mandando)
     }
     // ---- obstáculos: adelantar los quietos, cruzarse con los que vienen de frente, recular si no hay sitio
     const mode0 = v.mode;
@@ -4014,8 +4034,13 @@ export async function init(ctx) {
     // patrullas de ronda (conducidas aquí)
     for (const d of proxies) {
       if (!d.active) continue;
-      if (!d.pat.active || d.pat.siren || d.pat.mode === 'multa') { proxyOff(d); continue; }
+      // (si policia.js la lleva por su cuenta —aviso, aparcada— o se ha separado de la patrulla real, el
+      // delegado se apaga: si no, quedaba un coche fantasma en la calzada que los demás esperaban)
+      if (!d.pat.active || d.pat.siren || d.pat.mode === 'multa' || d.pat.mode === 'aparcada' || d.pat.aviso || Math.hypot(d.pat.x - d.x, d.pat.z - d.z) > 3) { proxyOff(d); continue; }
       updateVehicle(d, dt);
+      // (la patrulla de ronda no sale del término: si su ruta acaba en una vía cortada, al final del tramo da
+      // la vuelta y vuelve al pueblo por el otro carril)
+      if (d.active && d.last?.sink && d.P[d.P.length - 1].s - d.s < 2 && d.mode === 'drive') { d.h = wrap(d.h + Math.PI); d.v = 0; relane(d); }
       if (d.stall > 20 && simT > d.unstickT && d.active) unstick(d);
       if (footHard(SX, d.x, d.z, d.h, d.halfL, d.halfW)) { d.x = d.okX; d.z = d.okZ; d.h = d.okH; d.v = 0; d.off = d.offT = 0; d.mode = 'drive'; relane(d); }
       else { d.okX = d.x; d.okZ = d.z; d.okH = d.h; }

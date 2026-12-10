@@ -106,7 +106,7 @@ export function init(ctx) {
       b.rotation.set(0.05 * v, (k ? -1 : 1) * 0.12 * v, -0.42 * Math.min(v, 0.95));
       if (v >= 1 && b.visible) {
         b.visible = false;
-        if (effects) { const lo = k ? -2.05 : 2.05; carWorld(c, lo, 0, 0.33, _w); spawnPiece('paragolpes', _w.x, _w.y, _w.z, (rnd() - 0.5), 0.5, (rnd() - 0.5)); }
+        if (effects) { const hl = D.dims?.HL ?? 2.03, lo = k ? -hl : hl; carWorld(c, lo, 0, 0.33, _w); spawnPiece('paragolpes', _w.x, _w.y, _w.z, (rnd() - 0.5), 0.5, (rnd() - 0.5)); }
       }
       if (v < 1) b.visible = true;
     }
@@ -334,7 +334,7 @@ export function init(ctx) {
       if (!c.dano) continue;
       syncMesh(c.mesh, c.dano, c, c.color);
       if (c.dano.fx.length) fxOf(c, c.dano, c.color);
-      smoke(c, c.dano, dt, 1.55);
+      smoke(c, c.dano, dt, (c.K?.HL ?? 2.03) - 0.48);
       doorSwing(c, c.mesh, c.dano);
     }
     for (const v of ctx.policia?.patrullas || []) {

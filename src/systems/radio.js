@@ -1129,6 +1129,16 @@ export function init(ctx) {
   try { const v = localStorage.getItem(LS); if (v !== null && Number.isFinite(+v)) station = clamp(+v, -1, STATIONS.length - 1); } catch { /* */ }
 
   let ac = null, E = null, prog = null, paused = false, pausedAt = 0, quietT = 0;
+  // volumen general (menú de opciones del HUD) y pausa del juego: la radio los respeta como el ambiente
+  let userVol = 1, gamePaused = false;
+  try { const v = parseFloat(localStorage.getItem('palomaresim.volumen')); if (Number.isFinite(v)) userVol = clamp(v, 0, 1); } catch { /* */ }
+  addEventListener('palomaresim:volumen', e => { userVol = clamp(+e.detail?.volume || 0, 0, 1); lastSet = -1; });
+  addEventListener('palomaresim:pausa', e => {
+    gamePaused = !!e.detail?.paused;
+    // con el bucle del juego parado no llega update(): se baja aquí mismo
+    if (E && ac && gamePaused) E.out.gain.setTargetAtTime(0, ac.currentTime, 0.08);
+    lastSet = -1;   // el siguiente update() vuelve a fijar el nivel
+  });
   let level = 0, lastSet = -1, lastMuff = null;
   const stats = { frames: 0, ms: 0, max: 0, picos: 0, get avg() { return this.frames ? this.ms / this.frames : 0; } };
 
@@ -1266,7 +1276,7 @@ export function init(ctx) {
     if (E && ac.state === 'running') {
       const now = ac.currentTime;
       if (Math.abs(lvl - lastSet) > 0.01 || muff !== lastMuff) {
-        E.out.gain.setTargetAtTime(lvl * VOL, now, lvl > lastSet ? 0.45 : 0.22);
+        E.out.gain.setTargetAtTime(gamePaused ? 0 : lvl * VOL * userVol, now, lvl > lastSet ? 0.45 : 0.22);
         E.muffle.frequency.setTargetAtTime(muff ? 650 : 20000, now, 0.12);
         lastSet = lvl; lastMuff = muff;
       }

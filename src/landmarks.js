@@ -981,6 +981,26 @@ function plazaMurete(ms, gh, T, segs) {
   for (const st of T.steps) {
     const e = T.E[st.e], u = e.u, n = e.n, sgn = n[0] * -u[1] + n[1] * u[0], w = st.s1 - st.s0, sm = (st.s0 + st.s1) / 2;
     const at = (s, d) => [e.a[0] + u[0] * s + n[0] * d, e.a[1] + u[1] * s + n[1] * d];
+    if (st.ramp) {
+      // acera en rampa: bordillo pintado de amarillo al pie (por tramos de 1 m, sigue la calle) y, en el lado
+      // que no da a la esquina, canto de ladrillo enrasado con la plataforma
+      const sa = Math.max(0, st.s0), sb = Math.min(e.L, st.s1), nk = Math.max(1, Math.round(sb - sa));
+      for (let k = 0; k < nk; k++) {
+        const s0 = sa + (sb - sa) * k / nk, s1 = sa + (sb - sa) * (k + 1) / nk, c = at((s0 + s1) / 2, 0.07), o = at((s0 + s1) / 2, -0.4);
+        const top = gh(c[0], c[1]), bot = gh(o[0], o[1]) - 0.08, M = segM(c[0], 0, c[1], u);
+        box(ms, 'pintura', M, 0, (top + bot) / 2, 0, s1 - s0 + 0.01, top - bot, 0.14, [0.78, 0.6, 0.16]);
+      }
+      for (const [s, cond] of [[sa, st.s0 > 0], [sb, st.s1 < e.L]]) {
+        if (!cond) continue;
+        for (let k = 0; k < 4; k++) {
+          const d0 = st.D * k / 4, d1 = st.D * (k + 1) / 4, c = at(s, (d0 + d1) / 2), o = at(s, -0.6), go = gh(o[0], o[1]);
+          const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(n[0], 0, n[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[1], 0, n[0])).setPosition(c[0], 0, c[1]);
+          box(ms, 'ladrillo', M, 0, (y + go - 0.2) / 2, 0, d1 - d0, y - go + 0.2, 0.22);
+          box(ms, 'albardilla', M, 0, y + 0.01, 0, d1 - d0 + 0.01, 0.03, 0.26);
+        }
+      }
+      continue;
+    }
     const D = st.n * st.D, bot = Math.min(st.foot, y) - 0.3;
     for (let k = 0; k < st.n; k++) {
       const hk = st.foot + (y - st.foot) * (k + 1) / (st.n + 1), c = at(sm, (k + 0.5) * st.D), M = segM(c[0], 0, c[1], u);

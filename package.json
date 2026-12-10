@@ -9,7 +9,10 @@
     "preview": "vite preview",
     "data": "tools/fetch_muni.sh && tools/build_muni.sh",
     "data:centro": "tools/fetch_data.sh && python3 tools/build_town.py && python3 tools/clean_ortho.py && python3 tools/detect_trees.py && python3 tools/classify_roofs.py && python3 tools/lidar.py",
-    "data:2km": "tools/fetch_data_full.sh && tools/build_full.sh"
+    "data:2km": "tools/fetch_data_full.sh && tools/build_full.sh",
+    "test:quick": "node tests/run.js --suite quick",
+    "test:full": "node tests/run.js --suite full",
+    "test:render": "node tests/run.js --suite render"
   },
   "dependencies": {
     "three": "^0.170.0"

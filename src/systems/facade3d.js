@@ -517,7 +517,7 @@ export function init(ctx) {
     if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
     if (carport && !carDone && S.kind === 'res' && f.len > 4.5 && (SF?.carport === true || note)) { carDone = true; carShed(Math.min(f.len - 1.7, 1.8 + f.len * 0.1), f.base); }   // sin portón: junto a la entrada
     if (canopyW && !signDone) canopyFront();
-    if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); shopAwn(f.len / 2); }
+    if (sign && !signDone) placeSign(f.len / 2);
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
     // la ficha con color de recercado/imposta en un pareado o chalet: imposta corrida entre plantas de ese color
     if ((S.imposta || (urb && SF && Pl.colTrim)) && f.len > 1.5) {
@@ -636,7 +636,7 @@ export function init(ctx) {
         box(t, 0.02, y0 + 0.08, d.w, 0.02, 0.06, C('#8f8b82'), true);                                           // umbral
         if (kind === 'porch') porch(t, y0);
         else if (Pl.tejadillo && ground) tejadillo(t, rowY(fl, d.y + d.h) + 0.42, d.w + 0.6);
-        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); shopAwn(t); }
+        if (sign && !signDone) { signDone = true; placeSign(t); }
       } else if (kind === 'garage') {
         zocIntervals.push([zcur, t - d.w / 2 - 0.12]); zcur = t + d.w / 2 + 0.12;
         const gc = C(Pl.gate), hh = d.h * ys;
@@ -673,7 +673,7 @@ export function init(ctx) {
         frame(t, y0 + 0.05 * ys, 1.6, hh, 0.07, 0.06, alu, false);
         if (freeOut(t - 1.05, t + 1.05, 0.75)) box(t, 0.35, y0 + 2.78 * ys, 2.1, 0.1, 0.7, C('#e8e6df'));   // marquesina
         box(t, 0.16, y0 + 0.02, 2.2, 0.16, 0.36, C('#b9b6ad'));
-        if (sign && !signDone) { signDone = true; for (const s of sign) poiSign(s, t); shopAwn(t); }
+        if (sign && !signDone) { signDone = true; placeSign(t); }
       }
     }
     function balconyBox(t, fl, k, d, y0) {                 // balcón volado: losa y baranda (forja, vidrio, obra o cierro)
@@ -770,8 +770,7 @@ export function init(ctx) {
     }
     function shopFront(t, fl, k, closed = false) {         // rótulo y toldo de los comercios
       if (sign && !signDone && !canopyW) {
-        signDone = true; for (const s of sign) poiSign(s, t, rowY(fl, 2.43));
-        shopAwn(t);
+        signDone = true; placeSign(t, rowY(fl, 2.43));
         return;
       }
       if (SF && !SF.synth && !canopyW) { const ai = awnIdx(SF, note); if (ai >= 0 && !closed && !((SF.shop || SF.sign) && awnDone)) awning(t, rowY(fl, 2.38), 3.2, ai); }
@@ -784,6 +783,30 @@ export function init(ctx) {
       while (lx < 1.25) { const lw = 0.1 + RL() * 0.14; if (RL() > 0.12 && lx + lw < 1.3) box(t + lx + lw / 2, 0.085, ys2 + 0.25 * ys, lw, lh, 0.012, lc, true); lx += lw + 0.05 + (RL() < 0.15 ? 0.12 : 0); }
       if (!closed && hash(k * 11, f.len * 13) < 0.6) awning(t, rowY(fl, 2.38), 3.2, Pl.awn);
       if (!closed && fl === 0 && !terraceDone && nearPlaza(mx, mz) && hash(k * 17, f.len * 3) < 0.7) { terraceDone = true; terrace(t); }
+    }
+    // toldo grande de terraza rotulado (ficha signOnAwning): lona inclinada de 2,6 m de vuelo y faldón alto del color
+    // del rótulo con las letras en su frente (Gran Vía, Pepín e Hijos: Street View jun. 2024)
+    function awnSign(t) {
+      if (awnDone) return; awnDone = true;
+      const aw = Math.min(+SF?.awningW || 3.2, f.len - 0.2), tc = Math.max(aw / 2 + 0.1, Math.min(f.len - aw / 2 - 0.1, t)), y = rowY(0, 2.33) + 0.3;
+      const D = 2.6, drop = 0.45, vh = 0.7, ai = awnIdx(SF, note), bg = C(sign[0].st.bg);
+      if (cell && ai >= 0) {
+        const SG = cell.signs, du = 1 / AWN_N, u0 = (ai % AWN_N) * du + 0.001, u1 = u0 + du - 0.002, o = SG.pos.length / 3;
+        for (const q of [P(tc - aw / 2, 0.02, y), P(tc + aw / 2, 0.02, y), P(tc + aw / 2, D, y - drop), P(tc - aw / 2, D, y - drop)]) SG.pos.push(q[0], q[1], q[2]);
+        SG.uv.push(u0, 0.122, u1, 0.122, u1, 0.05, u0, 0.05); SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
+      }
+      box(tc, D, y - drop - vh / 2 + 0.02, aw, vh, 0.04, bg);                                   // faldón
+      for (const sd of [-1, 1]) box(tc + sd * (aw / 2 - 0.05), D / 2, y - drop / 2 - 0.02, 0.04, 0.04, D, Cm('#3a3c3e', 1), true);   // brazos
+      if (!cell) return;
+      const s = sign[0], w = Math.min(aw - 0.3, s.st.w || aw * 0.9), h = vh - 0.14, L = tc - rs * w / 2, Rr = tc + rs * w / 2, yb = y - drop - vh + 0.09;
+      cell.reqs.push({ quad: [P(L, D + 0.025, yb), P(Rr, D + 0.025, yb), P(Rr, D + 0.025, yb + h), P(L, D + 0.025, yb + h)], w, h, s });
+      if (cell.signPos) cell.signPos.push([s.poi.n, ...W(tc, 0).map(v => +v.toFixed(1))]);
+    }
+    // rótulo de un local en t: en el toldo si la ficha lo pide, si no en la fachada (yAt) con el toldo debajo
+    function placeSign(t, yAt) {
+      if (SF?.signOnAwning && awnIdx(SF, note) >= 0) { awnSign(t); return; }
+      for (const s of sign) poiSign(s, t, yAt);
+      shopAwn(t);
     }
     function awning(t, y, w, ai) {                          // toldo de rayas inclinado con faldón
       if (!cell) return;

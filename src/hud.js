@@ -17,7 +17,8 @@ import './hud.css';
 /* ------------------------------------------------------------------ estilo */
 
 const COL = {
-  outside: '#232830',
+  outside: '#2b3038', // fuera del término municipal: fondo neutro
+  muniEdge: '#fbf6e6',
   ground: '#ebe5d6',
   building: '#cbbca4',
   buildingEdge: '#a39379',
@@ -72,7 +73,13 @@ const POI_STYLE = {
   townhall: { rank: 1, color: '#1d3f94', glyph: 'A', label: 'Ayuntamiento' },
   place_of_worship: { rank: 1, color: '#7a3b2e', glyph: 'cross', label: 'Iglesia' },
   theatre: { rank: 1, color: '#8a2f5b', glyph: 'T', label: 'Teatro' },
+  clinic: { rank: 1, color: '#c23b33', glyph: 'plus', label: 'Centro de salud' },
+  doctors: { rank: 1, color: '#c23b33', glyph: 'plus', label: 'Centro de salud' },
+  hospital: { rank: 1, color: '#c23b33', glyph: 'plus', label: 'Hospital' },
   pharmacy: { rank: 2, color: '#1f8a4c', glyph: 'plus', label: 'Farmacia' },
+  police: { rank: 2, color: '#22427a', glyph: 'PL', label: 'Policía Local' },
+  fuel: { rank: 2, color: '#4a4f57', glyph: 'fuel', label: 'Gasolinera' },
+  bus: { rank: 2, color: '#2f6fb0', glyph: 'bus', label: 'Parada de autobús' },
   school: { rank: 2, color: '#b5651d', glyph: 'E', label: 'Colegio' },
   community_centre: { rank: 2, color: '#56608a', glyph: 'C', label: 'Centro cívico' },
   social_facility: { rank: 2, color: '#56608a', glyph: 'S', label: 'Servicios sociales' },
@@ -84,7 +91,13 @@ const POI_STYLE = {
   kindergarten: { rank: 3, color: '#b5651d', label: 'Escuela infantil' },
   playground: { rank: 3, color: '#4f8a3a', label: 'Parque infantil' },
   bus_stop: { rank: 3, color: '#2f6fb0', label: 'Parada de autobús' },
+  sports_centre: { rank: 3, color: '#4f8a3a', label: 'Polideportivo' },
+  shop: { rank: 3, color: '#a0522d', label: 'Comercio' },
 };
+// tiendas y servicios de OSM que se pintan como «comercio» (con su nombre real)
+for (const k of ['supermarket', 'convenience', 'bakery', 'butcher', 'greengrocer', 'hairdresser', 'bank', 'kiosk', 'hardware', 'clothes', 'stationery', 'fast_food', 'pub', 'car_repair', 'dentist', 'florist', 'optician', 'beauty']) POI_STYLE[k] = POI_STYLE.shop;
+// comercios del censo (survey/*.json, campo shop): shopKind → estilo
+const SHOP_KIND = { bar: 'bar', farmacia: 'pharmacy', banco: 'shop', tienda: 'shop', otro: 'shop' };
 
 const SYS_FONT = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif';
 
@@ -119,10 +132,12 @@ const HELP_ROWS = [
   [['J'], 'diario de encargos'],
   [['T'], 'avanzar la hora (Mayús: atrás)'],
   [['G'], 'calidad gráfica'],
+  [['Q', 'E'], 'radio del coche: emisora (0: apagar)'],
   [['N'], 'sonido sí / no'],
-  [['F1'], 'ocultar esta ayuda'],
+  [['Esc'], 'pausa y opciones'],
+  [['F1'], 'mostrar / ocultar esta ayuda'],
 ];
-const HELP_KEY = 'palomaresim.ayuda';
+const HELP_KEY = 'palomaresim.ayuda2'; // nueva clave: la ayuda empieza recogida para todos
 
 /* ---------------------------------------------------------------- utilidades */
 
@@ -309,7 +324,10 @@ function prepare(town) {
   }
   chains.sort((a, b) => b.z - a.z || b.len - a.len);
 
-  return { half, areas, roads, buildings, buckets, pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
+  // término municipal (town.muni, ver termino.js): el mapa solo pinta lo de dentro
+  const muni = town.muni && Array.isArray(town.muni.p) && town.muni.p.length >= 3 ? town.muni.p : null;
+  const mbb = muni ? bbox(muni) : [-half, -half, half, half];
+  return { half, muni, mbb, areas, roads, buildings, buckets, pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
 }
 
 // Selección de geometría que toca un rectángulo, en orden de pintado.
@@ -346,7 +364,7 @@ function drawBase(ctx, D, S, s) {
   const px = (n) => n / s;
   ctx.save();
   ctx.beginPath();
-  ctx.rect(-h, -h, 2 * h, 2 * h);
+  if (D.muni) { tracePoly(ctx, D.muni); ctx.closePath(); } else ctx.rect(-h, -h, 2 * h, 2 * h);
   ctx.clip();
   ctx.fillStyle = COL.ground;
   ctx.fillRect(-h, -h, 2 * h, 2 * h);
@@ -401,6 +419,23 @@ function drawBase(ctx, D, S, s) {
   ctx.fill();
   if (s >= 0.9) ctx.stroke();
   ctx.restore();
+
+  // linde del término: filete crema + trazo cobalto discontinuo (como el marco de un azulejo)
+  if (D.muni) {
+    ctx.save();
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    tracePoly(ctx, D.muni);
+    ctx.closePath();
+    ctx.strokeStyle = COL.muniEdge;
+    ctx.lineWidth = px(3.2);
+    ctx.stroke();
+    ctx.setLineDash([px(7), px(4)]);
+    ctx.strokeStyle = COL.cobalt;
+    ctx.lineWidth = px(1.6);
+    ctx.stroke();
+    ctx.restore();
+  }
 }
 
 // Icono de POI centrado en (x, y), en píxeles del contexto actual.
@@ -435,8 +470,28 @@ function drawPoi(ctx, st, x, y, r, alpha) {
     const b = r * 0.14;
     ctx.fillRect(x - b, y - r * 0.64, 2 * b, r * 1.28);
     ctx.fillRect(x - r * 0.42, y - r * 0.3, r * 0.84, 2 * b);
+  } else if (st.glyph === 'fuel') {
+    // surtidor: cuerpo + manguera
+    ctx.fillRect(x - r * 0.42, y - r * 0.55, r * 0.6, r * 1.1);
+    ctx.fillStyle = st.color;
+    ctx.fillRect(x - r * 0.3, y - r * 0.42, r * 0.36, r * 0.3);
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(1, r * 0.13);
+    ctx.beginPath();
+    ctx.moveTo(x + r * 0.18, y - r * 0.3); ctx.lineTo(x + r * 0.45, y - r * 0.1); ctx.lineTo(x + r * 0.45, y + r * 0.35);
+    ctx.stroke();
+  } else if (st.glyph === 'bus') {
+    // autobús de frente: caja con luna y ruedas
+    const w = r * 0.62, h = r * 0.66;
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(x - w, y - h, 2 * w, 1.75 * h, r * 0.16) : ctx.rect(x - w, y - h, 2 * w, 1.75 * h);
+    ctx.fill();
+    ctx.fillStyle = st.color;
+    ctx.fillRect(x - w * 0.72, y - h * 0.68, w * 1.44, h * 0.7);
+    ctx.fillRect(x - w * 0.6, y + h * 0.75, w * 0.36, h * 0.25);
+    ctx.fillRect(x + w * 0.24, y + h * 0.75, w * 0.36, h * 0.25);
   } else {
-    ctx.font = `700 ${(r * 1.35).toFixed(1)}px ${SYS_FONT}`;
+    ctx.font = `700 ${(r * (st.glyph.length > 1 ? 0.95 : 1.35)).toFixed(1)}px ${SYS_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     const m = ctx.measureText(st.glyph);
@@ -466,6 +521,32 @@ function drawArrow(ctx, size) {
 function drawMarker(ctx, m, x, y, r, t) {
   const col = m.color || '#ff5fa2';
   ctx.save();
+  if (m.tipo === 'patrulla' || m.tipo === 'coche') {
+    // coche visto desde arriba (patrulla: azul con destello; el tuyo: crema con borde cobalto)
+    const w = r * 0.8, h = r * 1.3;
+    ctx.translate(x, y);
+    if (m.rot) ctx.rotate(m.rot);
+    if (m.tipo === 'patrulla') {
+      const k = (t * 2.2) % 1;
+      ctx.beginPath();
+      ctx.arc(0, 0, r * (1.1 + k), 0, Math.PI * 2);
+      ctx.fillStyle = col;
+      ctx.globalAlpha = 0.35 * (1 - k);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+    ctx.beginPath();
+    ctx.roundRect ? ctx.roundRect(-w, -h, 2 * w, 2 * h, w * 0.6) : ctx.rect(-w, -h, 2 * w, 2 * h);
+    ctx.fillStyle = m.tipo === 'coche' ? '#fbf6e6' : col;
+    ctx.fill();
+    ctx.lineWidth = Math.max(1.5, r * 0.28);
+    ctx.strokeStyle = m.tipo === 'coche' ? '#1d3f94' : '#fff';
+    ctx.stroke();
+    ctx.fillStyle = m.tipo === 'coche' ? '#1d3f94' : 'rgba(255,255,255,0.85)';
+    ctx.fillRect(-w * 0.6, -h * 0.55, w * 1.2, h * 0.38); // luna delantera
+    ctx.restore();
+    return;
+  }
   if (m.tipo === 'objetivo') {
     const k = (t * 0.9) % 1;
     ctx.beginPath();
@@ -516,6 +597,12 @@ function createTileCache(D) {
 
   const worldOf = (li) => TILE_PX / LEVELS[li];
   const countOf = (li) => Math.ceil((2 * half) / worldOf(li));
+  // teselas que no tocan el término: solo fondo neutro (no se pintan ni se guardan)
+  const MB = D.mbb;
+  const useful = (li, tx, tz) => {
+    const W = worldOf(li), x0 = -half + tx * W, z0 = -half + tz * W;
+    return x0 + W > MB[0] - 10 && x0 < MB[2] + 10 && z0 + W > MB[1] - 10 && z0 < MB[3] + 10;
+  };
 
   function render(li, tx, tz) {
     const t0 = performance.now();
@@ -583,6 +670,7 @@ function createTileCache(D) {
     const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     const list = [];
     for (let tz = tz0; tz <= tz1; tz++) for (let tx = tx0; tx <= tx1; tx++) {
+      if (!useful(li, tx, tz)) continue;
       const mx = -half + (tx + 0.5) * W, mz = -half + (tz + 0.5) * W;
       list.push([tx, tz, (mx - cx) ** 2 + (mz - cz) ** 2]);
     }
@@ -617,7 +705,7 @@ function createTileCache(D) {
     const list = [];
     for (const li of [0, ...extra]) {
       const n = countOf(li);
-      for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) list.push([li, tx, tz]);
+      for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) if (useful(li, tx, tz)) list.push([li, tx, tz]);
     }
     const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 30);
     const step = () => {
@@ -748,6 +836,8 @@ function layoutAlong(ctx, pts, text, mid, widthCache) {
 export function createHud(town) {
   const D = prepare(town || {});
   const half = D.half;
+  const MB = D.mbb; // caja del término (o del área entera si no hay término)
+  const mcx = (MB[0] + MB[2]) / 2, mcz = (MB[1] + MB[3]) / 2, mw = MB[2] - MB[0], mh = MB[3] - MB[1];
   const tiles = createTileCache(D);
   const dprNow = () => clamp(window.devicePixelRatio || 1, 1, 3);
   const sources = (town && town.meta && town.meta.sources) || [];
@@ -899,24 +989,96 @@ export function createHud(town) {
   let fpsAcc = 0, fpsN = 0, fpsT = 0;
   let markers = [];
   let frames = 0;
+  let freeCamOn = false;
   const perf = { mm: 0, big: 0 };
 
+  // el minimapa se escala con --hud-k (CSS): el lienzo se pinta a esa resolución para que no se vea borroso
+  let mmK = 1, mmD = 1;
   function sizeMinimap() {
-    mm.width = mm.height = Math.round(MM_SIZE * dpr);
+    try { mmK = clamp(parseFloat(getComputedStyle(root).getPropertyValue('--hud-k')) || 1, 0.5, 2); } catch (_) { mmK = 1; }
+    mmD = dpr * mmK;
+    mm.width = mm.height = Math.round(MM_SIZE * mmD);
   }
   sizeMinimap();
   // nivel grueso (pueblo entero) en cuanto haya un hueco: es el respaldo de todas las teselas
   try {
-    const fit0 = Math.max(0.05, Math.min(window.innerWidth - 40, window.innerHeight - 124) / (2 * half));
+    const fit0 = Math.max(0.05, Math.min((window.innerWidth - 40) / mw, (window.innerHeight - 124) / mh));
     const lf = tiles.levelFor(fit0 * dpr);
     tiles.warm(lf === 2 ? [1, 2] : [1]); // los niveles de «pueblo entero» y del primer zoom
   } catch (e) { console.warn('hud: teselas', e); }
 
+  /* ------------------------------------- paradas de autobús y comercios reales */
+  // Se cargan aparte (en un hueco, tras arrancar): paradas con sus líneas (data/bus.json) y los
+  // comercios del censo de fachadas (data/survey/*.json, campo «shop») en el centro de su edificio.
+  const DATA = Q.get('d') || 'data';
+  const muniIn = (x, z) => !(town && town.muni && town.muni.inside) || town.muni.inside(x, z, 15);
+  const titleCase = (n) => (n === n.toUpperCase() && /[A-ZÁÉÍÓÚÑ]{3}/.test(n)
+    ? n.toLowerCase().replace(/(^|[\s(«"'-])([a-záéíóúñ])/g, (m, a, b) => a + b.toUpperCase()).replace(/\b(De|Del|La|Las|Los|El|Y|E|En)\b/g, (w) => w.toLowerCase()).replace(/^./, (c) => c.toUpperCase())
+    : n);
+  function addPois(list) {
+    if (!list.length) return;
+    for (const p of list) D.pois.push(p);
+    D.pois.sort((a, b) => ((b.st && b.st.rank) || 9) - ((a.st && a.st.rank) || 9));
+    if (mapOpen) invalidate(true);
+  }
+  const getJson = (u) => fetch(u).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+  function loadExtraPois() {
+    getJson(`${DATA}/bus.json`).then((j) => {
+      if (!j || !Array.isArray(j.lines)) return;
+      const stops = [];
+      for (const ln of j.lines) for (const dir of ln.dirs || []) for (const sp of dir.stops || []) {
+        if (!sp.p || !muniIn(sp.p[0], sp.p[1])) continue;
+        const ref = ln.ref || ln.id || '';
+        // las dos aceras de una misma parada se juntan en un icono
+        let o = stops.find((q) => Math.hypot(q.x - sp.p[0], q.z - sp.p[1]) < 45);
+        if (!o) stops.push((o = { x: sp.p[0], z: sp.p[1], n: titleCase(String(sp.n || 'Parada').replace(/\s*\((I|V|FRENTE)\)\s*$/i, '').replace(/\s*\(FRENTE[^)]*\)/i, '')), refs: new Set(), color: ln.color || POI_STYLE.bus.color }));
+        if (ref) o.refs.add(ref);
+      }
+      const out = stops.map((o) => ({ k: 'bus', n: o.n + (o.refs.size ? ' · ' + [...o.refs].join(', ') : ''), x: o.x, z: o.z, st: { ...POI_STYLE.bus, color: o.color } }));
+      if (out.length) {
+        // sustituyen a las paradas sueltas de OSM (sin línea)
+        for (let i = D.pois.length - 1; i >= 0; i--) if (D.pois[i].k === 'bus_stop') D.pois.splice(i, 1);
+        addPois(out);
+      }
+    });
+    const cen = new Map();
+    Promise.all(['resto', 'lomas', 'casco'].map((z) => getJson(`${DATA}/survey/${z}.json`))).then((L) => {
+      const seen = new Map();
+      for (const p of D.pois) seen.set(p.n.toLowerCase(), p);
+      for (const b of (town && town.buildings) || []) {
+        const p = b.parts && b.parts[0] && b.parts[0].p;
+        if (b.id && p && p.length) cen.set(b.id, p);
+      }
+      const out = [];
+      for (const j of L) {
+        if (!j || !j.buildings) continue;
+        for (const [id, f] of Object.entries(j.buildings)) {
+          const name = f && typeof f.shop === 'string' ? f.shop.trim() : '';
+          if (name.length < 3 || /^(repost|otro|local|\?)/i.test(name) || /…$/.test(name)) continue;
+          const poly = cen.get(id);
+          if (!poly) continue;
+          const c = polyCentroid(poly);
+          if (!muniIn(c[0], c[1])) continue;
+          const n = titleCase(name);
+          const prev = seen.get(n.toLowerCase());
+          if (prev && Math.hypot(prev.x - c[0], prev.z - c[1]) < 80) continue;
+          const kind = SHOP_KIND[f.shopKind] || 'shop';
+          const p2 = { k: kind, n, x: c[0], z: c[1], st: POI_STYLE[kind] || POI_STYLE.shop };
+          seen.set(n.toLowerCase(), p2);
+          out.push(p2);
+        }
+      }
+      addPois(out);
+    });
+  }
+  setTimeout(() => { try { loadExtraPois(); } catch (e) { console.warn('hud: paradas y comercios', e); } }, 2500);
+
   /* ------------------------------------------------------------- ayuda (F1) */
-  let helpOn = true;
+  // por defecto recogida (solo «F1 controles»); la lista completa está en el menú y en la pausa
+  let helpOn = false;
   try {
     const v = localStorage.getItem(HELP_KEY);
-    if (v === '0') helpOn = false;
+    if (v === '1') helpOn = true;
   } catch (_) { /* sin localStorage */ }
   function toggleHelp(v) {
     helpOn = v == null ? !helpOn : !!v;
@@ -954,7 +1116,7 @@ export function createHud(town) {
     }
     if (best && best.inside) return best;
     for (const p of D.pois) {
-      if (p.k === 'bus_stop') continue;
+      if (p.k === 'bus_stop' || p.k === 'bus') continue;
       const d = Math.hypot(p.x - x, p.z - z);
       if (d < bd && !(best && best.n === p.n)) { bd = d; best = { n: p.n, d, inside: false }; }
     }
@@ -994,7 +1156,7 @@ export function createHud(town) {
     const t0 = performance.now();
     const c = mmCtx;
     const C = MM_SIZE / 2;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.setTransform(mmD, 0, 0, mmD, 0, 0);
     c.clearRect(0, 0, MM_SIZE, MM_SIZE);
 
     // Sombra + fondo
@@ -1020,7 +1182,7 @@ export function createHud(town) {
     c.scale(mmScale, mmScale);
     c.translate(-st.x, -st.z); // ahora 1 unidad = 1 m en coordenadas del mundo
     const r = MM_R / mmScale + 2;
-    const li = tiles.levelFor(MM_SCALE_FOOT * dpr * 1.15);
+    const li = tiles.levelFor(MM_SCALE_FOOT * mmD * 1.15);
     // presupuesto: hasta 2,5 ms por frame para pintar teselas nuevas (normalmente 0)
     const missing = tiles.draw(c, li, st.x - r, st.z - r, st.x + r, st.z + r, t0 + 2.5);
     // precarga del anillo de alrededor si sobra tiempo y no falta nada en pantalla
@@ -1052,7 +1214,24 @@ export function createHud(town) {
       }
     }
     const tt = performance.now() / 1000;
-    for (const m of markers) {
+    const goalM = goalMarker();
+    if (goalM) {
+      // ruta sugerida: línea recta discreta hasta el destino (no hay API de rutas)
+      const [gx, gy] = toMM(goalM.x, goalM.z);
+      c.save();
+      c.setLineDash([5, 5]);
+      c.lineDashOffset = -tt * 12;
+      c.lineCap = 'round';
+      c.lineWidth = 4.5;
+      c.strokeStyle = 'rgba(255,255,255,0.75)';
+      c.beginPath(); c.moveTo(C, C); c.lineTo(C + gx, C + gy); c.stroke();
+      c.lineWidth = 2.5;
+      c.strokeStyle = goalM.color || '#ffd35a';
+      c.stroke();
+      c.restore();
+    }
+    const mine = ownCar();
+    for (const m of mine ? markers.concat(mine) : markers) {
       let [sx, sy] = toMM(m.x, m.z);
       const d = Math.hypot(sx, sy);
       const goal = m.tipo === 'objetivo' || m.tipo === 'gps';
@@ -1125,7 +1304,7 @@ export function createHud(town) {
   const TOP_PAD = 64, BOT_PAD = 44;
 
   function fitScale() {
-    return Math.min((view.w - 40) / (2 * half), (view.h - TOP_PAD - BOT_PAD - 16) / (2 * half));
+    return Math.min((view.w - 40) / mw, (view.h - TOP_PAD - BOT_PAD - 16) / mh);
   }
 
   function sizeBig() {
@@ -1144,11 +1323,11 @@ export function createHud(town) {
   }
 
   function clampView() {
-    // No dejar que el pueblo salga del todo de la pantalla.
-    const mx = Math.max(0, half - (view.w / 2 - 60) / view.s);
-    const mz = Math.max(0, half - (view.h / 2 - 60) / view.s);
-    view.cx = clamp(view.cx, -mx, mx);
-    view.cz = clamp(view.cz, -mz, mz);
+    // No dejar que el término salga del todo de la pantalla.
+    const mx = Math.max(0, mw / 2 - (view.w / 2 - 60) / view.s);
+    const mz = Math.max(0, mh / 2 - (view.h / 2 - 60) / view.s);
+    view.cx = clamp(view.cx, mcx - mx, mcx + mx);
+    view.cz = clamp(view.cz, mcz - mz, mcz + mz);
   }
 
   const OY = (TOP_PAD - BOT_PAD) / 2; // el centro útil está algo más abajo que el de la pantalla
@@ -1195,15 +1374,13 @@ export function createHud(town) {
     const missing = tiles.draw(c, li, a0[0], a0[1], a1[0], a1[1], now + 9);
     c.restore();
     baseDirty = missing > 0;
-
-    // Marco del área jugable
-    const a = w2s(-half, -half), b = w2s(half, half);
-    c.lineWidth = 2;
-    c.strokeStyle = '#f6f1e2';
-    c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
-    c.lineWidth = 1;
-    c.strokeStyle = COL.cobalt;
-    c.strokeRect(a[0] - 3, a[1] - 3, b[0] - a[0] + 6, b[1] - a[1] + 6);
+    if (!D.muni) {
+      // Marco del área jugable (sin término municipal: el cuadrado de datos)
+      const a = w2s(-half, -half), b = w2s(half, half);
+      c.lineWidth = 2;
+      c.strokeStyle = '#f6f1e2';
+      c.strokeRect(a[0], a[1], b[0] - a[0], b[1] - a[1]);
+    }
     const dt = performance.now() - t0;
     perf.big = perf.big ? perf.big * 0.8 + dt * 0.2 : dt;
   }
@@ -1226,7 +1403,7 @@ export function createHud(town) {
     const s = view.s;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.clearRect(0, 0, view.w, view.h);
-    const a = w2s(-half, -half), b = w2s(half, half);
+    const a = w2s(MB[0], MB[1]), b = w2s(MB[2], MB[3]);
     // Zona de rotulación = intersección del pueblo con la pantalla (sin la cabecera)
     const vx0 = Math.max(a[0], 0) + 4, vy0 = Math.max(a[1], 0) + 4;
     const vx1 = Math.min(b[0], view.w) - 4, vy1 = Math.min(b[1], view.h) - 4;
@@ -1364,6 +1541,20 @@ export function createHud(town) {
     const tt = performance.now() / 1000;
     const s = view.s;
 
+    const goalM = goalMarker();
+    if (goalM) {
+      const a = w2s(st.x, st.z), b = w2s(goalM.x, goalM.z);
+      c.save();
+      c.setLineDash([7, 6]);
+      c.lineCap = 'round';
+      c.lineWidth = 5;
+      c.strokeStyle = 'rgba(255,255,255,0.7)';
+      c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke();
+      c.lineWidth = 2.5;
+      c.strokeStyle = goalM.color || '#ffd35a';
+      c.stroke();
+      c.restore();
+    }
     // Marcadores: encargos, luego GPS, luego objetivo
     const order = { objetivo: 3, gps: 2 };
     const list = markers.slice().sort((a, b) => (order[a.tipo] || 1) - (order[b.tipo] || 1));
@@ -1395,6 +1586,9 @@ export function createHud(town) {
       const show = m.etiqueta && (goal || hover === m || s >= 2.4);
       if (show) labels.push([m, q, r, goal || hover === m, goal ? m.etiqueta + ' · ' + fmtDist(Math.hypot(m.x - st.x, m.z - st.z)) : m.etiqueta]);
     }
+    // Coche propio y ruta al destino
+    const mine = ownCar(true);
+    if (mine) drawMarker(c, mine, ...w2s(mine.x, mine.z), clamp(4 + s * 1.5, 5.5, 8), tt);
     // Jugador
     const p = w2s(st.x, st.z);
     c.save();
@@ -1490,17 +1684,38 @@ export function createHud(town) {
   mkBtn('+', 'Acercar (+)', () => zoomAt(1.6, view.w / 2, view.h / 2 + OY));
   mkBtn('−', 'Alejar (−)', () => zoomAt(1 / 1.6, view.w / 2, view.h / 2 + OY));
   mkBtn('◎', 'Centrar en mí (C)', centerOnPlayer);
-  mkBtn('⤢', 'Ver todo el pueblo', () => { view.s = view.fit; view.cx = 0; view.cz = 0; clampView(); invalidate(true); });
+  mkBtn('⤢', 'Ver todo el término', () => { view.s = view.fit; view.cx = mcx; view.cz = mcz; clampView(); invalidate(true); });
 
+  // iconos del mapa para la leyenda (pintados una vez con las mismas funciones que el mapa)
+  let legendIcons = null, legendHtml = '';
+  function legendIcon(fn) {
+    const cv = document.createElement('canvas');
+    cv.width = cv.height = 36;
+    const c = cv.getContext('2d');
+    c.scale(2, 2);
+    fn(c);
+    return cv.toDataURL();
+  }
   function renderLegend() {
+    if (!legendIcons) {
+      legendIcons = [];
+      for (const k of ['townhall', 'place_of_worship', 'clinic', 'school', 'pharmacy', 'bus', 'fuel', 'police', 'shop']) {
+        const st0 = POI_STYLE[k];
+        legendIcons.push([st0.rank >= 3 ? 'Comercio' : st0.label, legendIcon((c) => drawPoi(c, st0, 9, 9, st0.rank >= 3 ? 9 : 7.5, 1))]);
+      }
+      legendIcons.push(['Tu coche', legendIcon((c) => drawMarker(c, { tipo: 'coche' }, 9, 9, 6, 0))]);
+    }
     const groups = new Map();
     for (const m of markers) {
       const key = m.tipo === 'objetivo' ? 'Objetivo' : m.tipo === 'gps' ? 'GPS' : m.grupo || 'Encargo';
       if (!groups.has(key)) groups.set(key, { color: m.color, tipo: m.tipo });
     }
     let html = '<span class="hud-lg"><i class="hud-lg-me"></i>Tú</span>';
-    for (const [k, g] of groups) html += `<span class="hud-lg"><i class="${g.tipo === 'objetivo' ? 'hud-lg-goal' : ''}" style="--c:${g.color}"></i>${k}</span>`;
-    bigLegend.innerHTML = html;
+    for (const [k, g] of groups) html += `<span class="hud-lg"><i class="${g.tipo === 'objetivo' ? 'hud-lg-goal' : g.tipo === 'patrulla' ? 'hud-lg-car' : ''}" style="--c:${g.color}"></i>${k}</span>`;
+    html += '<span class="hud-lg-sep"></span>';
+    for (const [k, url] of legendIcons) html += `<span class="hud-lg"><img alt="" src="${url}">${k}</span>`;
+    html += '<span class="hud-lg"><i class="hud-lg-muni"></i>Término municipal</span>';
+    if (html !== legendHtml) { legendHtml = html; bigLegend.innerHTML = html; }
   }
 
   function toggleMap(open) {
@@ -1511,10 +1726,10 @@ export function createHud(town) {
     root.classList.toggle('is-map-open', mapOpen);
     hover = null;
     if (mapOpen) {
-      if (document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+      if (document.pointerLockElement && document.exitPointerLock) { ignoreUnlock = performance.now(); document.exitPointerLock(); }
       sizeBig();
       view.s = view.fit;
-      view.cx = 0; view.cz = 0;
+      view.cx = mcx; view.cz = mcz;
       clampView();
       renderLegend();
       drawBigBase(performance.now() + 40); // primera vez: algo más de margen para teselas
@@ -1569,6 +1784,155 @@ export function createHud(town) {
   big.addEventListener('dblclick', onDbl);
   big.addEventListener('contextmenu', (e) => e.preventDefault());
 
+  /* ------------------------------------------------------ opciones (menú y pausa) */
+  // Calidad: la lleva el sistema render (tecla G, guarda 'palomaresim.calidad'); antes de que arranque,
+  // se deja elegida en localStorage. Volumen: 'palomaresim.volumen' (0..1) + evento para ambiente y radio.
+  const VOL_KEY = 'palomaresim.volumen';
+  const QUALS = [['alta', 'Alta'], ['media', 'Media'], ['baja', 'Baja']];
+  const lsGet = (k) => { try { return localStorage.getItem(k); } catch (_) { return null; } };
+  const lsSet = (k, v) => { try { localStorage.setItem(k, v); } catch (_) { /* sin localStorage */ } };
+  const gctx = () => globalThis.__game && globalThis.__game.ctx;
+  const curQuality = () => (gctx() && gctx().render && gctx().render.level) || lsGet('palomaresim.calidad') || 'alta';
+  function setQuality(q) {
+    const r = gctx() && gctx().render;
+    if (r) {
+      for (let i = 0; i < 3 && r.level !== q; i++) window.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyG', key: 'g' }));
+    } else lsSet('palomaresim.calidad', q);
+  }
+  const curVolume = () => { const v = parseFloat(lsGet(VOL_KEY)); return Number.isFinite(v) ? clamp(v, 0, 1) : 1; };
+  const audioApi = () => gctx() && gctx().ambience && gctx().ambience.audio;
+  const optionSets = [];
+  function optionsEl() {
+    const box = el('div', 'hud-opts');
+    // calidad
+    const qRow = el('div', 'hud-opt');
+    qRow.append(el('span', 'hud-opt-lbl', 'Calidad gráfica'));
+    const seg = el('div', 'hud-seg');
+    const qBtns = QUALS.map(([k, t]) => {
+      const b = el('button', null, t);
+      b.type = 'button';
+      b.addEventListener('click', (e) => { e.stopPropagation(); setQuality(k); refresh(); });
+      seg.append(b);
+      return [k, b];
+    });
+    qRow.append(seg);
+    // volumen
+    const vRow = el('label', 'hud-opt');
+    vRow.append(el('span', 'hud-opt-lbl', 'Volumen'));
+    const vol = el('input', 'hud-range');
+    vol.type = 'range'; vol.min = '0'; vol.max = '100'; vol.step = '5';
+    const volTxt = el('span', 'hud-opt-val');
+    vol.addEventListener('input', () => {
+      const v = +vol.value / 100;
+      lsSet(VOL_KEY, String(v));
+      window.dispatchEvent(new CustomEvent('palomaresim:volumen', { detail: { volume: v } }));
+      volTxt.textContent = vol.value + ' %';
+    });
+    vol.addEventListener('keydown', (e) => e.stopPropagation());
+    vRow.append(vol, volTxt);
+    // silencio (N)
+    const mRow = el('div', 'hud-opt');
+    mRow.append(el('span', 'hud-opt-lbl', 'Sonido'));
+    const mute = el('button', 'hud-toggle');
+    mute.type = 'button';
+    mute.addEventListener('click', (e) => { e.stopPropagation(); const a = audioApi(); if (a) a.toggleMute(); refresh(); });
+    mRow.append(mute, el('span', 'hud-opt-hint', 'tecla N'));
+    box.append(qRow, vRow, mRow);
+    function refresh() {
+      const q = curQuality();
+      for (const [k, b] of qBtns) b.classList.toggle('is-on', k === q);
+      vol.value = String(Math.round(curVolume() * 100));
+      volTxt.textContent = vol.value + ' %';
+      const a = audioApi();
+      mute.textContent = a ? (a.muted ? 'Desactivado' : 'Activado') : 'Activado';
+      mute.classList.toggle('is-on', !(a && a.muted));
+      mute.disabled = !a;
+    }
+    refresh();
+    optionSets.push(refresh);
+    return box;
+  }
+
+  /* ------------------------------------------------------------------- pausa */
+  // Esc (o perder la captura del ratón) abre la pausa. Para la simulación con window.__game.setPaused(v)
+  // si main.js lo ofrece; si no, detiene el bucle de render (renderer.setAnimationLoop(null)) y al seguir
+  // lo vuelve a montar con __game.step(dt), que es el mismo fotograma que usa main.js.
+  let paused = false, pauseT = 0, ignoreUnlock = 0, wasLocked = false;
+  const pauseEl = el('div', 'hud-pause');
+  pauseEl.setAttribute('role', 'dialog');
+  pauseEl.setAttribute('aria-label', 'Pausa');
+  {
+    const card = el('div', 'hud-start-card hud-pause-card');
+    const head = el('div', 'hud-pause-head');
+    const pl = el('div', 'hud-plaque');
+    pl.append(el('div', 'hud-plaque-type', 'Juego'), el('div', 'hud-plaque-name', 'En pausa'));
+    head.append(pl);
+    const resume = el('button', 'hud-start-play', 'Seguir jugando');
+    resume.type = 'button';
+    resume.addEventListener('click', (e) => { e.stopPropagation(); setPaused(false); });
+    const cols = el('div', 'hud-pause-cols');
+    const c1 = el('div');
+    c1.append(el('div', 'hud-start-h', 'Opciones'), optionsEl());
+    const c2 = el('div');
+    c2.append(el('div', 'hud-start-h', 'Controles'), helpRowsEl('hud-start-help hud-pause-help'));
+    cols.append(c1, c2);
+    const cred = el('div', 'hud-start-credits', sources.length ? 'Datos: ' + sources.join(' · ') : '');
+    card.append(head, resume, cols, cred);
+    pauseEl.append(card);
+    pauseEl.addEventListener('pointerdown', (e) => e.stopPropagation());
+    pauseEl.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
+    document.body.append(pauseEl);
+  }
+  function requestLock() {
+    const cv = document.getElementById('c');
+    try {
+      const r = cv && cv.requestPointerLock && cv.requestPointerLock();
+      if (r && r.catch) r.catch(() => { /* el navegador pide esperar tras Esc: basta un clic */ });
+    } catch (_) { /* nada */ }
+  }
+  let ownLoop = false;
+  function setPaused(v) {
+    v = !!v;
+    if (v === paused) return;
+    if (v && ((start && start.open) || mapOpen)) return;
+    paused = v;
+    pauseT = performance.now();
+    pauseEl.classList.toggle('is-open', v);
+    root.classList.toggle('is-paused', v);
+    const G = globalThis.__game;
+    if (G) {
+      G.paused = v;
+      if (typeof G.setPaused === 'function') G.setPaused(v);
+      else if (G.renderer && typeof G.step === 'function') {
+        if (v) G.renderer.setAnimationLoop(null);
+        else {
+          let last = performance.now();
+          ownLoop = true;
+          G.renderer.setAnimationLoop(() => {
+            const now = performance.now();
+            const dt = Math.min((now - last) / 1000, 0.05);
+            last = now;
+            G.step(dt);
+          });
+        }
+      }
+    }
+    try { window.dispatchEvent(new CustomEvent('palomaresim:pausa', { detail: { paused: v } })); } catch (_) { /* nada */ }
+    if (v) {
+      for (const f of optionSets) f();
+      if (document.pointerLockElement && document.exitPointerLock) { ignoreUnlock = performance.now(); document.exitPointerLock(); }
+    } else requestLock();
+  }
+  function onLockChange() {
+    const locked = !!document.pointerLockElement;
+    if (!locked && wasLocked && !paused && !mapOpen && !(start && start.open) && performance.now() - ignoreUnlock > 400) {
+      // Esc con el ratón capturado: el navegador suelta la captura y se come la tecla
+      if (!document.querySelector('.ms-journal:not(.is-off), .ro-bar:not(.is-off)')) setPaused(true);
+    }
+    wasLocked = locked;
+  }
+  document.addEventListener('pointerlockchange', onLockChange);
+
   /* ------------------------------------------------------- pantalla de inicio */
   let start = null;
   if (!Q.has('cam') && Q.get('nostart') !== '1') {
@@ -1589,14 +1953,25 @@ export function createHud(town) {
     const play = el('button', 'hud-start-play', 'Jugar');
     play.type = 'button';
     play.disabled = true;
+    const optH = el('div', 'hud-start-h', 'Opciones');
+    const opts = optionsEl();
     const ctrlH = el('div', 'hud-start-h', 'Controles');
     const ctrl = helpRowsEl('hud-start-help');
     const cred = el('div', 'hud-start-credits');
     if (sources.length) {
       cred.append(el('div', 'hud-start-h', 'Datos'));
-      for (const s of sources) cred.append(el('div', null, s));
+      const ul = el('div', 'hud-start-src');
+      for (const s of sources) ul.append(el('div', null, s));
+      cred.append(ul);
+      cred.append(el('div', 'hud-start-note', 'Juego no oficial, hecho con datos abiertos. Las tiendas y los vecinos de los encargos son ficticios o están tomados de rótulos visibles en la calle.'));
     }
-    card.append(kicker, h1, sub, prog, state, play, ctrlH, ctrl, cred);
+    const grid = el('div', 'hud-start-grid');
+    const colA = el('div', 'hud-start-col');
+    colA.append(optH, opts);
+    const colB = el('div', 'hud-start-col');
+    colB.append(ctrlH, ctrl);
+    grid.append(colA, colB);
+    card.append(kicker, h1, sub, prog, state, play, grid, cred);
     box.append(card);
     document.body.append(box);
 
@@ -1609,6 +1984,7 @@ export function createHud(town) {
       play.disabled = false;
       state.textContent = 'Listo. Pulsa Jugar o Intro.';
       box.classList.add('is-ready');
+      for (const f of optionSets) f();
       try { play.focus({ preventScroll: true }); } catch (_) { /* nada */ }
     };
     const tick = () => {
@@ -1637,8 +2013,7 @@ export function createHud(town) {
       if (raf) cancelAnimationFrame(raf);
       box.classList.add('is-out');
       setTimeout(() => box.remove(), 400);
-      const cv = document.getElementById('c');
-      try { if (cv && cv.requestPointerLock) cv.requestPointerLock(); } catch (_) { /* nada */ }
+      requestLock();
     };
     play.addEventListener('click', (e) => { e.stopPropagation(); if (ready) close(); });
     box.addEventListener('wheel', (e) => e.stopPropagation(), { passive: true });
@@ -1656,6 +2031,15 @@ export function createHud(town) {
   /* ---------------------------------------------------------------- teclado */
   // En captura: mientras está la pantalla de inicio no llega ninguna tecla al juego.
   function onKeyCapture(e) {
+    if (paused) {
+      // en pausa no llega ninguna tecla al juego; Esc / Intro siguen
+      const t = e.target;
+      if (t && t.tagName === 'INPUT') return;
+      if ((e.key === 'Escape' || e.key === 'Enter') && !e.repeat && performance.now() - pauseT > 250) setPaused(false);
+      if (e.key === 'F1') e.preventDefault();
+      e.stopImmediatePropagation();
+      return;
+    }
     if (start && start.open) {
       if (e.key === 'F1' || e.code === 'Space' || e.key === 'Enter') e.preventDefault();
       start.key(e);
@@ -1674,6 +2058,9 @@ export function createHud(town) {
       if (!e.repeat) toggleMap();
     } else if (e.key === 'Escape' && mapOpen) {
       toggleMap(false);
+    } else if (e.key === 'Escape' && !e.repeat) {
+      // con el ratón capturado, el navegador suelta la captura (y la pausa llega por pointerlockchange)
+      if (!document.pointerLockElement && !(start && start.open) && !document.querySelector('.ms-journal:not(.is-off), .ro-bar:not(.is-off)')) setPaused(true);
     } else if (mapOpen) {
       if (e.key === '+' || e.code === 'NumpadAdd' || e.code === 'Equal') zoomAt(1.4, view.w / 2, view.h / 2 + OY);
       else if (e.key === '-' || e.code === 'NumpadSubtract' || e.code === 'Minus') zoomAt(1 / 1.4, view.w / 2, view.h / 2 + OY);
@@ -1682,7 +2069,7 @@ export function createHud(town) {
   }
   function onResize() {
     const d = dprNow();
-    if (d !== dpr) { dpr = d; sizeMinimap(); drawMinimap(); }
+    dpr = d; sizeMinimap(); drawMinimap();
     if (mapOpen) { sizeBig(); invalidate(true); labT = 0; }
   }
   window.addEventListener('keydown', onKeyCapture, true);
@@ -1698,6 +2085,23 @@ export function createHud(town) {
     if (mapOpen) { renderLegend(); drawBigOverlay(); }
   }
 
+  // destino a señalar con la ruta: el objetivo actual o, si no hay, el encargo marcado (GPS)
+  function goalMarker() {
+    let g = null;
+    for (const m of markers) { if (m.tipo === 'objetivo') return m; if (m.tipo === 'gps' && !g) g = m; }
+    return g;
+  }
+  // tu coche, cuando vas a pie y lo has dejado a más de 8 m (big: rumbo para el mapa con el norte arriba)
+  const carMk = { x: 0, z: 0, tipo: 'coche', color: '#fbf6e6', etiqueta: 'Tu coche', rot: 0 };
+  function ownCar(big) {
+    if (st.mode === 'coche' || freeCamOn) return null;
+    const c = globalThis.__game?.player?.state?.car;
+    if (!c || !Number.isFinite(c.x) || Math.hypot(c.x - st.x, c.z - st.z) < 8) return null;
+    carMk.x = c.x; carMk.z = c.z;
+    carMk.rot = (c.heading || 0) - (big ? 0 : st.heading);
+    return carMk;
+  }
+
   /* ----------------------------------------------------------------- update */
   function update(state) {
     if (state) {
@@ -1707,6 +2111,16 @@ export function createHud(town) {
       if (Number.isFinite(state.heading)) st.heading = state.heading;
       if (Number.isFinite(state.speed)) st.speed = state.speed;
       if (state.mode) st.mode = state.mode === 'coche' ? 'coche' : 'pie';
+    }
+    // cámara libre (?cam=…): el rótulo y el minimapa siguen a la cámara, no al jugador
+    const G = globalThis.__game;
+    freeCamOn = !!(G && G.freeCam && G.camera);
+    if (freeCamOn) {
+      const cam = G.camera, e = cam.matrixWorld.elements;
+      st.x = cam.position.x; st.z = cam.position.z;
+      const fx = -e[8], fz = -e[10];
+      if (fx * fx + fz * fz > 1e-6) st.heading = Math.atan2(fx, -fz);
+      st.speed = 0; st.mode = 'pie';
     }
     const now = performance.now();
     const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0;
@@ -1766,8 +2180,10 @@ export function createHud(town) {
     window.removeEventListener('resize', onResize);
     if (rafBig) cancelAnimationFrame(rafBig);
     if (start) start.dispose();
+    document.removeEventListener('pointerlockchange', onLockChange);
     root.remove();
     big.remove();
+    pauseEl.remove();
   }
 
   update(null);
@@ -1782,6 +2198,8 @@ export function createHud(town) {
     get mapOpen() { return mapOpen; },
     get helpOpen() { return helpOn; },
     get startOpen() { return !!(start && start.open); },
+    get paused() { return paused; },
+    setPaused,
     closeStart() { if (start) start.close(); },
     stats: () => ({ minimapMs: +perf.mm.toFixed(2), bigMs: +perf.big.toFixed(2), tiles: tiles.stats(), markers: markers.length }),
   };

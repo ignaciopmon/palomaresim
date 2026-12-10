@@ -13,15 +13,21 @@
 import { CAR_DIMS } from './models.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
-const HL = CAR_DIMS.length / 2, HW = CAR_DIMS.width / 2;
+const HL0 = CAR_DIMS.length / 2, HW0 = CAR_DIMS.width / 2;
 // rigidez de aplastamiento (N/m) por zona, para un golpe a todo lo ancho
 const K = { f: 9.0e5, r: 7.5e5, l: 4.5e5, d: 4.5e5 };
 const MIN_CRUSH = 0.025;          // por debajo, el paragolpes lo absorbe sin marcas
 // posición de las ruedas (lo, la): FL FR RL RR
-const WHEELS = [[1.27, -0.75], [1.27, 0.75], [-1.28, -0.75], [-1.28, 0.75]];
+const WHEELS0 = [[1.27, -0.75], [1.27, 0.75], [-1.28, -0.75], [-1.28, 0.75]];
 
-export function newDano() {
+// dims (opcional): medidas de la tipología { HL, HW, wheels: [[lo, la] ×4] } (por defecto, el compacto). Así
+// la zona del golpe, las abolladuras y las ruedas afectadas caen donde están en ESE coche (furgoneta, utilitario…)
+export function dimsOf(HLk, HWk, wheels) {
+  return { HL: HLk, HW: HWk, wheels: wheels || [[HLk * 0.63, -HWk * 0.85], [HLk * 0.63, HWk * 0.85], [-HLk * 0.63, -HWk * 0.85], [-HLk * 0.63, HWk * 0.85]] };
+}
+export function newDano(dims = null) {
   return {
+    dims,                                   // medidas de la tipología (null: compacto)
     crush: { f: 0, r: 0, l: 0, d: 0 },     // hundimiento acumulado por zona (m)
     motor: 1,                               // salud del motor y el radiador (0..1)
     dir: 0,                                 // dirección torcida (rad, + tira a la derecha)
@@ -38,7 +44,7 @@ export function newDano() {
 }
 
 // zona del golpe según la dirección y el punto
-function zoneOf(lo, la, nlo, nla) {
+function zoneOf(lo, la, nlo, nla, HL, HW) {
   if (Math.abs(nlo) * HW > Math.abs(nla) * HL * 0.55 || Math.abs(lo) > HL - 0.35) return lo >= 0 ? 'f' : 'r';
   return la < 0 ? 'l' : 'd';
 }
@@ -47,7 +53,8 @@ function zoneOf(lo, la, nlo, nla) {
 // estrecho: poste, árbol, persona), seed (determinismo) }. Devuelve el hundimiento nuevo (m).
 export function impacto(D, lo, la, nlo, nla, E, opts = {}) {
   if (!(E > 0)) return 0;
-  const zone = zoneOf(lo, la, nlo, nla);
+  const HL = D.dims?.HL ?? HL0, HW = D.dims?.HW ?? HW0, WHEELS = D.dims?.wheels ?? WHEELS0;
+  const zone = zoneOf(lo, la, nlo, nla, HL, HW);
   const k = K[zone] * (opts.narrow ? 0.32 : 1);
   const prev = D.crush[zone];
   // la carrocería ya hundida es más dura (los largueros): cada golpe suma sobre la deformación previa
@@ -120,7 +127,7 @@ export function efectos(D, t = 0) {
   };
 }
 
-export function reparar(D) { const n = newDano(); n.ver = D.ver + 1; Object.assign(D, n); }
+export function reparar(D) { const n = newDano(D.dims); n.ver = D.ver + 1; Object.assign(D, n); }
 
 // resumen corto para el HUD
 export function resumen(D) {

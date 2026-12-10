@@ -219,7 +219,7 @@ function addHand(gb, D, s) {
   }, { cap0: true, cap1: true });
   if (D.full) {
     tube(gb, [[wx - s * 0.008, wy - 0.025, -0.02], [wx - s * 0.014, wy - 0.055, -0.034], [wx - s * 0.02, wy - 0.08, -0.04], [wx - s * 0.024, wy - 0.098, -0.038]],
-      [0.0115, 0.011, 0.0095, 0.008], 6, () => ({ w: [[hd, 1]], part: PART.SKIN, ao: 0.95 }));
+      [0.0115, 0.011, 0.0095, 0.008], D.handA > 6 ? 6 : 5, () => ({ w: [[hd, 1]], part: PART.SKIN, ao: 0.95 }));
   }
 }
 const LR = [[-0.1, 0.05, 0.05, 0.05], [-0.05, 0.08, 0.078, 0.085], [0, 0.088, 0.084, 0.09], [0.08, 0.083, 0.08, 0.082], [0.18, 0.073, 0.072, 0.07],
@@ -544,7 +544,7 @@ function addCane(gb, D) {
 // ----------------------------------------------------------------------- ensamblado por nivel de detalle
 const DET = [
   { full: false, tA: 8, neckA: 5, limbA: 5, legA: 6, handA: 4, shoeA: 4, headLon: 8, headLat: 6, hairLon: 7, hairLat: 4 },
-  { full: true, tA: 14, neckA: 8, limbA: 8, legA: 9, handA: 6, shoeA: 7, headLon: 16, headLat: 12, hairLon: 16, hairLat: 10 },
+  { full: true, tA: 12, neckA: 7, limbA: 7, legA: 8, handA: 5, shoeA: 6, headLon: 14, headLat: 11, hairLon: 14, hairLat: 8 },
   { full: true, tA: 22, neckA: 12, limbA: 12, legA: 13, handA: 9, shoeA: 11, headLon: 22, headLat: 16, hairLon: 22, hairLat: 14 },
 ];
 const GEO = {};
@@ -1110,6 +1110,7 @@ export function poseLoco(a, P, dt, v, look) {
   a.amp += (clamp(vv / 0.45, 0, 1) - a.amp) * Math.min(1, dt * 6);
   a.run += (smooth(2.4, 3.9, vv) - a.run) * Math.min(1, dt * 4);
   const A = a.amp, r = a.run;
+  a.busyL = look.shop || look.bag ? 1 : 0;
   const step = lerp(0.36 + 0.22 * Math.min(vv, 2.6), 0.5 + 0.26 * vv, r) * k * look.stepK;
   if (vv > 0.01) a.ph = (a.ph + vv * dt / (2 * step)) % 1;
   const beta = lerp(0.6, 0.31, r), L = thL + shL, exc = 2 * beta * step;
@@ -1221,7 +1222,7 @@ function idleArms(P, g, w, t) {
     else if (g === 2) { const k = s ? 0.04 : 0; mixTo(P, ua, 0.3 + k, w); mixTo(P, ua + 1, side * 0.95, w); mixTo(P, ua + 2, side * 0.12, w); mixTo(P, fa, 1.95 - k * 2, w); mixTo(P, fa + 1, 0, w); mixTo(P, hd, 0.1, w); }
     else if (g === 3) { mixTo(P, ua, -0.32, w); mixTo(P, ua + 1, side * 1.15, w); mixTo(P, ua + 2, side * 0.1, w); mixTo(P, fa, 1.15, w); mixTo(P, fa + 1, 0, w); mixTo(P, hd, 0.2, w); }
     else if (g === 4) {
-      if (s) { mixTo(P, ua, 0.32, w); mixTo(P, ua + 1, side * 0.45, w); mixTo(P, ua + 2, side * 0.08, w); mixTo(P, fa, 1.55, w); mixTo(P, fa + 1, -0.9, w); mixTo(P, hd, 0.35, w); mixTo(P, hd + 2, 0.2, w); }
+      if (s) { mixTo(P, ua, 0.2, w); mixTo(P, ua + 1, side * 0.4, w); mixTo(P, ua + 2, side * 0.04, w); mixTo(P, fa, 1.75, w); mixTo(P, fa + 1, -0.9, w); mixTo(P, hd, 0.35, w); mixTo(P, hd + 2, 0.15, w); }
       else { mixTo(P, ua, 0.05, w); mixTo(P, ua + 2, -0.08, w); mixTo(P, fa, 0.25, w); }
     }
   }
@@ -1257,8 +1258,8 @@ export function overlayTalk(a, P, dt, w, sitting = false) {
   a.gest += dt * 5.0;
   if (w < 0.01) return;
   const g1 = Math.sin(a.gest), g2 = Math.sin(a.gest * 0.73 + 1.3), g3 = Math.sin(a.gest * 1.37 + 0.5);
-  const up = sitting ? 0.2 : 0;
-  mixTo(P, BX(5), 0.45 + up + 0.3 * g1, w); mixTo(P, BX(5) + 2, -0.22 - 0.1 * g2, w); mixTo(P, BX(7), 1.3 + 0.35 * g2, w); mixTo(P, BX(9) + 1, 0.9, w); mixTo(P, BX(9), -0.25, w);
+  const up = sitting ? 0.2 : 0, wl = a.busyL ? w * 0.2 : w;    // con la bolsa colgada, esa mano apenas gesticula
+  mixTo(P, BX(5), 0.45 + up + 0.3 * g1, wl); mixTo(P, BX(5) + 2, -0.22 - 0.1 * g2, wl); mixTo(P, BX(7), 1.3 + 0.35 * g2, wl); mixTo(P, BX(9) + 1, 0.9, wl); mixTo(P, BX(9), -0.25, wl);
   mixTo(P, BX(6), 0.35 + up + 0.32 * g2, w); mixTo(P, BX(6) + 2, 0.24 + 0.1 * g3, w); mixTo(P, BX(8), 1.15 + 0.4 * g3, w); mixTo(P, BX(10) + 1, -0.9, w); mixTo(P, BX(10), -0.2, w);
   P[BX(4)] += 0.07 * g3 * w; P[BX(4) + 2] += 0.06 * g1 * w; P[BX(2) + 1] += 0.06 * g2 * w; P[BX(1)] -= 0.03 * w;
 }

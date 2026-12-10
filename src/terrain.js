@@ -80,9 +80,10 @@ const runGen = it => { while (!it.next().done); };
 export const TERRACES = [
   { name: 'Plaza de Andalucía', y: 35.2,
     p: [[10.73, 16.06], [13.17, 15.42], [33.41, 10.11], [38.69, 27.41], [24.6, 33.49], [16.41, 36.55]],
-    steps: [{ e: 3, s0: 11.5, s1: 14.9 }, { e: 5, s0: 0.5, s1: 3.1 }, { e: 5, s0: 9.45, s1: 11.85 }] },
+    // esquina del quiosco hacia Cortinales (Street View, sv/hitos/p_2): acera en rampa con bordillo amarillo, sin murete
+    steps: [{ e: 3, s0: 11.5, s1: 14.9 }, { e: 5, s0: -1.2, s1: 9.4, ramp: 2.6 }, { e: 5, s0: 9.45, s1: 11.85 }] },
 ];
-const STEP_D = 0.34, CUT = 3;
+const STEP_D = 0.34, CUT = 3, RAMP_K = 0.15;     // RAMP_K: bordillo al pie de una rampa (st.ramp = fondo en m)
 function prepTerrace(T, raw) {
   const p = T.p, m = p.length;
   T.E = p.map((a, i) => {
@@ -94,8 +95,9 @@ function prepTerrace(T, raw) {
   const sg = A2 > 0 ? 1 : -1;          // x este, z sur: área positiva → giro horario visto desde arriba
   for (const e of T.E) e.n = [-e.u[1] * sg, e.u[0] * sg];
   for (const st of T.steps || []) {
-    const e = T.E[st.e], sm = (st.s0 + st.s1) / 2;
-    st.foot = raw(e.a[0] + e.u[0] * sm - e.n[0] * 0.4, e.a[1] + e.u[1] * sm - e.n[1] * 0.4);
+    const e = T.E[st.e], sm = (st.s0 + st.s1) / 2, ft = s => raw(e.a[0] + e.u[0] * s - e.n[0] * 0.4, e.a[1] + e.u[1] * s - e.n[1] * 0.4);
+    st.foot = ft(sm);
+    if (st.ramp) { st.f0 = ft(Math.max(0, st.s0)); st.f1 = ft(Math.min(e.L, st.s1)); st.n = 0; st.D = st.ramp; continue; }
     const rise = T.y - st.foot;
     st.n = rise > 0.2 ? Math.ceil(rise / 0.18) - 1 : 0; st.D = STEP_D;
   }
@@ -108,11 +110,22 @@ function inPoly(x, z, p) {
   for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
   return c;
 }
+// rampa: del pie (cota de la calle + bordillo, interpolada a lo largo de la arista) a la plataforma en st.D m
+function rampY(T, st, s, d) {
+  const e = T.E[st.e], t = Math.min(1, Math.max(0, (s - Math.max(0, st.s0)) / Math.max(0.1, Math.min(e.L, st.s1) - Math.max(0, st.s0))));
+  const lo = Math.min(T.y, st.f0 + (st.f1 - st.f0) * t + RAMP_K);
+  return lo + (T.y - lo) * Math.min(1, Math.max(0, d / st.D));
+}
+function rampAt(T, st, x, z) {
+  const e = T.E[st.e], s = (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1], d = (x - e.a[0]) * e.n[0] + (z - e.a[1]) * e.n[1];
+  return s >= st.s0 && s <= st.s1 && d >= -0.01 && d < st.D ? rampY(T, st, s, d) : NaN;
+}
 // altura de la terraza en (x, z) o NaN si no afecta; r = altura del MDT en el punto
 function terraceAt(T, x, z, r) {
   if (x < T.bb[0] || x > T.bb[2] || z < T.bb[1] || z > T.bb[3]) return NaN;
   if (inPoly(x, z, T.p)) {
     for (const st of T.steps) {
+      if (st.ramp) { const v = rampAt(T, st, x, z); if (!Number.isNaN(v)) return v; continue; }
       if (!st.n) continue;
       const e = T.E[st.e], s = (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1], d = (x - e.a[0]) * e.n[0] + (z - e.a[1]) * e.n[1];
       if (s >= st.s0 && s <= st.s1 && d >= 0 && d < st.n * st.D) return st.foot + (T.y - st.foot) * (Math.floor(d / st.D) + 1) / (st.n + 1);
@@ -132,12 +145,16 @@ function terraceAt(T, x, z, r) {
 function terraceCap(T, x0, zN, S) {
   let ring = [];
   T.E.forEach((e, i) => {
-    ring.push(e.a);
-    const sts = T.steps.filter(st => st.e === i && st.n).sort((a, b) => a.s0 - b.s0);
+    const sts = T.steps.filter(st => st.e === i && (st.n || st.ramp)).sort((a, b) => a.s0 - b.s0);
+    // rampa que arranca en la esquina: la muesca empieza sobre el lado anterior, a st.D de esta arista
+    const pv = T.E[(i - 1 + T.E.length) % T.E.length], c0 = sts[0]?.ramp && sts[0].s0 <= 0 ? sts[0] : null;
+    if (c0) { const k = -(pv.u[0] * e.n[0] + pv.u[1] * e.n[1]) || 1, t = c0.D / Math.max(0.3, k); ring.push([e.a[0] - pv.u[0] * t, e.a[1] - pv.u[1] * t]); }
+    else ring.push(e.a);
     for (const st of sts) {
-      const D = st.n * st.D, P = s => [e.a[0] + e.u[0] * s, e.a[1] + e.u[1] * s];
-      const a = P(st.s0), b = P(st.s1);
-      ring.push(a, [a[0] + e.n[0] * D, a[1] + e.n[1] * D], [b[0] + e.n[0] * D, b[1] + e.n[1] * D], b);
+      const D = st.ramp ? st.D : st.n * st.D, P = s => [e.a[0] + e.u[0] * s, e.a[1] + e.u[1] * s];
+      const a = P(Math.max(0, st.s0)), b = P(Math.min(e.L, st.s1));
+      if (st !== c0) ring.push(a);
+      ring.push([a[0] + e.n[0] * D, a[1] + e.n[1] * D], [b[0] + e.n[0] * D, b[1] + e.n[1] * D], b);
     }
   });
   // recorte (Sutherland–Hodgman) contra los cuatro lados de la tesela
@@ -166,6 +183,25 @@ function terraceCap(T, x0, zN, S) {
     if (l < 1e-3 || ((a[0] === b[0]) && (a[0] === x0 || a[0] === x0 + S)) || ((a[1] === b[1]) && (a[1] === zN || a[1] === zN + S))) continue;   // corte de tesela: sin faldón
     const nx = dz / l, nz = -dx / l, k = [V(a[0], T.y, a[1], nx, 0, nz), V(b[0], T.y, b[1], nx, 0, nz), V(b[0], T.y - 1.6, b[1], nx, 0, nz), V(a[0], T.y - 1.6, a[1], nx, 0, nz)];
     idx.push(k[0], k[1], k[2], k[0], k[2], k[3], k[0], k[2], k[1], k[0], k[3], k[2]);   // por las dos caras
+  }
+  // rampas: superficie inclinada (rejilla 6 × 2 a lo largo de la arista) dentro de la muesca, si cae en la tesela
+  for (const st of T.steps) {
+    if (!st.ramp) continue;
+    const e = T.E[st.e], sa = Math.max(0, st.s0), sb = Math.min(e.L, st.s1), NS = 6, ND = 2, base = pos.length / 3;
+    const at = (s, d) => [e.a[0] + e.u[0] * s + e.n[0] * d, e.a[1] + e.u[1] * s + e.n[1] * d];
+    const ins = [[sa, 0], [sb, 0], [sa, st.D], [sb, st.D]].every(([s, d]) => { const q = at(s, d); return q[0] >= x0 && q[0] <= x0 + S && q[1] >= zN && q[1] <= zN + S; });
+    if (!ins) continue;
+    for (let jd = 0; jd <= ND; jd++) for (let is = 0; is <= NS; is++) {
+      const s = sa + (sb - sa) * is / NS, d = st.D * jd / ND, q = at(s, d), y = rampY(T, st, s, d);
+      const gs = (rampY(T, st, s + 0.2, d) - rampY(T, st, s - 0.2, d)) / 0.4, gd = (rampY(T, st, s, Math.min(st.D, d + 0.2)) - rampY(T, st, s, Math.max(0, d - 0.2))) / (Math.min(st.D, d + 0.2) - Math.max(0, d - 0.2));
+      const nx = -(gs * e.u[0] + gd * e.n[0]), nz = -(gs * e.u[1] + gd * e.n[1]), l = Math.hypot(nx, 1, nz);
+      V(q[0], y, q[1], nx / l, 1 / l, nz / l);
+    }
+    for (let jd = 0; jd < ND; jd++) for (let is = 0; is < NS; is++) {
+      const k = base + jd * (NS + 1) + is, A = pos.slice(k * 3, k * 3 + 3), B = pos.slice((k + 1) * 3, (k + 1) * 3 + 3), Cc = pos.slice((k + NS + 1) * 3, (k + NS + 1) * 3 + 3);
+      const up = (B[2] - A[2]) * (Cc[0] - A[0]) - (B[0] - A[0]) * (Cc[2] - A[2]) > 0;   // y de (B−A)×(C−A)
+      if (up) idx.push(k, k + 1, k + NS + 1, k + 1, k + NS + 2, k + NS + 1); else idx.push(k, k + NS + 1, k + 1, k + 1, k + NS + 1, k + NS + 2);
+    }
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -197,7 +233,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
       for (let i = Math.floor((bx0 + half) / cell); i <= Math.ceil((bx1 + half) / cell); i++) {
         const x = -half + i * cell, z = -half + j * cell, o = j * n + i, r = h[o] * hSc + hOff;
         let v;
-        if (inPoly(x, z, T.p)) v = Math.min(r, T.y) - 0.15 - (T.steps.some(st => st.n) ? 0.1 : 0);
+        if (inPoly(x, z, T.p)) v = Math.min(r, T.y) - 0.15 - (T.steps.some(st => st.n) ? 0.1 : 0) - (T.steps.some(st => st.ramp) ? 0.15 : 0);
         else { v = terraceAt(T, x, z, r); if (Number.isNaN(v)) continue; }
         ovr.set(o, v);
         ob = ob ? [Math.min(ob[0], x), Math.min(ob[1], z), Math.max(ob[2], x), Math.max(ob[3], z)] : [x, z, x, z];

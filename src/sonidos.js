@@ -4,7 +4,7 @@
 // sfx(nombre, { x, z, fuerza, listener: {x,z} }).
 let ac = null, out = null, noise = null, brown = null;
 function ensure() {
-  if (ac) return true;
+  if (ac) { if (ac.state === 'suspended') ac.resume().catch(() => {}); return true; }
   try {
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
     ac = new AC();
@@ -17,7 +17,7 @@ function ensure() {
     return true;
   } catch { ac = null; return false; }
 }
-if (typeof window !== 'undefined') { addEventListener('pointerdown', ensure, true); addEventListener('keydown', ensure, true); }
+if (typeof window !== 'undefined') { addEventListener('pointerdown', ensure, true); addEventListener('keydown', ensure, true); addEventListener('touchstart', ensure, true); }
 
 const bq = (type, f, q) => { const b = ac.createBiquadFilter(); b.type = type; b.frequency.value = f; b.Q.value = q; return b; };
 function burst(dst, t0, dur, type, f, q, peak, buf = noise) {
@@ -53,10 +53,21 @@ const SND = {
   // pieza de plástico que salta
   plastico(o, t, k) { burst(o, t, 0.08, 'bandpass', 1800, 2, 0.5 * k); tone(o, 'square', 340, 300, t, 0.05, 0.05 * k); },
 };
+// Límite de voces: un choque múltiple dispara decenas de efectos en el mismo instante; cada uno crea varios nodos
+// (se liberan solos al acabar, pero mientras suenan cuestan). Como mucho MAX_VOCES a la vez y, del mismo sonido,
+// uno cada 60 ms (el más fuerte de la ráfaga ya tapa a los demás).
+const MAX_VOCES = 10, VIDA = 1.6;
+let voces = 0;
+const ultimo = {};
 export function sfx(name, opts = {}) {
   if (!ac || !SND[name]) return false;
-  if (opts.muted) return false;
+  if (opts.muted) { out.gain.setTargetAtTime(0, ac.currentTime, 0.02); return false; }
+  if (ac.state !== 'running') return false;
+  out.gain.setTargetAtTime(0.8, ac.currentTime, 0.02);
   const k = Math.max(0.15, Math.min(1.4, opts.fuerza ?? 1));
+  const t = ac.currentTime, u = ultimo[name];
+  if (u && t - u.t < 0.06 && k <= u.k * 1.2) return false;
+  if (voces >= MAX_VOCES) return false;
   let vol = opts.volumen ?? 1, pan = 0;
   if (Number.isFinite(opts.x) && opts.listener) {
     const dx = opts.x - opts.listener.x, dz = opts.z - opts.listener.z, d = Math.hypot(dx, dz);
@@ -65,9 +76,11 @@ export function sfx(name, opts = {}) {
   }
   try {
     const g = ac.createGain(); g.gain.value = vol;
-    if (ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
-    SND[name](g, ac.currentTime + 0.01, k);
-    setTimeout(() => { try { g.disconnect(); } catch { /* */ } }, 3000);
+    let p = null;
+    if (ac.createStereoPanner) { p = ac.createStereoPanner(); p.pan.value = pan; g.connect(p).connect(out); } else g.connect(out);
+    SND[name](g, t + 0.01, k);
+    ultimo[name] = { t, k }; voces++;
+    setTimeout(() => { voces--; try { g.disconnect(); p?.disconnect(); } catch { /* */ } }, VIDA * 1000);
     return true;
   } catch { return false; }
 }

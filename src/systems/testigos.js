@@ -467,6 +467,7 @@ export function init(ctx) {
   void clamp;
   return {
     update, stats, llamadas, owned, avisar, suceso, plantado: par,
+    _debug: { fuga: (v, x, z) => fugaDe(v, x, z, []), now: () => now },   // pruebas
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
   };
 }

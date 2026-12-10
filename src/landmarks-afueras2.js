@@ -169,8 +169,10 @@ function buildPolideportivo(H, far, near, gh, hide) {
 // fachadas: colores neutros (blanco y zócalo gris). Los edificios nuevos que la ortofoto reciente muestra al
 // oeste del IES (x ≈ −1450, z 245–290) no tienen huella ni LiDAR: no se modelan.
 const SCHOOLS = [
-  { name: 'I.E.S. PALOMARES', sub: 'Junta de Andalucía', poi: [-1408.8, 286.3], ring: [[-1437.73, 291.95], [-1468.58, 267.15], [-1426.72, 214.67], [-1318.08, 300.8], [-1363.83, 351.01]], skip: [] },
-  { name: 'C.E.I.P. ÁGORA', sub: 'Junta de Andalucía', poi: [-1490.0, 290.3], ring: [[-1520.0, 267.07], [-1499.06, 242.2], [-1468.58, 267.15], [-1437.73, 291.95], [-1479.58, 343.21], [-1494.53, 316.21], [-1490.98, 312.42], [-1500.03, 305.02]], skip: [2] },
+  // fence: valla vista en Street View (Ágora t9: murete blanco con barrotes blancos); false: la pone tapias.js con la
+  // de la ficha (IES s189: muro de bloque gris con paños metálicos grises); sin ella, murete de 0,6 m con malla verde
+  { name: 'I.E.S. PALOMARES', sub: 'Junta de Andalucía', fence: false, poi: [-1408.8, 286.3], ring: [[-1437.73, 291.95], [-1468.58, 267.15], [-1426.72, 214.67], [-1318.08, 300.8], [-1363.83, 351.01]], skip: [] },
+  { name: 'C.E.I.P. ÁGORA', sub: 'Junta de Andalucía', fence: { wallH: 0.6, wall: 'cal', bars: 0xf2f2ee, h: 1.4, post: 0xf2f2ee }, poi: [-1490.0, 290.3], ring: [[-1520.0, 267.07], [-1499.06, 242.2], [-1468.58, 267.15], [-1437.73, 291.95], [-1479.58, 343.21], [-1494.53, 316.21], [-1490.98, 312.42], [-1500.03, 305.02]], skip: [2] },
   { name: 'C.E.I.P. LA REGÜELA', sub: 'Junta de Andalucía', poi: [-771.6, 516.2], ring: [[-857.86, 475.12], [-861.49, 477.7], [-873.62, 491.63], [-853.88, 508.37], [-858.7, 527.76], [-787.53, 545.07], [-755.36, 551.47], [-739.82, 551.93], [-729.55, 551.71], [-724.66, 552.69], [-700.0, 559.32], [-694.6, 561.33], [-677.94, 576.92], [-664.45, 585.13], [-622.64, 512.17], [-698.83, 517.29], [-711.65, 518.16], [-717.64, 518.45], [-723.66, 517.5], [-742.81, 514.11], [-753.78, 510.09], [-777.02, 499.82], [-787.1, 495.37], [-832.53, 475.28], [-836.08, 474.55], [-840.19, 474.2], [-844.13, 475.74], [-851.93, 476.08]], skip: [] },
   { name: 'C.E.I.P. VICENTE ALEIXANDRE', sub: 'Junta de Andalucía', poi: [9.3, -175.1], ring: [[48.68, -133.01], [44.04, -185.45], [39.97, -195.5], [61.66, -195.57], [62.65, -195.57], [56.12, -206.33], [24.35, -258.66], [19.02, -259.67], [-34.84, -203.48], [-41.72, -195.79], [-46.19, -184.79], [-48.81, -167.46], [-49.08, -165.65], [-50.85, -135.31], [-20.31, -141.99], [-2.42, -144.98], [18.08, -146.59], [18.91, -125.78], [38.82, -127.7]], skip: [5, 6, 7] },
 ];
@@ -227,23 +229,25 @@ function buildSchools(H, far, near, town, gh) {
       // en el tramo del acceso queda un hueco de 5 m para la cancela (centrado)
       const runs = i === best ? [[0, L / 2 - 2.5], [L / 2 + 2.5, L]] : [[0, L]];
       for (const [s0, s1] of runs) {
-        if (s1 - s0 < 0.3) continue;
+        if (s1 - s0 < 0.3 || S.fence === false) continue;
         const A = [a[0] + dx * s0, a[1] + dz * s0], B = [a[0] + dx * s1, a[1] + dz * s1];
-        wallRun(H, far, gh, A, B, 0.6, 0.25, 'cal', { coping: 'albardilla', seg: false });
-        // malla de 1.6 m sobre el murete
+        const Fs = S.fence, wh = Fs?.wallH ?? 0.6, fh = Fs?.h ?? 1.6;
+        wallRun(H, far, gh, A, B, wh, 0.25, Fs?.wall || 'cal', { coping: 'albardilla', seg: false });
+        // malla de 1.6 m (o paño de barrotes) sobre el murete
         const n = Math.max(1, Math.round((s1 - s0) / 2.5));
         for (let k = 0; k < n; k++) {
           const p0 = [A[0] + (B[0] - A[0]) * k / n, A[1] + (B[1] - A[1]) * k / n], p1 = [A[0] + (B[0] - A[0]) * (k + 1) / n, A[1] + (B[1] - A[1]) * (k + 1) / n];
-          const y0 = gh(...p0) + 0.62, y1 = gh(...p1) + 0.62, l = (s1 - s0) / n;
-          far.quad('malla', [p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [p1[0], y1 + 1.6, p1[1]], [p0[0], y0 + 1.6, p0[1]], [[0, 0], [l * 6, 0], [l * 6, 9.6], [0, 9.6]]);
-          H.box(far, 'pintura', tr0(p0[0], y0, p0[1]), 0, 0.8, 0, 0.06, 1.65, 0.06, C(0x2f5a3a));
+          const y0 = gh(...p0) + wh + 0.02, y1 = gh(...p1) + wh + 0.02, l = (s1 - s0) / n;
+          if (Fs?.bars) far.quad('barrotes', [p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [p1[0], y1 + fh, p1[1]], [p0[0], y0 + fh, p0[1]], [[0, 0], [l, 0], [l, 1], [0, 1]], null, C(Fs.bars));
+          else far.quad('malla', [p0[0], y0, p0[1]], [p1[0], y1, p1[1]], [p1[0], y1 + 1.6, p1[1]], [p0[0], y0 + 1.6, p0[1]], [[0, 0], [l * 6, 0], [l * 6, 9.6], [0, 9.6]]);
+          H.box(far, 'pintura', tr0(p0[0], y0, p0[1]), 0, fh / 2, 0, 0.06, fh + 0.05, 0.06, C(Fs?.post ?? 0x2f5a3a));
         }
         SEGS.push([...A, ...B]);
       }
       if (i === best) {
         // pilares de la cancela, cancela corredera abierta y rótulo sobre el pilar
         const out = outOf(R, i);
-        for (const s of [L / 2 - 2.6, L / 2 + 2.6]) {
+        for (const s of S.fence === false ? [] : [L / 2 - 2.6, L / 2 + 2.6]) {
           const x = a[0] + dx * s, z = a[1] + dz * s;
           H.box(far, 'pintura', tr0(x, gh(x, z), z), 0, 1.05, 0, 0.5, 2.5, 0.5, C(0xb0705a));
           SEGS.push([x - 0.25, z - 0.25, x + 0.25, z + 0.25]);
@@ -280,8 +284,10 @@ function buildSupers(H, far, near, town, gh) {
       for (let i = 0; i < r.length; i++) {
         const a = r[i], c = r[(i + 1) % r.length], n = outOf(r, i), o = 0.04;
         const ya = gh(...a), yc = gh(...c), L = Math.hypot(c[0] - a[0], c[1] - a[1]);
-        // chapa grecada vertical en la parte alta y zócalo de bloque gris
-        far.quad('grecada', [a[0] + n[0] * o, g + 2.6, a[1] + n[1] * o], [c[0] + n[0] * o, g + 2.6, c[1] + n[1] * o], [c[0] + n[0] * o, g + 10.3, c[1] + n[1] * o], [a[0] + n[0] * o, g + 10.3, a[1] + n[1] * o], [[0, 0], [L, 0], [L, 7.7], [0, 7.7]], [n[0], 0, n[1]]);
+        // Street View (sept. 2026, C/ Villamanrique 71): panel liso blanco-gris con franja alta gris; zócalo de bloque gris
+        far.quad('pintura', [a[0] + n[0] * o, g + 2.6, a[1] + n[1] * o], [c[0] + n[0] * o, g + 2.6, c[1] + n[1] * o], [c[0] + n[0] * o, g + 9.1, c[1] + n[1] * o], [a[0] + n[0] * o, g + 9.1, a[1] + n[1] * o], null, [n[0], 0, n[1]], C(0xdcdcd8));
+        far.quad('pintura', [a[0] + n[0] * o, g + 9.1, a[1] + n[1] * o], [c[0] + n[0] * o, g + 9.1, c[1] + n[1] * o], [c[0] + n[0] * o, g + 10.3, c[1] + n[1] * o], [a[0] + n[0] * o, g + 10.3, a[1] + n[1] * o], null, [n[0], 0, n[1]], C(0x8a8e90));
+        for (let k = 1; k * 3 < L; k++) { const t = k * 3 / L, x = a[0] + (c[0] - a[0]) * t + n[0] * (o + 0.01), z = a[1] + (c[1] - a[1]) * t + n[1] * (o + 0.01); H.box(far, 'pintura', new THREE.Matrix4().makeRotationY(-Math.atan2(c[1] - a[1], c[0] - a[0])).setPosition(x, g, z), 0, 5.85, 0, 0.03, 6.5, 0.02, C(0xc4c4c0)); }   // juntas de panel
         far.quad('pintura', [a[0] + n[0] * o, ya - 0.3, a[1] + n[1] * o], [c[0] + n[0] * o, yc - 0.3, c[1] + n[1] * o], [c[0] + n[0] * o, g + 2.6, c[1] + n[1] * o], [a[0] + n[0] * o, g + 2.6, a[1] + n[1] * o], null, [n[0], 0, n[1]], C(0x9a9890));
       }
       // cuerpo de entrada (vestíbulo en la esquina SE): frente acristalado y rótulo
@@ -289,7 +295,9 @@ function buildSupers(H, far, near, town, gh) {
       const E = edgeFrame(A, B, out, g);
       H.box(far, 'vidrio', E.m, 0, 1.6, 0.06, E.L - 2, 3.2, 0.04);
       H.box(far, 'grisOsc', E.m, 0, 3.35, 0.4, E.L, 0.3, 0.9);   // visera
-      signQuad(far, E.m, 0, 5.6, 0.08, Math.min(E.L - 1, 11), 1.6, signUV('CASH BAREA', Math.min(E.L - 1, 11) / 1.6, { bg: '#f7f7f4', fg: '#1d3f7a' }));
+      // gran rótulo «BAREA» rojo sobre óvalo blanco en lo alto de la fachada (t8)
+      signQuad(far, E.m, 0, 7.6, 0.08, Math.min(E.L - 1, 9), 2.2, signUV('BAREA', Math.min(E.L - 1, 9) / 2.2, { bg: '#ffffff', fg: '#c8332b' }));
+      signQuad(far, E.m, 0, 5.7, 0.08, 4.2, 0.9, signUV('CASH', 4.2 / 0.9, { bg: '#ffffff', fg: '#c8332b' }));
       ringSegs(r);
       ids.push(b.id);
     }

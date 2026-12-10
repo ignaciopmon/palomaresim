@@ -10551,6 +10551,103 @@
    "carport": 0.3,
    "carportKind": "pergola"
   },
+  "zorrero/Calle Arroyo Riopudio": {
+   "n": 3,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 8]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8]
+   ],
+   "roof": [
+    ["#a8573a", 5],
+    ["#6a6a6a", 1]
+   ],
+   "porch": 0.4,
+   "door": [
+    ["madera", 3],
+    ["metal", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3]
+   ],
+   "garage": 0.2,
+   "garageColor": [
+    ["#8a2a2a", 1],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 3],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4]
+   ],
+   "shutters": [
+    ["persiana", 2],
+    ["ninguna", 2]
+   ],
+   "garden": [
+    ["arbolado", 6],
+    ["tierra", 2]
+   ],
+   "note": "s150, s158, s160 (Street View sept. 2026, «C/ Arroyo Río Pudio» 82, 90 y 19): tapia blanca sobre zócalo de ladrillo visto con pilares de ladrillo y portón de chapa burdeos; pilares de ladrillo con portones de chapa gris oscuro y tapia ocre; murete de mampostería enfoscada gris con celosía de bloque calado roja entre pilares blancos. Sin muros de piedra con empalizada (eso es de C/ Arroyo Zorrero).",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "baseColor": "#b5654a",
+      "pil": "ladrillo",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": [
+       ["#7a2a2a", 1],
+       ["#3e4246", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#d8b07a",
+      "pil": "ladrillo",
+      "h": 2.0,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "baseColor": "#b8b8b0",
+      "baseH": 0.9,
+      "panel": "perf",
+      "color": "#b8423a",
+      "pil": "blanco",
+      "pilColor": "#f1efe8",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#3e4246"
+     },
+     1
+    ]
+   ],
+   "carport": 0.3,
+   "carportKind": "pergola"
+  },
   "poetas/Calle Juan Ramón Jiménez": {
    "n": 14,
    "uniform": false,
@@ -10958,9 +11055,11 @@
    "roofEdge": "peto",
    "conf": 3,
    "fence": {
-    "type": "reja_sobre_murete",
+    "type": "malla",
+    "panel": "reja",
     "color": "#2a2a2a",
     "baseColor": "#a0a09a",
+    "baseH": 0.8,
     "h": 2.0,
     "hedge": false,
     "gate": "chapa",
@@ -10978,9 +11077,11 @@
    "windows": "aluminio_oscuro",
    "conf": 2,
    "fence": {
-    "type": "reja_sobre_murete",
+    "type": "malla",
+    "panel": "reja",
     "color": "#8a8e90",
     "baseColor": "#a0a09a",
+    "baseH": 1.0,
     "h": 2.2,
     "hedge": false,
     "gate": "chapa",
