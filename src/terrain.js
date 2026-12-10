@@ -24,9 +24,11 @@ async function loadHeights(n) {
 // Malla de una tesela: rejilla (seg+1)² con normales analíticas (diferencias centrales del MDT, sin
 // costuras entre teselas) y faldón de 3 m en el borde para tapar las grietas entre niveles de detalle.
 // Las UV son las de PlaneGeometry (u hacia el este, v = 1 en el borde norte).
-function* tileGeometry(x0, zN, S, seg, height, e, out) {
+// cob(x, z, out): giro del adoquín por vértice (atributo aCob; ver ground-mat.js), opcional.
+function* tileGeometry(x0, zN, S, seg, height, e, out, cob = null) {
   const n = seg + 1, d = S / seg, nb = 4 * seg, nv = n * n + nb;
   const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), uv = new Float32Array(nv * 2);
+  const cb = cob ? new Float32Array(nv * 2) : null, cv = [0, 0];
   for (let j = 0; j < n; j++) {
     for (let i = 0; i < n; i++) {
       const k = j * n + i, x = x0 + i * d, z = zN + j * d;
@@ -34,6 +36,7 @@ function* tileGeometry(x0, zN, S, seg, height, e, out) {
       const gx = (height(x + e, z) - height(x - e, z)) / (2 * e), gz = (height(x, z + e) - height(x, z - e)) / (2 * e), l = Math.hypot(gx, 1, gz);
       nor[k * 3] = -gx / l; nor[k * 3 + 1] = 1 / l; nor[k * 3 + 2] = -gz / l;
       uv[k * 2] = i / seg; uv[k * 2 + 1] = 1 - j / seg;
+      if (cb && cob(x, z, cv)) { cb[k * 2] = cv[0]; cb[k * 2 + 1] = cv[1]; }
     }
     if (j % 25 === 24) yield;
   }
@@ -47,6 +50,7 @@ function* tileGeometry(x0, zN, S, seg, height, e, out) {
     const o = n * n + r;
     pos[o * 3] = pos[k * 3]; pos[o * 3 + 1] = pos[k * 3 + 1] - 3; pos[o * 3 + 2] = pos[k * 3 + 2];
     nor.copyWithin(o * 3, k * 3, k * 3 + 3); uv[o * 2] = uv[k * 2]; uv[o * 2 + 1] = uv[k * 2 + 1];
+    if (cb) { cb[o * 2] = cb[k * 2]; cb[o * 2 + 1] = cb[k * 2 + 1]; }
   });
   const idx = new (nv > 65535 ? Uint32Array : Uint16Array)(seg * seg * 6 + nb * 12);
   let q = 0;
@@ -63,6 +67,7 @@ function* tileGeometry(x0, zN, S, seg, height, e, out) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+  if (cb) g.setAttribute('aCob', new THREE.BufferAttribute(cb, 2));
   g.setIndex(new THREE.BufferAttribute(idx, 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   out.g = g;
@@ -331,6 +336,51 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     return k;
   }
 
+  // adoquín orientado: en las calles adoquinadas del casco (gclass.json → cobbleRoads) las hiladas van
+  // perpendiculares al eje de la calle. Por vértice de la malla fina (4 m) se guarda el giro (cos, sen) de la
+  // vía más cercana; en los cruces manda la vía dominante (la más larga) dentro de su calzada, y entre
+  // vértices el giro se interpola (el signo se mantiene a lo largo de cada vía: sin saltos de fase).
+  let cobIdx = null;
+  function cobIndex() {
+    if (cobIdx) return cobIdx;
+    const G = 32, grid = new Map(), segs = [], R = 20, bb = [Infinity, Infinity, -Infinity, -Infinity];
+    for (const ri of GR?.cobble || []) {
+      const p = town?.roads?.[ri]?.p; if (!p || p.length < 2) continue;
+      let L = 0; for (let i = 0; i + 1 < p.length; i++) L += Math.hypot(p[i + 1][0] - p[i][0], p[i + 1][1] - p[i][1]);
+      let px = 0, pz = 0;
+      for (let i = 0; i + 1 < p.length; i++) {
+        const [ax, az] = p[i], [bx, bz] = p[i + 1], l = Math.hypot(bx - ax, bz - az); if (l < 0.05) continue;
+        let tx = (bx - ax) / l, tz = (bz - az) / l;
+        if (tx * px + tz * pz < 0) { tx = -tx; tz = -tz; }     // mismo sentido que el tramo anterior
+        px = tx; pz = tz;
+        const sg = segs.length; segs.push([ax, az, bx, bz, L, -tz, -tx]);   // giro φ = −(θ + 90°)
+        bb[0] = Math.min(bb[0], ax, bx); bb[1] = Math.min(bb[1], az, bz); bb[2] = Math.max(bb[2], ax, bx); bb[3] = Math.max(bb[3], az, bz);
+        for (let gi = Math.floor((Math.min(ax, bx) - R) / G); gi <= Math.floor((Math.max(ax, bx) + R) / G); gi++)
+          for (let gj = Math.floor((Math.min(az, bz) - R) / G); gj <= Math.floor((Math.max(az, bz) + R) / G); gj++) {
+            const key = gi * 100003 + gj; let a = grid.get(key); if (!a) grid.set(key, a = []); a.push(sg);
+          }
+      }
+    }
+    return (cobIdx = { G, grid, segs, R, bb });
+  }
+  function cobAt(x, z, out) {
+    const I = cobIndex(), a = I.grid.get(Math.floor(x / I.G) * 100003 + Math.floor(z / I.G)); if (!a) return false;
+    let best = I.R * I.R, bs = -1, dom = -1, ds = -1;
+    for (const sg of a) {
+      const [ax, az, bx, bz, L] = I.segs[sg], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+      if (d < best) { best = d; bs = sg; }
+      if (d < 4.5 * 4.5 && L > dom) { dom = L; ds = sg; }
+    }
+    const s = ds >= 0 ? ds : bs; if (s < 0) return false;
+    out[0] = I.segs[s][5]; out[1] = I.segs[s][6]; return true;
+  }
+  const cobFor = (x0, zN, S) => {
+    if (!GR?.cobble?.length) return null;
+    const b = cobIndex().bb, R = cobIndex().R;
+    return b[0] - R > x0 + S || b[2] + R < x0 || b[1] - R > zN + S || b[3] + R < zN ? null : cobAt;
+  };
+
   const group = new THREE.Group();
   const loader = new THREE.TextureLoader();
   const T = meta.tiles, S = meta.tile, seg = S / cell;
@@ -438,7 +488,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   const job = opt.stream;
   function wantHi(t, d) {
     if (t.gHi || !t.has) return;
-    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, drawHeight, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
+    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, drawHeight, cell, out, cobFor(t.x0, t.zN, S)); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
     if (job) job.request('ter' + t.i + '_' + t.j, d * 0.5, gen); else runGen(gen());
   }
   function dropHi(t) {

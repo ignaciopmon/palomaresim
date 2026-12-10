@@ -61,8 +61,13 @@ const float G_TS[16] = ${f1(TS)};
 float gHash(vec2 p) { vec3 p3 = fract(vec3(p.xyx) * .1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
 float gNoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f);
   return mix(mix(gHash(i), gHash(i + vec2(1, 0)), f.x), mix(gHash(i + vec2(0, 1)), gHash(i + vec2(1, 1)), f.x), f.y); }
+// giro del adoquín (cos, sen): hiladas perpendiculares al eje de su calle (por vértice, ver terrain.js)
+vec2 gCob = vec2(1., 0.);
+vec2 gRotC(vec2 v) { return vec2(gCob.x * v.x - gCob.y * v.y, gCob.y * v.x + gCob.x * v.y); }
 // material c en el punto w (m): albedo lineal; nrm = inclinación (x, z) en el plano del suelo; cav = cavidad
 vec3 gMat(int c, vec2 w, vec2 dx, vec2 dy, float mac, out vec2 nrm, out float cav) {
+  bool rc = c == 2;
+  if (rc) { w = gRotC(w); dx = gRotC(dx); dy = gRotC(dy); }
   float sc = 1.0 / G_SCL[c]; float L = float(c);
   vec4 a = textureGrad(uGAlb, vec3(w * sc, L), dx * sc, dy * sc);
   vec4 n = textureGrad(uGNrm, vec3(w * sc, L), dx * sc, dy * sc);
@@ -80,6 +85,7 @@ vec3 gMat(int c, vec2 w, vec2 dx, vec2 dy, float mac, out vec2 nrm, out float ca
     float row = floor(w.y / U.y); float col = floor((w.x + mod(row, 2.) * U.z) / U.x);
     a.rgb *= .88 + .24 * gHash(vec2(col, row) + L * 17.31);
   }
+  if (rc) nn = vec2(gCob.x * nn.x + gCob.y * nn.y, -gCob.y * nn.x + gCob.x * nn.y);
   nrm = nn * G_NST[c]; cav = n.b;
   return a.rgb * uGK[c];
 }
@@ -95,6 +101,7 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
   float camD = length(cameraPosition - vGWp);
   float fFar = smoothstep(70.0, 190.0, camD);
   if (uHi > .5 && fFar < .999) {
+    { float l = length(vCob); if (l > .01) gCob = vCob / l; }
     float N = uClsN;
     vec2 pc = (w - uTile.xy) * (N / uTile.z) - .5;
     vec2 fl = floor(pc), f = pc - fl; ivec2 i0 = ivec2(fl), mx = ivec2(int(N) - 1);
@@ -196,12 +203,12 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
     Object.assign(sh.uniforms, shared, uni);
     sh.vertexShader = sh.vertexShader
       .replace('#include <common>', `#include <common>
-varying vec3 vGWp;
+varying vec3 vGWp; attribute vec2 aCob; varying vec2 vCob;
 #ifdef RAISED
 attribute float aRaise; varying float vRaise; attribute vec2 aSw; varying vec2 vSw;
 #endif`)
       .replace('#include <project_vertex>', `#include <project_vertex>
-vGWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
+vGWp = (modelMatrix * vec4(transformed, 1.0)).xyz; vCob = aCob;
 #ifdef RAISED
 vRaise = aRaise; vSw = aSw;
 { // la acera se ve 12 cm más alta, pero su profundidad es la del suelo (+3 mm): lo que está apoyado en el
@@ -213,7 +220,7 @@ vRaise = aRaise; vSw = aSw;
 #endif`);
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
-uniform sampler2D uCls, uTint; uniform vec3 uTile; uniform float uHi, uTime, uClsN; varying vec3 vGWp;
+uniform sampler2D uCls, uTint; uniform vec3 uTile; uniform float uHi, uTime, uClsN; varying vec3 vGWp; varying vec2 vCob;
 #ifdef RAISED
 varying float vRaise; varying vec2 vSw;
 #endif
@@ -237,5 +244,5 @@ vec4 gC = texture(uGAlb, vec3(vCuv, 15.)); vec4 gN = texture(uGNrm, vec3(vCuv, 1
 diffuseColor.rgb *= gC.rgb * uGK[15] * (0.92 + 0.16 * fract(sin(floor(vCuv.x * 2.) * 12.9898) * 43758.5)) * (0.85 + 0.15 * gN.b);`);
   };
   curbMat.customProgramCacheKey = () => 'gcurb';
-  return { patch, curbMat, shared };
+  return { patch, curbMat, shared, cobble: gc.cobbleRoads || [] };
 }

@@ -560,8 +560,8 @@ def main():
     # huellas del IGN que juntan varios edificios (hileras, bloque + local, patios de manzana rellenos): se parten
     # en cuerpos reales con parcelas + LiDAR (tools/split_blocks.py; después de la calzada, que no cambia)
     if N > 2:
-        from split_blocks import split as split_blocks, write_map
         os.environ.setdefault('PS_RAW', os.path.relpath(RAW, ROOT))
+        from split_blocks import split as split_blocks, write_map
         write_map(split_blocks(town))
         blds = town['buildings']
     with open(os.path.join(OUT, 'town.json'), 'w', encoding='utf-8') as f:
