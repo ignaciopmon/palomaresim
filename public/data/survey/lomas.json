@@ -7264,10 +7264,14 @@
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.5,
    "trees": "árboles jóvenes sueltos en alcorque",
-   "lamps": "farola_alta",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "chalets aislados; el tramo central (nº 9-25) solo tiene Street View de 2008",
-   "overheadWires": false
+   "note": "chalets aislados; el tramo central (nº 9-25) solo tiene Street View de 2008; farolas (Street View jul 2008, nº 18 hacia el ONO): columna recta alta gris con luminaria en punta, no báculo curvo",
+   "overheadWires": false,
+   "lampColor": "galvanizado",
+   "lampHeight": 8,
+   "lampArm": 0,
+   "lampSpacing": 30
   },
   "Calle Aznalcazar": {
    "pavement": "asfalto",
@@ -7304,10 +7308,15 @@
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farola_alta",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "casas de una planta ocres con pérgolas; un solar vacío vallado con malla hacia el norte",
-   "overheadWires": false
+   "note": "casas de una planta ocres con pérgolas; un solar vacío vallado con malla hacia el norte; farolas (Street View sept 2026, nº 3 hacia el ONO): columna recta galvanizada de ~8 m con luminaria LED en punta, a un lado; no báculo curvo",
+   "overheadWires": false,
+   "lampColor": "galvanizado",
+   "lampHeight": 8,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 30
   },
   "Calle Camas": {
    "pavement": "asfalto",
@@ -7359,10 +7368,15 @@
    "sidewalk": "baldosa_roja",
    "sidewalkW": 2.0,
    "trees": "olivos (en el parque)",
-   "lamps": "farola_alta",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "parque con olivos vallado con malla verde; bloques blancos con zócalo de ladrillo",
-   "overheadWires": false
+   "note": "parque con olivos vallado con malla verde; bloques blancos con zócalo de ladrillo; farolas (Street View sept 2026, nº 28 hacia el O): columna recta galvanizada de ~8 m con luminaria LED en punta en la acera del parque (sur); no báculo curvo",
+   "overheadWires": false,
+   "lampColor": "galvanizado",
+   "lampHeight": 8,
+   "lampArm": 0,
+   "lampSide": "sur",
+   "lampSpacing": 30
   },
   "Calle San Juan de Aznalfarache": {
    "pavement": "asfalto",
@@ -7371,10 +7385,10 @@
    "trees": "ninguno",
    "lamps": "farol villa",
    "parking": "línea",
-   "note": "hileras de adosados de ladrillo (rosado/naranja); farolas (Street View sept 2026, lo_6, nº 22 hacia el NNE): farol de villa con fuste liso gris y farol hexagonal oscuro a ~4,2 m, no columnas LED",
+   "note": "hileras de adosados de ladrillo (rosado/naranja); farolas (Street View sept 2026, lo_6, nº 22 hacia el NNE): farol de villa con fuste liso gris y farol hexagonal oscuro a ~4,2 m en la acera OESTE (la de las verjas), no columnas LED; coches en línea en la acera este",
    "lampColor": "gris",
    "lampHeight": 4.2,
-   "lampSide": "un_lado",
+   "lampSide": "oeste",
    "lampSpacing": 24,
    "lanternColor": "negro",
    "overheadWires": false

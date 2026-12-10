@@ -24,7 +24,7 @@ function floodPatch(mat) {
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 	{ float lmW = 0.0;
 	  for ( int i = 0; i < ${n}; i ++ ) { vec4 f = lmFlood[ i ]; float d = length( vLmW.xz - f.xy );
-	    float hy = vLmW.y - f.w; lmW = max( lmW, ( 1.0 - smoothstep( f.z * 0.85, f.z, d ) ) * mix( 1.0, 0.55, smoothstep( 0.0, 22.0, hy ) ) ); }
+	    float hy = vLmW.y - f.w; lmW = max( lmW, ( 1.0 - smoothstep( f.z * 0.85, f.z, d ) ) * mix( 1.0, 0.4, smoothstep( 0.0, 20.0, hy ) ) ); }
 	  totalEmissiveRadiance *= diffuseColor.rgb * lmW * ( 1.0 - 0.75 * smoothstep( 0.6, 0.9, abs( vLmN.y ) ) ); }`);
   };
   mat.customProgramCacheKey = () => 'lm-flood-' + n;
@@ -1811,7 +1811,7 @@ export function buildLandmarks(town, groundHeight) {
     ocreLuces: std(0xd8a531, { roughness: 0.6 }),
     panoLuces: std(0xb56d3e, { roughness: 0.8 }),
     albardilla: std(0xd8d4ca, { roughness: 0.9 }),
-    farol: std(0xf4ecd0, { roughness: 0.15, emissive: 0xffd9a0, emissiveIntensity: 0.16, transparent: true, opacity: 0.85 }),
+    farol: std(0xf4ecd0, { roughness: 0.15, emissive: 0x2a2416, transparent: true, opacity: 0.85 }),
     tierra: std(0x6b5238, { roughness: 1 }),
     persianaV: std(0x3e4a3a, { roughness: 0.7 }),
     hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
@@ -1844,8 +1844,8 @@ export function buildLandmarks(town, groundHeight) {
   };
   Object.assign(mats, extraMats);
   // noche: faroles encendidos y focos en la iglesia y el Ayuntamiento (materiales compartidos, sin copias)
-  registerNightMaterial(mats.farol, 0.16, 3.2);
-  for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.9); }
+  registerNightMaterial(mats.farol, 1, 24);          // de día, el brillo de siempre; de noche, luz cálida
+  for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.6); }
   const group = ms.build(mats);
   group.name = 'landmarks';
   if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);

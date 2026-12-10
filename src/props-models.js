@@ -7,7 +7,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // ───────────────────────── atlas (canvas) ─────────────────────────
 // Rejilla de 8×4 celdas de 128 px. Celda 0 = blanco (partes sin textura).
 const CELL = 128, COLS = 8, ROWS = 4, AW = CELL * COLS, AH = CELL * ROWS;
-export const TEX = { white: 0, stop: 1, ceda: 2, peatones: 3, prohibida: 4, espejo: 5, correos: 6, tapaRed: 7, tapaCuad: 8, alcorque: 9, bus: 10, panel: 11, rejilla: 12, tapaRed2: 13 };
+export const TEX = { white: 0, stop: 1, ceda: 2, peatones: 3, prohibida: 4, espejo: 5, correos: 6, tapaRed: 7, tapaCuad: 8, alcorque: 9, bus: 10, panel: 11, rejilla: 12, tapaRed2: 13, glorieta: 14 };
 // rectángulo UV [u0, v0, u1, v1] de una celda (con margen para el mipmap)
 export function cellUV(i, inset = 3) {
   const cx = i % COLS, cy = Math.floor(i / COLS);
@@ -31,6 +31,17 @@ const DRAW = {
     g.fillStyle = '#c4122f'; poly(g, 8, 58, Math.PI / 8); g.fill();
     g.strokeStyle = '#fff'; g.lineWidth = 2.5; poly(g, 8, 53, Math.PI / 8); g.stroke();
     g.fillStyle = '#fff'; g.font = 'bold 34px Arial, Helvetica, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('STOP', 64, 66);
+  },
+  [TEX.glorieta]: g => {   // R-402: intersección de sentido giratorio obligatorio (disco azul, tres flechas blancas)
+    g.fillStyle = '#fff'; g.fillRect(0, 0, CELL, CELL);
+    g.fillStyle = '#1d4f9c'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill();
+    g.strokeStyle = '#fff'; g.fillStyle = '#fff'; g.lineWidth = 9;
+    for (let i = 0; i < 3; i++) {
+      const a0 = i * 2 * Math.PI / 3 - Math.PI / 2, a1 = a0 + 1.45;
+      g.beginPath(); g.arc(64, 64, 34, a0, a1); g.stroke();
+      const hx = 64 + Math.cos(a0) * 34, hz = 64 + Math.sin(a0) * 34, tx = Math.sin(a0), tz = -Math.cos(a0);   // punta en sentido antihorario visto de frente
+      g.beginPath(); g.moveTo(hx + tx * 14, hz + tz * 14); g.lineTo(hx - tz * 11, hz + tx * 11); g.lineTo(hx + tz * 11, hz - tx * 11); g.closePath(); g.fill();
+    }
   },
   [TEX.ceda]: g => {   // R-1: triángulo invertido, orla roja
     g.fillStyle = '#c4122f'; poly(g, 3, 64, -Math.PI / 2); g.fill();
@@ -677,7 +688,7 @@ function plate(k, kind, size, t) {
   let geo;
   if (kind === 'stop') geo = () => new THREE.CircleGeometry(size / 2, 8, Math.PI / 8);
   else if (kind === 'ceda') geo = () => new THREE.CircleGeometry(size / 2, 3, -Math.PI / 2);
-  else if (kind === 'circular') geo = () => new THREE.CircleGeometry(size / 2, 20);
+  else if (kind === 'circular' || kind === 'glorieta') geo = () => new THREE.CircleGeometry(size / 2, 20);
   else geo = () => new THREE.PlaneGeometry(size, size);
   k.add(geo(), '#ffffff', { t: [t[0], t[1], t[2] + 0.012], tex: TEX[kind === 'cuadrada' ? 'peatones' : kind === 'circular' ? 'prohibida' : kind] });
   k.add(geo(), back, { t: [t[0], t[1], t[2] - 0.002], r: [0, Math.PI, 0] });
@@ -690,6 +701,15 @@ export function geoSenal(kind, size = 0.6) {
   k.cyl(0.04, 0.04, 0.03, 8, '#9ca3a7', { t: [0, yc + size / 2 + 0.065, -0.05] });
   for (const dy of [-size * 0.25, size * 0.25]) k.box(0.1, 0.04, 0.05, '#8a9094', { t: [0, yc + dy, -0.02] });
   plate(k, kind, size, [0, yc, 0]);
+  return k;
+}
+// entrada de glorieta: R-402 (sentido giratorio) encima de R-1 (ceda el paso) en el mismo poste
+export function geoSenalGlorieta() {
+  const k = new Kit(), yT = 2.85, sT = 0.6, yB = 2.1, sB = 0.7, H = yT + sT / 2 + 0.05;
+  k.cyl(0.038, 0.038, H, 8, '#9ca3a7', { t: [0, H / 2, -0.05] });
+  k.cyl(0.04, 0.04, 0.03, 8, '#9ca3a7', { t: [0, H + 0.015, -0.05] });
+  for (const [y, s] of [[yT, sT], [yB, sB]]) for (const dy of [-s * 0.25, s * 0.25]) k.box(0.1, 0.04, 0.05, '#8a9094', { t: [0, y + dy, -0.02] });
+  plate(k, 'glorieta', sT, [0, yT, 0]); plate(k, 'ceda', sB, [0, yB, 0]);
   return k;
 }
 // señal en bandera sobre fachada: pletina en la pared (z=0), ménsula hacia +z y placa mirando a +x

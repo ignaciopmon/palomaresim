@@ -667,7 +667,7 @@
    "lampColor": "galvanizado",
    "lanternColor": "gris oscuro",
    "lampHeight": 4.5,
-   "lampSide": "un_lado",
+   "lampSide": "oeste",
    "lampSpacing": 30,
    "overheadWires": true,
    "poles": "madera",
@@ -687,7 +687,35 @@
      "overheadWires": false,
      "note": "A-8051 entre olivos: sin acera, sin farolas, sin tendido a la vista"
     }
-   ]
+   ],
+   "wireSide": "oeste"
+  },
+  "@-202,590": {
+   "pavement": "asfalto",
+   "lamps": "columna",
+   "lampColor": "galvanizado",
+   "lampHeight": 10,
+   "lampArm": 0.3,
+   "lampSide": "un_lado",
+   "lampSpacing": 24,
+   "bins": "ninguno",
+   "overheadWires": false,
+   "parking": "ninguno",
+   "note": "FICHA POR POSICIÓN: anillo (vía sin nombre) de la glorieta Avda. de Coria / Ctra. de Coria / Avda. del Aljarafe: columnas galvanizadas altas y delgadas (~10 m) con luminaria LED en punta por el borde exterior; isleta con olivos, seto y monolito; señales de glorieta y ceda el paso en las entradas (w6/fin/01-05, Street View sept 2026)"
+  },
+  "Calle Azafrán": {
+   "pavement": "asfalto",
+   "lamps": "farol villa",
+   "lampColor": "galvanizado",
+   "lanternColor": "gris oscuro",
+   "lampHeight": 4.5,
+   "lampSide": "este",
+   "lampSpacing": 28,
+   "overheadWires": true,
+   "poles": "madera",
+   "wireSide": "oeste",
+   "trees": "ninguno (setos y palmeras de las parcelas)",
+   "note": "calle estrecha entre setos altos; postes de madera del tendido (el más visible en la acera oeste); farol villa en la acera este (Street View sept 2026, nº 4 hacia el SSE)"
   }
  }
 }

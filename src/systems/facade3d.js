@@ -357,6 +357,17 @@ export function init(ctx) {
       if (+F.signW > 0) st = { ...st, w: +F.signW };
       poiFace.set(f, [{ poi: { n: text, k: 'censo-' + kind + (F.signSub ? '|' + F.signSub : ''), p: [(f.a[0] + f.c[0]) / 2, (f.a[1] + f.c[1]) / 2] }, st }]);
     }
+    // un comercio con ficha ya lleva su rótulo: el POI del mapa del mismo tipo a < 20 m (p. ej. la farmacia de
+    // Av. Coria 30, cuyo punto cae en la casa vecina) no se rotula otra vez en otra fachada
+    const CAT = { pharmacy: 'farmacia', cafe: 'bar', bar: 'bar', restaurant: 'bar', convenience: 'tienda', supermarket: 'tienda' };
+    // (farmacias: basta el tipo; el resto, solo si el nombre comparte una palabra de 4+ letras)
+    const words = s => new Set(norm(s).split(/[^a-z0-9ñ]+/).filter(w => w.length >= 4));
+    const censo = [...poiFace.values()].flat().filter(e => e.poi.k.startsWith('censo-')).map(e => [e.poi.k.slice(6).split('|')[0], e.poi.p, words(e.poi.n)]);
+    const same = (poi, k, W) => (k === CAT[poi.k] || (k === 'restaurante' && CAT[poi.k] === 'bar')) && (poi.k === 'pharmacy' || [...words(poi.n)].some(w => W.has(w)));
+    for (const [f, L] of [...poiFace]) {
+      const keep = L.filter(({ poi }) => poi.k.startsWith('censo-') || !CAT[poi.k] || !censo.some(([k, p, W]) => same(poi, k, W) && Math.hypot(p[0] - poi.p[0], p[1] - poi.p[1]) < 20));
+      if (keep.length !== L.length) { if (keep.length) poiFace.set(f, keep); else poiFace.delete(f); }
+    }
   }
 
   // ---------------- cubiertas: un juego de remates por edificio, en su fachada más larga

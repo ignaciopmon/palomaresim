@@ -582,8 +582,10 @@
    "shop": "La Tiendecita",
    "shopKind": "tienda",
    "conf": 3,
-   "note": "cornisas y vuelos de balcón en albero; toldo amarillo",
-   "awning": "#e0b52a"
+   "note": "cornisas y vuelos de balcón en albero; rótulo «La Tiendecita» en letra cursiva gris oscuro pintado sobre el muro blanco; toldo crema con letras oscuras; zócalo de plaqueta rojiza (n8/sv/shp_1, desde C. Iglesia 20 hacia el NE)",
+   "awning": "#e9dcae",
+   "signBg": "#f4f2ec",
+   "signColor": "#3a3a3a"
   },
   "0749522QB6304N": {
    "wall": "#f4f2ec",
@@ -946,8 +948,15 @@
    "note": "muro salmón-teja; zócalo de mampostería de piedra irregular (~1,1 m); rótulo de chapa oscura «El Huerto del Portugués» con letras blancas; toldos crema con letras marrones «COMIDAS CASERAS» / «ASADOR EL HUERTO DEL PORTUGUÉS»; persianas metálicas en las ventanas (f7/sv/shop_4)",
    "side": "Calle Velázquez",
    "awning": "#efe9d8",
-   "signBg": "#2e3033",
-   "signColor": "#ffffff"
+   "signBg": "#f1efe8",
+   "signColor": "#2e3033",
+   "shop2": {
+    "shop": "El Huerto del Portugués",
+    "side": "Calle Municipio de Batabano",
+    "shopKind": "restaurante",
+    "signBg": "#2e3033",
+    "signColor": "#ffffff"
+   }
   },
   "0848101QB6304N": {
    "wall": "#f4f2ec",
@@ -1751,10 +1760,10 @@
    "note": "terraza elevada con muro de ladrillo amarillo y escalera"
   },
   "0646703QB6304N": {
-   "wall": "#f4f2ec",
-   "plinth": "#d8d3c6",
-   "plinthMat": "plaqueta",
-   "plinthH": 0.6,
+   "wall": "#34449a",
+   "plinth": "#5c5e62",
+   "plinthMat": "granito",
+   "plinthH": 0.5,
    "floors": 2,
    "windows": "aluminio_oscuro",
    "shutters": "persiana",
@@ -1762,9 +1771,11 @@
    "shop": "CLÍNICA ESTRELLA DENTAL",
    "shopKind": "otro",
    "conf": 3,
-   "note": "dos locales: clínica dental (rótulo azul) y clínica de salud (rótulo gris)",
+   "note": "bajo pintado azul añil con banda azul y letras blancas «CLÍNICA ESTRELLA DENTAL» y diente; escaparate con vinilo; zócalo de granito gris oscuro; planta alta blanca con balcones negros; toldo azul en la esquina (n8/sv/shp_2, shp_3)",
    "signBg": "#1f4f9a",
-   "signColor": "#ffffff"
+   "signColor": "#ffffff",
+   "wall2": "#f4f2ec",
+   "side": "Calle Manuel Sanguino González"
   },
   "0543307QB6304S": {
    "wall": "#f4f2ec",

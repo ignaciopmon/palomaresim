@@ -557,8 +557,9 @@ def main():
     # calzada): tools/fix_roadway.py
     from fix_roadway import fix as fix_roadway
     fix_roadway(town)
-    # huellas del IGN que juntan varios edificios (hileras, bloque + local, patios de manzana rellenos): se parten
-    # en cuerpos reales con parcelas + LiDAR (tools/split_blocks.py; después de la calzada, que no cambia)
+    # huellas del IGN que son una manzana entera (bloque + locales + patios + solares) o que repiten edificios de
+    # Catastro: se parten con Catastro (RAW/cbp_*.gml) o, si no hay, con el LiDAR (tools/split_blocks.py; después de
+    # la calzada, que no cambia)
     if N > 2:
         os.environ.setdefault('PS_RAW', os.path.relpath(RAW, ROOT))
         from split_blocks import split as split_blocks, write_map

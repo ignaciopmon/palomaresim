@@ -35,7 +35,8 @@
    "poles": "madera",
    "parking": "línea",
    "seen": "b_3 J. R. Jiménez, b_4 R. Alberti, b_5 H. Machado",
-   "note": "farol villa oscuro a un lado; tendido en postes de madera; aceras estrechas o ninguna junto a solares"
+   "note": "farol villa oscuro a un lado; tendido en postes de madera; aceras estrechas o ninguna junto a solares; postes del tendido en la MISMA acera que los faroles (Street View feb 2025, Hermanos Machado nº 13 hacia el ENE)",
+   "wireSide": "farolas"
   },
   "estrellas": {
    "lamps": "farol_villa",

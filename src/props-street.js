@@ -244,12 +244,13 @@ const HALO_MAT = M.haloMaterial(), HALO_LED = '#fff0dc', HALO_WARM = '#ffb866';
 // Cada censo puede traer un apartado `streets: { "Nombre de la vía": {…} }` mirado en Street View:
 //   pavement, sidewalk, sidewalkW, trees (texto), lamps (farol_clasico | farola_alta | fernandina | farol_pared |
 //   poste_brazo | ninguna), parking (línea | batería | ninguno), note
-// y, si se observó, lampColor, lampSide (un_lado | dos_lados | tresbolillo | fachada), lampSpacing (m),
+// y, si se observó, lampColor, lampSide (un_lado | dos_lados | tresbolillo | fachada | norte | sur | este | oeste),
+// wireSide (norte | sur | este | oeste | farolas: acera de los postes del tendido), lampSpacing (m),
 // treeSpecies, treeSpacing (m), treeSide, treePit (alcorque | parterre | ninguno), bollards (pilona | fundicion |
 // ninguno), benches, bins (contenedores_superficie | soterrados | ninguno), overheadWires, y `tramos`:
 // [{ bbox: [x0, z0, x1, z1], …campos }] para las vías que cambian a lo largo de su recorrido.
 // Las zonas de detrás pisan los campos de las de delante (calles.json, la mía, va la última).
-// Una vía sin ficha sigue la regla genérica de abajo.
+// Una vía sin nombre puede tener ficha por posición («@x,z»). Una vía sin ficha sigue la regla genérica de abajo.
 const DATA_DIR = (typeof location !== 'undefined' && new URLSearchParams(location.search).get('d')) || 'data';
 const STREET_ZONES = ['lomas', 'casco', 'resto', 'calles', 'calles_zonas'];
 const normName = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '')
@@ -322,6 +323,7 @@ function speciesOf(txt) {
 const LAMP_KINDS = [[/ningun|sin farol|no hay/, 'ninguno'], [/pared|fachada|brazo mural/, 'pared'], [/fernand|fundici/, 'fernandina'], [/poste|tendido/, 'poste'],
   [/villa|clasic|clásic/, 'villa'], [/columna|recta/, 'columna'], [/alta|baculo|báculo|led|vial/, 'baculo']];
 const LAMP_COLORS = { negro: '#18191b', negra: '#18191b', gris: '#5d6267', 'gris oscuro': '#3a3e42', verde: '#1f3a2c', 'verde oscuro': '#1c3127', blanco: '#d8d8d2', blanca: '#d8d8d2', galvanizado: '#8f969b', 'gris claro': '#9a9fa3', marron: '#3b2f27', 'marrón': '#3b2f27' };
+const COMPASS = { norte: [0, -1], sur: [0, 1], este: [1, 0], oeste: [-1, 0] };   // x = Este, z = Sur
 const colorOf = c => (c ? LAMP_COLORS[String(c).toLowerCase()] || (/^#/.test(c) ? c : null) : null);
 const truthy = v => v === true || /^(s[ií]|true|yes|1)$/i.test(String(v ?? ''));
 const falsy = v => v === false || /^(no|ningun[oa]?|false|0|ninguno)$/i.test(String(v ?? ''));
@@ -331,6 +333,11 @@ function normSpec(f) {
   const lt = String(f.lamps ?? '').toLowerCase();
   for (const [re, k] of LAMP_KINDS) if (re.test(lt)) { s.lamp = k; break; }
   if (f.lampSide) s.lampSide = String(f.lampSide).toLowerCase().replace(/\s+/g, '_');
+  // lado fijo por rumbo (oeste | este | norte | sur, o «lado_oeste»…): un_lado en esa acera, no en la más ancha
+  const dirOf = v => { const m = /(norte|sur|este|oeste)$/.exec(String(v || '').toLowerCase().replace(/\s+/g, '_')); return m ? COMPASS[m[1]] : null; };
+  if (dirOf(f.lampSide)) { s.lampDir = dirOf(f.lampSide); s.lampSide = 'un_lado'; }
+  if (dirOf(f.wireSide)) s.wireDir = dirOf(f.wireSide);       // acera de los postes del tendido
+  else if (/farol/i.test(String(f.wireSide || ''))) s.wireWithLamps = true;   // tendido en la misma acera que las farolas
   if (s.lampSide === 'fachada' && !s.lamp) s.lamp = 'pared';
   if (+f.lampSpacing > 3) s.lampSpacing = +f.lampSpacing;
   if (f.lampColor) s.lampColor = colorOf(f.lampColor);
@@ -372,8 +379,20 @@ export function streetSpecs(town) {
   // ficha de la vía → perfil de su zona (zona mayoritaria de los edificios junto a la vía) → regla genérica.
   // La ficha propia se monta sobre el perfil de la zona: lo que no se observó en la calle lo pone la zona.
   const zoneOf = roadZones(town, roads), P = ZONEDATA.profiles || {}, merged = new Map();
+  // fichas por posición («@x,z», para vías sin nombre como el anillo de una glorieta): la vía sin nombre que
+  // pasa a menos de 20 m de ese punto
+  const atKeys = [...S.keys()].filter(k => /^@-?[\d.]+,-?[\d.]+$/.test(k)).map(k => [k, ...k.slice(1).split(',').map(Number)]);
+  const atOf = r => {
+    if (r.n || !atKeys.length || !r.p || r.p.length < 2) return '';
+    for (const [k, x, z] of atKeys) for (let i = 0; i + 1 < r.p.length; i++) {
+      const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], ex = bx - ax, ez = bz - az, l2 = ex * ex + ez * ez || 1e-9;
+      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / l2));
+      if (Math.hypot(ax + ex * t - x, az + ez * t - z) < 20) return k;
+    }
+    return '';
+  };
   const byRoad = roads.map((r, ri) => {
-    const nk = r.n ? normName(r.n) : '', own = nk ? S.get(nk) : null, z = zoneOf[ri];
+    const nk = r.n ? normName(r.n) : atOf(r), own = nk ? S.get(nk) : null, z = zoneOf[ri];
     const prof = z && P[z] ? { ...P[z], ...(MINOR_KINDS.has(r.k) ? MINOR_DEF : {}), ...((P[z].porTipo || {})[r.k] || {}) } : null;
     if (!prof) return own ? byName.get(nk) : null;
     const key = nk + '|' + z + '|' + r.k; let sp = merged.get(key);
@@ -618,6 +637,7 @@ export function buildStreet(o) {
   const G = {
     stop: M.geoSenal('stop', 0.6).geo(), ceda: M.geoSenal('ceda', 0.8).geo(), peatones: M.geoSenal('cuadrada', 0.6).geo(),
     prohibida: M.geoSenal('circular', 0.6).geo(), prohibidaPared: M.geoSenalBandera('circular', 0.5).geo(), espejo: M.geoEspejo().geo(),
+    glorieta: M.geoSenalGlorieta().geo(),
   };
   // vía y segmento más cercanos a un punto
   const segGrid = new Map(), SG = 16;
@@ -734,6 +754,28 @@ export function buildStreet(o) {
     if (bestJ && bestJ.vi <= n.i) { dx = -dx; dz = -dz; }
     if (bestJ && bestJ.d > 0.5) { const q = r.p[bestJ.vi]; const l = Math.hypot(q[0] - x, q[1] - z); dx = (q[0] - x) / l; dz = (q[1] - z) / l; }
     placeSign(poi.k === 'stop' ? G.stop : G.ceda, n.px - dx * 1.5, n.pz - dz * 1.5, dx, dz, poi.k === 'stop' ? 'stop' : 'cedaPaso');
+  }
+  // entradas de glorieta: R-402 + R-1 a la derecha, unos 9 m antes del anillo (no en las salidas de sentido único)
+  for (const [cx, cz, R] of rbouts) {
+    if (R < 4 || !inBounds(cx, cz, 2)) continue;
+    roads.forEach((r, ri) => {
+      if (!DRIVE.has(r.k) || r.k === 'service' || r.k === 'pedestrian' || r.p.length < 2) return;
+      for (const end of [0, r.p.length - 1]) {
+        const E = r.p[end], d = Math.hypot(E[0] - cx, E[1] - cz);
+        if (d < R + 1 || d > R + 10) continue;
+        if (r.ow && ((end === 0) === (r.ow === 1))) continue;                 // sentido único que sale de la glorieta
+        // punto del eje 9 m antes del anillo
+        let B = null, acc = 0;
+        for (let i = end, st = end === 0 ? 1 : -1; i + st >= 0 && i + st < r.p.length; i += st) {
+          const a = r.p[i], b = r.p[i + st], L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (acc + L >= 9) { const t = (9 - acc) / (L || 1); B = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; break; }
+          acc += L;
+        }
+        if (!B || Math.hypot(B[0] - cx, B[1] - cz) < d + 4) continue;     // tramo del propio anillo
+        const l = Math.hypot(E[0] - B[0], E[1] - B[1]) || 1;
+        placeSign(G.glorieta, B[0], B[1], (E[0] - B[0]) / l, (E[1] - B[1]) / l, 'entradaGlorieta');
+      }
+    });
   }
   // pasos de peatones: S-13 a cada lado (60 %) y pilonas flanqueando el rebaje
   const crossings = [];
@@ -880,7 +922,8 @@ export function buildStreet(o) {
         const kind = sp.lamp, SP = sp.lampSpacing || LAMP_SP[kind];
         if (lampOcc.near(smp.x, smp.z, SP * 0.55) || jOcc.near(smp.x, smp.z, 3.5)) continue;
         const mode = sp.lampSide || (kind === 'pared' ? 'fachada' : 'tresbolillo');
-        const groups = mode === 'dos_lados' ? [[side, -side], [-side, side]] : mode === 'un_lado' ? [[fixedSide]] : [[side, -side]];
+        const dirSide = sp.lampDir ? (smp.side[0].nx * sp.lampDir[0] + smp.side[0].nz * sp.lampDir[1] >= 0 ? 1 : -1) : fixedSide;
+        const groups = mode === 'dos_lados' ? [[side, -side], [-side, side]] : mode === 'un_lado' ? [[dirSide]] : [[side, -side]];
         let placed = false;
         for (const alts of groups) {
           for (const sd of alts) {
@@ -1316,10 +1359,13 @@ export function buildStreet(o) {
     if (RS?.zone && !forced) return;
     if (!rural && !forced && !(r.k === 'residential' && h2(r.p[0][0], r.p[0][1], 142) < 0.3)) return;
     let sd = h2(r.p[0][0], r.p[0][1], 140) < 0.5 ? 1 : -1;
-    if (RS?.zone) {   // urbanizaciones: el tendido va por la acera estrecha (la ancha lleva las farolas)
+    if (RS?.wireDir) {   // acera observada (ficha: wireSide)
+      let d = 0; for (const smp of list) d += smp.side[0].nx * RS.wireDir[0] + smp.side[0].nz * RS.wireDir[1];
+      sd = d >= 0 ? 1 : -1;
+    } else if (RS?.zone) {   // urbanizaciones: el tendido va por la acera estrecha (la ancha lleva las farolas)
       let wa = 0, wb = 0;
       for (const smp of list) { wa += Math.min(6, smp.side[0].fac - (smp.side[0].curb ?? hwOf(r))); wb += Math.min(6, smp.side[1].fac - (smp.side[1].curb ?? hwOf(r))); }
-      sd = wa >= wb ? -1 : 1;
+      sd = (wa >= wb) !== !!RS.wireWithLamps ? -1 : 1;
     }
     const pGeo = RS?.poles === 'hormigon' ? poleGeoH : poleGeo;
     // tramos de postes consecutivos: solo se dibujan cadenas de 3 o más (un poste suelto no tiene sentido)

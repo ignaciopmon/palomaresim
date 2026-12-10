@@ -1,38 +1,32 @@
 #!/usr/bin/env python3
-"""Parte las huellas de Overture/IGN (OV…) que no son UN edificio sino varios (una hilera de casas de varias
-parcelas, un bloque con su patio de manzana, un bloque alto pegado a un local de una planta) en cuerpos reales.
+"""Parte las huellas de Overture/IGN (OV…) y los volúmenes LIDAR… que son una MANZANA ENTERA (bloque + locales +
+patios + solares dibujados como un solo polígono, con las plantas del cuerpo más alto) en los edificios reales.
 
-Por qué: el mapa del IGN que trae Overture dibuja a veces la manzana o el conjunto de una promoción como un único
-polígono, con un único nº de plantas (el máximo). El juego lo levantaba como un bloque macizo: patios y solares
-rellenos, locales de una planta a la altura del bloque de pisos (rotonda Avda. de Coria / Avda. del Aljarafe,
-OV007532: bloque de 4 plantas + local de 1 planta + patio, todo a 4 plantas).
+Por qué: fuera del casco, el mapa del IGN que trae Overture dibuja a veces la manzana o la promoción entera como un
+polígono; el juego la levantaba como un bloque macizo (rotonda Avda. de Coria / Avda. del Aljarafe: OV007531 y
+OV007532, bloques de 4 plantas de hasta 145 × 93 m donde hay bloques de 3 plantas con torreones de escalera, un local
+de 1 planta y patios).
 
-Método, por edificio OV… del término (centro dentro de muni.json) y no protegido (hitos citados en src/):
-  1. Parcelas: si la huella cubre ≥ 2 parcelas catastrales de verdad (trozo de ≥ MIN_BODY m² que no es una
-     franja de borde), se corta por los linderos: un edificio por parcela (el mayor conserva el id original, los
-     demás «<id>_2», «<id>_3»…). Las franjas fuera de parcela se pegan al trozo vecino.
-  2. LiDAR (MDSn de edificación del PNOA, 2,5 m, ya normalizado sobre el terreno) en una malla de 0,5 m girada a la
-     dirección dominante del trozo (así los cortes salen ortogonales a las fachadas):
-     · vacío = sin edificación (< 2,5 m) en zonas de ≥ VOID_MIN m² y ≥ 2,5 m de ancho → patio, jardín o solar;
-     · cuerpos = zonas de altura parecida (mediana filtrada a 2,5 m); se funden las de < MIN_BODY m² y las
-       vecinas que difieren < MERGE_DH m (para no partir un tejado a dos aguas en dos cuerpos).
-     Plantas de cada cuerpo: las del IGN si la altura LiDAR del cuerpo es coherente con ellas (≥ 2,2 m/planta,
-     el mismo criterio que lidar.py); si es claramente más bajo, (h − 1) / 2,7 redondeado, entre 1 y las del IGN.
-  3. Se aplica solo si cambia algo de verdad (≥ 2 cuerpos o parcelas, vacío ≥ max(VOID_MIN, 10 %) o plantas
-     distintas); si no, el edificio queda intacto (mismo id, misma geometría).
-  4. Trozos sin LiDAR de edificación (< 15 % cubierto) NO se borran salvo que la huella entera esté partida:
-     el vuelo LiDAR es anterior a la ortofoto y a parte de lo construido; se listan para revisión.
+1. Detección (por edificio OV…/LIDAR… del término, no citado en src/): huella > 600 m² de uso residencial o que cubre
+   ≥ 3 parcelas catastrales con > 60 % de su superficie dentro.
+2. Partición, por orden de preferencia:
+   a) Catastro (BU.BUILDINGPART de la Sede Electrónica, bajado solo para esas zonas: RAW/cbp_*.gml, RAW/cbu_*.gml;
+      `--fetch` los baja): las partes catastrales con ≥ 50 % dentro de la huella, recortadas contra los edificios
+      vecinos; un edificio por referencia catastral, cada parte con sus plantas. Lo que queda de la huella sin
+      Catastro se conserva solo si el LiDAR lo ve edificado (≥ 60 %; plantas = mediana / 3,1); si no, es patio,
+      solar u obra y se quita (lista de revisión). Si Catastro dice un solo edificio igual (IoU ≥ 0,85, mismas
+      plantas), no se toca.
+   b) Sin Catastro: LiDAR de edificación (MDSn 2,5 m) en malla de 0,5 m girada a la dirección dominante: vacíos
+      (patios, solares) fuera, cuerpos de distinta altura como partes, plantas = mediana / 3,1. Naves (uso o censo)
+      y huellas sin LiDAR (¿posteriores al vuelo?) no se tocan.
+   El cuerpo principal conserva el id (y la ficha del censo que lo cite); los demás «<id>_b», «<id>_c»… (`split` =
+   id original, `cat` = referencia catastral, `sp` = 'c' Catastro / 'l' LiDAR).
+3. Coherencia: public/data/split_map.json {idAntiguo: [ids]}; heights.json y roofs.json recalculados (mismo cálculo
+   que lidar.py y classify_roofs.py) para los ids tocados y quitados los que desaparecen.
 
-Industrial / dotacional (naves, colegios): solo corte por parcelas, sin cuerpos por altura ni plantas del LiDAR.
-Edificios LIDAR… (volúmenes provisionales) y de Catastro: no se tocan.
-
-Salidas: town.json (solo `buildings`), public/data/split_map.json {idAntiguo: [ids resultantes]} (ids que
-desaparecen → []), y, en modo independiente, entradas nuevas de heights.json / roofs.json (mismo cálculo que
-lidar.py y classify_roofs.py) para los ids tocados, sin tocar las demás.
-
-Uso: python3 tools/split_blocks.py [--dry] [--report fichero.json]
-     (PS_RAW=data/raw_muni por defecto; idempotente: los edificios ya partidos llevan `sp` y se saltan)
-Desde build_town.py: split(town) antes de escribir town.json (después de fix_roadway: calzada sin cambios)."""
+Uso: python3 tools/split_blocks.py [--fetch] [--dry] [--report fichero.json]
+     (PS_RAW=data/raw_muni por defecto; idempotente: lo ya partido lleva `sp` y no se vuelve a detectar)
+Desde build_town.py: split(town) antes de escribir town.json (después de fix_roadway)."""
 import glob, json, math, os, re, sys
 import numpy as np
 import tifffile
@@ -245,22 +239,83 @@ def bodies(piece, E, f0, by_height=True, voids=True):
     void_area = float(void.sum() * RES * RES)
     return res, void_area, float(cov)
 
+# ---------------------------------------------------------------- Catastro (edificios INSPIRE) de las zonas afectadas
+OX, OY = 760700.0, 4134750.0
+FM = re.compile(r'<gml:featureMember>(.*?)</gml:featureMember>', re.S)
+
+def _ring(txt, ox, oy):
+    v = [float(q) for q in txt.split()]
+    pts = [(round(v[i] - ox, 2), round(oy - v[i + 1], 2)) for i in range(0, len(v), 2)]
+    if len(pts) > 1 and pts[0] == pts[-1]: pts.pop()
+    return pts
+
+def _gml_polys(fm, ox, oy):
+    out = []
+    for patch in re.findall(r'<gml:PolygonPatch>(.*?)</gml:PolygonPatch>', fm, re.S):
+        ext = re.search(r'<gml:exterior>.*?<gml:posList[^>]*>(.*?)</gml:posList>', patch, re.S)
+        if not ext: continue
+        holes = [_ring(x, ox, oy) for x in re.findall(r'<gml:interior>.*?<gml:posList[^>]*>(.*?)</gml:posList>', patch, re.S)]
+        out.append((_ring(ext.group(1), ox, oy), holes))
+    return out
+
+def read_catastro(origin):
+    """Partes (BU.BUILDINGPART) y edificios (BU.BUILDING) bajados para las zonas con manzanas: RAW/cbp_*.gml,
+    RAW/cbu_*.gml (prefijo distinto de bp_/bu_ para que build_town.py no los mezcle con la descarga del casco)."""
+    ox, oy = origin; parts, info = {}, {}
+    for fn in sorted(glob.glob(os.path.join(RAW, 'cbp_*.gml'))):
+        for fm in FM.findall(open(fn, encoding='latin-1').read()):
+            m = re.search(r'<base:localId>([^<]+)', fm)
+            if not m or m.group(1) in parts: continue
+            fa = re.search(r'numberOfFloorsAboveGround>(\d+)', fm)
+            parts[m.group(1)] = (int(fa.group(1)) if fa else 0, _gml_polys(fm, ox, oy))
+    for fn in sorted(glob.glob(os.path.join(RAW, 'cbu_*.gml'))):
+        for fm in FM.findall(open(fn, encoding='latin-1').read()):
+            m = re.search(r'<base:localId>([^<]+)', fm)
+            if not m: continue
+            use = re.search(r'<bu-ext2d:currentUse>([^<]*)', fm); yr = re.search(r'<bu-core2d:beginning>(\d{4})', fm)
+            info[m.group(1)] = {'use': use.group(1).split('_')[-1] if use else None, 'year': int(yr.group(1)) if yr else 0}
+    return parts, info
+
+def fetch_catastro(boxes, sleep=4):
+    """Baja BU.BUILDINGPART y BU.BUILDING de cada caja (x0, z0, x1, z1 locales). Pocas peticiones y espaciadas: si
+    el servicio responde vacío o con límite, se para y no insiste."""
+    import subprocess, time
+    for k, (x0, z0, x1, z1) in enumerate(boxes):
+        bb = f'{int(x0 + OX)},{int(OY - z1)},{int(x1 + OX) + 1},{int(OY - z0) + 1}'
+        for pre, tn in (('cbp', 'BU.BUILDINGPART'), ('cbu', 'BU.BUILDING')):
+            fn = os.path.join(RAW, f'{pre}_{bb.replace(",", "_")}.gml')
+            if os.path.exists(fn) and os.path.getsize(fn) > 2000: continue
+            url = (f'https://ovc.catastro.meh.es/INSPIRE/wfsBU.aspx?service=wfs&version=2&request=getfeature&typenames={tn}'
+                   f'&bbox={bb}&srsname=EPSG::25829')
+            for intento in range(2):
+                subprocess.run(['curl', '-s', '-m', '240', '-A', 'Mozilla/5.0', '-o', fn, url])
+                ok = os.path.exists(fn) and b'featureMember' in open(fn, 'rb').read(200000)
+                if ok: break
+                time.sleep(sleep * 3)
+            print(f'  {os.path.basename(fn)}: {"ok" if ok else "SIN DATOS"}')
+            if not ok:
+                if os.path.exists(fn): os.remove(fn)
+            time.sleep(sleep)
+
 # ---------------------------------------------------------------- proceso principal
+AREA_BLOCK = 600.0    # huella residencial mayor que esto: sospechosa de ser una manzana
+PARC_BLOCK = 3        # … o que cubre ≥ 3 parcelas catastrales con > 60 % de su superficie dentro
+
 def protected_ids():
     ids = set()
     for fn in glob.glob(os.path.join(ROOT, 'src', '*.js')):
         ids |= set(re.findall(r'\b((?:OV|LIDAR)\d{5,6})\b', open(fn, encoding='utf-8').read()))
     return ids
 
-def survey_ids():
-    """Ids con ficha del censo (conf ≥ 2) en public/data/survey/*.json (solo lectura)."""
-    ids = set()
+def survey_notes():
+    """Fichas del censo (solo lectura): {id: ficha}."""
+    out = {}
     for fn in glob.glob(os.path.join(D, 'survey', '*.json')):
         try: J = json.load(open(fn, encoding='utf-8'))
         except Exception: continue
         for k, v in (J.get('buildings') or {}).items():
-            if isinstance(v, dict) and (v.get('conf') or 1) >= 2: ids.add(k)
-    return ids
+            if isinstance(v, dict): out[k] = v
+    return out
 
 def load_muni():
     for fn in (os.path.join(D, 'muni.json'), os.path.join(RAW, 'muni_local.json')):
@@ -272,107 +327,210 @@ def to_rings(q, cw):
     rr = lambda c: [[round(x, 2), round(z, 2)] for x, z in list(c.coords)[:-1]]
     return rr(q.exterior), [rr(h) for h in q.interiors if len(h.coords) >= 4]
 
-def split(town, report=None, log=print):
-    E = Lidar(town['meta']['origin'])
-    muni = load_muni()
-    prot = protected_ids()
-    fichas = survey_ids()
+def footprint(b):
+    return unary_union([Polygon(p['p'], p.get('h', [])).buffer(0) for p in b['parts'] if len(p['p']) >= 3])
+
+def built_area(blds):
+    return sum(Polygon(p['p']).buffer(0).area for b in blds for p in b['parts'] if p['f'] > 0 and len(p['p']) >= 3)
+
+def detect(town, muni, prot, notes):
+    """Edificios OV…/LIDAR… sospechosos de ser una manzana entera: [(b, huella, nº parcelas)]."""
     cad = [p for p in town['parcels'] if not p.get('syn') and not str(p['id']).startswith('SYN') and len(p['p']) >= 3]
-    pg = []
-    for p in cad:
-        g = Polygon(p['p'], p.get('h', [])).buffer(0)
-        pg.append(g)
-    ptree = STRtree(pg)
-    out_b, smap, rep = [], {}, {'blocks': [], 'review': [], 'kept': 0}
-    stats = dict(estudiados=0, partidos=0, cuerpos=0, parcelas=0, vaciado=0, solar=0, plantas=0, intactos=0)
-    A0 = A1 = 0.0
+    pg = [Polygon(p['p'], p.get('h', [])).buffer(0) for p in cad]
+    tree = STRtree(pg); out = []
     for b in town['buildings']:
-        if not b['id'].startswith('OV') or b.get('sp') or b['id'] in prot or len(b['parts']) != 1:
-            out_b.append(b); continue
-        part = b['parts'][0]
-        try: P = Polygon(part['p'], part.get('h', [])).buffer(0)
-        except Exception: out_b.append(b); continue
-        if P.is_empty or P.area < MIN_AREA or part['f'] <= 0 or (muni is not None and not muni.contains(P.representative_point())):
-            out_b.append(b); continue
-        stats['estudiados'] += 1
-        f0 = part['f']; dot = b.get('use') in ('industrial', 'publicServices', 'agriculture')
-        nave = dot or (f0 == 1 and P.area > 1000)     # naves, colegios, supermercados: sin cuerpos por altura ni patios (lucernarios)
-        cw = ring_area(part['p']) < 0
-        # 1. parcelas con trozo real dentro de la huella
-        pieces = []
-        for k in ptree.query(P):
-            q = pg[k]
-            if not q.intersects(P): continue
-            g = q.intersection(P)
-            for gg in polys(g):
-                if gg.area >= MIN_BODY and not gg.buffer(-SLIVER).is_empty:
-                    pieces.append([gg, cad[k]['id'], q.area])
-        if b['id'] in fichas: pieces = []          # el censo lo vio como UN edificio: no se corta por linderos
-        if len(pieces) >= 2:
-            rest = P.difference(unary_union([p[0] for p in pieces]))
-            for r in polys(rest):
-                if r.area < 1: continue
-                best = max(range(len(pieces)), key=lambda i: pieces[i][0].buffer(0.3).intersection(r).area)
-                if pieces[best][0].buffer(0.3).intersection(r).area > 0:
-                    pieces[best][0] = pieces[best][0].union(r).buffer(0)
-            pieces = [p for p in pieces if p[0].area >= MIN_BODY]
-        if len(pieces) < 2:
-            pieces = [[P, pieces[0][1] if pieces else None, 0]]
-        # 2. cuerpos por LiDAR
-        res = []; tot_void = 0.0; low = []
-        for g, pid, _ in pieces:
-            bl, va, cov = bodies(g, E, f0, by_height=not nave, voids=not nave)
-            if nave: bl = [(q, f0, h) for q, _, h in bl] if bl else []
-            if cov < 0.15:
-                low.append((pid, round(g.area), round(cov, 2)))
-                if len(pieces) == 1 or nave:
-                    # huella entera sin LiDAR de edificación: puede ser posterior al vuelo → se conserva tal cual
-                    bl = [(q, f0, 0.0) for q in polys(g)]; va = 0.0
-                else:
-                    # parcela vacía dentro de una huella que el LiDAR sí ve edificada: solar o patio → fuera (revisión)
-                    rep['review'].append({'id': b['id'], 'parcela': pid, 'motivo': 'parcela sin LiDAR de edificación quitada', 'A': round(g.area), 'c': [round(g.centroid.x, 1), round(g.centroid.y, 1)]})
-                    bl = []; va = g.area
-            res.append((pid, g, bl)); tot_void += va
-        nb = sum(len(r[2]) for r in res)
-        newA = sum(q.area for r in res for q, _, _ in r[2])
-        fchg = any(f != f0 for r in res for _, f, _ in r[2])
-        removed = P.area - newA
-        if not (len([r for r in res if r[2]]) >= 2 or nb >= 2 or removed >= max(VOID_MIN, 0.10 * P.area) or fchg):
-            stats['intactos'] += 1; out_b.append(b); continue
-        if low and len(pieces) == 1:
-            rep['review'].append({'id': b['id'], 'motivo': 'sin LiDAR de edificación (¿posterior al vuelo?)', 'c': [round(P.centroid.x, 1), round(P.centroid.y, 1)]})
-        # 3. edificios nuevos: uno por parcela; el mayor conserva el id
-        res = [r for r in res if r[2]]
-        res.sort(key=lambda r: -sum(q.area for q, _, _ in r[2]))
-        ids = []
-        gmin, gmax = b.get('g0', 0), b.get('g1', 0)
-        for k, (pid, g, bl) in enumerate(res):
-            nid = b['id'] if k == 0 else f"{b['id']}_{k + 1}"
-            parts = []
-            for q, f, h in sorted(bl, key=lambda t: -t[0].area):
-                ext, holes = to_rings(q, cw)
-                if len(ext) < 3: continue
-                pt = {'f': int(f), 'p': ext}
-                if holes: pt['h'] = holes
-                parts.append(pt)
-            if not parts: continue
-            nbld = {k2: v for k2, v in b.items() if k2 not in ('parts', 'id')}
-            nbld['id'] = nid; nbld['parts'] = parts; nbld['sp'] = 1
-            if nid != b['id']: nbld['split'] = b['id']
-            out_b.append(nbld); ids.append(nid)
-            stats['cuerpos'] += len(parts)
-        if not ids: stats['solar'] += 1
+        if not (b['id'].startswith('OV') or b['id'].startswith('LIDAR')) or b['id'] in prot or b.get('sp'): continue
+        P = footprint(b)
+        if P.is_empty or (muni is not None and not muni.contains(P.representative_point())): continue
+        n = sum(1 for k in tree.query(P) if pg[k].area > 20 and pg[k].intersection(P).area > 0.6 * pg[k].area)
+        if (P.area > AREA_BLOCK and b.get('use') == 'residential') or n >= PARC_BLOCK:
+            out.append((b, P, n))
+    return out
+
+def lidar_stats(E, g):
+    """(mediana de la altura edificada, fracción edificada ≥ BUILT) de un polígono, malla de 0,5 m."""
+    x0, z0, x1, z1 = g.bounds
+    xs, zs = np.meshgrid(np.arange(x0 + 0.25, x1, 0.5), np.arange(z0 + 0.25, z1, 0.5))
+    from shapely import contains_xy
+    m = contains_xy(g, xs, zs)
+    if not m.any(): return 0.0, 0.0
+    H = E(xs[m], zs[m]); bl = H >= BUILT
+    return (float(np.median(H[bl])) if bl.any() else 0.0), float(bl.mean())
+
+def lidar_floors(h):
+    return int(max(1, round((h - 0.5) / 3.1)))
+
+def split(town, report=None, log=print, fetch=False):
+    E = Lidar(town['meta']['origin'])
+    muni = load_muni(); prot = protected_ids(); notes = survey_notes()
+    rep = {'blocks': [], 'kept': [], 'review': [], 'duplicados': []}
+    smap = {}
+    # 0. huellas OV…/LIDAR… que repiten edificios de Catastro ya presentes (casco): build_town.py solo las descartaba
+    #    si UNA parte de Catastro cubría > 30 %; un edificio de Catastro de muchas partes dejaba pasar el bloque del IGN
+    #    entero por encima (patios y cuerpos bajos rellenos). Cubiertas ≥ 85 % → fuera, salvo que tengan ficha del censo.
+    catp = [Polygon(p['p']).buffer(0) for b in town['buildings'] if not (b['id'].startswith('OV') or b['id'].startswith('LIDAR'))
+            for p in b['parts'] if p['f'] > 0 and len(p['p']) >= 3]
+    ctr = STRtree(catp); dup = set()
+    for b in town['buildings']:
+        if not (b['id'].startswith('OV') or b['id'].startswith('LIDAR')) or b['id'] in prot or b.get('sp'): continue
+        P = footprint(b)
+        if P.is_empty or (muni is not None and not muni.contains(P.representative_point())): continue
+        ks = ctr.query(P)
+        if len(ks) == 0: continue
+        fr = unary_union([catp[k] for k in ks]).intersection(P).area / P.area
+        if fr < 0.85: continue
+        e = {'id': b['id'], 'c': [round(P.centroid.x, 1), round(P.centroid.y, 1)], 'A': round(P.area), 'cubierto': round(fr, 2)}
+        if b['id'] in notes: e['motivo'] = 'tiene ficha del censo: se deja'; rep['review'].append(e); continue
+        dup.add(b['id']); smap[b['id']] = []; rep['duplicados'].append(e)
+    if dup: town['buildings'] = [b for b in town['buildings'] if b['id'] not in dup]
+    cands = detect(town, muni, prot, notes)
+    if fetch:
+        boxes = []
+        for b, P, n in cands:
+            x0, z0, x1, z1 = P.bounds; boxes.append((x0 - 40, z0 - 40, x1 + 40, z1 + 40))
+        fetch_catastro(boxes)
+    parts, info = read_catastro(town['meta']['origin'])
+    cg = []                                                   # (ref, nombre de parte, plantas, polígono)
+    for pid, (f, pl) in parts.items():
+        for ext, holes in pl:
+            if len(ext) < 3: continue
+            g = Polygon(ext, [h for h in holes if len(h) >= 3]).buffer(0)
+            if not g.is_empty and g.area >= 1: cg.append((pid.split('_part')[0], pid, f, g))
+    have = {b['id'] for b in town['buildings']}
+    cg = [c for c in cg if c[0] not in have]                  # referencias que ya están en el mapa (casco): fuera
+    ctree = STRtree([c[3] for c in cg]) if cg else None
+    cand_ids = {b['id'] for b, _, _ in cands}
+    others = [(b['id'], footprint(b)) for b in town['buildings'] if b['id'] not in cand_ids]
+    otree = STRtree([o[1] for o in others])
+    repl = {}
+    st = dict(detectadas=len(cands), catastro=0, lidar=0, intactas=0, edificios=0, A0=0.0, A1=0.0, duplicados=len(dup))
+    for b, P, n in cands:
+        f0 = max(p['f'] for p in b['parts']); cw = ring_area(b['parts'][0]['p']) < 0
+        ficha = notes.get(b['id']) or {}
+        c = [round(P.centroid.x, 1), round(P.centroid.y, 1)]
+        # naves (uso o ficha del censo): un edificio grande de verdad, no una manzana
+        if b.get('use') in ('industrial', 'publicServices', 'agriculture') or re.search(r'\bnaves?\b', ficha.get('note') or '', re.I):
+            st['intactas'] += 1; rep['kept'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'motivo': 'nave (uso o censo)'}); continue
+        # 1. partes de Catastro que caen dentro de la huella (≥ 50 % de la parte dentro)
+        mine = []
+        if ctree is not None:
+            for k in ctree.query(P):
+                ref, pid, f, g = cg[k]
+                if g.intersection(P).area >= 0.5 * g.area: mine.append(cg[k])
+        cov = unary_union([m[3] for m in mine]).intersection(P).area / P.area if mine else 0.0
+        newb = []
+        if cov >= 0.5:
+            # que no se metan en edificios vecinos que no se tocan
+            def clip(g):
+                for k in otree.query(g):
+                    if others[k][0] == b['id']: continue
+                    g = g.difference(others[k][1])
+                return g
+            refs = {}
+            for ref, pid, f, g in mine:
+                g2 = clip(g)
+                g2 = max(polys(g2), key=lambda q: q.area) if polys(g2) else None
+                if g2 is None or g2.area < 0.6 * g.area: continue
+                refs.setdefault(ref, []).append((f, g2 if g2.area < g.area - 0.5 else g, pid))
+            # un edificio por referencia catastral; si es uno solo, igual de plantas y casi la misma huella → intacto
+            single = len(refs) == 1 and all(f == f0 for f, _, _ in next(iter(refs.values()))) if refs else False
+            U = unary_union([g for v in refs.values() for _, g, _ in v]) if refs else Polygon()
+            if single and U.intersection(P).area / max(1.0, U.union(P).area) >= 0.85:
+                st['intactas'] += 1; rep['kept'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'motivo': 'Catastro: un solo edificio igual'}); continue
+            # resto de la huella sin Catastro: se conserva solo si el LiDAR lo ve edificado (obra nueva, anexos)
+            rest = P.difference(U.buffer(1.0, join_style=2))
+            extra = []
+            for q in polys(rest):
+                q = q.buffer(-0.7, join_style=2).buffer(0.7, join_style=2)
+                for q2 in polys(q):
+                    if q2.area < MIN_BODY: continue
+                    h, fr = lidar_stats(E, q2)
+                    if fr >= 0.6: extra.append((lidar_floors(h), q2, 'lidar'))
+                    elif q2.area >= 100: rep['review'].append({'id': b['id'], 'c': [round(q2.centroid.x, 1), round(q2.centroid.y, 1)], 'A': round(q2.area),
+                                                                'motivo': f'trozo de la huella sin Catastro ni LiDAR de edificación ({fr:.0%}): quitado (patio/solar/obra)'})
+            # naves y cuerpos altos de 1–2 plantas en Catastro (LiDAR > plantas × 5 + 3 m, el límite de lidar.py): las
+            # plantas salen del LiDAR para que la altura no caiga a plantas × 3,1 (naves de 9 m como casetas de 3 m)
+            for ref, v in refs.items():
+                for i, (f, g, pid) in enumerate(v):
+                    if f <= 0 or g.area < 15: continue
+                    h, fr = lidar_stats(E, g)
+                    if fr >= 0.5 and h > f * 5.0 + 3:
+                        v[i] = (lidar_floors(h), g, pid)
+                        rep['review'].append({'id': b['id'], 'ref': ref, 'c': [round(g.centroid.x, 1), round(g.centroid.y, 1)], 'A': round(g.area),
+                                              'motivo': f'Catastro {f} pl. con LiDAR {h:.1f} m: plantas del LiDAR ({lidar_floors(h)})'})
+            groups = sorted(refs.items(), key=lambda kv: -sum(max(f, 0.3) * g.area for f, g, _ in kv[1]))
+            for ref, v in groups:
+                pl = [(f, g) for f, g, _ in v]
+                bi = info.get(ref, {})
+                newb.append((ref, pl, bi.get('use'), bi.get('year', 0)))
+            if extra:
+                if newb: newb[0] = (newb[0][0], newb[0][1] + [(f, g) for f, g, _ in extra], newb[0][2], newb[0][3])
+                else: newb.append((None, [(f, g) for f, g, _ in extra], None, 0))
+            # partes de Catastro con poca edificación en el LiDAR (≥ 50 m²): ¿obra posterior al vuelo, derribo? → revisión
+            for ref, pl, _, _ in newb:
+                for f, g in pl:
+                    if f > 0 and g.area >= 50:
+                        h, fr = lidar_stats(E, g)
+                        if fr < 0.25: rep['review'].append({'id': b['id'], 'ref': ref, 'c': [round(g.centroid.x, 1), round(g.centroid.y, 1)], 'A': round(g.area), 'f': f,
+                                                              'motivo': f'Catastro {f} pl. y LiDAR casi sin edificación ({fr:.0%}): se conserva (Catastro), revisar'})
+                        elif h > 0 and abs(lidar_floors(h) - f) >= 2: rep['review'].append({'id': b['id'], 'ref': ref, 'c': [round(g.centroid.x, 1), round(g.centroid.y, 1)], 'A': round(g.area), 'f': f,
+                                                              'motivo': f'Catastro {f} pl. y LiDAR {h:.1f} m: revisar'})
+            how = 'catastro'
+        else:
+            # 2. sin Catastro: parcelas + LiDAR (cuerpos por altura, patios y solares fuera)
+            # lo que ya cubren edificios de Catastro del mapa (casco) no se repite
+            Pe = P
+            for k in ctr.query(P): Pe = Pe.difference(catp[k].buffer(0.2, join_style=2))
+            Pe = unary_union([q for q in polys(Pe.buffer(-0.7, join_style=2).buffer(0.7, join_style=2)) if q.area >= MIN_BODY])
+            if Pe.is_empty:
+                st['intactas'] += 1; rep['kept'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'motivo': 'cubierto por Catastro (con ficha)'}); continue
+            bl, va, cv = bodies(Pe, E, f0, by_height=True, voids=True) if Pe.geom_type == 'Polygon' else ([], 0, 0)
+            if Pe.geom_type != 'Polygon':
+                bl = []; cvs = []
+                for q in polys(Pe):
+                    b2, _, c2 = bodies(q, E, f0, by_height=True, voids=True); bl += b2; cvs.append((c2, q.area))
+                cv = sum(a * w for a, w in cvs) / max(1e-6, sum(w for _, w in cvs))
+            if cv < 0.15 or not bl:
+                st['intactas'] += 1; rep['kept'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'motivo': f'sin Catastro y LiDAR casi vacío ({cv:.0%}): ¿posterior al vuelo?'}); continue
+            pl = [(lidar_floors(h) if h > 0 else f0, q) for q, _, h in bl]
+            if len(pl) == 1 and abs(pl[0][1].area - P.area) < max(VOID_MIN, 0.1 * P.area) and pl[0][0] == f0:
+                st['intactas'] += 1; rep['kept'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'motivo': 'LiDAR: un solo cuerpo igual'}); continue
+            newb.append((None, pl, None, 0)); how = 'lidar'
+        # 3. edificios nuevos: el principal conserva el id (y su ficha del censo), los demás <id>_b, _c…
+        ids = []; A1 = 0.0
+        for k, (ref, pl, use, year) in enumerate(newb):
+            nid = b['id'] if k == 0 else f"{b['id']}_{chr(ord('a') + k)}"
+            prt = []
+            for f, q in sorted(pl, key=lambda t: (-(t[0] > 0), -t[1].area)):
+                for qq in polys(q):
+                    if qq.area < 1: continue
+                    ext, holes = to_rings(qq.simplify(0.05), cw)
+                    if len(ext) < 3: continue
+                    pt = {'f': int(f), 'p': ext}
+                    if holes: pt['h'] = holes
+                    prt.append(pt)
+                    if f > 0: A1 += qq.area
+            if not any(p['f'] > 0 for p in prt): continue
+            nb = {k2: v for k2, v in b.items() if k2 not in ('parts', 'id')}
+            nb['id'] = nid; nb['parts'] = prt; nb['sp'] = how[0]
+            if ref: nb['cat'] = ref
+            if use and use != b.get('use') and b.get('use') == 'residential': nb['use'] = use
+            if year and not nb.get('year'): nb['year'] = year
+            if nid != b['id']: nb['split'] = b['id']
+            ids.append(nid); repl.setdefault(b['id'], []).append(nb)
         smap[b['id']] = ids
-        stats['partidos'] += 1; stats['parcelas'] += len(res) > 1; stats['vaciado'] += removed >= max(VOID_MIN, 0.10 * P.area); stats['plantas'] += fchg
-        A0 += P.area; A1 += newA
-        rep['blocks'].append({'id': b['id'], 'c': [round(P.centroid.x, 1), round(P.centroid.y, 1)], 'A': round(P.area), 'A1': round(newA),
-                              'f0': f0, 'parcelas': len(res), 'cuerpos': nb, 'f': sorted({f for r in res for _, f, _ in r[2]}), 'ids': ids,
-                              'sinLidar': low})
-    town['buildings'] = out_b
-    log(f"split_blocks: OV estudiados {stats['estudiados']}, intactos {stats['intactos']}, partidos/reformados {stats['partidos']} "
-        f"(por parcelas {stats['parcelas']}, con patio/solar abierto {stats['vaciado']}, con plantas corregidas {stats['plantas']}); "
-        f"cuerpos resultantes {stats['cuerpos']}; superficie de esas huellas {A0:.0f} → {A1:.0f} m²")
-    if report is not None: report.update(rep, stats=stats, A0=A0, A1=A1)
+        if b['id'] not in repl: repl[b['id']] = []
+        st[how] += 1; st['edificios'] += len(ids); st['A0'] += built_area([b]); st['A1'] += A1
+        rep['blocks'].append({'id': b['id'], 'c': c, 'A': round(P.area), 'A1': round(A1), 'f0': f0, 'via': how, 'ids': ids,
+                              'f': sorted({p['f'] for nb in repl[b['id']] for p in nb['parts']}), 'cobCatastro': round(cov, 2)})
+    out = []
+    for b in town['buildings']:
+        if b['id'] in repl: out.extend(repl[b['id']])
+        else: out.append(b)
+    town['buildings'] = out
+    log(f"split_blocks: manzanas sospechosas {st['detectadas']}: partidas con Catastro {st['catastro']}, con LiDAR {st['lidar']}, "
+        f"dejadas {st['intactas']}; duplicados de Catastro quitados {st['duplicados']}; edificios resultantes {st['edificios']}; superficie edificada de esas huellas {st['A0']:.0f} → {st['A1']:.0f} m²")
+    if report is not None: report.update(rep, stats=st)
     return smap
 
 # ---------------------------------------------------------------- heights.json / roofs.json para los ids tocados
@@ -435,10 +593,10 @@ def main():
     rp = sys.argv[sys.argv.index('--report') + 1] if '--report' in sys.argv else None
     tp = os.path.join(D, 'town.json')
     town = json.load(open(tp, encoding='utf-8'))
-    n0 = len(town['buildings'])
+    n0 = len(town['buildings']); a0 = built_area(town['buildings'])
     report = {}
-    smap = split(town, report)
-    print(f'edificios {n0} → {len(town["buildings"])}')
+    smap = split(town, report, fetch='--fetch' in sys.argv)
+    print(f'edificios {n0} → {len(town["buildings"])}; superficie edificada (partes con plantas) {a0:.0f} → {built_area(town["buildings"]):.0f} m²')
     if rp: json.dump(report, open(rp, 'w'), ensure_ascii=False, indent=1)
     if '--out' in sys.argv:          # para revisar: escribe el resultado en otro sitio y no toca nada más
         json.dump(town, open(sys.argv[sys.argv.index('--out') + 1], 'w'), ensure_ascii=False, separators=(',', ':')); return
