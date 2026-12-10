@@ -103,6 +103,8 @@ async function start() {
   const onTown = n => { if (barEl) barEl.style.width = Math.min(WEIGHT[0], n / (TOWN_MB * 1048576) * WEIGHT[0]) / ACC[ACC.length - 1] * 100 + '%'; if (msgEl) msgEl.textContent = `${LABEL.datos}… ${(n / 1048576).toFixed(1)} MB`; };
   const [town, roofKinds, lidar, realTrees] = await Promise.all([json('town.json', 0, onTown), json('roofs.json', 1), json('heights.json', 1), json('trees.json', 1)]);
   if (realTrees) town.realTrees = realTrees;
+  // solo Palomares: lo que cae fuera del término municipal no se construye ni sale en el mapa (?todo=1 lo deja)
+  if (!Q.has('todo')) { try { const muni = await json('muni.json', 1); if (muni) (await import('./termino.js')).soloTermino(town, muni); } catch (e) { console.warn('término municipal:', e); } }
   await phase('datos');
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
   const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
