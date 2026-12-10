@@ -944,7 +944,8 @@
    "shopKind": "bar",
    "conf": 3,
    "note": "rótulo en letras sobre friso blanco; porche/pérgola blanca; persiana metálica gris",
-   "side": "Calle Velázquez"
+   "side": "Calle Velázquez",
+   "awning": "#5a3a24"
   },
   "0848101QB6304N": {
    "wall": "#f4f2ec",

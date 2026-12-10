@@ -2974,7 +2974,10 @@ export async function init(ctx) {
         v.pedWait = 0; v.honked = false;
       }
     } else { v.pedWait = 0; v.pedRef = null; }
-    const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? false : o.still;
+    // conductor que se da a la fuga (testigos.js: v.fugaT) con la víctima tendida delante: la trata como un
+    // obstáculo quieto (la rodea si cabe; si no, marcha atrás hasta el cruce anterior y por otra calle)
+    const fuga = v.fugaT > 0 && o.ped && o.ref && (o.ref.rag || o.ref.state === 'down' || o.ref.state === 'getup');
+    const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? fuga : o.still;
     // en una glorieta todos van en el mismo sentido: lo que «parece» venir de frente es la curva del anillo
     const oncoming = L.c < -0.5 && !o.ped && !o.circ && !inRing(v) && !(o.npc && inRing(o.ref));
     if (oncoming && L.gap < 16) {
@@ -3032,7 +3035,7 @@ export async function init(ctx) {
     }
     if (o.kind === 'jugador' && v.waitT > 1.6 && !v.honked) { honk(v); v.honked = true; }
     // imposible rodearlo: avisar a los que vienen (calle cortada) y dar la vuelta por el cruce anterior
-    if (v.offT === 0 && v.stillWait > (o.kind === 'jugador' ? 7 : 12)) {
+    if (v.offT === 0 && v.stillWait > (fuga ? 2.5 : o.kind === 'jugador' ? 7 : 12)) {
       const ln = v.P[_pt.i]?.lane || laneAt(v); if (ln) ln.closed = simT + 45;
       v.holdFor = o.ref || (o.kind === 'jugador' ? 'jugador' : null);
       const j = prevJ(v);
@@ -3877,6 +3880,9 @@ export async function init(ctx) {
       addMov(q.x, q.z, q.h, q.v, 2.2, 0.95, null, false);
       if (q.siren) { sirens.push(q); const d = (q.x - px) ** 2 + (q.z - pz) ** 2; if (d < sd) { sd = d; sirenNear = q; } }
     }
+    // control de carretera de la policía (policia.js: controles): coches parados en la calzada
+    for (const q of ctx.policia?.controles || []) if (q.active !== false && (q.x - px) ** 2 + (q.z - pz) ** 2 < 260 * 260)
+      addSol(q.x, q.z, q.h, 0, q.halfL || 2.05, q.halfW || 0.9, 'patrulla', q, true, false, 0, false);
     for (const p of peds) if (p.active && p.state !== 'sit' && (p.x - px) ** 2 + (p.z - pz) ** 2 < 220 * 220 && (p.cross || p.rag || p.state === 'down' || p.state === 'getup' || R.at(p.x, p.z) !== 1))
       addSol(p.x, p.z, p.h, p.v, 0.3, 0.3, 'peaton', p, !!p.rag || p.state === 'down' || p.state === 'getup' || p.state === 'angry' || p.v < 0.2, false, 0, true);
     // coches sueltos (robados, abandonados, aparcados tras un golpe: player.cars) y ambulancias: obstáculos
