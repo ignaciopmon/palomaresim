@@ -238,7 +238,8 @@
    "bins": "contenedores_superficie",
    "overheadWires": false,
    "parking": "línea",
-   "note": "bordillo pintado de amarillo en los tramos estrechos; faroles villa en una acera; iglú verde de vidrio y contenedores junto a los naranjos"
+   "note": "bordillo pintado de amarillo en los tramos estrechos; faroles villa en una acera; iglú verde de vidrio y contenedores junto a los naranjos; bancos de fundición y listones en las dos aceras del tramo sur (Street View sept 2026, nº 59 hacia la glorieta)",
+   "benches": true
   },
   "Calle San José": {
    "pavement": "asfalto",
@@ -654,6 +655,37 @@
      "lampColor": null,
      "parking": null,
      "overheadWires": null
+    }
+   ]
+  },
+  "Carretera de Coria": {
+   "pavement": "asfalto",
+   "sidewalk": "baldosa_roja",
+   "sidewalkW": 2.0,
+   "trees": "ninguno (palmeras y pinos de las parcelas)",
+   "lamps": "farol villa",
+   "lampColor": "galvanizado",
+   "lanternColor": "gris oscuro",
+   "lampHeight": 4.5,
+   "lampSide": "un_lado",
+   "lampSpacing": 30,
+   "overheadWires": true,
+   "poles": "madera",
+   "bins": "contenedores_superficie",
+   "parking": "ninguno",
+   "note": "(calles.json manda sobre resto.json) carretera de dos carriles con línea continua; acera solo en el lado de las casas (oeste) con faroles villa grises y postes de madera del tendido; al este, cuneta de tierra con una marquesina verde con farola solar (Street View sept 2026, nº 7 hacia el norte); al sur de la urbanización, carretera A-8051 sin acera ni farolas entre olivos (nº 13 hacia el norte)",
+   "tramos": [
+    {
+     "bbox": [
+      -260,
+      1150,
+      40,
+      1700
+     ],
+     "lamps": "ninguna",
+     "bins": "ninguno",
+     "overheadWires": false,
+     "note": "A-8051 entre olivos: sin acera, sin farolas, sin tendido a la vista"
     }
    ]
   }
