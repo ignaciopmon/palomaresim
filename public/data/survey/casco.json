@@ -1984,7 +1984,8 @@
    "signBg": "#1e7a48",
    "signColor": "#ffffff",
    "canopy": "#1e7a48",
-   "note": "w5/sv/caja_1 (C. Ignacio Gómez Millán 2, sept. 2026): bajo acristalado con banda verde corrida que dobla la esquina y letras blancas «CAJA RURAL»"
+   "note": "w5/sv/caja_1 (C. Ignacio Gómez Millán 2, sept. 2026): bajo acristalado con banda verde corrida que dobla la esquina y letras blancas «CAJA RURAL»",
+   "side": "Calle Ignacio Gómez Millan"
   },
   "0748815QB6304N": {
    "wall": "#f4f2ec",
@@ -4129,7 +4130,8 @@
    "signSub": "PALOMARES DEL RÍO",
    "signBg": "#f4f2ec",
    "signColor": "#2e8b4a",
-   "signW": 5.0
+   "signW": 5.0,
+   "trim": "#f4f2ec"
   },
   "0849701QB6304N": {
    "wall": "#f4f2ec",

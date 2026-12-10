@@ -557,6 +557,10 @@ function buildBanos(H, far, near, gh, mats) {
 // cipreses junto a la tapia E. La portada no se ha podido documentar: no se modela.
 function buildCementerio(H, far, near, town, gh, mats, hide) {
   const b = town.buildings.find(q => q.id === '1046402QB5393N');
+  // tapias encaladas del recinto antiguo y de la ampliación
+  const old = [[210.7, 327.9], [240.0, 335.7], [222.9, 383.6], [193.6, 360.7]];
+  const ext = [[225.7, 278.6], [262.0, 296.4], [245.0, 335.0], [211.4, 322.0]];
+  const inRing = (x, z, R) => { let c = false; for (let i = 0, j = R.length - 1; i < R.length; j = i++) if ((R[i][1] > z) !== (R[j][1] > z) && x < (R[j][0] - R[i][0]) * (z - R[i][1]) / (R[j][1] - R[i][1]) + R[i][0]) c = !c; return c; };
   mats.nichos = new THREE.MeshStandardMaterial({ map: nichosTex(), roughness: 0.4 });
   if (b) for (const pa of b.parts) {
     if (!(pa.f > 0) || pa.p.length < 3) continue;
@@ -565,7 +569,11 @@ function buildCementerio(H, far, near, town, gh, mats, hide) {
     let g = 0; for (const q of r) g += gh(...q); g /= r.length;
     for (let i = 0; i < r.length; i++) {
       const a = r[i], c = r[(i + 1) % r.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 2.4) continue;
-      const n = H.outN(r, i), o = 0.03, y0 = g + 0.3, y1 = g + 2.4, k = Math.floor(L / 0.85) * 0.85, s0 = (L - k) / 2;
+      const n = H.outN(r, i);
+      // los nichos dan al interior del recinto; la cara que mira afuera (a la calle: foto w6/sv/a_5, C. Velázquez) es tapia encalada lisa
+      const mx = (a[0] + c[0]) / 2, mz = (a[1] + c[1]) / 2;
+      if (![1.2, 3, 6].some(o => inRing(mx + n[0] * o, mz + n[1] * o, old) || inRing(mx + n[0] * o, mz + n[1] * o, ext))) continue;
+      const o = 0.03, y0 = g + 0.3, y1 = g + 2.4, k = Math.floor(L / 0.85) * 0.85, s0 = (L - k) / 2;
       const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
       const A = [a[0] + dx * s0 + n[0] * o, y0, a[1] + dz * s0 + n[1] * o], B = [a[0] + dx * (s0 + k) + n[0] * o, y0, a[1] + dz * (s0 + k) + n[1] * o];
       far.quad('nichos', A, B, [B[0], y1, B[2]], [A[0], y1, A[2]], [[0, 0], [k / 3.4, 0], [k / 3.4, 1], [0, 1]], [n[0], 0, n[1]]);
@@ -573,9 +581,6 @@ function buildCementerio(H, far, near, town, gh, mats, hide) {
       far.quad('teja', [A[0] + n[0] * 0.4, y1 + 0.22, A[2] + n[1] * 0.4], [B[0] + n[0] * 0.4, y1 + 0.22, B[2] + n[1] * 0.4], [B[0] - n[0] * 0.05, y1 + 0.42, B[2] - n[1] * 0.05], [A[0] - n[0] * 0.05, y1 + 0.42, A[2] - n[1] * 0.05], [[0, 0], [k, 0], [k, 0.6], [0, 0.6]], [0, 1, 0]);
     }
   }
-  // tapias encaladas del recinto antiguo y de la ampliación
-  const old = [[210.7, 327.9], [240.0, 335.7], [222.9, 383.6], [193.6, 360.7]];
-  const ext = [[225.7, 278.6], [262.0, 296.4], [245.0, 335.0], [211.4, 322.0]];
   for (const ring of [old, ext]) for (let i = 0; i < ring.length; i++) {
     if (ring === ext && i === 3) continue;   // lado común con el recinto antiguo
     wallRun(H, far, gh, ring[i], ring[(i + 1) % ring.length], 2.6, 0.3, 'cal', { coping: 'albardilla' });

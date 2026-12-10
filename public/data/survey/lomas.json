@@ -4096,9 +4096,11 @@
   "9843519QB5394S": {
    "fence": {
     "type": "reja_sobre_murete",
+    "panel": "reja",
     "color": "#f1efe8",
     "baseColor": "#c9c6bc",
-    "h": 2.2,
+    "baseH": 0.5,
+    "h": 2.0,
     "hedge": false,
     "gate": "forja",
     "gateColor": "#f1efe8"
