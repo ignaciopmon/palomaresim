@@ -163,6 +163,8 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   const emit = e => { if (events.length < 64) events.push(e); };
   const keys = new Set();
   let lastMouse = -1e9, now = 0, camD = st.camDist, jumpQ = false;
+  // modo admin (mapa grande, clic derecho): el HUD pide ir a un punto
+  addEventListener('palomaresim:ir', (e) => { const d = e.detail || {}; rescue(+d.x, +d.z); });
   addEventListener('keydown', e => {
     keys.add(e.code);
     if (e.code === 'KeyF' && !e.repeat) toggleCar();
@@ -762,13 +764,16 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   }
   api.inBuilding = (x, z) => { if (!bGrid) rescueIndex(); return bGrid ? inBuilding(x, z) : false; };
   let lastRescue = null;
-  function rescue() {
+  // rescue(): tecla R, vuelve a la calle más cercana. rescue(tx, tz): modo admin, lleva al jugador (a pie o con su
+  // coche) al punto de calle libre más cercano a (tx, tz).
+  function rescue(tx, tz) {
     if (!roadPts && !rescueIndex()) return;
     if (st.rag) return;
-    const inCar = st.mode === 'coche', c = st.car, x0 = inCar ? c.x : st.x, z0 = inCar ? c.z : st.z;
-    if (inCar && Math.abs(c.speed) > 4) return;              // solo parado o casi
+    const goto = Number.isFinite(tx) && Number.isFinite(tz);
+    const inCar = st.mode === 'coche', c = st.car, x0 = goto ? tx : inCar ? c.x : st.x, z0 = goto ? tz : inCar ? c.z : st.z;
+    if (!goto && inCar && Math.abs(c.speed) > 4) return;     // solo parado o casi
     // pulsar R otra vez en el mismo sitio (hueco cerrado): buscar cada vez más lejos
-    const again = lastRescue && now - lastRescue.t < 20 && Math.hypot(x0 - lastRescue.x, z0 - lastRescue.z) < 4;
+    const again = !goto && lastRescue && now - lastRescue.t < 20 && Math.hypot(x0 - lastRescue.x, z0 - lastRescue.z) < 4;
     const tries = again ? lastRescue.n + 1 : 0, minD = tries * 12;
     const cands = [];
     for (const p of roadPts) {

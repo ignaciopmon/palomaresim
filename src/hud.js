@@ -129,6 +129,7 @@ const HELP_ROWS = [
   [['P'], 'reparar el coche (parado)'],
   [['R'], 'desatascar (vuelve a la calle)'],
   [['M'], 'mapa grande'],
+  [['F2'], 'modo admin: clic derecho en el mapa = ir ahí'],
   [['J'], 'diario de encargos'],
   [['T'], 'avanzar la hora (Mayús: atrás)'],
   [['G'], 'calidad gráfica'],
@@ -1782,7 +1783,26 @@ export function createHud(town) {
   big.addEventListener('pointerup', onUp);
   big.addEventListener('pointercancel', onUp);
   big.addEventListener('dblclick', onDbl);
-  big.addEventListener('contextmenu', (e) => e.preventDefault());
+  // Modo admin: F2 lo activa o desactiva (también ?admin=1); con él, clic derecho en el mapa grande lleva al
+  // jugador (a pie o con su coche) a la calle más cercana a ese punto y muestra sus coordenadas.
+  const ADMIN_KEY = 'palomaresim.admin';
+  let admin = new URLSearchParams(location.search).get('admin') === '1' || (() => { try { return localStorage.getItem(ADMIN_KEY) === '1'; } catch (_) { return false; } })();
+  const HINT0 = bigHint.innerHTML;
+  const adminHint = (extra) => { bigHint.innerHTML = HINT0 + (admin ? ' · <b>ADMIN</b>: clic derecho = ir ahí' + (extra ? ' · ' + extra : '') : ''); };
+  adminHint();
+  addEventListener('keydown', (e) => {
+    if (e.code !== 'F2' || e.repeat) return;
+    e.preventDefault(); admin = !admin;
+    try { localStorage.setItem(ADMIN_KEY, admin ? '1' : '0'); } catch (_) { /* sin almacenamiento */ }
+    adminHint();
+  });
+  big.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    if (!admin) return;
+    const [x, z] = s2w(e.clientX, e.clientY);
+    dispatchEvent(new CustomEvent('palomaresim:ir', { detail: { x, z } }));
+    adminHint(`x ${x.toFixed(0)}, z ${z.toFixed(0)}`);
+  });
 
   /* ------------------------------------------------------ opciones (menú y pausa) */
   // Calidad: la lleva el sistema render (tecla G, guarda 'palomaresim.calidad'); antes de que arranque,
