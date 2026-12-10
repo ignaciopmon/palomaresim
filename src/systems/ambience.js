@@ -282,7 +282,7 @@ export function init(ctx) {
     mix3(hemi.color, col.hSkyNight, col.hSkyDusk, col.hSkyDay, sstep(-8, 0, e), sstep(2, 14, e));
     mix3(hemi.groundColor, col.hGndNight, col.hGndDusk, col.hGndDay, sstep(-8, 0, e), sstep(2, 14, e));
     // relleno del cielo + rebote del suelo: menos que el sol para que la sombra se lea (≈ 1:4 a mediodía)
-    hemi.intensity = lerp(0.95, 0.62, dayK) + 0.25 * duskK + 0.18 * dayK * (1 - sstep(8, 30, e));
+    hemi.intensity = lerp(0.6, 0.62, dayK) + 0.25 * duskK + 0.18 * dayK * (1 - sstep(8, 30, e));
 
     // cielo físico
     const u = sky.material.uniforms;
@@ -294,7 +294,7 @@ export function init(ctx) {
     u.mieDirectionalG.value = lerp(0.8, 0.88, low);
 
     // exposición y niebla
-    renderer.toneMappingExposure = lerp(0.62, 0.8, low) + 0.2 * night;
+    renderer.toneMappingExposure = lerp(0.64, 0.78, low) + 0.12 * night;   // de noche algo más abierta, sin parecer de día
     if (scene.fog) mix3(scene.fog.color, col.fogNight, col.fogDusk, col.fogDay, sstep(-8, 0, e), sstep(3, 15, e));
 
     // cúpula / estrellas / luna
