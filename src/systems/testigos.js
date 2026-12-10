@@ -318,8 +318,10 @@ export function init(ctx) {
     for (let i = pendingSocorro.length - 1; i >= 0; i--) {
       const d = pendingSocorro[i]; if (now < d.t) continue;
       pendingSocorro.splice(i, 1);
-      const { v, p } = d;
-      if (!v.active || p.active) { if (v.active) { v.stun = 0; v.conductorFuera = false; } continue; }
+      const { v } = d;
+      // (el vecino reservado puede haber salido a la calle entretanto: se coge otro libre)
+      const p = !d.p.active && !d.p.ext ? d.p : pedLibre(ctx.npc, d.x, d.z);
+      if (!v.active || !p || p.active) { if (v.active) { v.stun = 0; v.conductorFuera = false; } continue; }
       const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx;
       const door = { x: v.x - rx * (v.halfW + 0.6) + fx * 0.3, z: v.z - rz * (v.halfW + 0.6) + fz * 0.3 };
       const spot = player.freeSpot(door.x, door.z, 0.32) || door;
@@ -365,8 +367,9 @@ export function init(ctx) {
     for (let i = pendingDrivers.length - 1; i >= 0; i--) {
       const d = pendingDrivers[i]; if (now < d.t) continue;
       pendingDrivers.splice(i, 1);
-      const { v, p, c } = d;
-      if (!v.active || v.choque || p.active) continue;
+      const { v, c } = d;
+      const p = !d.p.active && !d.p.ext ? d.p : pedLibre(ctx.npc, v.x, v.z);
+      if (!v.active || v.choque || !p || p.active) continue;
       const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx;
       const door = { x: v.x - rx * (v.halfW + 0.6) + fx * 0.3, z: v.z - rz * (v.halfW + 0.6) + fz * 0.3 };
       const spot = player.freeSpot(door.x, door.z, 0.32) || door;
