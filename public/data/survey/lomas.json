@@ -7153,45 +7153,70 @@
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "pinos y moreras sueltos",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "acera de losa gris con bordillo; faroles negros tipo villa sobre báculo"
+   "note": "acera de losa gris con bordillo; faroles negros tipo villa sobre báculo; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Bollullos de la Mitación": {
    "pavement": "asfalto",
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno (árboles dentro de las parcelas)",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "acera de losa gris clara; faroles de estilo villa en báculo gris"
+   "note": "acera de losa gris clara; faroles de estilo villa en báculo gris; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Castilleja de Guzmán": {
    "pavement": "asfalto",
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "pareados de 2 plantas en tonos crema/ocre/almagra; cada casa con valla distinta"
+   "note": "pareados de 2 plantas en tonos crema/ocre/almagra; cada casa con valla distinta; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Santiponce": {
    "pavement": "asfalto",
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "el tramo este solo tiene Street View de 2008"
+   "note": "el tramo este solo tiene Street View de 2008; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Espartinas": {
    "pavement": "asfalto",
    "sidewalk": "baldosa_roja",
    "sidewalkW": 2.5,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "acera de losa gris con franja de baldosa roja junto al bordillo; adosados de ladrillo a ambos lados; muro de hormigón con verja blanca del colegio al fondo"
+   "note": "acera de losa gris con franja de baldosa roja junto al bordillo; adosados de ladrillo a ambos lados; muro de hormigón con verja blanca del colegio al fondo; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Olivares": {
    "pavement": "asfalto",
@@ -7207,18 +7232,28 @@
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "pareados de colores tras tapias de bloque"
+   "note": "pareados de colores tras tapias de bloque; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Tomares": {
    "pavement": "asfalto",
    "sidewalk": "baldosa_roja",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "adosados de ladrillo; acera gris con franja roja"
+   "note": "adosados de ladrillo; acera gris con franja roja; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Villamanrique de la Condesa": {
    "pavement": "asfalto",
@@ -7234,9 +7269,14 @@
    "sidewalk": "baldosa_roja",
    "sidewalkW": 3.0,
    "trees": "alcorques con arbustos",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "hilera de adosados de ladrillo con frontones blancos al norte; chalets con seto al sur; acera ancha gris con franja roja"
+   "note": "hilera de adosados de ladrillo con frontones blancos al norte; chalets con seto al sur; acera ancha gris con franja roja; farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Umbrete": {
    "pavement": "asfalto",
@@ -7279,9 +7319,14 @@
    "sidewalk": "baldosa_gris",
    "sidewalkW": 2.0,
    "trees": "ninguno",
-   "lamps": "farol_clasico",
+   "lamps": "columna",
    "parking": "línea",
-   "note": "hileras de adosados de ladrillo (rosado/naranja)"
+   "note": "hileras de adosados de ladrillo (rosado/naranja); farolas: columna gris de ~6,5 m con luminaria LED en punta, a un lado, cada ~28 m (vistas lo_0/lo_1 de C. Benacazón, 2025-2026; no hay faroles de villa)",
+   "lampColor": "gris",
+   "lampHeight": 6.5,
+   "lampArm": 0,
+   "lampSide": "un_lado",
+   "lampSpacing": 28
   },
   "Calle Castilleja de la Cuesta": {
    "pavement": "asfalto",

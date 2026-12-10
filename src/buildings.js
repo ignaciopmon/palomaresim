@@ -142,7 +142,7 @@ function surveyIndex(town) {
     const F = fichas.get(b.id);
     if (F) {
       o = { ficha: true, conf: +F.conf || 1, roofEdge: F.roofEdge, roof: hexOk(F.roof) ? F.roof : null, wall: hexOk(F.wall2) ? F.wall2 : hexOk(F.wall) ? F.wall : null,
-        porch: F.porch === true ? 1 : 0, floors: +F.floors || 0, missing: F.missing === true, key: b.id,
+        porch: F.porch === true ? 1 : 0, floors: +F.floors || 0, floorsFix: F.floorsFix === true, missing: F.missing === true, key: b.id,
         ruin: !F.missing && (+F.conf || 1) >= 2 && /derribad|ruina/i.test(F.note || '') };
     } else if (b.use === 'residential' && (prof.size || zoneP.length)) {
       const P = b.parts?.[0]?.p;
@@ -192,6 +192,19 @@ function insetRing(ring, sgn) {
 
 export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, lidar, opt = {}) {
   skipIds = new Set(skipIds || []);   // copia: landmarks.js rehace su conjunto después, y el detalle se construye más tarde
+  // vértices casi alineados (< 9 cm de la recta de sus vecinos): el Catastro parte a veces una fachada recta en
+  // tramos de 0,5–2 m; sin fundirlos, ninguno llega a «fachada» (≥ 2,5 m) y el frente sale liso, sin huecos ni
+  // rótulo (Panadería de C. Ignacio Gómez Millán: el rótulo acababa en el patio de atrás)
+  for (const b of town.buildings) for (const pa of b.parts || []) {
+    const p = pa.p; if (!p || p.length < 5) continue;
+    for (let i = 0; i < p.length && p.length > 4;) {
+      const a = p[(i - 1 + p.length) % p.length], c = p[(i + 1) % p.length], v = p[i];
+      const dx = c[0] - a[0], dz = c[1] - a[1], L = Math.hypot(dx, dz);
+      const d = L > 0.5 ? Math.abs((v[0] - a[0]) * dz - (v[1] - a[1]) * dx) / L : 1;
+      const t = L > 0.5 ? ((v[0] - a[0]) * dx + (v[1] - a[1]) * dz) / (L * L) : -1;
+      if (d < 0.09 && t > 0 && t < 1) p.splice(i, 1); else i++;
+    }
+  }
   // ---- censo: solares vacíos fuera (sin volumen ni colisión; f = 0 para que nadie más los trate como edificio)
   try { FAC?.prepareSurvey?.(town); } catch (e) { /* sin censo de fachadas */ }
   const rec = surveyIndex(town);
@@ -247,7 +260,8 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (r?.ruin) { o.ruin = true; o.kind = undefined; o.top = Math.min(o.top, b.g1 + 1.9); o.floors = 0; continue; }
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
-      if (r.floors - est >= 0.7 || (!hasL && est - r.floors >= 1)) { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
+      if (r.floors - est >= 0.7 || (r.floorsFix ? est - r.floors >= 0.35 : !hasL && est - r.floors >= 1))   // floorsFix: la ficha manda sobre el LiDAR (marquesinas, depósitos)
+ { o.top0 = o.top; o.top = b.g1 + r.floors * FLOOR_H + 0.25; o.floors = r.floors; o.hChanged = true; }
       // el LiDAR manda en la altura, pero la fachada lleva las plantas vistas en la calle (un local de 2 plantas
       // altas no se pinta como un bloque de 3)
       else if (r.floors < part.f) o.floors = r.floors;

@@ -486,8 +486,12 @@ export function init(ctx) {
     const RA = rnd(strHash(f.b.id) ^ 0x51ed27);
     const toldo = urb && (/toldo/i.test(note) ? 0.9 : SF?.synth || !SF ? 0.12 : 0.06);
     const pavesK = /pav[eé]s/i.test(note) ? 1 + Math.floor(RA() * 2) : 0;     // ventanas de pavés en la fachada
-    const carport = urb && (/cochera[^.;]{0,30}(chapa|cubierta|p[eé]rgola)|p[eé]rgola|tejadillo de chapa/i.test(note) || (!note && RA() < 0.22));
-    const carportC = /verde/i.test(note) ? '#3f6a46' : /madera/i.test(note) ? '#5a3f2c' : /blanc/i.test(note) ? '#e6e4de' : RA() < 0.5 ? '#9a9ea0' : '#e6e4de';
+    // porche de aparcamiento: el de la ficha / perfil (carport: true/false; carportKind: chapa | pergola |
+    // policarbonato), el de la nota o, sin nada, uno de cada cinco chalets
+    const rc = RA();
+    const carport = urb && (SF?.carport === true || /cochera[^.;]{0,30}(chapa|cubierta|p[eé]rgola)|p[eé]rgola|tejadillo de chapa/i.test(note) || (!note && SF?.carport !== false && rc < 0.22));
+    const carportKind = /^(chapa|pergola|policarbonato)$/.test(SF?.carportKind || '') ? SF.carportKind : /p[eé]rgola/i.test(note) ? 'pergola' : /policarbonato/i.test(note) ? 'policarbonato' : RA() < 0.3 ? 'pergola' : RA() < 0.3 ? 'policarbonato' : 'chapa';
+    const carportC = /verde/i.test(note) ? '#3f6a46' : /madera/i.test(note) || carportKind === 'pergola' && RA() < 0.6 ? '#6a4a30' : /blanc/i.test(note) ? '#e6e4de' : carportKind === 'policarbonato' ? '#cfd8d6' : RA() < 0.5 ? '#9a9ea0' : '#e6e4de';
     let nPaves = 0, carDone = false;
     const balDone = new Set();
     const sign = poiFace.get(f);
@@ -511,6 +515,7 @@ export function init(ctx) {
       }
     }
     if (S.kind !== 'ind' && (S.zoc !== 'none' || Pl.zocSurvey) && zocH !== 0) { zocIntervals.push([zcur, f.len]); zocalo(); }
+    if (carport && !carDone && S.kind === 'res' && f.len > 4.5 && (SF?.carport === true || note)) { carDone = true; carShed(Math.min(f.len - 1.7, 1.8 + f.len * 0.1), f.base); }   // sin portón: junto a la entrada
     if (canopyW && !signDone) canopyFront();
     if (sign && !signDone) { for (const s of sign) poiSign(s, f.len / 2); shopAwn(f.len / 2); }
     // impostas entre plantas y pilastras en los extremos de cada casa (relieve barato en la malla lejana)
@@ -745,6 +750,13 @@ export function init(ctx) {
       const D = 3.4, W2 = 3.0;
       const ok = [[-W2 / 2, D], [W2 / 2, D], [0, D + 0.4], [-W2 / 2, D / 2], [W2 / 2, D / 2]].every(([a, o]) => { const [x, z] = W(t + a, o); return !inBuilding(x, z) && !inRoad(x, z); });
       if (!ok || !freeOut(t - W2 / 2, t + W2 / 2, D + 0.3)) return;
+      if (carportKind === 'pergola') {                      // pérgola: pies, dos jácenas y viguetas (madera o metal)
+        const wc = C(carportC), yt = y0 + 2.5;
+        for (const sd of [-1, 1]) { box(t + sd * (W2 / 2 - 0.06), D - 0.06, y0 + 1.25, 0.12, 2.5, 0.12, wc); box(t + sd * (W2 / 2 - 0.06), D / 2, yt + 0.08, 0.1, 0.16, D + 0.2, wc); }
+        box(t, D - 0.06, yt - 0.05, W2 + 0.3, 0.16, 0.1, wc, true);
+        for (let x = -W2 / 2; x <= W2 / 2 + 1e-3; x += 0.42) box(t + x, D / 2, yt + 0.21, 0.07, 0.1, D + 0.3, Cm(carportC, 0.9), true);
+        return;
+      }
       const sc = C(carportC), pc = C(carportC === '#5a3f2c' ? '#5a3f2c' : '#7d8285'), yh = y0 + 2.75, yl = y0 + 2.4, ang = Math.atan2(yh - yl, D);
       box(t, D / 2, (yh + yl) / 2, W2 + 0.2, 0.05, Math.hypot(D, yh - yl) + 0.2, sc, false, ang);      // chapa inclinada hacia la calle
       for (let x = -W2 / 2 + 0.25; x < W2 / 2; x += 0.5) box(t + x, D / 2, (yh + yl) / 2 + 0.035, 0.04, 0.03, Math.hypot(D, yh - yl), Cm(carportC, 0.8), true, ang);   // grecas

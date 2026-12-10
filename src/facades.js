@@ -333,6 +333,8 @@ function synthFrom(pr, key, blockP = 0) {
   // la planta alta: las promociones son blancas o crema con los adornos de color
   if (pr._zoned && !pr._ind && hexOk(F.wall2)) { if (!hexOk(F.trim)) F.trim = F.wall2; F.wall2 = null; }
   if (typeof pr.garage === 'number') F.garage = h01(key, 'pgar') < pr.garage;
+  if (typeof pr.carport === 'number') F.carport = h01(key, 'pcarport') < pr.carport;  // porche de aparcamiento / pérgola
+  if (typeof pr.carportKind === 'string') F.carportKind = pr.carportKind;
   if (typeof pr.porch === 'number') F.porch = h01(key, 'pporch') < pr.porch;          // porche: sorteado por casa
   else if (typeof pr.porch === 'boolean') F.porch = pr.porch;
   const ps = pickD(pr.plinthSet, h01(key, 'pplinth'));          // zócalo: color, material y altura vistos juntos
@@ -443,6 +445,8 @@ export function prepareSurvey(town) {
 
 /** Ficha de una parcela catastral (apartado `parcels` del censo) o null. */
 export function surveyParcel(id) { ensureSurvey(); return SURVEY_P.get(id) || null; }
+/** Zona del censo «resto» de un edificio (o null) y su nota (vegetación, vallas…). */
+export function surveyZone(id) { ensureSurvey(); const z = BZONE.get(id); return z ? { zone: z, note: String(ZMETA.get(z)?.note || ''), kind: ZMETA.get(z)?.kind } : null; }
 /** Número de fichas cargadas. */
 export function surveyCount() { ensureSurvey(); return SURVEY.size; }
 const normStreet = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/^(calle|c\.|c\/|avenida|av\.|avda\.?|plaza|pl\.|callejon)\s+/, '').replace(/\s+/g, ' ').trim();

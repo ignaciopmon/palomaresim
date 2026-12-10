@@ -5818,19 +5818,7 @@
        ["#8a8e90", 1]
       ]
      },
-     5
-    ],
-    [
-     {
-      "type": "reja_sobre_murete",
-      "baseColor": "#f1efe8",
-      "panel": "perf",
-      "color": "#2f4a3a",
-      "h": 1.8,
-      "gate": "chapa",
-      "gateColor": "#2f4a3a"
-     },
-     1
+     8
     ],
     [
      {
@@ -5845,27 +5833,16 @@
     ],
     [
      {
-      "type": "reja_sobre_murete",
-      "baseColor": "#f1efe8",
-      "panel": "chapa",
-      "color": "#8faa8a",
-      "h": 1.8,
-      "gate": "forja",
-      "gateColor": "#5a3f2c"
-     },
-     1
-    ],
-    [
-     {
       "type": "tapia",
       "color": "#f1efe8",
-      "baseColor": "#d9b47c",
-      "h": 1.8,
-      "pil": "ladrillo_amarillo",
+      "h": 1.5,
+      "hedge": 1,
+      "hedgeH": 2.4,
+      "hedgeKind": "cipres",
       "gate": "chapa",
-      "gateColor": "#8a8e90"
+      "gateColor": "#2f4a3a"
      },
-     1
+     2
     ],
     [
      {
@@ -5876,6 +5853,32 @@
       "h": 1.5,
       "gate": "forja",
       "gateColor": "#1e1f21"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 0.7,
+      "panel": "malla",
+      "color": "#2f4a3a",
+      "screen": "tela_verde",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#8faa8a",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#5a3f2c"
      },
      1
     ],
@@ -5913,19 +5916,6 @@
       "pil": "ladrillo",
       "gate": "madera",
       "gateColor": "#5a3f2c"
-     },
-     1
-    ],
-    [
-     {
-      "type": "reja_sobre_murete",
-      "baseColor": "#f1efe8",
-      "panel": "perf",
-      "color": "#b8664a",
-      "h": 1.6,
-      "hedge": 0.7,
-      "gate": "chapa",
-      "gateColor": "#2f4a3a"
      },
      1
     ]
@@ -7719,11 +7709,12 @@
       "baseH": 1.0,
       "pil": "ladrillo_amarillo",
       "hedge": 0.9,
-      "hedgeH": 2.8,
+      "hedgeH": 3.4,
+      "hedgeKind": "cipres",
       "gate": "chapa",
       "gateColor": "#8a8e90"
      },
-     3
+     5
     ],
     [
      {
@@ -7731,26 +7722,44 @@
       "mat": "ladrillo_amarillo",
       "matColor": "#d9b09a",
       "baseH": 1.0,
-      "h": 2.8,
+      "h": 2.9,
+      "hedgeKind": "cipres",
       "pil": "ladrillo_amarillo",
       "gate": "chapa",
       "gateColor": [
        ["#2f4a3a", 1],
        ["#8a8e90", 1]
-      ]
+      ],
+      "hedgeH": 3.4
      },
      3
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo_amarillo",
+      "matColor": "#d8b890",
+      "panel": "chapa",
+      "color": "#2f4a3a",
+      "h": 1.8,
+      "baseH": 1.0,
+      "pil": "ladrillo_amarillo",
+      "climber": "buganvilla",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     2
     ],
     [
      {
       "type": "seto",
       "baseColor": "#f1efe8",
       "baseH": 1.2,
-      "h": 2.2,
+      "h": 2.4,
       "gate": "chapa",
       "gateColor": "#8a8e90"
      },
-     3
+     2
     ],
     [
      {
@@ -7767,17 +7776,6 @@
     ],
     [
      {
-      "type": "tapia",
-      "color": "#e3d0b4",
-      "hedge": 0.9,
-      "h": 1.6,
-      "gate": "chapa",
-      "gateColor": "#5a3f2c"
-     },
-     1
-    ],
-    [
-     {
       "type": "reja_sobre_murete",
       "mat": "piedra",
       "panel": "reja",
@@ -7786,29 +7784,6 @@
       "pil": "ladrillo",
       "gate": "forja",
       "gateColor": "#c8c8c4"
-     },
-     1
-    ],
-    [
-     {
-      "type": "reja_sobre_murete",
-      "baseColor": "#f1efe8",
-      "baseH": 1.0,
-      "panel": "chapa",
-      "color": "#2f5a40",
-      "h": 2.0,
-      "gate": "chapa",
-      "gateColor": "#2f5a40"
-     },
-     1
-    ],
-    [
-     {
-      "type": "seto",
-      "mat": "bloque",
-      "baseColor": "#e3d3b0",
-      "baseH": 1.5,
-      "h": 3.0
      },
      1
     ]
@@ -7829,9 +7804,9 @@
     ["ladrillo_amarillo", 1]
    ],
    "plinth": [
-    ["#b5654a", 3],
-    ["#b8473d", 2],
-    [null, 4]
+    ["#b5654a", 5],
+    ["#b8473d", 3],
+    [null, 1]
    ],
    "plinthMat": [
     ["ladrillo", 3],
@@ -8239,9 +8214,13 @@
       "type": "malla",
       "baseColor": "#f1efe8",
       "baseH": 0.8,
-      "panel": "perf",
-      "color": "#6b4a30",
-      "h": 1.9
+      "panel": "malla",
+      "color": "#4a4a44",
+      "screen": "tela_marron",
+      "climber": "buganvilla",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
      },
      2
     ],
@@ -8253,8 +8232,8 @@
       "color": "#6b4426",
       "h": 1.5,
       "baseH": 0.7,
-      "pilColor": "#f1efe8",
       "pil": "blanco",
+      "pilColor": "#f1efe8",
       "gate": "madera",
       "gateColor": "#6b4426"
      },
@@ -8264,12 +8243,15 @@
      {
       "type": "reja_sobre_murete",
       "mat": "piedra",
-      "matColor": "#8a8a84",
+      "matColor": "#aaa69e",
       "panel": "perf",
       "color": "#b8423a",
-      "h": 1.7
+      "h": 1.7,
+      "baseH": 0.8,
+      "pil": "blanco",
+      "pilColor": "#f1efe8"
      },
-     1
+     2
     ],
     [
      {
@@ -8281,8 +8263,25 @@
       "gateColor": "#3a3c3e"
      },
      1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 0.8,
+      "panel": "perf",
+      "color": "#b5654a",
+      "h": 1.6,
+      "hedge": 1,
+      "hedgeH": 2.4,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
     ]
-   ]
+   ],
+   "carport": 0.3,
+   "carportKind": "pergola"
   },
   "riopudio": {
    "n": 14,
@@ -9411,10 +9410,10 @@
    "n": 16,
    "uniform": false,
    "wall": [
-    ["#f1efe8", 9],
+    ["#f1efe8", 6],
     ["#e8d8b8", 2],
-    ["#c9705a", 2],
-    ["#d9a29a", 1],
+    ["#c9705a", 4],
+    ["#d9a29a", 2],
     ["#f0dcae", 1]
    ],
    "wall2": [
@@ -9605,7 +9604,9 @@
      },
      1
     ]
-   ]
+   ],
+   "carport": 0.55,
+   "carportKind": "pergola"
   },
   "diseminado": {
    "n": 10,
@@ -10223,6 +10224,467 @@
     ]
    ],
    "note": "s79, s89, s94: pareados almagra #a8443a con impostas y recercados blancos, rejas blancas, alero de teja; tapia de bloque split crema con pilares, algún muro de piedra con seto"
+  },
+  "sorozabal/Calle Pablo Sorozabal": {
+   "n": 11,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#e8c0a0", 2],
+    ["#ecd9b0", 2],
+    ["#e0b65a", 1]
+   ],
+   "wallMat": [
+    ["pintura", 7],
+    ["encalado", 5]
+   ],
+   "floors": [
+    [2, 6],
+    [1, 5]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 2]
+   ],
+   "porch": 0.3,
+   "trim": [
+    [null, 6],
+    ["#e0b860", 1]
+   ],
+   "door": [
+    ["madera", 3],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#2f4a3a", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.35,
+   "garageColor": [
+    ["#2f62b0", 1],
+    ["#8a8e90", 2],
+    ["#2f4a3a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 6]
+   ],
+   "shutters": [
+    ["persiana", 5]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 4]
+   ],
+   "grilles": [
+    ["forja", 6]
+   ],
+   "balcony": [
+    ["ninguno", 5],
+    ["obra", 2],
+    ["forja", 1]
+   ],
+   "garden": [
+    ["arbolado", 4],
+    ["cesped", 2]
+   ],
+   "note": "s210-s221.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.3,
+      "hedge": 1,
+      "hedgeH": 2.0,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     4
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "panel": "reja",
+      "color": "#d8d8d2",
+      "h": 1.6,
+      "baseH": 0.8,
+      "pil": "ladrillo",
+      "gate": "forja",
+      "gateColor": "#d8d8d2"
+     },
+     1
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#e8c0a0",
+      "h": 1.4,
+      "hedge": 1,
+      "hedgeH": 2.2,
+      "gate": "chapa",
+      "gateColor": "#8a8e90"
+     },
+     1
+    ]
+   ]
+  },
+  "sorozabal/Calle Joaquin Rodrigo": {
+   "n": 11,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#e8c0a0", 2],
+    ["#ecd9b0", 2],
+    ["#e0b65a", 1]
+   ],
+   "wallMat": [
+    ["pintura", 7],
+    ["encalado", 5]
+   ],
+   "floors": [
+    [2, 6],
+    [1, 5]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 2]
+   ],
+   "porch": 0.3,
+   "trim": [
+    [null, 6],
+    ["#e0b860", 1]
+   ],
+   "door": [
+    ["madera", 3],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 2],
+    ["#2f4a3a", 2],
+    ["#3e4246", 1]
+   ],
+   "garage": 0.35,
+   "garageColor": [
+    ["#2f62b0", 1],
+    ["#8a8e90", 2],
+    ["#2f4a3a", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 6]
+   ],
+   "shutters": [
+    ["persiana", 5]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 4]
+   ],
+   "grilles": [
+    ["forja", 6]
+   ],
+   "balcony": [
+    ["ninguno", 5],
+    ["obra", 2],
+    ["forja", 1]
+   ],
+   "garden": [
+    ["arbolado", 4],
+    ["cesped", 2]
+   ],
+   "note": "s210-s221.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.5,
+      "gate": "chapa",
+      "gateColor": [
+       ["#3a5a8a", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "seto",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "h": 2.2,
+      "gate": "chapa",
+      "gateColor": "#7aa89a"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#e3d0b4",
+      "h": 1.6,
+      "hedge": 1,
+      "hedgeH": 2.3,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ]
+   ],
+   "carport": 0.35,
+   "carportKind": "chapa"
+  },
+  "zorrero/Calle Arroyo Zorrero": {
+   "n": 9,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 8],
+    ["#ecd9b0", 1]
+   ],
+   "wallMat": [
+    ["encalado", 8]
+   ],
+   "floors": [
+    [1, 8],
+    [2, 1]
+   ],
+   "roofEdge": [
+    ["alero_teja", 8]
+   ],
+   "roof": [
+    ["#a8573a", 5],
+    ["#6a6a6a", 1]
+   ],
+   "porch": 0.4,
+   "door": [
+    ["madera", 3],
+    ["metal", 2]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3]
+   ],
+   "garage": 0.2,
+   "garageColor": [
+    ["#8a2a2a", 1],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 3],
+    ["madera", 2]
+   ],
+   "grilles": [
+    ["forja", 4]
+   ],
+   "shutters": [
+    ["persiana", 2],
+    ["ninguna", 2]
+   ],
+   "garden": [
+    ["arbolado", 6],
+    ["tierra", 2]
+   ],
+   "note": "s150-s161.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 1],
+       ["#5a3f2c", 1],
+       ["#8a8e90", 1]
+      ]
+     },
+     3
+    ],
+    [
+     {
+      "type": "malla",
+      "baseColor": "#f1efe8",
+      "baseH": 0.8,
+      "panel": "malla",
+      "color": "#4a4a44",
+      "screen": "tela_marron",
+      "climber": "buganvilla",
+      "h": 1.9,
+      "gate": "chapa",
+      "gateColor": "#5a3f2c"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "piedra",
+      "panel": "lamas",
+      "color": "#6b4426",
+      "h": 1.5,
+      "baseH": 0.7,
+      "pil": "blanco",
+      "pilColor": "#f1efe8",
+      "gate": "madera",
+      "gateColor": "#6b4426"
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "mat": "ladrillo",
+      "baseH": 0.9,
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     2
+    ]
+   ],
+   "carport": 0.3,
+   "carportKind": "pergola"
+  },
+  "poetas/Calle Juan Ramón Jiménez": {
+   "n": 14,
+   "uniform": false,
+   "wall": [
+    ["#f1efe8", 12],
+    ["#ecd9b0", 2],
+    ["#b7b7b2", 1]
+   ],
+   "wall2": [
+    ["#e0b860", 1],
+    [null, 6]
+   ],
+   "wallMat": [
+    ["encalado", 12],
+    ["pintura", 2],
+    ["ladrillo", 1]
+   ],
+   "plinth": [
+    [null, 4],
+    ["#9a6a4a", 1],
+    ["#e0b860", 1]
+   ],
+   "plinthMat": [
+    ["azulejo", 1],
+    ["pintado", 2]
+   ],
+   "plinthH": 0.6,
+   "trim": [
+    [null, 5],
+    ["#e0b860", 2],
+    ["#a8573a", 1]
+   ],
+   "floors": [
+    [1, 12],
+    [2, 2]
+   ],
+   "door": [
+    ["madera", 4],
+    ["metal", 3]
+   ],
+   "doorColor": [
+    ["#5a3f2c", 3],
+    ["#2f4a3a", 2]
+   ],
+   "garage": 0.25,
+   "garageColor": [
+    ["#7a5a3a", 2],
+    ["#2f4a3a", 1],
+    ["#3e4246", 1]
+   ],
+   "windows": [
+    ["aluminio_blanco", 4],
+    ["madera", 3]
+   ],
+   "shutters": [
+    ["persiana", 3],
+    ["ninguna", 3]
+   ],
+   "shutterColor": [
+    ["#f1efe8", 2]
+   ],
+   "grilles": [
+    ["forja", 7],
+    ["ninguna", 1]
+   ],
+   "balcony": [
+    ["ninguno", 9]
+   ],
+   "roofEdge": [
+    ["alero_teja", 10]
+   ],
+   "roof": [
+    ["#a8573a", 6],
+    ["#8e5a44", 4]
+   ],
+   "porch": 0.5,
+   "garden": [
+    ["arbolado", 5],
+    ["tierra", 2]
+   ],
+   "note": "s134-s149: tapias encaladas blancas de 1,5-2 m (a veces con seto de ciprés recortado encima), muretes de ladrillo rojo/amarillo visto con celosía calada de ladrillo o bloque blanco; casas de 1 planta encaladas con porche de arcos de ladrillo, zócalo de azulejo marrón en las más viejas, tejado de teja árabe.",
+   "fenceSet": [
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.5,
+      "hedge": 1,
+      "hedgeH": 2.5,
+      "hedgeKind": "cipres",
+      "gate": "chapa",
+      "gateColor": "#2f4a3a"
+     },
+     2
+    ],
+    [
+     {
+      "type": "tapia",
+      "color": "#f1efe8",
+      "h": 1.8,
+      "gate": "chapa",
+      "gateColor": [
+       ["#2f4a3a", 1],
+       ["#5a3f2c", 1]
+      ]
+     },
+     2
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "panel": "chapa",
+      "color": "#8faa8a",
+      "h": 1.8,
+      "gate": "forja",
+      "gateColor": "#5a3f2c"
+     },
+     1
+    ],
+    [
+     {
+      "type": "reja_sobre_murete",
+      "baseColor": "#f1efe8",
+      "baseH": 0.9,
+      "color": "#1e1f21",
+      "panel": "reja",
+      "h": 1.4,
+      "gate": "forja",
+      "gateColor": "#1e1f21"
+     },
+     1
+    ]
+   ]
   }
  },
  "streets": {
@@ -10472,11 +10934,13 @@
    "floors": 2,
    "roofEdge": "peto",
    "windows": "aluminio_oscuro",
-   "conf": 2,
+   "conf": 3,
    "note": "t2, s184. Av. del Aljarafe 2. Edificio comercial de 2 plantas: planta baja de ladrillo rojo visto con escaparates, franja alta crema con ventanas oscuras; en el extremo este fachada blanca con banda gris oscuro y letras blancas «SAN TOMÁS» (obrador/cafetería; OSM «San tomás»); supermercado rotulado «CASH FRESH» en Google (OSM «Mas»); también un local «MAS FORMA». Mapa: 3 plantas → en realidad 2. Aparcamiento en batería delante.",
    "sign": "CASH FRESH",
    "canopy": "#2a4fa0",
-   "front": "super"
+   "front": "super",
+   "floorsFix": true,
+   "side": "Avenida del Aljarafe"
   },
   "OV010076": {
    "shop": "",
@@ -11264,6 +11728,213 @@
    },
    "conf": 2,
    "note": "v5: pareado blanco con cornisa gris y alero de teja entre los pareados almagra; tapia de bloque split crema con reja gris"
+  },
+  "OV009842": {
+   "wall": "#ecd8b0",
+   "roofEdge": "alero_teja",
+   "roof": "#a8573a",
+   "floors": 2,
+   "shutters": "contraventana",
+   "shutterColor": "#2f4a3a",
+   "conf": 2,
+   "carport": true,
+   "carportKind": "pergola",
+   "fence": {
+    "type": "reja_sobre_murete",
+    "baseColor": "#f1efe8",
+    "baseH": 1.2,
+    "panel": "perf",
+    "color": "#3f5a44",
+    "h": 1.8,
+    "gate": "chapa",
+    "gateColor": "#3f5a44"
+   },
+   "note": "s167 (C/ Gordal 54): pareado 2pl crema con teja, contraventanas verdes, pérgola verde; tapia blanca 1,2 m + rejilla verde oscuro"
+  },
+  "OV011548": {
+   "wall": "#d48a6c",
+   "trim": "#d8b040",
+   "roofEdge": "alero_teja",
+   "roof": "#a8573a",
+   "floors": 2,
+   "grilles": "forja",
+   "conf": 2,
+   "fence": {
+    "type": "reja_sobre_murete",
+    "mat": "ladrillo_amarillo",
+    "baseH": 1.0,
+    "panel": "canizo",
+    "color": "#d0b890",
+    "h": 1.8,
+    "pil": "ladrillo_amarillo",
+    "gate": "forja",
+    "gateColor": "#1e1f21"
+   },
+   "note": "s18 (C/ Pensamientos 30): chalet 2pl salmón-rosa con recercados ocre, toldos amarillos; murete de ladrillo amarillo + cañizo"
+  },
+  "LIDAR00057": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00058": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00062": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00064": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00065": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00066": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00067": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00068": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00070": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00074": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00076": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00077": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00078": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00079": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00080": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00081": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00086": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00090": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00092": {
+   "front": "nave",
+   "floors": 2,
+   "floorsFix": true,
+   "wall": "#e3e5e6",
+   "roofEdge": "peto",
+   "conf": 2,
+   "note": "nave / caseta de la EDAR de Aljarafesa o de Finca Gandía: panel gris claro, no bloque de pisos (pr_1)"
+  },
+  "LIDAR00093": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00096": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00099": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00107": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
+  },
+  "LIDAR00108": {
+   "missing": true,
+   "conf": 1,
+   "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
   }
  }
 }
