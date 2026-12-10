@@ -115,7 +115,7 @@ def floors_of(h, f0):
     return int(min(f0, max(1, round((h - 1.0) / 2.7))))
 
 # ---------------------------------------------------------------- un trozo (parcela ∩ huella) → vacíos y cuerpos
-def bodies(piece, E, f0, by_height=True):
+def bodies(piece, E, f0, by_height=True, voids=True):
     """Devuelve ([(polígono, plantas, altura_mediana)], área_vacía, cobertura_LiDAR)."""
     ang = dominant_angle(piece); c, s = math.cos(ang), math.sin(ang)
     from shapely import affinity
@@ -134,7 +134,7 @@ def bodies(piece, E, f0, by_height=True):
     built = (H >= BUILT) & inside
     cov = built.sum() / max(1, inside.sum())
     # vacíos: sin edificación, ≥ 2,5 m de ancho (apertura) y ≥ VOID_MIN m²
-    un = inside & ~built
+    un = inside & ~built & voids
     un = ndi.binary_opening(un, structure=np.ones((5, 5), bool)) & inside
     lab, nl = ndi.label(un)
     void = np.zeros_like(un)
@@ -235,6 +235,9 @@ def bodies(piece, E, f0, by_height=True):
     for g, h in out:
         for q in polys(g):
             q = q.buffer(0)
+            qo = q.buffer(-0.7, join_style=2).buffer(0.7, join_style=2).intersection(q)    # sin lenguas de < 1,4 m
+            qo = max(polys(qo), key=lambda t: t.area) if polys(qo) else None
+            if qo is not None and qo.area > 0.6 * q.area: q = qo
             if q.area < 6: continue
             # agujeros diminutos fuera
             q = Polygon(q.exterior, [r for r in q.interiors if Polygon(r).area >= 4])
@@ -247,6 +250,16 @@ def protected_ids():
     ids = set()
     for fn in glob.glob(os.path.join(ROOT, 'src', '*.js')):
         ids |= set(re.findall(r'\b((?:OV|LIDAR)\d{5,6})\b', open(fn, encoding='utf-8').read()))
+    return ids
+
+def survey_ids():
+    """Ids con ficha del censo (conf ≥ 2) en public/data/survey/*.json (solo lectura)."""
+    ids = set()
+    for fn in glob.glob(os.path.join(D, 'survey', '*.json')):
+        try: J = json.load(open(fn, encoding='utf-8'))
+        except Exception: continue
+        for k, v in (J.get('buildings') or {}).items():
+            if isinstance(v, dict) and (v.get('conf') or 1) >= 2: ids.add(k)
     return ids
 
 def load_muni():
@@ -263,6 +276,7 @@ def split(town, report=None, log=print):
     E = Lidar(town['meta']['origin'])
     muni = load_muni()
     prot = protected_ids()
+    fichas = survey_ids()
     cad = [p for p in town['parcels'] if not p.get('syn') and not str(p['id']).startswith('SYN') and len(p['p']) >= 3]
     pg = []
     for p in cad:
@@ -282,6 +296,7 @@ def split(town, report=None, log=print):
             out_b.append(b); continue
         stats['estudiados'] += 1
         f0 = part['f']; dot = b.get('use') in ('industrial', 'publicServices', 'agriculture')
+        nave = dot or (f0 == 1 and P.area > 1000)     # naves, colegios, supermercados: sin cuerpos por altura ni patios (lucernarios)
         cw = ring_area(part['p']) < 0
         # 1. parcelas con trozo real dentro de la huella
         pieces = []
@@ -292,6 +307,7 @@ def split(town, report=None, log=print):
             for gg in polys(g):
                 if gg.area >= MIN_BODY and not gg.buffer(-SLIVER).is_empty:
                     pieces.append([gg, cad[k]['id'], q.area])
+        if b['id'] in fichas: pieces = []          # el censo lo vio como UN edificio: no se corta por linderos
         if len(pieces) >= 2:
             rest = P.difference(unary_union([p[0] for p in pieces]))
             for r in polys(rest):
@@ -305,12 +321,17 @@ def split(town, report=None, log=print):
         # 2. cuerpos por LiDAR
         res = []; tot_void = 0.0; low = []
         for g, pid, _ in pieces:
-            bl, va, cov = bodies(g, E, f0, by_height=not dot)
-            if dot: bl = [(q, f0, h) for q, _, h in bl] if bl else []
+            bl, va, cov = bodies(g, E, f0, by_height=not nave, voids=not nave)
+            if nave: bl = [(q, f0, h) for q, _, h in bl] if bl else []
             if cov < 0.15:
-                # sin LiDAR de edificación: puede ser posterior al vuelo → se conserva el trozo tal cual
                 low.append((pid, round(g.area), round(cov, 2)))
-                bl = [(q, f0, 0.0) for q in polys(g)]; va = 0.0
+                if len(pieces) == 1 or nave:
+                    # huella entera sin LiDAR de edificación: puede ser posterior al vuelo → se conserva tal cual
+                    bl = [(q, f0, 0.0) for q in polys(g)]; va = 0.0
+                else:
+                    # parcela vacía dentro de una huella que el LiDAR sí ve edificada: solar o patio → fuera (revisión)
+                    rep['review'].append({'id': b['id'], 'parcela': pid, 'motivo': 'parcela sin LiDAR de edificación quitada', 'A': round(g.area), 'c': [round(g.centroid.x, 1), round(g.centroid.y, 1)]})
+                    bl = []; va = g.area
             res.append((pid, g, bl)); tot_void += va
         nb = sum(len(r[2]) for r in res)
         newA = sum(q.area for r in res for q, _, _ in r[2])

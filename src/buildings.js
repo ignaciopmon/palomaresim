@@ -148,7 +148,8 @@ function surveyIndex(town) {
       const P = b.parts?.[0]?.p;
       if (P && P.length >= 3) {
         let cx = 0, cz = 0; for (const q of P) { cx += q[0]; cz += q[1]; } cx /= P.length; cz /= P.length;
-        const zn = bZone.get(b.id), M = 60;
+        // trozos de una huella partida (tools/split_blocks.py, b.split = id original): heredan la zona del censo
+        const zn = bZone.get(b.id) ?? (b.split ? bZone.get(b.split) : undefined), M = 60;
         const stProf = n => { const ns = normStreet(n); if (zn && prof.has('zs:' + zn + '/' + ns)) return prof.get('zs:' + zn + '/' + ns);
           const L = prof.get(ns), q = Array.isArray(L) ? L.find(e => !e.bb || (cx >= e.bb[0] - M && cx <= e.bb[2] + M && cz >= e.bb[1] - M && cz <= e.bb[3] + M))?.pr || null : null;
           return q && zn && prof.has('zona:' + zn) && (+q.n || 0) < 4 ? null : q; };   // perfil de calle flojo: manda el de la zona
@@ -159,7 +160,7 @@ function surveyIndex(town) {
         if (!pr && zn) pr = prof.get('zona:' + zn);
         if (!pr) pr = zoneP.find(z => cx >= z.bbox[0] && cx <= z.bbox[2] && cz >= z.bbox[1] && cz <= z.bbox[3]);
         if (pr) {
-          const key = pr.uniform ? 'u:' + (best || bZone.get(b.id) || '*') + ':' + b.id.slice(0, 5) : b.id;
+          const key = pr.uniform ? 'u:' + (best || zn || '*') + ':' + b.id.slice(0, 5) : b.id;
           const wall = pickD(pr.wall2, h01(key, 51)) || pickD(pr.wall, h01(key, 52)), roof = pickD(pr.roof, h01(key, 53));
           // remate sorteado por facades.js junto con el resto del «modelo» de casa de la zona (almagra con azotea,
           // crema con teja…): así la cubierta casa con la fachada

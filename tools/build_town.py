@@ -557,6 +557,13 @@ def main():
     # calzada): tools/fix_roadway.py
     from fix_roadway import fix as fix_roadway
     fix_roadway(town)
+    # huellas del IGN que juntan varios edificios (hileras, bloque + local, patios de manzana rellenos): se parten
+    # en cuerpos reales con parcelas + LiDAR (tools/split_blocks.py; después de la calzada, que no cambia)
+    if N > 2:
+        from split_blocks import split as split_blocks, write_map
+        os.environ.setdefault('PS_RAW', os.path.relpath(RAW, ROOT))
+        write_map(split_blocks(town))
+        blds = town['buildings']
     with open(os.path.join(OUT, 'town.json'), 'w', encoding='utf-8') as f:
         json.dump(town, f, ensure_ascii=False, separators=(',', ':'))
     np_ = sum(len(b['parts']) for b in blds)
