@@ -231,7 +231,7 @@ export function init(ctx) {
 
   // Ayuntamiento: punto de pago (acera libre junto al POI)
   const ayto = (() => {
-    const poi = (town.pois || []).find(p => p.k === 'townhall') || { p: [19.78, 7.43] };
+    const poi = (town.pois || []).filter(p => p.k === 'townhall').sort((a, b) => Math.hypot(a.p[0], a.p[1]) - Math.hypot(b.p[0], b.p[1]))[0] || { p: [19.78, 7.43] };   // el del pueblo (hay otros en el mapa: municipios vecinos)
     const [x0, z0] = poi.p;
     for (let r = 0; r < 30; r += 1) for (let a = 0; a < 6.28; a += 0.3) {
       const x = x0 + Math.cos(a) * r, z = z0 + Math.sin(a) * r;
