@@ -116,6 +116,17 @@ export function curbSpot(town, x, z, collider, maxDist = 60) {
   return null;
 }
 
+// ocupación de las plazas en línea por zona del censo (public/data/survey/resto.json: zones[*].kind) [mín, máx]
+const ZONE_PARK_KIND = { chalets: [0.1, 0.2], pareados: [0.16, 0.3], mixto: [0.2, 0.34], adosados: [0.4, 0.62], rural: [0.05, 0.12], industrial: [0.3, 0.5] };
+const ZONE_PARK = {
+  aljarafe_oeste: ZONE_PARK_KIND.mixto, cuatrovientos: [0.3, 0.5], diamantino: ZONE_PARK_KIND.pareados, musicos: ZONE_PARK_KIND.pareados, olivas: [0.2, 0.34],
+  aves: ZONE_PARK_KIND.chalets, estrellas: ZONE_PARK_KIND.chalets, flores: [0.14, 0.26], jardinillo: ZONE_PARK_KIND.chalets, poetas: [0.16, 0.28], rios: ZONE_PARK_KIND.chalets,
+  sorozabal: ZONE_PARK_KIND.chalets, valle_verde: ZONE_PARK_KIND.chalets, zorrero: ZONE_PARK_KIND.chalets,
+  haciendas: [0.08, 0.16],                            // ensanches nuevos (Hacienda de Regla, Santa María…): casi vacíos
+  gelves_norte: [0.5, 0.7], hasekura: ZONE_PARK_KIND.adosados, verdejana: ZONE_PARK_KIND.adosados,
+  carramolos: ZONE_PARK_KIND.rural, ctra_mairena: ZONE_PARK_KIND.rural, diseminado: ZONE_PARK_KIND.rural, riopudio: ZONE_PARK_KIND.rural,
+  rural_oeste: ZONE_PARK_KIND.rural, sur_corredor: ZONE_PARK_KIND.rural, poligono: ZONE_PARK_KIND.industrial, puebla_rio_ctra: ZONE_PARK_KIND.industrial,
+};
 export function buildParked(town, groundHeight, collider, avoid) {
   const group = new THREE.Group(); group.name = 'parked-cars';
   const roadEdges = edgeGrid(town.roadway, 10);
@@ -233,10 +244,16 @@ export function buildParked(town, groundHeight, collider, avoid) {
     const ri = town.roads.indexOf(r), SP = town.streetSpec;   // ficha de la calle (censo): aparcamiento real
     const pk0 = SP?.specOf?.(ri, r.p[0][0], r.p[0][1])?.parking;
     if (pk0 === 'bateria') { batteryRoad(r, ri); continue; }
-    if (r.k !== 'residential' && !(pk0 === 'linea' || pk0 === 'línea')) continue;
+    const sp0 = SP?.byRoad?.[ri] || null, zone = sp0?.zone || SP?.zoneOf?.[ri] || null;
+    // el «línea» que pone el perfil de zona (sin ficha propia) no basta para llenar accesos y vías de servicio
+    if (r.k !== 'residential' && !((pk0 === 'linea' || pk0 === 'línea') && !sp0?.fromZone)) continue;
     const seed = hash(r.p[0][0], r.p[0][1], 1);
     if (seed < 0.12 && !pk0) continue;                // alguna calle sin coches (si no hay ficha)
-    const density = 0.35 + 0.35 * hash(r.p[0][0], r.p[0][1], 2);
+    // ocupación: la ficha dice si se aparca (línea / ninguno), no cuánto. Con perfil de zona (resto.json), la
+    // densidad sale del tipo de zona: urbanizaciones de chalets / pareados con cochera, casi vacías; adosados sin
+    // cochera, más llenas; sin zona (casco, ensanche, Las Lomas), la de siempre
+    const zd = zone ? ZONE_PARK[zone] ?? ZONE_PARK_KIND.mixto : null;
+    const density = zd ? zd[0] + (zd[1] - zd[0]) * hash(r.p[0][0], r.p[0][1], 2) : 0.35 + 0.35 * hash(r.p[0][0], r.p[0][1], 2);
     let carry = STEP * hash(r.p[0][0], r.p[0][1], 3);
     for (let i = 0; i + 1 < r.p.length; i++) {
       const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
