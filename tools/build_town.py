@@ -553,6 +553,10 @@ def main():
         'buildings': blds, 'roads': roads, 'areas': areas, 'walls': walls, 'trees': trees, 'pois': pois,
         'parcels': parcels + syn, 'pools': pools, 'addresses': addresses, 'roadway': roadway, 'sidewalks': sidewalks,
     }
+    # huecos de la calzada a lo largo de los ejes de las vías rodadas (vados, uniones sin cerrar, tramos sin
+    # calzada): tools/fix_roadway.py
+    from fix_roadway import fix as fix_roadway
+    fix_roadway(town)
     with open(os.path.join(OUT, 'town.json'), 'w', encoding='utf-8') as f:
         json.dump(town, f, ensure_ascii=False, separators=(',', ':'))
     np_ = sum(len(b['parts']) for b in blds)
