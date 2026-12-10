@@ -25,13 +25,15 @@ export function parseWalk(buf, x0, zN, S) {
 }
 
 // hT(x,z): altura del triángulo de terreno renderizado; nT(x,z,out): su normal
-export function* buildWalk(w, hT, nT, walkMat, curbMat, out) {
+// swAt(x, z): tipo de acera de la calle (bit 1 baldosa roja, bit 2 bordillo amarillo; ver terrain.js)
+export function* buildWalk(w, hT, nT, walkMat, curbMat, out, swAt = null) {
   const { nv, nt, ne, V, T, E, K } = w;
-  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), rai = new Float32Array(nv);
+  const pos = new Float32Array(nv * 3), nor = new Float32Array(nv * 3), rai = new Float32Array(nv), sw = new Float32Array(nv * 2);
   const n = new THREE.Vector3();
   for (let k = 0; k < nv; k++) {
     const x = V[k * 3], z = V[k * 3 + 1], r = V[k * 3 + 2];
     pos[k * 3] = x; pos[k * 3 + 1] = hT(x, z) + r; pos[k * 3 + 2] = z; rai[k] = r;
+    if (swAt) { const q = swAt(x, z); sw[k * 2] = q & 1; sw[k * 2 + 1] = (q >> 1) & 1; }
     nT(x, z, n); nor[k * 3] = n.x; nor[k * 3 + 1] = n.y; nor[k * 3 + 2] = n.z;
     if ((k & 4095) === 4095) yield;
   }
@@ -39,6 +41,7 @@ export function* buildWalk(w, hT, nT, walkMat, curbMat, out) {
   g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aRaise', new THREE.BufferAttribute(rai, 1));
+  g.setAttribute('aSw', new THREE.BufferAttribute(sw, 2));
   g.setIndex(new THREE.BufferAttribute(T.slice(), 1));
   g.computeBoundingSphere(); g.computeBoundingBox();
   const walk = new THREE.Mesh(g, walkMat); walk.receiveShadow = true; walk.castShadow = false; walk.name = 'acera';
@@ -55,7 +58,8 @@ export function* buildWalk(w, hT, nT, walkMat, curbMat, out) {
     const ox = dz / l, oz = -dx / l;                   // normal exterior (hacia la calzada)
     const ha = hT(ax, az), hb = hT(bx, bz);
     const ua = (ax * dx + az * dz) / l, ub = ua + l;     // u a lo largo del bordillo (continuo en tramos rectos)
-    const curb = K[e] === 1, col = curb ? [1, 1, 1] : [0.82, 0.8, 0.76];
+    const curb = K[e] === 1, yel = curb && sw[a * 2 + 1] + sw[b * 2 + 1] > 0.9;
+    const col = yel ? [1.55, 1.0, 0.07] : curb ? [1, 1, 1] : [0.82, 0.8, 0.76];   // amarillo: pintura sobre el granito
     const ca = Math.min(CH, ra * 0.5), cb = Math.min(CH, rb * 0.5);
     // 0: pie A, 1: pie B, 2: arista B, 3: arista A, 4: chaflán B (dentro), 5: chaflán A (dentro)
     const P = [[ax, ha - DEEP, az], [bx, hb - DEEP, bz], [bx, hb + rb - cb, bz], [ax, ha + ra - ca, az],

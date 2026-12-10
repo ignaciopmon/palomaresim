@@ -39,6 +39,10 @@ const L = {
   bajaVer: ['¿Pero qué hace usted ahí parado?', '¿Le pasa algo? ¿Está bien?', 'Oiga, que esto es una calle, no una plaza.'],
   danos: ['¡Mire cómo me ha dejado el coche!', 'Esto lo paga su seguro, ¿eh?', '¿Pero usted no ha visto que venía?', 'Deme sus datos ahora mismo.'],
   fuga: ['¡Eh! ¡Que se va! ¡Apunten la matrícula!', 'Se ha dado a la fuga… voy a llamar.'],
+  socorre: ['¡Ay, Dios mío! ¿Está usted bien?', 'No se mueva, no se mueva…', 'Perdone, no le he visto, se lo juro…', 'Tranquilo, que ya llamamos a la ambulancia.'],
+  alivio: ['Menos mal… ¿seguro que está bien?', 'Lo siento muchísimo, de verdad.', 'Si le duele algo, vaya al centro de salud, ¿eh?'],
+  culpaPeaton: ['¡Pero mire por dónde cruza, hombre!', '¡Que ha salido sin mirar!', 'Por ahí no se cruza… ¿Está bien, al menos?'],
+  llama112: ['¿112? He atropellado a una persona… sí, respira.', 'Una ambulancia, por favor, en Palomares…'],
 };
 
 export function init(ctx) {
@@ -93,19 +97,23 @@ export function init(ctx) {
     for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const q of roadIdx.get((Math.floor(x / 40) + i) * 100003 + Math.floor(z / 40) + j) || []) { const d = Math.hypot(q[0] - x, q[1] - z); if (d < bd) { bd = d; best = q[2]; } }
     return best;
   }
-  function describe(tipo, x, z, fiab) {
+  function describe(tipo, x, z, fiab, ajeno) {
     const car = ps.mode === 'coche' ? ps.car : null;
     let quien;
-    if (car) {
+    if (ajeno) {
+      let col = COLORES[ajeno.color] || 'oscuro';
+      if (rnd() > fiab) col = CONFUSION[col] || col;
+      quien = `${ajeno.type === 'van' ? 'una furgoneta' : 'un turismo'} ${col}`;
+    } else if (car) {
       let col = COLORES[car.color] || 'de color raro';
       if (rnd() > fiab) col = CONFUSION[col] || col;
       quien = `un turismo ${col}`;
     } else quien = rnd() < fiab ? 'un chico joven, con polo azul y vaqueros' : 'un chico joven, con camiseta oscura';
     const calle = streetName(x, z);
-    const pp = playerPos();
+    const pp = ajeno ? { x: ajeno.x, z: ajeno.z } : playerPos();
     const vx = pp.x - x, vz = pp.z - z, m = Math.hypot(vx, vz);
     const hacia = m > 8 ? `; se ha ido hacia ${RUMBO[(Math.round(Math.atan2(vx, -vz) / (Math.PI / 4)) + 8) % 8]}` : '';
-    const que = { choque: 'un choque', atropello: 'un atropello', robo: 'un robo de coche', danos: 'un coche se ha empotrado contra una casa', temeraria: 'un loco conduciendo', obstruccion: 'alguien plantado en mitad de la calle', fuga: 'un coche que se ha dado a la fuga' }[tipo] || tipo;
+    const que = { choque: 'un choque', atropello: 'un atropello', robo: 'un robo de coche', danos: 'un coche se ha empotrado contra una casa', temeraria: 'un loco conduciendo', obstruccion: 'alguien plantado en mitad de la calle', fuga: 'un coche que se ha dado a la fuga', fuga_ajena: 'un atropello con fuga' }[tipo] || tipo;
     return `«${que[0].toUpperCase() + que.slice(1)}${calle ? ' en ' + calle : ''}: ${quien}${hacia}»`;
   }
 
@@ -159,6 +167,30 @@ export function init(ctx) {
           }
           break;
         }
+        case 'socorre': {
+          // el conductor que ha atropellado a alguien: se baja, va a socorrerle, se agacha a su lado y espera
+          const vic = o.vic, alive = vic && (vic.kind === 'jugador' ? !!ps.rag || o.fase !== 'junto' : ctxVict().includes(vic));
+          const tx = vic ? vic.rd.x[0] : o.x, tz = vic ? vic.rd.x[2] : o.z;
+          if (o.fase === 'va') {
+            const dx = p.x - tx, dz = p.z - tz, d = Math.hypot(dx, dz) || 1;
+            sp = walkTo(p, tx + dx / d * 0.85, tz + dz / d * 0.85, o.culpa ? 2.6 : 1.8, dt);
+            if (!sp || o.t > 14) { o.fase = 'junto'; o.t = 0; say(p, o.culpa ? L.socorre : L.culpaPeaton, 3, o.culpa ? '' : 'is-angry'); }
+          } else if (o.fase === 'junto') {
+            face(p, tx, tz, dt);
+            const est = vic?.estado;
+            if (est === 'herido' && !o.llamo && o.t > 3) { o.llamo = true; say(p, L.llama112, 3.2); }
+            if (o.t > (o.sayT || 4)) { o.sayT = o.t + 6 + rnd() * 3; if (est === 'herido' || est === 'suelo' || est === 'aire') say(p, L.socorre, 2.6); }
+            if (!alive || est === 'levanta' || est === 'recogido' || o.t > 150) { o.fase = 'habla'; o.t = 0; if (alive || est === 'levanta') say(p, L.alivio, 3); }
+          } else if (o.fase === 'habla') {
+            if (vic?.p?.active) face(p, vic.p.x, vic.p.z, dt);
+            if (o.t > 6) { o.fase = 'vuelve'; o.t = 0; }
+          } else {
+            const v = o.v; sp = walkTo(p, o.door.x, o.door.z, 1.5, dt);
+            if (!sp || o.t > 15) { if (v?.active) { v.stun = 0; v.conductorFuera = false; } release(p); continue; }
+          }
+          if (o.v?.active && o.fase !== 'vuelve') o.v.stun = Math.max(o.v.stun || 0, 2);
+          break;
+        }
         case 'bajaVer': {
           const pp = playerPos(), dp = Math.hypot(pp.x - p.x, pp.z - p.z);
           if (o.fase === 'va') { if (dp > 2.4) sp = walkTo(p, pp.x, pp.z, 1.5, dt); else { o.fase = 'habla'; o.t = 0; say(p, L.bajaVer, 3, 'is-angry'); } if (o.t > 12) { o.fase = 'habla'; o.t = 0; } }
@@ -172,7 +204,8 @@ export function init(ctx) {
       if (o.modo === 'llama' || (o.modo === 'conductor' && o.fase === 'llama')) People.overlayPhone(a, a.tgt, dt, 1);
       if (o.modo === 'graba') People.overlayFilm(a, a.tgt, dt, 1);
       if (o.modo === 'mira' && o.t < 3) People.overlayShock(a, a.tgt, dt, 1 - o.t / 3);
-      if ((o.modo === 'conductor' && o.fase === 'discute') || (o.modo === 'bajaVer' && o.fase === 'habla')) { a.talkW = Math.min(1, (a.talkW || 0) + dt * 3); People.overlayTalk(a, a.tgt, dt, a.talkW); }
+      if (o.modo === 'socorre' && o.fase === 'junto') { const st = o.vic?.estado; if (st === 'herido' || st === 'suelo' || st === 'aire' || st === 'ko') People.poseKneel(a, a.tgt, dt, p.look, 0.8); if (o.llamo && o.t < 12) People.overlayPhone(a, a.tgt, dt, 1); }
+      if ((o.modo === 'conductor' && o.fase === 'discute') || (o.modo === 'bajaVer' && o.fase === 'habla') || (o.modo === 'socorre' && o.fase === 'habla')) { a.talkW = Math.min(1, (a.talkW || 0) + dt * 3); People.overlayTalk(a, a.tgt, dt, a.talkW); }
       p.akey = 'loco'; p.v = sp;
     }
   }
@@ -190,13 +223,18 @@ export function init(ctx) {
     const i = llamadas.indexOf(o); if (i >= 0) llamadas.splice(i, 1);
     const ev = o.ev, pp = playerPos();
     const near = Math.hypot(pp.x - ev.x, pp.z - ev.z) < 80 || (!collider.crosses(p.x, p.z, pp.x, pp.z) && Math.hypot(pp.x - p.x, pp.z - p.z) < 60);
-    if (!near && !ev.grave) { say(p, L.seFue, 2.6); stats.sinAviso++; return; }
+    if (!near && !ev.grave && !ev.ajeno) { say(p, L.seFue, 2.6); stats.sinAviso++; return; }
     report({ ...ev, quien: p, fiab: near ? 0.8 : 0.5 });
   }
   function report(ev) {
     const j = ev.fiab > 0.75 ? 6 : 22;
     const x = ev.x + (rnd() - 0.5) * j, z = ev.z + (rnd() - 0.5) * j;
     const pp = playerPos();
+    if (ev.ajeno) {
+      // un conductor del tráfico que se ha dado a la fuga: no va contigo; la policía manda a alguien a mirar
+      const aviso = { tipo: ev.tipo, x, z, desc: describe(ev.tipo, ev.x, ev.z, ev.fiab ?? 0.75, ev.ajeno), ajeno: ev.ajeno, fiab: ev.fiab };
+      stats.avisos++; ctx.policia?.avisar?.(aviso); emit('aviso', aviso); return;
+    }
     const aviso = { tipo: ev.tipo, x, z, desc: describe(ev.tipo, ev.x, ev.z, ev.fiab ?? 0.75), coche: ps.mode === 'coche' ? ps.car : null, pie: ps.mode !== 'coche', fiab: ev.fiab, vx: (pp.x - ev.x) * 0.1, vz: (pp.z - ev.z) * 0.1 };
     if (ev.coche) aviso.coche = ev.coche;
     stats.avisos++;
@@ -253,6 +291,55 @@ export function init(ctx) {
     suceso({ tipo: 'choque', x: v.x, z: v.z, ruido: 60, peligro: true });
     conductorTrasGolpe(v, E, c);
   };
+  // un coche del tráfico atropella a alguien (vecino o jugador): el conductor para y se baja a socorrer o a
+  // discutir; si la culpa es suya, el golpe ha sido leve y nadie mira, a veces se da a la fuga
+  const ctxVict = () => ctx.atropello?.victimas || [];
+  ctx.atropello?.on('atropello', e => {
+    const v = e.vehiculo;
+    if (!v || e.porJugador || v === ps.car || !(ctx.npc?.vehicles || []).includes(v)) return;
+    if (!v.active || v.tp?.bus || v.tp?.moto || v.conductorFuera || v.fugaT) return;
+    conductorAtropella(v, e);
+  });
+  function conductorAtropella(v, e) {
+    const vic = e.victima;
+    // ¿culpa suya? el peatón en la acera o cruzando por un paso: sí; cruzando por en medio de la calle: menos
+    const onRoad = R()?.at(e.x, e.z) === 2, cruzaMal = onRoad && vic?.p && !vic.p.cross;
+    const culpa = !cruzaMal || rnd() < 0.3;
+    const ws = perceive(e.x, e.z, { ver: 40 }).filter(w => w.ve);
+    const visto = ws.length > 0 || (vic?.kind === 'jugador');
+    stats.atropellosTrafico = (stats.atropellosTrafico || 0) + 1;
+    if (culpa && e.v < 9 && rnd() < (visto ? 0.12 : 0.4)) { fugaDe(v, e.x, e.z, ws); return; }
+    const p = pedLibre(ctx.npc, e.x, e.z); if (!p) { v.stun = Math.max(v.stun || 0, 20); return; }
+    v.stun = 60; v.conductorFuera = true;
+    pendingSocorro.push({ v, p, t: now + 1.2 + rnd() * 1.5, vic, culpa, x: e.x, z: e.z });
+  }
+  const pendingSocorro = [];
+  function tickSocorro() {
+    for (let i = pendingSocorro.length - 1; i >= 0; i--) {
+      const d = pendingSocorro[i]; if (now < d.t) continue;
+      pendingSocorro.splice(i, 1);
+      const { v, p } = d;
+      if (!v.active || p.active) { if (v.active) { v.stun = 0; v.conductorFuera = false; } continue; }
+      const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx;
+      const door = { x: v.x - rx * (v.halfW + 0.6) + fx * 0.3, z: v.z - rz * (v.halfW + 0.6) + fz * 0.3 };
+      const spot = player.freeSpot(door.x, door.z, 0.32) || door;
+      Object.assign(p, { active: true, x: spot.x, z: spot.z, y: terrain.height(spot.x, spot.z), h: v.h, route: null, goal: null, dog: null, fall: null, pitch: 0, roll: 0, lift: 0, spin: 0, to: null, from: null });
+      own(p, { modo: 'socorre', fase: 'va', vic: d.vic, v, door: spot, culpa: d.culpa, x: d.x, z: d.z, temporal: true });
+    }
+  }
+  // un conductor del tráfico se da a la fuga: si alguien lo ve, grita y llama (aviso a la policía, que no va
+  // contigo); si nadie lo ve, se queda así
+  function fugaDe(v, x, z, ws) {
+    v.fugaT = now; v.stun = 0;
+    stats.fugas = (stats.fugas || 0) + 1;
+    const ajeno = { color: v.color, type: v.type, x: v.x + Math.sin(v.h) * 40, z: v.z - Math.cos(v.h) * 40 };
+    const w = (ws || perceive(x, z, { ver: 40 }).filter(o => o.ve))[0]?.p;
+    if (!w) return;
+    say(w, L.fuga, 3, 'is-angry');
+    const ev = { tipo: 'fuga_ajena', x, z, ajeno, grave: true, force: true };
+    if (!owned.has(w)) startCall(w, ev); else setTimeoutSim(() => report({ ...ev, fiab: 0.8 }), 8);
+  }
+
   // golpes contra coches aparcados o muros (sin conductor): se oye y se ve
   function playerEvents() {
     for (const e of player.events || []) {
@@ -267,7 +354,7 @@ export function init(ctx) {
   function conductorTrasGolpe(v, E, c) {
     if (!v.active || v.tp?.bus || v.tp?.moto || v.conductorFuera) return;
     // golpe leve y culpa suya: a veces se da a la fuga
-    if (v.culpa === 'suya' && E < 25000 && rnd() < 0.45) { v.fugaT = now; return; }
+    if (v.culpa === 'suya' && E < 25000 && rnd() < 0.45) { fugaDe(v, v.x, v.z); return; }
     if (E > 90000) return;                 // golpe fuerte: se queda dentro (atropello.js/ambulancia para heridos: Fase futura)
     const p = pedLibre(ctx.npc, playerPos().x, playerPos().z);
     if (!p) return;
@@ -364,6 +451,7 @@ export function init(ctx) {
     reckless(dt);
     plantado(dt);
     tickPendingDrivers();
+    tickSocorro();
     tickOwned(dt);
     tickDriverCalls(dt);
     for (let i = timers.length - 1; i >= 0; i--) if (now >= timers[i].t) { const f = timers[i].fn; timers.splice(i, 1); f(); }

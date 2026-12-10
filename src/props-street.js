@@ -279,6 +279,31 @@ function ensureStreets() {
   }
   return (STREETS = ingestStreets(L));
 }
+/**
+ * Vegetación descrita en la nota de la zona del censo (resto.json: zones[z].note) que contiene el punto (la de
+ * caja más pequeña): multiplicadores de probabilidad por especie para los árboles de jardín. null fuera de zonas.
+ */
+let VEGZ = null;
+export function vegZoneAt(x, z) {
+  if (!VEGZ) {
+    ensureStreets(); VEGZ = [];
+    for (const zn of Object.values(ZONEDATA.zones || {})) {
+      let bb = zn && zn.bbox; if (typeof bb === 'string') { try { bb = JSON.parse(bb); } catch (e) { bb = null; } }
+      if (!Array.isArray(bb) || bb.length < 4) continue;
+      const t = String(zn.note || '').toLowerCase(), w = {};
+      if (/pino|pinar/.test(t)) w.pino = 2.2;
+      if (/palmer|washington/.test(t)) w.palmera = 2;
+      if (/cipr[eé]s|tuya/.test(t)) w.cipres = 1.8;
+      if (/olivo|olivar|acebuche/.test(t)) w.olivo = 2.2;
+      if (/naranj/.test(t)) w.naranjo = 1.4;
+      if (/muy arbolad|mucho arbolado|mucha vegetaci/.test(t)) { w.pino = (w.pino || 1) * 1.3; w.morera = 1.3; }
+      VEGZ.push({ bb, a: (bb[2] - bb[0]) * (bb[3] - bb[1]), w });
+    }
+    VEGZ.sort((a, b) => a.a - b.a);
+  }
+  for (const v of VEGZ) if (x >= v.bb[0] && x <= v.bb[2] && z >= v.bb[1] && z <= v.bb[3]) return v.w;
+  return null;
+}
 /** Promesa que se cumple cuando las fichas de calle están leídas (o no hay). */
 export const streetsReady = streetsAsync || Promise.resolve();
 
@@ -315,6 +340,7 @@ function normSpec(f) {
   const tt = String(f.treeSpecies ?? f.trees ?? '').toLowerCase();
   if (/^\s*(ningun[oa]?|no hay|sin [aá]rboles)/.test(tt)) s.noTrees = true;
   else if (tt) { const sp = speciesOf(tt); if (sp.length) s.species = sp; }
+  if (/joven|j[oó]venes|reci[eé]n plantad|peque[nñ]/.test(tt)) s.young = true;      // arbolado recién plantado: arbolitos
   if (+f.treeSpacing > 2) s.treeSpacing = +f.treeSpacing;
   if (f.treeSide) s.treeSide = String(f.treeSide).toLowerCase().replace(/\s+/g, '_');
   if (f.treePit) s.treePit = String(f.treePit).toLowerCase();
@@ -633,7 +659,7 @@ export function buildStreet(o) {
       const r = roads[n.ri]; if (n.d > hwOf(r) + 7) continue;
       const sp = specOf(n.ri, t.x, t.z); if (!sp) continue;
       if (sp.noTrees && !ar) { toGarden(t); continue; }
-      if (sp.species) { o.retype(t, pickSp(sp, t.x, t.z)); cnt('arbolesSegunCalle'); }
+      if (sp.species) { o.retype(t, pickSp(sp, t.x, t.z), sp.young); cnt('arbolesSegunCalle'); }
       if (sp.treeSide === 'un_lado' && !ar) {
         const sd = (t.x - n.px) * -n.dz + (t.z - n.pz) * n.dx >= 0 ? 1 : -1;
         oneSide.push([t, n.ri, sd]); treeSideOf.set(n.ri, (treeSideOf.get(n.ri) || 0) + sd);
@@ -657,7 +683,7 @@ export function buildStreet(o) {
           if (P.S.curb == null || P.w < 1.7 || jOcc.near(smp.x, smp.z, 6) || crossOcc.near(P.x, P.z, 3)) continue;
           if (tGrid.near(P.x, P.z, sp.treeSpacing * 0.6)) { next[k] = smp.s + sp.treeSpacing * 0.5; continue; }
           if (!okSpot(P.x, P.z, 0.5, 0.3, 0.6)) continue;
-          o.addTree(pickSp(sp, P.x, P.z), P.x, P.z, 0); cnt('arbolesRelleno');
+          o.addTree(pickSp(sp, P.x, P.z), P.x, P.z, 0, sp.young); cnt('arbolesRelleno');
           next[k] = smp.s + sp.treeSpacing;
         }
       }

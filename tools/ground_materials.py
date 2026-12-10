@@ -93,8 +93,9 @@ def m_asfalto():
     stone = np.clip(1 - d1 / 2.0, 0, 1) ** 0.8
     tone = np.where(pr > 0.88, 0.16, np.where(pr > 0.5, 0.05, -0.06))
     h = 0.5 * stone * (0.5 + pr) + 0.25 * fine + 0.15 * micro
-    lum = 0.29 + 0.035 * (mid - 0.5) + stone * tone + 0.04 * (fine - 0.5) + 0.03 * (micro - 0.5)
-    c = np.stack([lum * 0.99, lum * 0.99, lum * 1.02], -1)
+    # asfalto viejo de Palomares (Street View): gris claro cálido, casi beige, el árido claro a la vista
+    lum = 0.37 + 0.035 * (mid - 0.5) + stone * tone + 0.04 * (fine - 0.5) + 0.03 * (micro - 0.5)
+    c = np.stack([lum * 1.03, lum * 1.0, lum * 0.95], -1)
     cav = np.clip(0.6 - stone, 0, 1) * 0.6
     return c, h * 0.0012, cav
 

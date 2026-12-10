@@ -10,7 +10,7 @@ export const GCLASS = ['tierra', 'asfalto', 'adoquin', 'acera', 'losas', 'albero
 const ROT = /* giro */ [1, 1, 0, 0, 0, 1, 1, 1, 0, 1, 1, 1, 0, 0, 1, 0];
 const RGH = /* rug. */[.95, .88, .72, .82, .7, .95, .97, .97, 1, .97, .95, .62, .08, .62, .97, .7];
 const NST = /* rel. */[1, 1.2, 1.4, 1.1, 1.1, .7, 1, 1, 1, 1, 1.1, .4, .3, 1, 1, 1];
-const ABS = /* color real (0..1) */[.95, .55, .55, .5, .6, .9, .9, .9, .95, .95, .9, .95, .2, .6, .95, .35];
+const ABS = /* color real (0..1) */[.95, .75, .55, .5, .6, .9, .9, .9, .95, .95, .9, .95, .2, .6, .95, .35];
 const TS = /* tinte local */[.9, .55, .5, .45, .55, .9, 1, 1, 1, 1, .9, 1, .2, .6, 1, .4];
 // piezas con tono propio (ancho, alto, desfase de hilada) en m
 const UNIT = { 2: [0.125, 0.125, 0.0625], 3: [0.2, 0.2, 0], 4: [0.6, 0.4, 0.3], 13: [1, 1, 0] };
@@ -135,6 +135,13 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
       aA = mix(aA, aC, cb); nA = mix(nA, nC, cb); rA = mix(rA, .7, cb);
       aB = mix(aB, aC, cb); nB = mix(nB, nC, cb); rB = mix(rB, .7, cb);
     }
+    // baldosa roja (ficha de la calle) y bordillo pintado de amarillo: por vértice, sin lecturas de textura
+    if (vSw.x > .01) { vec3 rk = mix(vec3(1.), vec3(1.32, .62, .52), vSw.x); if (cA == 3) aA *= rk; if (cB == 3) aB *= rk; }
+    if (vSw.y > .5 && vRaise > .03 && sdf > -.02 && sdf < .2) {
+      float cy = (1. - smoothstep(.13 - aa, .13 + aa, sdf)) * (.85 + .15 * gNoise(w * 7.));
+      vec3 yp = vec3(.62, .36, .025);
+      aA = mix(aA, yp, cy); aB = mix(aB, yp, cy);
+    }
     #endif
     // tinte de baja frecuencia: el color real del sitio (asfalto viejo/nuevo, albero rojizo, césped seco…)
     vec3 tr = pow(clamp(textureGrad(uTint, (w - uTile.xy) / uTile.z, dwx / uTile.z, dwy / uTile.z).rgb * 2., .3, 2.), vec3(2.2));
@@ -191,12 +198,12 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
       .replace('#include <common>', `#include <common>
 varying vec3 vGWp;
 #ifdef RAISED
-attribute float aRaise; varying float vRaise;
+attribute float aRaise; varying float vRaise; attribute vec2 aSw; varying vec2 vSw;
 #endif`)
       .replace('#include <project_vertex>', `#include <project_vertex>
 vGWp = (modelMatrix * vec4(transformed, 1.0)).xyz;
 #ifdef RAISED
-vRaise = aRaise;
+vRaise = aRaise; vSw = aSw;
 { // la acera se ve 12 cm más alta, pero su profundidad es la del suelo (+3 mm): lo que está apoyado en el
   // terreno (peatones, tapas, mobiliario) no queda hundido en ella.
   vec3 n = normalize(objectNormal); float r = max(aRaise - .003, 0.);
@@ -208,7 +215,7 @@ vRaise = aRaise;
       .replace('#include <common>', `#include <common>
 uniform sampler2D uCls, uTint; uniform vec3 uTile; uniform float uHi, uTime, uClsN; varying vec3 vGWp;
 #ifdef RAISED
-varying float vRaise;
+varying float vRaise; varying vec2 vSw;
 #endif
 ${common}`)
       .replace('#include <map_fragment>', `#include <map_fragment>

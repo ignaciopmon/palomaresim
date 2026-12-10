@@ -4,7 +4,7 @@
 // También: humo del motor y trozos en el suelo (danos.js). Al desaparecer el vehículo (se recicla en otro
 // sitio), su copia y sus daños se olvidan.
 import * as THREE from 'three';
-import { dentCar } from '../models.js';
+import { dentCar, crackMat, brokenLightMat } from '../models.js';
 
 export function init(ctx) {
   const { scene, terrain } = ctx;
@@ -28,13 +28,42 @@ export function init(ctx) {
       const m = new THREE.Mesh(im.geometry.clone(), mat); m.castShadow = true; m.receiveShadow = true;
       g.add(m); deform.push(m);
     }
-    g.userData = { deform, histN: null };
+    g.userData = { deform, histN: null, rotos: makeBroken(v, g) };
     scene.add(g); stats.copias++;
     return g;
+  }
+  // faros y pilotos rotos (tapa oscura con el cristal saltado sobre la luz, que deja de lucir) y lunas agrietadas
+  // (la misma textura de telaraña que el coche del jugador). Medidas del turismo escaladas a cada tipo.
+  const OFF = new THREE.MeshStandardMaterial({ color: 0x3a1210, roughness: 0.85 });
+  function makeBroken(v, g) {
+    if (v.tp?.moto || v.tp?.bus || v.tp?.tractor) return null;
+    const hl = v.halfL || 2.05, sw = (v.halfW || 0.9) / 0.9, van = v.type === 'van';
+    const out = { faros: [], pilotos: [], wsh: null, rwin: null };
+    for (const sd of [-1, 1]) {
+      const h = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.14, 0.06), brokenLightMat()); h.position.set(sd * 0.6 * sw, van ? 0.78 : 0.67, -(hl + 0.005)); h.rotation.x = van ? 0 : 0.35; h.visible = false; g.add(h); out.faros.push(h);
+      const t = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.04), OFF); t.position.set(sd * (van ? 0.82 : 0.7) * sw, van ? 0.95 : 0.8, hl + 0.03); t.visible = false; g.add(t); out.pilotos.push(t);
+    }
+    const crack = crackMat();
+    if (!van) {
+      out.wsh = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 1.0), crack); out.wsh.position.set(0, 1.2, -0.4 * hl / 2.05); out.wsh.rotation.x = Math.atan2(-0.8, -0.6); out.wsh.translateZ(0.014);
+      out.rwin = new THREE.Mesh(new THREE.PlaneGeometry(1.36, 0.62), crack); out.rwin.position.set(0, 1.22, 1.72 * hl / 2.05); out.rwin.rotation.x = Math.atan2(-0.56, 0.83); out.rwin.translateZ(0.014);
+    } else {
+      out.wsh = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 0.9), crack); out.wsh.position.set(0, 1.55, -(hl - 0.75)); out.wsh.rotation.x = Math.atan2(-0.9, -0.45); out.wsh.translateZ(0.02);
+    }
+    for (const m of [out.wsh, out.rwin]) if (m) { m.visible = false; g.add(m); }
+    return out;
+  }
+  function syncBroken(g, D) {
+    const r = g.userData.rotos; if (!r) return;
+    r.faros.forEach((m, i) => { m.visible = D.faros ? !D.faros[i] : false; });
+    r.pilotos.forEach((m, i) => { m.visible = D.pilotos ? !D.pilotos[i] : false; });
+    if (r.wsh) r.wsh.visible = !!D.parabrisas;
+    if (r.rwin) r.rwin.visible = !!D.luneta;
   }
   function sync(g, D) {
     const u = g.userData;
     if (u.ver === D.ver) return;
+    syncBroken(g, D);
     const list = u.histN == null ? D.hist : D.pend;
     for (const d of list) dentCar(g, d.la, d.y, -d.lo, d.nla, -0.12, -d.nlo, d.r, d.d);
     D.pend.length = 0; u.histN = D.hist.length; u.ver = D.ver;

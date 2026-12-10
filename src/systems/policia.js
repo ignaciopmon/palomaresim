@@ -1114,6 +1114,13 @@ export function init(ctx) {
     readPlayer();
     a.t = now; avisos.push(a); if (avisos.length > 20) avisos.shift();
     stats.avisos = (stats.avisos || 0) + 1;
+    if (a.ajeno) {
+      // un suceso que no va contigo (un conductor del tráfico que se ha dado a la fuga): una patrulla va a mirar
+      dispatch(a, true);
+      notify(`<b>Aviso a la Policía Local</b><small>${esc(a.desc || 'Un conductor se ha dado a la fuga')}</small>`, 'is-seen');
+      emit('aviso', a);
+      return true;
+    }
     if (a.coche !== undefined || a.pie !== undefined) describe(a.coche || null, !!a.pie, a.fiab ?? 0.7);
     const inf = INF[a.tipo] || INF.choque;
     // el mismo suceso denunciado por varios (o el mismo coche robado): una sola vez el lío, el resto solo afina

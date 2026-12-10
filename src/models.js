@@ -161,7 +161,7 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
 // ------------------------------------------------------------------ daños visibles del coche
 // Textura de luna agrietada (telaraña desde un punto de impacto + grietas sueltas), transparente.
 let _crackMat = null;
-function crackMat() {
+export function crackMat() {
   if (_crackMat) return _crackMat;
   if (typeof document === 'undefined') return (_crackMat = new THREE.MeshBasicMaterial({ visible: false }));
   const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d');

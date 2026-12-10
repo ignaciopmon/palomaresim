@@ -2162,6 +2162,15 @@ export async function init(ctx) {
         for (const e of cur.edges) busTr.set(e, cur);
       }
     }
+    // glorietas del recorrido: tramo propio por anillo. Antes de entrar se mira también el tramo estrecho que
+    // sigue a la salida y se reservan los dos: así nadie espera turno de tramo dentro del anillo. Las
+    // minirrotondas (anillo corto, p. ej. la del casco) son además exclusivas: un solo autobús dentro
+    for (const line of BL.lines) for (const l of line.loop) {
+      if (!l.e.ring || l.ringG === undefined || busTr.has(l.e)) continue;
+      const g = rings[l.ringG]; let t = g.busT;
+      if (!t) t = g.busT = { edges: new Set(), sg: new Map(), ring: true, excl: g.len < 75 };
+      t.edges.add(l.e); busTr.set(l.e, t);
+    }
     for (const t of new Set(busTr.values())) { t.id = id++; t.in = new Map(); }
     return busTr;
   }
@@ -2177,22 +2186,37 @@ export async function init(ctx) {
   }
   function busTramoWait(v) {
     const T = busTramos(); if (!T.size) return null;
-    const cur = laneAt(v), tin = busTramoRenew(v);
+    const tin = busTramoRenew(v);
+    let first = null, lim = 70; const chk = [], seen = new Set([tin]);
     for (let i = v.k; i < v.P.length; i++) {
-      const p = v.P[i], ds = p.s - v.s; if (ds > 70) break;
+      const p = v.P[i], ds = p.s - v.s; if (ds > lim) break;
       const l = p.lane; if (!l) continue;
-      const t = T.get(l.e); if (!t || t === tin) continue;
-      if (t.in.get(v)?.t > simT - 0.5) return null;                 // ya comprometido: adelante
-      for (const [o, r] of t.in) {
-        if (o === v) continue;
-        if (!o.active || simT - r.t > 1) { t.in.delete(o); continue; }
-        // (tras ~40 s esperando —el otro se ha quedado atascado dentro—, se entra igual: el veto de solapes y
-        // los pasillos siguen impidiendo el choque, y el atascado puede recular)
-        const ms = t.sg.get(l) || 0, same = ms && r.sg ? ms === r.sg : r.e === l.e && r.fw === l.fwd;
-        if (!same) { if (v.v < 0.3) v.btW = (v.btW || 0) + lastDt; if (v.btW > 40) break; v.wf = o; v.wk = 'L'; return p.s - 3; }
+      const t = T.get(l.e); if (!t || seen.has(t)) continue;
+      seen.add(t);
+      if (!(t.in.get(v)?.t > simT - 0.5)) {                       // (ya comprometido: no se vuelve a mirar)
+        for (const [o, r] of t.in) {
+          if (o === v) continue;
+          if (!o.active || simT - r.t > 1) { t.in.delete(o); continue; }
+          // (tras ~40 s esperando —el otro se ha quedado atascado dentro—, se entra igual: el veto de solapes y
+          // los pasillos siguen impidiendo el choque, y el atascado puede recular)
+          const ms = t.sg.get(l) || 0, same = t.ring ? !t.excl : ms && r.sg ? ms === r.sg : r.e === l.e && r.fw === l.fwd;
+          if (!same) {
+            if (v.v < 0.3) v.btW = (v.btW || 0) + lastDt;
+            if (v.btW > 40) return null;
+            // se espera antes del primer tramo (la boca ancha o la entrada a la glorieta), nunca dentro del anillo
+            v.wf = o; v.wk = 'L';
+            if (tin?.ring && !first) return null;
+            return (first || p).s - 3;
+          }
+        }
       }
-      if (ds - v.halfL < 12) { t.in.set(v, { e: l.e, fw: l.fwd, t: simT, sg: t.sg.get(l) || 0 }); v.btW = 0; }
-      return null;
+      chk.push([t, l]); if (!first) first = p;
+      if (!t.ring) break;
+      lim = ds + 90;                                              // tras la glorieta, el tramo que sigue
+    }
+    if (first && (first.s - v.s - v.halfL < 12 || tin?.ring)) {
+      for (const [t, l] of chk) t.in.set(v, { e: l.e, fw: l.fwd, t: simT, sg: t.sg.get(l) || 0 });
+      v.btW = 0;
     }
     return null;
   }

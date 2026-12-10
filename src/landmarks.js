@@ -881,16 +881,16 @@ function buildPlazaAndalucia(ms, town, gh, used) {
   const fa = (town.areas || []).filter(a => a.k === 'fountain').map(a => ({ a, c: centroid(a.p) })).find(o => pointInPoly(o.c[0], o.c[1], plaza.p));
   if (fa) {
     const [x, z] = fa.c, r = fa.a.p.reduce((s, q) => s + Math.hypot(q[0] - x, q[1] - z), 0) / fa.a.p.length;
-    const y = gh(x, z), R = Math.max(1.4, Math.min(2.4, r * 0.95));
+    const y = gh(x, z), R = Math.max(1.8, Math.min(2.5, r * 1.15));
     const m = tr(x, y, z);
-    // vaso octogonal de granito
-    ms.geo('granito', lathe([[R + 0.05, -0.3], [R + 0.05, 0.62], [R - 0.05, 0.68], [R - 0.3, 0.6], [R - 0.3, 0.35]], 8), mul(m, rotY(Math.PI / 8)));
-    ms.geo('agua', new THREE.CircleGeometry(R - 0.28, 8).rotateX(-Math.PI / 2), mul(m, tr(0, 0.42, 0), rotY(Math.PI / 8)));
-    // taza baja y surtidor en bola
-    ms.geo('granito', lathe([[0, 0.3], [0.25, 0.3], [0.3, 0.55], [1.2, 0.62], [1.35, 0.75], [1.3, 0.92], [1.15, 0.9], [0.25, 0.8], [0.18, 1.1], [0.32, 1.3], [0.36, 1.5], [0.32, 1.7], [0.18, 1.85], [0.12, 2.05], [0.16, 2.2], [0.05, 2.45], [0, 2.5]], 20), m);
-    ms.geo('agua', new THREE.CircleGeometry(1.18, 20).rotateX(-Math.PI / 2), mul(m, tr(0, 0.87, 0)));
-    ms.geo('chorro', new THREE.CylinderGeometry(0.025, 0.06, 1.3, 6, 1, true), mul(m, tr(0, 3.1, 0)));
-    for (let i = 0; i < 8; i++) ms.geo('chorro', new THREE.CylinderGeometry(0.02, 0.035, 0.9, 5, 1, true), mul(m, rotY(i * Math.PI / 4), tr(0.75, 1.15, 0), rotZ(-0.6)));
+    // Street View: vaso octogonal bajo (~0.55 m) de piedra artificial beis con albardilla ancha;
+    // en el centro un pedestal corto y una taza circular ancha y plana a ~0.9 m (sin surtidor alto)
+    ms.geo('piedraF', lathe([[R + 0.08, -0.3], [R + 0.08, 0.5], [R + 0.12, 0.5], [R + 0.12, 0.6], [R - 0.3, 0.6], [R - 0.3, 0.5], [R - 0.26, 0.3]], 8), mul(m, rotY(Math.PI / 8)));
+    ms.geo('agua', new THREE.CircleGeometry(R - 0.26, 8).rotateX(-Math.PI / 2), mul(m, tr(0, 0.4, 0), rotY(Math.PI / 8)));
+    ms.geo('piedraF', lathe([[0, 0.3], [0.42, 0.3], [0.38, 0.45], [0.26, 0.55], [0.24, 0.66], [0.4, 0.72], [0.85, 0.76], [0.98, 0.8], [1.02, 0.95], [0.95, 0.98], [0.3, 0.9], [0.12, 1.0], [0, 1.02]], 24), m);
+    ms.geo('agua', new THREE.CircleGeometry(0.94, 24).rotateX(-Math.PI / 2), mul(m, tr(0, 0.93, 0)));
+    ms.geo('chorro', new THREE.CylinderGeometry(0.02, 0.04, 0.35, 6, 1, true), mul(m, tr(0, 1.15, 0)));
+    for (let i = 0; i < 6; i++) ms.geo('chorro', new THREE.CylinderGeometry(0.015, 0.03, 0.55, 5, 1, true), mul(m, rotY(i * Math.PI / 3), tr(1.08, 0.68, 0), rotZ(0.15)));
   }
   // quiosco de prensa: edificio pequeño exento dentro de la plaza
   let kb = null, ka = Infinity;
@@ -1654,6 +1654,7 @@ export function buildLandmarks(town, groundHeight) {
     persiana: std(0x6d6f70, { roughness: 0.55, metalness: 0.5 }),
     granito: std(COL.granito, { roughness: 0.6 }),
     piedra: std(0xe6e1d6, { roughness: 0.7 }),
+    piedraF: std(0xc9bba0, { roughness: 0.75, map: stucco }),
     agua: std(0x5f8798, { roughness: 0.08, metalness: 0.1, transparent: true, opacity: 0.78, side: THREE.DoubleSide }),
     chorro: std(0xdfeef5, { roughness: 0.1, transparent: true, opacity: 0.45, depthWrite: false }),
     gris: std(0xb8b3a8, { roughness: 0.95 }),

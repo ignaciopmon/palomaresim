@@ -135,11 +135,25 @@ export function init(ctx) {
       for (const p of peds) {
         if (!p.active || p.rag || p.state === 'board') continue;
         const dx = p.x - b.x, dz = p.z - b.z; if (dx * dx + dz * dz > (b.hl + 1.5) ** 2) continue;
-        if (!inBox(b, p.x, p.z, 0.28)) continue;
+        if (!inBox(b, p.x, p.z, 0.28)) {
+          // por los pelos: el coche del jugador le pasa rozando o frena encima → susto, protesta y mirada
+          if (b.byPlayer && sp > 1.0 && p.state !== 'sit' && !p.ext && inBox(b, p.x, p.z, 0.75) && now - (p.bumpT || -9) > 4) {
+            p.bumpT = now; p.headYawT = -clamp(wrap(Math.atan2(b.x - p.x, -(b.z - p.z)) - p.h), -1.15, 1.15); p.headT = 3;
+            say(p, sp > 4 ? LINES.leve : LINES.bump, 2.4, 'is-angry'); stats.sustos = (stats.sustos || 0) + 1;
+            emit('susto', { x: p.x, z: p.z, ped: p, v: sp, porJugador: true });
+          }
+          continue;
+        }
         if (p.state === 'sit' && b.npc) continue;
         pointVel(b, p.x, p.z, _pv); const v = pedVel(p);
         const rel = Math.hypot(_pv.x - v.x, _pv.z - v.z);
-        if (rel < (b.npc ? 2.5 : 1.3)) continue;          // (el tráfico que se arrima despacio solo aparta: npc.js)
+        if (rel < (b.npc ? 2.5 : 0.5)) continue;          // (el tráfico que se arrima despacio solo aparta: npc.js)
+        // a poca velocidad (coche que frena, maniobra): un empujón, no un atropello. Se aparta trastabillando y
+        // protesta; solo una persona mayor o un niño puede llegar a caerse, y ya con algo de velocidad.
+        if (b.car && rel < 3.2) {
+          const L = p.look || {}, pf = rel > 2.2 ? (L.elder ? 0.5 : L.child ? 0.35 : 0.06) : 0;
+          if (!(rnd() < pf)) { stumble(p, b, rel); continue; }
+        }
         hit(startPed(p, b, v), b, rel);
         if (victims.length >= MAXRAG) return;
       }
@@ -154,6 +168,48 @@ export function init(ctx) {
       }
     }
   }
+  // ------------------------------------------------------------ empujón a poca velocidad: trastabillar y protestar
+  const tropiezos = new Map();       // p → { vx, vz, t, dur, car, said }
+  function stumble(p, b, rel) {
+    if (tropiezos.has(p) || p.ext || curiosos.has(p)) return;
+    // hacia fuera de la carrocería por el lado más cercano (el paragolpes empuja; nadie queda debajo)
+    const fx = Math.sin(b.h), fz = -Math.cos(b.h), dx = p.x - b.x, dz = p.z - b.z, lo = dx * fx + dz * fz, la = -dx * fz + dz * fx;
+    let nx, nz;
+    if (b.hl - Math.abs(lo) < b.hw - Math.abs(la) + 0.25) { const s = Math.sign(lo || 1), side = Math.sign(la || (rnd() - 0.5)) * 0.45; nx = fx * s - fz * side; nz = fz * s + fx * side; }
+    else { const s = Math.sign(la || 1); nx = -fz * s; nz = fx * s; }
+    const nl = Math.hypot(nx, nz) || 1, k = 0.9 + rel * 0.55;
+    tropiezos.set(p, { vx: nx / nl * k, vz: nz / nl * k, t: 0, dur: 0.55 + rel * 0.18, car: b.car, said: false, rel });
+    p.ext = true; p.state = 'ext'; p.v = 0;
+    stats.empujones = (stats.empujones || 0) + 1;
+    emit('empujon', { x: p.x, z: p.z, ped: p, v: rel, coche: b.car, porJugador: !!b.byPlayer });
+  }
+  function stumbleTick(dt) {
+    for (const [p, s] of tropiezos) {
+      s.t += dt;
+      if (!p.active || p.rag) { tropiezos.delete(p); p.ext = false; continue; }
+      const a = p.anim, c = s.car;
+      let sp = 0;
+      if (s.t < s.dur) {
+        // trastabilla: unos pasos rápidos hacia fuera que se frenan, el cuerpo echado hacia atrás
+        const e = 1 - s.t / s.dur, vx = s.vx * e, vz = s.vz * e; sp = Math.hypot(vx, vz);
+        const q = { x: p.x + vx * dt, z: p.z + vz * dt }; collider.resolve(q, 0.3);
+        if (!collider.crosses(p.x, p.z, q.x, q.z)) { p.x = q.x; p.z = q.z; }
+        People.poseLoco(a, a.tgt, dt, sp * 1.3, p.look);
+        People.overlayShock(a, a.tgt, dt, Math.min(1, e * 1.4));
+      } else {
+        // se encara con el coche y protesta (gesto con la mano)
+        if (c) p.h += wrap(Math.atan2(c.x - p.x, -(c.z - p.z)) - p.h) * Math.min(1, dt * 5);
+        People.poseLoco(a, a.tgt, dt, 0, p.look);
+        a.talkW = lerp(a.talkW || 0, 1, Math.min(1, dt * 3)); People.overlayTalk(a, a.tgt, dt, a.talkW);
+        if (s.t > s.dur + 0.4 && s.t < s.dur + 2.2) People.overlayFist?.(a, a.tgt, dt, 0.7);
+        if (!s.said) { s.said = true; say(p, s.rel > 2 ? LINES.leve : LINES.bump, 2.8, 'is-angry'); }
+        if (s.t > s.dur + 3.2) { tropiezos.delete(p); p.ext = false; a.talkW = 0; p.state = 'walk'; p.to = null; p.headYawT = 0; continue; }
+      }
+      if (c) { p.headYawT = -clamp(wrap(Math.atan2(c.x - p.x, -(c.z - p.z)) - p.h), -1.15, 1.15); p.headYaw = lerp(p.headYaw || 0, p.headYawT, Math.min(1, dt * 4)); a.lookY = p.headYaw; }
+      p.y = terrain.height(p.x, p.z); p.v = sp; p.akey = 'loco';
+    }
+  }
+
   function hit(vic, b, rel) {
     stats.golpes++;
     vic.hit0 = rel; vic.boxRef = b.car || b.npc;
@@ -461,6 +517,7 @@ export function init(ctx) {
     // el jugador: si un script lo ha soltado (misión, R…), el muñeco se olvida
     if (!ps.rag) for (const v of victims) if (v.kind === 'jugador' && v.estado !== 'ko') { victims.splice(victims.indexOf(v), 1); break; }
     curiosoTick(dt);
+    stumbleTick(dt);
     limpTick();
     stats.activos = victims.length;
     const ms = performance.now() - t0; msAcc += ms; msN++;
@@ -470,7 +527,7 @@ export function init(ctx) {
   void scene;
 
   return {
-    update, stats, victimas: victims, curiosos,
+    update, stats, victimas: victims, curiosos, tropiezos,
     heridos: () => victims.filter(v => v.estado === 'herido'),
     estadoDe: p => p?.rag?.estado || null,
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },

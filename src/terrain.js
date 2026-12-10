@@ -4,6 +4,7 @@ const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpe
 
 import { loadGround } from './ground-mat.js';
 import { parseWalk, buildWalk } from './ground-walk.js';
+import { streetSpecs, streetsReady } from './props-street.js';
 
 // Terreno real: MDT05 del IGN remuestreado a malla de 4 m. De lejos, ortofoto PNOA; de cerca, suelo «modelado»:
 // materiales procedurales por clase (calzada, adoquín, acera, losas, albero, césped, tierra…) con relieve,
@@ -95,6 +96,54 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     return out.set(-gx, 1, -gz).normalize();
   }
 
+  // tipo de acera por calle (fichas del censo: survey/*.json → town.streetSpec): bit 1 = baldosa roja,
+  // bit 2 = bordillo pintado de amarillo. Se busca la vía con nombre más cercana (≤ 14 m) a cada punto.
+  let swIdx = null, swOk = false;
+  streetsReady.then(() => { swOk = true; }).catch(() => {});
+  function swIndex() {
+    if (swIdx || !swOk) return swIdx;
+    let sp = town?.streetSpec;
+    if (!sp) { try { sp = streetSpecs(town); } catch (e) { sp = null; } }
+    const G = 32, grid = new Map(), segs = [];
+    const roads = town?.roads || [];
+    const kindOf = (ri, x, z) => {
+      const f = sp?.specOf(ri, x, z)?.raw; if (!f) return 0;
+      const sw = String(f.sidewalk || '').toLowerCase(), all = sw + ' ' + String(f.note || '').toLowerCase();
+      let k = 0;
+      if (/baldosa[_ ]roj/.test(sw) && !/franja roja/.test(sw)) k |= 1;
+      if (/bordillo (pintado de |pintado )?amarill/.test(all)) k |= /esquina/.test(all) ? 4 : 2;
+      return k;
+    };
+    roads.forEach((r, ri) => {
+      if (!r.n || !r.p || r.p.length < 2) return;
+      for (let i = 0; i + 1 < r.p.length; i++) {
+        const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1];
+        const k = kindOf(ri, (ax + bx) / 2, (az + bz) / 2), sg = segs.length;
+        segs.push([ax, az, bx, bz, k, i === 0, i + 2 === r.p.length]);
+        for (let gi = Math.floor((Math.min(ax, bx) - 14) / G); gi <= Math.floor((Math.max(ax, bx) + 14) / G); gi++)
+          for (let gj = Math.floor((Math.min(az, bz) - 14) / G); gj <= Math.floor((Math.max(az, bz) + 14) / G); gj++) {
+            const key = gi * 100003 + gj; let a = grid.get(key); if (!a) grid.set(key, a = []); a.push(sg);
+          }
+      }
+    });
+    return (swIdx = { G, grid, segs });
+  }
+  function swAt(x, z) {
+    const I = swIndex(); if (!I) return 0;
+    const a = I.grid.get(Math.floor(x / I.G) * 100003 + Math.floor(z / I.G)); if (!a) return 0;
+    let best = 196, k = 0;
+    for (const sg of a) {
+      const [ax, az, bx, bz, kk, s0, s1] = I.segs[sg], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1;
+      const t = Math.min(1, Math.max(0, ((x - ax) * dx + (z - az) * dz) / l2)), d = (ax + dx * t - x) ** 2 + (az + dz * t - z) ** 2;
+      if (d < best) {
+        best = d; k = kk & 3;
+        // «bordillo amarillo en esquinas»: solo a menos de 10 m de los extremos de la vía
+        if (kk & 4) { const L = Math.sqrt(l2); if ((s0 && t * L < 10) || (s1 && (1 - t) * L < 10)) k |= 2; }
+      }
+    }
+    return k;
+  }
+
   const group = new THREE.Group();
   const loader = new THREE.TextureLoader();
   const T = meta.tiles, S = meta.tile, seg = S / cell;
@@ -182,7 +231,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     if (!t.walkMat) t.walkMat = groundMat(t, t.gtex || t.low, true);
     const out = {}, key = 'acera' + t.i + '_' + t.j;
     const gen = function* () {
-      yield* buildWalk(t.walk, hTri, nTri, t.walkMat, GR.curbMat, out);
+      yield* buildWalk(t.walk, hTri, nTri, t.walkMat, GR.curbMat, out, swAt);
       if (t.gstate !== 2 || !t.gHi) { out.group?.traverse(o => o.geometry?.dispose()); return; }
       t.walkGrp = out.group; freeAfterUpload(t.walkGrp); group.add(t.walkGrp);
     };
