@@ -483,6 +483,7 @@ def classify(ij, win, cob, XS, STOPS):
     tp = lambda x, z: (((x + HALF) * K - C0) * SS, ((z + HALF) * K - R0) * SS)
     nzeb = 0
     rects, zz = regular_zebras(rects)
+    boxes = []; erased = []    # marcas rectangulares (centro, eje u, semilargo, semiancho): esquinas vivas
     if zz:      # dentro de un paso de cebra regularizado no queda pintura en ráster
         zm = Image.new('L', (W, H), 0); zd = ImageDraw.Draw(zm)
         for q in zz: zd.polygon([((x + HALF) * K - C0, (z + HALF) * K - R0) for x, z in q], fill=1)
@@ -519,7 +520,7 @@ def classify(ij, win, cob, XS, STOPS):
             if u1 - u0 < 2.5: m_ = (u0 + u1) / 2; u0, u1 = m_ - 1.5, m_ + 1.5
             if u1 - u0 > 6: m_ = np.median(tu); u0, u1 = m_ - 2.5, m_ + 2.5
             paint[qm & ~yflag] = 0
-            rd_.polygon([tp(*q) for q in quad], fill=0)
+            rd_.polygon([tp(*q) for q in quad], fill=0); erased.append(Polygon(quad))
         else: nzeb += 1
         t = math.floor(-c['b'] - ph) + ph
         while t - 0.25 < c['a'] - 0.35:
@@ -528,6 +529,7 @@ def classify(ij, win, cob, XS, STOPS):
                 bar = [(x + nx * t0 + ux * u1, z + nz * t0 + uz * u1), (x + nx * t1 + ux * u1, z + nz * t1 + uz * u1),
                        (x + nx * t1 + ux * u0, z + nz * t1 + uz * u0), (x + nx * t0 + ux * u0, z + nz * t0 + uz * u0)]
                 sd_.polygon([tp(*q) for q in bar], fill=235)
+                boxes.append((x + nx * (t0 + t1) / 2 + ux * (u0 + u1) / 2, z + nz * (t0 + t1) / 2 + uz * (u0 + u1) / 2, ux, uz, (u1 - u0) / 2, (t1 - t0) / 2))
             t += 1.0
     for s in STOPS:
         x, z = s['c']
@@ -537,7 +539,8 @@ def classify(ij, win, cob, XS, STOPS):
         while t < s['to']:
             t1 = min(s['to'], t + (s['to'] - s['from'] if s['stop'] else 0.8))
             q = [(x + rx * t, z + rz * t), (x + rx * t1, z + rz * t1), (x + rx * t1 + ux * 0.4, z + rz * t1 + uz * 0.4), (x + rx * t + ux * 0.4, z + rz * t + uz * 0.4)]
-            sd_.polygon([tp(*p) for p in q], fill=235); t = t1 + 0.4
+            sd_.polygon([tp(*p) for p in q], fill=235)
+            boxes.append((x + rx * (t + t1) / 2 + ux * 0.2, z + rz * (t + t1) / 2 + uz * 0.2, rx, rz, (t1 - t) / 2, 0.2)); t = t1 + 0.4
     # pintura como DISTANCIA CON SIGNO al borde de la marca (calculada a 6 cm): con interpolación bilineal
     # los bordes salen rectos y nítidos aunque la textura sea de 25 cm/px
     m_ = 3
@@ -556,6 +559,20 @@ def classify(ij, win, cob, XS, STOPS):
         d_ = d_.reshape(d_.shape[0] // SS, SS, d_.shape[1] // SS, SS).mean((1, 3))
         psd[r0_ // SS:r0_ // SS + d_.shape[0], c0_ // SS:c0_ // SS + d_.shape[1]] = np.clip(d_, -0.5, 0.5)
     paintsd = np.full((H, W), 0.5, np.float32); paintsd[ra0:ra1, cb0:cb1] = psd
+    # rectángulos (barras de cebra, líneas de detención, marcas cortas): distancia de caja exacta en cada
+    # píxel (máximo de las distancias a los lados, sin redondeo euclídeo fuera de las esquinas). Con la
+    # interpolación bilineal del sombreador las esquinas salen vivas en vez de redondeadas.
+    for (cx_, cz_, ux_, uz_, hl, hw, yl) in rects:
+        if not any(e.contains(Point(cx_, cz_)) for e in erased): boxes.append((cx_, cz_, ux_, uz_, hl, hw))
+    for (bx_, bz_, ux_, uz_, hu, hn) in boxes:
+        rr = hu + hn + 0.75
+        c0_, c1_ = max(int((bx_ - rr - xs[0]) * K), 0), min(int((bx_ + rr - xs[0]) * K) + 2, W)
+        r0_, r1_ = max(int((bz_ - rr - zs[0]) * K), 0), min(int((bz_ + rr - zs[0]) * K) + 2, H)
+        if c1_ <= c0_ or r1_ <= r0_: continue
+        X_, Z_ = np.meshgrid(xs[c0_:c1_] - bx_, zs[r0_:r1_] - bz_)
+        d_ = np.maximum(np.abs(X_ * ux_ + Z_ * uz_) - hu, np.abs(-X_ * uz_ + Z_ * ux_) - hn)
+        sub = paintsd[r0_:r1_, c0_:c1_]
+        np.minimum(sub, np.clip(d_, -0.5, 0.5).astype(np.float32), out=sub)
     # en el adoquinado del casco no hay marcas pintadas (salvo los pasos y líneas de OSM y lo amarillo)
     nosyn = np.asarray(syn.resize((W, H), Image.BOX)) < 60
     paintsd[(cls == C['adoquin']) & nosyn & ~yflag] = 0.5

@@ -220,6 +220,16 @@ def bodies(piece, E, f0, by_height=True):
     # lenguas y restos finos del cuerpo principal (< 1,4 m de ancho) se quedan con el vecino o se quitan
     g0c = g0.buffer(-0.7, join_style=2).buffer(0.7, join_style=2).intersection(g0)
     if not g0c.is_empty and g0c.area > 0.6 * g0.area: g0 = g0c
+    # trozos sueltos del cuerpo principal pegados a otro cuerpo: se quedan con ese (su altura es la del vecino)
+    gp = sorted(polys(g0), key=lambda q: -q.area)
+    if len(gp) > 1 and out:
+        keep = [gp[0]]
+        for q in gp[1:]:
+            nb = [(q.buffer(0.15).intersection(o[0]).area, k) for k, o in enumerate(out)]
+            a_, k = max(nb)
+            if a_ > 0.05: out[k] = (out[k][0].union(q).buffer(0), out[k][1])
+            else: keep.append(q)
+        g0 = unary_union(keep)
     out.insert(0, (g0, med[order[0]]))
     res = []
     for g, h in out:

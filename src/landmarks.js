@@ -1,6 +1,35 @@
 import * as THREE from 'three';
 import { buildAfueras } from './landmarks-afueras.js';
 import { TERRACES } from './terrain.js';
+import { registerNightMaterial } from './facades.js';
+
+// focos de noche: iglesia y Ayuntamiento iluminados desde abajo (emisivo falso, sin luces reales).
+// Cada hito apunta su huella: [x, z, radio, cota de la base]
+const FLOOD = [];
+function floodOf(b, base) {
+  const P = b.parts.filter(p => p.f > 0).flatMap(p => p.p); if (!P.length) return;
+  const [cx, cz] = centroid(P); let r = 0; for (const q of P) r = Math.max(r, Math.hypot(q[0] - cx, q[1] - cz));
+  FLOOD.push([cx, cz, r + 1.5, base]);
+}
+// emisivo = color propio × intensidad (0 de día) × peso del foco (dentro de la huella, paredes, más fuerte abajo)
+function floodPatch(mat) {
+  mat.emissive = new THREE.Color(0xfff0d8);
+  const n = FLOOD.length; if (!n) return;
+  const U = { lmFlood: { value: FLOOD.map(f => new THREE.Vector4(...f)) } };
+  mat.onBeforeCompile = sh => {
+    Object.assign(sh.uniforms, U);
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vLmW;\nvarying vec3 vLmN;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\n\tvLmW = ( modelMatrix * vec4( transformed, 1.0 ) ).xyz;\n\tvLmN = normalize( mat3( modelMatrix ) * objectNormal );');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vLmW;\nvarying vec3 vLmN;\nuniform vec4 lmFlood[${n}];`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+	{ float lmW = 0.0;
+	  for ( int i = 0; i < ${n}; i ++ ) { vec4 f = lmFlood[ i ]; float d = length( vLmW.xz - f.xy );
+	    float hy = vLmW.y - f.w; lmW = max( lmW, ( 1.0 - smoothstep( f.z * 0.85, f.z, d ) ) * mix( 1.0, 0.55, smoothstep( 0.0, 22.0, hy ) ) ); }
+	  totalEmissiveRadiance *= diffuseColor.rgb * lmW * ( 1.0 - 0.75 * smoothstep( 0.6, 0.9, abs( vLmN.y ) ) ); }`);
+  };
+  mat.customProgramCacheKey = () => 'lm-flood-' + n;
+}
+
 
 // Hitos del centro de Palomares del Río modelados a mano (low-poly) sobre los
 // datos reales: cada hito se localiza por su POI / área de town.json y por la
@@ -720,6 +749,7 @@ function buildChurch(ms, town, gh) {
   ms.geo('albero', new THREE.SphereGeometry(0.15, 10, 8), mul(tower, tr(0, chY + ch + 0.05, 0)));
   ironCross(ms, mul(tower, tr(0, chY + ch + 0.15, 0)), 1.2, 0.05);
   weatherVane(ms, mul(tower, rotY(0.6)), chY + ch + 1.25);
+  floodOf(b, base);
   return b.id;
 }
 
@@ -885,6 +915,7 @@ function buildTownHall(ms, town, gh) {
     band(ms, 'ladrillo', r, 0.05, (x, z) => gh(x, z) - 0.5, (x, z) => gh(x, z) + 1.2);
     band(ms, 'albero', r, 0.12, () => top - 0.35, () => top + 0.25);
   }
+  floodOf(b, base);
   return b.id;
 }
 
@@ -1737,6 +1768,7 @@ function addAfueras(group, afu, mats) {
 // ───────────────────────── API ─────────────────────────
 export function buildLandmarks(town, groundHeight) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
+  FLOOD.length = 0;
   const ms = new Mesher();
   const used = new Set();
   const safe = (name, fn) => { try { const id = fn(); for (const i of [].concat(id || [])) used.add(i); } catch (e) { console.warn('landmarks:', name, e); } };
@@ -1779,7 +1811,7 @@ export function buildLandmarks(town, groundHeight) {
     ocreLuces: std(0xd8a531, { roughness: 0.6 }),
     panoLuces: std(0xb56d3e, { roughness: 0.8 }),
     albardilla: std(0xd8d4ca, { roughness: 0.9 }),
-    farol: std(0xf4ecd0, { roughness: 0.15, emissive: 0x2a2416, transparent: true, opacity: 0.85 }),
+    farol: std(0xf4ecd0, { roughness: 0.15, emissive: 0xffd9a0, emissiveIntensity: 0.16, transparent: true, opacity: 0.85 }),
     tierra: std(0x6b5238, { roughness: 1 }),
     persianaV: std(0x3e4a3a, { roughness: 0.7 }),
     hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
@@ -1811,6 +1843,9 @@ export function buildLandmarks(town, groundHeight) {
     tela: std(0xffffff, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
   };
   Object.assign(mats, extraMats);
+  // noche: faroles encendidos y focos en la iglesia y el Ayuntamiento (materiales compartidos, sin copias)
+  registerNightMaterial(mats.farol, 0.16, 3.2);
+  for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.9); }
   const group = ms.build(mats);
   group.name = 'landmarks';
   if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);
