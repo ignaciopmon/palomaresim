@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { buildAfueras } from './landmarks-afueras.js';
+import { TERRACES } from './terrain.js';
 
 // Hitos del centro de Palomares del Río modelados a mano (low-poly) sobre los
 // datos reales: cada hito se localiza por su POI / área de town.json y por la
@@ -888,7 +889,7 @@ function buildTownHall(ms, town, gh) {
 }
 
 // ───────────────────────── 3. PLAZA DE ANDALUCÍA: fuente y quiosco ─────────────────────────
-function buildPlazaAndalucia(ms, town, gh, used) {
+function buildPlazaAndalucia(ms, town, gh, used, segs = []) {
   const th = findPoi(town, 'townhall', null);
   const plaza = findArea(town, 'plaza', /andaluc/i, th?.p);
   if (!plaza) return null;
@@ -907,7 +908,7 @@ function buildPlazaAndalucia(ms, town, gh, used) {
     ms.geo('chorro', new THREE.CylinderGeometry(0.02, 0.04, 0.35, 6, 1, true), mul(m, tr(0, 1.15, 0)));
     for (let i = 0; i < 6; i++) ms.geo('chorro', new THREE.CylinderGeometry(0.015, 0.03, 0.55, 5, 1, true), mul(m, rotY(i * Math.PI / 3), tr(1.08, 0.68, 0), rotZ(0.15)));
   }
-  plazaAndaluciaMobiliario(ms, town, gh, plaza.p, fa ? fa.c : centroid(plaza.p));
+  plazaAndaluciaMobiliario(ms, town, gh, plaza.p, fa ? fa.c : centroid(plaza.p), segs);
   // quiosco de prensa: edificio pequeño exento dentro de la plaza
   let kb = null, ka = Infinity;
   for (const b of town.buildings) {
@@ -917,7 +918,7 @@ function buildPlazaAndalucia(ms, town, gh, used) {
   }
   if (!kb) return null;
   const ring = cleanRing(mainPart(kb).p, 0.15), F = frameOf([ring]);
-  const base = kb.g1, Hk = 2.75;
+  const base = Math.max(kb.g1, gh(...centroid(ring))), Hk = 2.75;     // sobre la plataforma de la plaza
   pitchedRoof(ms, ring, [{ a: 0, b: 0, c: base + Hk }], gh, { over: 0, fascia: 0, roof: 'cal', wall: 'ladrilloK' });
   const cu = (F.u0 + F.u1) / 2, cv = (F.v0 + F.v1) / 2, w = F.u1 - F.u0, d = F.v1 - F.v0;
   const M = frameM(F, cu, base, cv);
@@ -951,45 +952,67 @@ function buildPlazaAndalucia(ms, town, gh, used) {
 function segM(x, y, z, u) {
   return new THREE.Matrix4().makeBasis(new THREE.Vector3(u[0], 0, u[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-u[1], 0, u[0])).setPosition(x, y, z);
 }
-// Street View (sept. 2026): la plaza es un andén de solería sobre murete de ladrillo visto con albardilla blanca hacia
-// C/ Iglesia (más alto donde la calle baja, al este) y seto alto tras pilares de ladrillo en el lindero oriental; hacia
-// C/ Cortinales, poyete bajo de ladrillo. Naranjos en alcorques cuadrados de césped artificial con bordillo blanco,
-// bancos de fundición gris oscuro con papeleras de fundición. El terreno del juego no está aterrazado: el murete se
-// levanta sobre la rasante existente (sin peldaños: con la plaza a la cota de la calle no tendrían sentido).
-function plazaAndaluciaMobiliario(ms, town, gh, P, fc) {
-  const [pcx, pcz] = centroid(P);
-  // calzada (con sus huecos): el murete va en el borde del andén, no sobre el adoquín
-  const RW = (town.roadway || []).filter(r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of r.p) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); } return pcx > a - 60 && pcx < c + 60 && pcz > b - 60 && pcz < d + 60; });
-  const onRw = (x, z) => RW.some(r => pointInPoly(x, z, r.p) && !(r.h || []).some(h => pointInPoly(x, z, h)));
-  // tramos de borde: [vértice inicial, altura vista desde la calle, desde t0, hasta (L - t1), seto]
-  const runs = [[2, 0.85, 0.5, 0.6, true], [3, 0.62, 0.6, 2.6, false], [4, 0.4, 0.6, 1.6, false], [5, 0.42, 1.8, 1.6, false]];
-  for (const [i, hOut, t0, t1, seto] of runs) {
-    const A = P[i % P.length], B = P[(i + 1) % P.length], d = sub(B, A), L = len2(d); if (L < 4) continue;
-    const u = [d[0] / L, d[1] / L], zl = [-u[1], u[0]];
-    const sIn = ((pcx - A[0]) * zl[0] + (pcz - A[1]) * zl[1]) > 0 ? 1 : -1;   // signo de z local hacia dentro
-    // poyete de Cortinales: con un paso en el centro
-    const gaps = i === 5 ? [[L / 2 - 1.2, L / 2 + 1.2]] : [];
-    for (let sA = t0; sA < L - t1 - 0.05;) {
-      let sB = Math.min(L - t1, sA + 1.2);
+// murete, peldaños y zancas de una terraza: aristas [índice, seto]; las del norte (0, 1) quedan abiertas
+function plazaMurete(ms, gh, T, segs) {
+  const W = 0.34, y = T.y;
+  const seg = (a, b, hh) => { const q = [a[0], a[1], b[0], b[1]]; q.h = hh; segs.push(q); };
+  for (const [i, seto] of [[2, true], [3, false], [4, false], [5, false]]) {
+    const e = T.E[i], u = e.u, n = e.n, L = e.L, sgn = n[0] * -u[1] + n[1] * u[0];   // z local de segM = ±n
+    const at = (s, d) => [e.a[0] + u[0] * s + n[0] * d, e.a[1] + u[1] * s + n[1] * d];
+    const gaps = T.steps.filter(st => st.e === i).map(st => [st.s0 - W, st.s1 + W]);
+    for (let sA = 0; sA < L - 0.05;) {
+      let sB = Math.min(L, sA + 1.2);
       const g = gaps.find(q => sA < q[1] && sB > q[0]);
-      if (g) { if (sA < g[0]) sB = g[0]; else { sA = g[1]; continue; } }
-      const m = (sA + sB) / 2;
-      let off = 0.2; while (off < 5 && onRw(A[0] + u[0] * m + zl[0] * sIn * (off - 0.25), A[1] + u[1] * m + zl[1] * sIn * (off - 0.25))) off += 0.25;
-      if (off >= 5) { sA = sB; continue; }
-      if (off > 0.3) off += 0.45;                  // la calzada del dato acaba antes que el adoquín visible
-      const x = A[0] + u[0] * m + zl[0] * sIn * off, z = A[1] + u[1] * m + zl[1] * sIn * off;
-      const go = gh(x - zl[0] * sIn * 0.6, z - zl[1] * sIn * 0.6), gi = gh(x + zl[0] * sIn * 0.6, z + zl[1] * sIn * 0.6);
-      const top = Math.max(go + hOut, gi + 0.3), bot = Math.min(go, gi) - 0.25, M = segM(x, 0, z, u), w = sB - sA + 0.01;
-      box(ms, 'ladrillo', M, 0, (top + bot) / 2, 0, w, top - bot, 0.34);
+      if (g) { if (sA < g[0] - 0.02) sB = g[0]; else { sA = g[1]; continue; } }
+      const m = (sA + sB) / 2, c = at(m, -W / 2), o = at(m, -0.6), go = gh(o[0], o[1]);
+      const top = Math.max(y + 0.25, go + 0.3), bot = Math.min(go, y) - 0.25, M = segM(c[0], 0, c[1], u), w = sB - sA + 0.02;
+      box(ms, 'ladrillo', M, 0, (top + bot) / 2, 0, w, top - bot, W);
       box(ms, 'albardilla', M, 0, top + 0.035, 0, w + 0.01, 0.07, 0.44);
       if (seto) {
         const hs = 1.25 + 0.5 * Math.abs(Math.sin(sA * 2.3)), ws = 0.8 + 0.25 * Math.abs(Math.sin(sA * 1.7));
-        box(ms, 'seto', M, 0, top + hs / 2 - 0.05, sIn * 0.25, w + 0.15, hs, ws);
+        box(ms, 'seto', M, 0, top + hs / 2 - 0.05, sgn * (W / 2 + ws / 2 - 0.1), w + 0.15, hs, ws);
         if (Math.round(sA / 1.2) % 3 === 0) box(ms, 'ladrillo', M, -w / 2 + 0.2, (top + 2.1 + bot) / 2, 0, 0.42, top + 2.1 - bot, 0.42);   // pilares
       }
+      seg(at(sA, -W / 2), at(sB, -W / 2), (seto ? top + 1.2 : top) - go);
       sA = sB;
     }
   }
+  // accesos: peldaños de ladrillo con huella de piedra clara metidos en la plataforma, zancas a los lados
+  for (const st of T.steps) {
+    const e = T.E[st.e], u = e.u, n = e.n, sgn = n[0] * -u[1] + n[1] * u[0], w = st.s1 - st.s0, sm = (st.s0 + st.s1) / 2;
+    const at = (s, d) => [e.a[0] + u[0] * s + n[0] * d, e.a[1] + u[1] * s + n[1] * d];
+    const D = st.n * st.D, bot = Math.min(st.foot, y) - 0.3;
+    for (let k = 0; k < st.n; k++) {
+      const hk = st.foot + (y - st.foot) * (k + 1) / (st.n + 1), c = at(sm, (k + 0.5) * st.D), M = segM(c[0], 0, c[1], u);
+      box(ms, 'ladrillo', M, 0, (hk - 0.03 + bot) / 2, 0, w, hk - 0.03 - bot, st.D);
+      box(ms, 'albardilla', M, 0, hk - 0.015, -sgn * 0.02, w, 0.03, st.D + 0.04);
+    }
+    if (st.n) {      // tabica del último peldaño (la tapa de la plataforma empieza en D)
+      const hl = st.foot + (y - st.foot) * st.n / (st.n + 1), c = at(sm, D - 0.03), M = segM(c[0], 0, c[1], u);
+      box(ms, 'ladrillo', M, 0, (hl + y) / 2, 0, w, y - hl, 0.06);
+      box(ms, 'albardilla', M, 0, y - 0.012, sgn * 0.03, w, 0.025, 0.14);
+    }
+    for (const s of [st.s0 - W / 2, st.s1 + W / 2]) {          // zancas: del pie de la calle hasta la plataforma
+      const d0 = -W, d1 = Math.max(D, 0.4), c = at(s, (d0 + d1) / 2), o = at(s, -0.6), go = gh(o[0], o[1]);
+      const top = Math.max(y + 0.25, go + 0.3), b2 = Math.min(go, y) - 0.25;
+      const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(n[0], 0, n[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-n[1], 0, n[0])).setPosition(c[0], 0, c[1]);
+      box(ms, 'ladrillo', M, 0, (top + b2) / 2, 0, d1 - d0, top - b2, W);
+      box(ms, 'albardilla', M, 0, top + 0.035, 0, d1 - d0 + 0.02, 0.07, 0.44);
+      seg(at(s, d0), at(s, d1), top - go);
+    }
+  }
+}
+
+// Street View (sept. 2026): la plaza es un andén de solería sobre murete de ladrillo visto con albardilla blanca hacia
+// C/ Iglesia (más alto donde la calle baja, al este) y seto alto tras pilares de ladrillo en el lindero oriental; hacia
+// C/ Cortinales, poyete bajo de ladrillo. Naranjos en alcorques cuadrados de césped artificial con bordillo blanco,
+// bancos de fundición gris oscuro con papeleras de fundición. La plataforma es una terraza del terreno (TERRACES en
+// src/terrain.js: cota plana, peldaños y borde del enlosado); aquí van el murete sobre su contorno, con colisión
+// (segs, con la altura vista desde la calle para poder saltarlo), los peldaños y sus zancas.
+function plazaAndaluciaMobiliario(ms, town, gh, P, fc, segs) {
+  const T = TERRACES.find(t => /andaluc/i.test(t.name) && t.E);
+  if (T) plazaMurete(ms, gh, T, segs);
+  if (T) P = T.p;
   // alcorques: césped artificial con bordillo blanco, alineados con el lado largo de la plaza
   const e0 = sub(P[2], P[1]), yaw = Math.atan2(-e0[1], e0[0]);
   for (const t of town.trees || []) {
@@ -1699,7 +1722,8 @@ export function buildLandmarks(town, groundHeight) {
   const safe = (name, fn) => { try { const id = fn(); for (const i of [].concat(id || [])) used.add(i); } catch (e) { console.warn('landmarks:', name, e); } };
   safe('iglesia', () => buildChurch(ms, town, gh));
   safe('ayuntamiento', () => buildTownHall(ms, town, gh));
-  safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used));
+  const plazaSegs = [];
+  safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used, plazaSegs));
   safe('hacienda Ulloa', () => buildHaciendaUlloa(ms, town, gh));
   safe('cruz de Colón', () => buildCruzColon(ms, town, gh));
   let ombu = null;
@@ -1780,6 +1804,7 @@ export function buildLandmarks(town, groundHeight) {
       for (let i = 0; i < pa.p.length; i++) { const a = pa.p[i], c = pa.p[(i + 1) % pa.p.length]; segs.push([a[0], a[1], c[0], c[1]]); }
     }
   }
+  segs.push(...plazaSegs);                  // murete y zancas de la plaza de Andalucía
   if (afu?.segs) segs.push(...afu.segs);   // muros y volúmenes propios de los hitos de las afueras
   group.userData.segs = segs;
   return group;

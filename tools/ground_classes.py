@@ -303,7 +303,10 @@ def classify(ij, win, cob, XS, STOPS):
     if npw:
         pa_ = ndi.sum(pw, lp, index=np.arange(1, npw + 1)) / (K * K)
         pk_ = np.zeros(npw + 1, bool); pk_[1:] = (pa_ > 8) & (pa_ < 250)
-        pool |= ndi.binary_closing(pk_[lp], structure=disk(1)) & ~road & ~walk
+        # solo dentro de parcelas privadas (o en el campo, lejos de calzada y acera: fincas sin parcela de
+        # Catastro); el turquesa en la vía pública (coches, lonas, pintura) no es piscina
+        pub = ndi.distance_transform_edt(~(road | walk)) < 6 * K
+        pool |= ndi.binary_closing(pk_[lp], structure=disk(1)) & (parcel | ~pub)
     pc[bld] = C['patio']
     cls[parcel] = pc[parcel]
     # espacio público no rodado: acera salvo zonas grandes claramente verdes o de tierra

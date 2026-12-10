@@ -69,17 +69,155 @@ function* tileGeometry(x0, zN, S, seg, height, e, out) {
 }
 const runGen = it => { while (!it.next().done); };
 
+// ── Terrazas: plataformas planas que el MDT de 4 m no recoge (andenes sobre murete). Dentro del polígono
+// terrain.height() da la cota `y` (o la de los peldaños); fuera, el MDT, salvo donde el terreno queda más
+// alto que la plataforma: ahí baja en rampa suave hasta ella en CUT m. El borde hacia la calle es vertical
+// (salto sin transición). La malla del MDT se hunde bajo el polígono y una «tapa» plana con faldón dibuja la
+// plataforma; los muretes, peldaños y su colisión los pone quien la construye (src/landmarks.js).
+// steps: accesos sobre la arista e (de p[e] a p[e+1]) entre s0 y s1 m; los peldaños (n, huella D, que
+// loadTerrain calcula con la cota de la calle: tabica ≤ 18 cm) entran hacia dentro de la plataforma.
+// Coordenadas: borde del enlosado de la ortofoto (las aristas OSM van por el eje de C/ Iglesia y Cortinales).
+export const TERRACES = [
+  { name: 'Plaza de Andalucía', y: 35.2,
+    p: [[10.73, 16.06], [13.17, 15.42], [33.41, 10.11], [38.69, 27.41], [24.6, 33.49], [16.41, 36.55]],
+    steps: [{ e: 3, s0: 11.5, s1: 14.9 }, { e: 5, s0: 0.5, s1: 3.1 }, { e: 5, s0: 9.45, s1: 11.85 }] },
+];
+const STEP_D = 0.34, CUT = 3;
+function prepTerrace(T, raw) {
+  const p = T.p, m = p.length;
+  T.E = p.map((a, i) => {
+    const b = p[(i + 1) % m], L = Math.hypot(b[0] - a[0], b[1] - a[1]), u = [(b[0] - a[0]) / L, (b[1] - a[1]) / L];
+    return { a, b, L, u, n: [0, 0] };
+  });
+  // normal hacia dentro (por el signo del área)
+  let A2 = 0; for (let i = 0; i < m; i++) { const a = p[i], b = p[(i + 1) % m]; A2 += a[0] * b[1] - b[0] * a[1]; }
+  const sg = A2 > 0 ? 1 : -1;          // x este, z sur: área positiva → giro horario visto desde arriba
+  for (const e of T.E) e.n = [-e.u[1] * sg, e.u[0] * sg];
+  for (const st of T.steps || []) {
+    const e = T.E[st.e], sm = (st.s0 + st.s1) / 2;
+    st.foot = raw(e.a[0] + e.u[0] * sm - e.n[0] * 0.4, e.a[1] + e.u[1] * sm - e.n[1] * 0.4);
+    const rise = T.y - st.foot;
+    st.n = rise > 0.2 ? Math.ceil(rise / 0.18) - 1 : 0; st.D = STEP_D;
+  }
+  let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9;
+  for (const q of p) { x0 = Math.min(x0, q[0]); z0 = Math.min(z0, q[1]); x1 = Math.max(x1, q[0]); z1 = Math.max(z1, q[1]); }
+  T.bb = [x0 - CUT, z0 - CUT, x1 + CUT, z1 + CUT];
+}
+function inPoly(x, z, p) {
+  let c = false;
+  for (let i = 0, j = p.length - 1; i < p.length; j = i++) { const a = p[i], b = p[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; }
+  return c;
+}
+// altura de la terraza en (x, z) o NaN si no afecta; r = altura del MDT en el punto
+function terraceAt(T, x, z, r) {
+  if (x < T.bb[0] || x > T.bb[2] || z < T.bb[1] || z > T.bb[3]) return NaN;
+  if (inPoly(x, z, T.p)) {
+    for (const st of T.steps) {
+      if (!st.n) continue;
+      const e = T.E[st.e], s = (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1], d = (x - e.a[0]) * e.n[0] + (z - e.a[1]) * e.n[1];
+      if (s >= st.s0 && s <= st.s1 && d >= 0 && d < st.n * st.D) return st.foot + (T.y - st.foot) * (Math.floor(d / st.D) + 1) / (st.n + 1);
+    }
+    return T.y;
+  }
+  if (r <= T.y) return NaN;
+  let dm = CUT;
+  for (const e of T.E) {
+    const t = Math.max(0, Math.min(e.L, (x - e.a[0]) * e.u[0] + (z - e.a[1]) * e.u[1]));
+    dm = Math.min(dm, Math.hypot(e.a[0] + e.u[0] * t - x, e.a[1] + e.u[1] * t - z));
+  }
+  return dm >= CUT ? NaN : T.y + (r - T.y) * dm / CUT;
+}
+// tapa de la plataforma recortada a la tesela [x0, x0+S] × [zN, zN+S]: polígono (con las muescas de los
+// peldaños) triangulado a la cota y, más un faldón vertical de 1,6 m por todo el contorno
+function terraceCap(T, x0, zN, S) {
+  let ring = [];
+  T.E.forEach((e, i) => {
+    ring.push(e.a);
+    const sts = T.steps.filter(st => st.e === i && st.n).sort((a, b) => a.s0 - b.s0);
+    for (const st of sts) {
+      const D = st.n * st.D, P = s => [e.a[0] + e.u[0] * s, e.a[1] + e.u[1] * s];
+      const a = P(st.s0), b = P(st.s1);
+      ring.push(a, [a[0] + e.n[0] * D, a[1] + e.n[1] * D], [b[0] + e.n[0] * D, b[1] + e.n[1] * D], b);
+    }
+  });
+  // recorte (Sutherland–Hodgman) contra los cuatro lados de la tesela
+  const clip = (pts, f, v) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const a = pts[i], b = pts[(i + 1) % pts.length], ia = a[f] >= v[0] && a[f] <= v[1], ib = b[f] >= v[0] && b[f] <= v[1];
+      if (ia) out.push(a);
+      if (ia !== ib) { const lim = (ia ? b : a)[f] < v[0] ? v[0] : v[1], t = (lim - a[f]) / (b[f] - a[f]); const q = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]; q[f] = lim; out.push(q); }
+    }
+    return out;
+  };
+  ring = clip(clip(ring, 0, [x0, x0 + S]), 1, [zN, zN + S]);
+  if (ring.length < 3) return null;
+  const tri = THREE.ShapeUtils.triangulateShape(ring.map(q => new THREE.Vector2(q[0], q[1])), []);
+  const pos = [], nor = [], uv = [], idx = [];
+  const V = (x, y, z, nx, ny, nz) => { pos.push(x, y, z); nor.push(nx, ny, nz); uv.push((x - x0) / S, 1 - (z - zN) / S); return pos.length / 3 - 1; };
+  ring.forEach(q => V(q[0], T.y, q[1], 0, 1, 0));
+  // orientación: la cara superior debe mirar hacia arriba
+  for (const [a, b, c] of tri) {
+    const A = ring[a], B = ring[b], C = ring[c], cr = (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]);
+    if (cr < 0) idx.push(a, b, c); else idx.push(a, c, b);
+  }
+  for (let i = 0; i < ring.length; i++) {
+    const a = ring[i], b = ring[(i + 1) % ring.length], dx = b[0] - a[0], dz = b[1] - a[1], l = Math.hypot(dx, dz);
+    if (l < 1e-3 || ((a[0] === b[0]) && (a[0] === x0 || a[0] === x0 + S)) || ((a[1] === b[1]) && (a[1] === zN || a[1] === zN + S))) continue;   // corte de tesela: sin faldón
+    const nx = dz / l, nz = -dx / l, k = [V(a[0], T.y, a[1], nx, 0, nz), V(b[0], T.y, b[1], nx, 0, nz), V(b[0], T.y - 1.6, b[1], nx, 0, nz), V(a[0], T.y - 1.6, a[1], nx, 0, nz)];
+    idx.push(k[0], k[1], k[2], k[0], k[2], k[3], k[0], k[2], k[1], k[0], k[3], k[2]);   // por las dos caras
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeBoundingSphere();
+  return g;
+}
+
 // detalle de malla: 4 m (rejilla del MDT) hasta HI_R del borde de la tesela; más lejos, 16 m
 const HI_R = 650, HI_DROP = 900;
 export async function loadTerrain(meta, renderer, town, opt = {}) {
   const n = meta.grid, cell = meta.cell, half = meta.half;
   const { h, off: hOff, sc: hSc } = await loadHeights(n);
 
-  function height(x, z) {
+  function rawHeight(x, z) {
     let fx = (x + half) / cell, fz = (z + half) / cell;
     fx = Math.min(Math.max(fx, 0), n - 1.001); fz = Math.min(Math.max(fz, 0), n - 1.001);
     const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * n + i;
     return (h[o] * (1 - a) * (1 - b) + h[o + 1] * a * (1 - b) + h[o + n] * (1 - a) * b + h[o + n + 1] * a * b) * hSc + hOff;
+  }
+  // terrazas (ver TERRACES): cota lógica y nodos de la malla hundidos bajo la tapa
+  const TER = (opt.terraces ?? TERRACES).filter(T => T.p?.length >= 3 && Math.abs(T.p[0][0]) < half && Math.abs(T.p[0][1]) < half);
+  const ovr = new Map(); let ob = null;            // nodo de la rejilla → altura dibujada; caja de los nodos tocados
+  for (const T of TER) {
+    prepTerrace(T, rawHeight);
+    const [bx0, bz0, bx1, bz1] = T.bb;
+    for (let j = Math.floor((bz0 + half) / cell); j <= Math.ceil((bz1 + half) / cell); j++)
+      for (let i = Math.floor((bx0 + half) / cell); i <= Math.ceil((bx1 + half) / cell); i++) {
+        const x = -half + i * cell, z = -half + j * cell, o = j * n + i, r = h[o] * hSc + hOff;
+        let v;
+        if (inPoly(x, z, T.p)) v = Math.min(r, T.y) - 0.15 - (T.steps.some(st => st.n) ? 0.1 : 0);
+        else { v = terraceAt(T, x, z, r); if (Number.isNaN(v)) continue; }
+        ovr.set(o, v);
+        ob = ob ? [Math.min(ob[0], x), Math.min(ob[1], z), Math.max(ob[2], x), Math.max(ob[3], z)] : [x, z, x, z];
+      }
+  }
+  if (ob) { ob[0] -= cell; ob[1] -= cell; ob[2] += cell; ob[3] += cell; }
+  const nodeH = o => { const v = ovr.get(o); return v === undefined ? h[o] * hSc + hOff : v; };
+  const inOb = (x, z) => ob && x > ob[0] && x < ob[2] && z > ob[1] && z < ob[3];
+  function height(x, z) {
+    const r = rawHeight(x, z);
+    if (!TER.length) return r;
+    for (const T of TER) { const v = terraceAt(T, x, z, r); if (!Number.isNaN(v)) return v; }
+    return r;
+  }
+  // altura de la malla dibujada en los nodos (bilineal; con terrazas, los nodos hundidos)
+  function drawHeight(x, z) {
+    if (!inOb(x, z)) return rawHeight(x, z);
+    let fx = (x + half) / cell, fz = (z + half) / cell;
+    const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * n + i;
+    return nodeH(o) * (1 - a) * (1 - b) + nodeH(o + 1) * a * (1 - b) + nodeH(o + n) * (1 - a) * b + nodeH(o + n + 1) * a * b;
   }
 
   // triángulo de la malla de 4 m tal como se dibuja (diagonal de (i+1, j) a (i, j+1)): las aceras elevadas
@@ -88,6 +226,10 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     let fx = (x + half) / cell, fz = (z + half) / cell;
     fx = Math.min(Math.max(fx, 0), n - 1.001); fz = Math.min(Math.max(fz, 0), n - 1.001);
     const i = fx | 0, j = fz | 0, a = fx - i, b = fz - j, o = j * n + i;
+    if (inOb(x, z)) {
+      const h0 = nodeH(o), h1 = nodeH(o + 1), h2 = nodeH(o + n), h3 = nodeH(o + n + 1);
+      return a + b < 1 ? h0 + (h1 - h0) * a + (h2 - h0) * b : h3 + (h2 - h3) * (1 - a) + (h1 - h3) * (1 - b);
+    }
     const v = a + b < 1 ? h[o] + (h[o + 1] - h[o]) * a + (h[o + n] - h[o]) * b : h[o + n + 1] + (h[o + n] - h[o + n + 1]) * (1 - a) + (h[o + 1] - h[o + n + 1]) * (1 - b);
     return v * hSc + hOff;
   }
@@ -98,8 +240,14 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
 
   // tipo de acera por calle (fichas del censo: survey/*.json → town.streetSpec): bit 1 = baldosa roja,
   // bit 2 = bordillo pintado de amarillo. Se busca la vía con nombre más cercana (≤ 14 m) a cada punto.
-  let swIdx = null, swOk = false;
-  streetsReady.then(() => { swOk = true; }).catch(() => {});
+  // La ficha propia de la calle tapa a la de su zona ({...zona, ...propia}); si la propia no dice nada del
+  // bordillo pero la zona lo vio pintado (calles_zonas.json → zoneProfiles: «baldosa_gris (bordillo amarillo)»
+  // en Joaquín Turina, Albéniz…), vale lo de la zona.
+  let swIdx = null, swOk = false, zoneSw = {};
+  const zonesP = fetch(DATA + '/survey/calles_zonas.json').then(r => r.ok ? r.json() : null).then(j => {
+    for (const [k, v] of Object.entries(j?.zoneProfiles || {})) zoneSw[k] = (String(v.sidewalk || '') + ' ' + String(v.note || '')).toLowerCase();
+  }).catch(() => {});
+  const swReady = Promise.all([streetsReady, zonesP]).then(() => { swOk = true; }).catch(() => { swOk = true; });
   function swIndex() {
     if (swIdx || !swOk) return swIdx;
     let sp = town?.streetSpec;
@@ -108,7 +256,10 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const roads = town?.roads || [];
     const kindOf = (ri, x, z) => {
       const f = sp?.specOf(ri, x, z)?.raw; if (!f) return 0;
-      const sw = String(f.sidewalk || '').toLowerCase(), all = sw + ' ' + String(f.note || '').toLowerCase();
+      const sw = String(f.sidewalk || '').toLowerCase();
+      let all = sw + ' ' + String(f.note || '').toLowerCase();
+      const zt = zoneSw[sp.zoneOf?.[ri]];
+      if (zt && !/bordillo/.test(all) && /bordillo (pintado de |pintado )?amarill/.test(zt)) all += ' ' + zt.match(/bordillo[^,;)]*/)[0];
       let k = 0;
       if (/baldosa[_ ]roj/.test(sw) && !/franja roja/.test(sw)) k |= 1;
       if (/bordillo (pintado de |pintado )?amarill/.test(all)) k |= /esquina/.test(all) ? 4 : 2;
@@ -176,7 +327,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     if (overview) { low = overview.clone(); low.repeat.set(1 / T, 1 / T); low.offset.set(i / T, j / T); low.needsUpdate = true; }
     const has = !avail || avail.has(i + '_' + j);          // teselas sin detalle (fuera del término): malla gruesa y solo vista general
     const sg = Math.max(8, seg >> 2), lo = {};             // malla gruesa (16 m) para todas; la fina se construye al acercarse
-    runGen(tileGeometry(x0, zN, S, sg, height, cell, lo));
+    runGen(tileGeometry(x0, zN, S, sg, drawHeight, cell, lo));
     freeAfterUpload(lo.g);
     const g = lo.g;
     const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, gLo: g, gHi: null, hiJob: false,
@@ -187,6 +338,11 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const m = tile.mesh = new THREE.Mesh(g, tile.mat);
     m.receiveShadow = true;
     group.add(m); tiles.push(tile);
+    for (const Tr of TER) {
+      if (Tr.bb[2] < x0 || Tr.bb[0] > x0 + S || Tr.bb[3] < zN || Tr.bb[1] > zN + S) continue;
+      const cg = terraceCap(Tr, x0, zN, S); if (!cg) continue;
+      const cap = new THREE.Mesh(cg, tile.mat); cap.name = 'terraza'; cap.receiveShadow = true; group.add(cap);
+    }
   }
 
   function ensure(t) {
@@ -246,7 +402,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   const job = opt.stream;
   function wantHi(t, d) {
     if (t.gHi || !t.has) return;
-    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, height, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
+    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, drawHeight, cell, out); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
     if (job) job.request('ter' + t.i + '_' + t.j, d * 0.5, gen); else runGen(gen());
   }
   function dropHi(t) {
@@ -270,6 +426,8 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     }
   }
   if (!stream) update(0, 0);
+  // las aceras que se montaron antes de tener las fichas de calle salieron sin color: se rehacen
+  swReady.then(() => { for (const t of tiles) if (t.walkGrp) { dropWalk(t); wantWalk(t); } });
 
   // paisaje lejano real (6 × 6 km a baja resolución): el horizonte es el de verdad
   try {
@@ -300,5 +458,5 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const j = Math.min(T - 1, Math.max(0, Math.floor((half - z) / S)));
     return tiles[i * T + j];
   }
-  return { group, height, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length, suelo: tiles.filter(t => t.gstate === 2).length, aceras: tiles.filter(t => t.walkGrp).length }) };
+  return { group, height, rawHeight, terraces: TER, swAt, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length, suelo: tiles.filter(t => t.gstate === 2).length, aceras: tiles.filter(t => t.walkGrp).length }) };
 }
