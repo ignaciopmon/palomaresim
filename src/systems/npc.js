@@ -2159,10 +2159,17 @@ export async function init(ctx) {
   }
   // (cada autobús renueva su reserva en cada paso mientras está dentro o a < 12 m de la boca; quien llega y
   // encuentra otro autobús dentro o comprometido, espera antes de la boca — salvo que vaya detrás en su sentido)
-  function busTramoWait(v) {
+  // (la reserva se renueva en cada paso en cualquier modo: también parado en una parada dentro del tramo,
+  // reculando o esperando; si no, caducaba al segundo y el de enfrente entraba y se quedaban cara a cara)
+  function busTramoRenew(v) {
     const T = busTramos(); if (!T.size) return null;
     const cur = laneAt(v), tin = cur && T.get(cur.e);
     if (tin) tin.in.set(v, { e: cur.e, fw: cur.fwd, t: simT });
+    return tin;
+  }
+  function busTramoWait(v) {
+    const T = busTramos(); if (!T.size) return null;
+    const cur = laneAt(v), tin = busTramoRenew(v);
     for (let i = v.k; i < v.P.length; i++) {
       const p = v.P[i], ds = p.s - v.s; if (ds > 70) break;
       const l = p.lane; if (!l) continue;
@@ -2173,7 +2180,9 @@ export async function init(ctx) {
         if (!o.active || simT - r.t > 1) { t.in.delete(o); continue; }
         // (tras ~40 s esperando —el otro se ha quedado atascado dentro—, se entra igual: el veto de solapes y
         // los pasillos siguen impidiendo el choque, y el atascado puede recular)
-        if (!(r.e === l.e && r.fw === l.fwd)) { if (v.v < 0.3) v.btW = (v.btW || 0) + lastDt; if (v.btW > 40) break; v.wf = o; v.wk = 'L'; return p.s - 3; }
+        // (el de enfrente ya dentro y con la reserva al día: se le espera; entrar igual solo los deja cara a cara.
+        // Válvula de seguridad muy larga por si se queda inmovilizado dentro de verdad)
+        if (!(r.e === l.e && r.fw === l.fwd)) { if (v.v < 0.3) v.btW = (v.btW || 0) + lastDt; if (v.btW > 240) break; v.wf = o; v.wk = 'L'; return p.s - 3; }
       }
       if (ds - v.halfL < 12) { t.in.set(v, { e: l.e, fw: l.fwd, t: simT }); v.btW = 0; }
       return null;
@@ -2598,6 +2607,7 @@ export async function init(ctx) {
 
   function updateVehicle(v, dt) {
     v.wf = null; v.wk = '';
+    if (v.line) busTramoRenew(v);
     if (v.bus) { if (v.mode !== 'bus') v.bus.doorT = 0; v.bus.doors += clamp(v.bus.doorT - v.bus.doors, -dt * 1.3, dt * 1.3); }
     track(v);
     if (v.mode !== 'rev') pathExtend(v);
@@ -2915,11 +2925,23 @@ export async function init(ctx) {
   function obstacleLogic(v, dt, L) {
     const o = L.o;
     // peatón plantado en la calzada delante: claxon (se apartan) y, si sigue, se le manda a la acera
-    if (o.ped && Math.abs(o.v) < 0.25 && L.gap < 8 && v.v < 0.3) {
-      v.pedWait = (v.pedWait || 0) + dt;
+    // (también si «anda» sin avanzar: p. ej. en la acera de una parada, delante del autobús que se ha arrimado,
+    // cada uno esperando al otro; si a los 10 s sigue ahí se le manda por otro lado y, si ni así, se aparta)
+    if (o.ped && L.gap < 8 && v.v < 0.3 && (Math.abs(o.v) < 0.25 || (v.pedRef === o.ref && Math.hypot(o.x - v.pedX, o.z - v.pedZ) < 2.5))) {
+      if (v.pedRef !== o.ref) { v.pedRef = o.ref; v.pedX = o.x; v.pedZ = o.z; v.pedTot = 0; }
+      v.pedWait = (v.pedWait || 0) + dt; v.pedTot += dt;
       if (v.pedWait > 3 && !v.honked) { honk(v); v.honked = true; }
-      if (v.pedWait > 10) { const p = o.ref; if (p?.active && !p.rag && !p.ext && p.state !== 'down' && p.state !== 'getup') { p.busSt = null; resume(p); } v.pedWait = 0; v.honked = false; }
-    } else v.pedWait = 0;
+      if (v.pedWait > 10) {
+        const p = o.ref;
+        if (p?.active && !p.rag && !p.ext && p.state !== 'down' && p.state !== 'getup') {
+          p.busSt = null;
+          if (v.pedTot < 15) resume(p);
+          else if (!visible(p.x, p.z, 0.5)) p.active = false;          // fuera de cámara: se va (como los atascados)
+          else { const fx = Math.sin(v.h), fz = -Math.cos(v.h), la = -(p.x - v.x) * fz + (p.z - v.z) * fx, sg = Math.sign(la || 1); p.fleeX = -fz * sg; p.fleeZ = fx * sg; p.state = 'flee'; p.timer = 1.6; p.v = Math.max(p.v, 1.6); }
+        }
+        v.pedWait = 0; v.honked = false;
+      }
+    } else { v.pedWait = 0; if (!o.ped) v.pedRef = null; }
     const still = o.npc ? stillVeh(o.ref) : o.kind === 'jugador' ? (o.circ ? Math.abs(o.v) < 0.3 && playerStillT > 0.5 : o.still) : o.kind === 'patrulla' ? o.still : o.ped ? false : o.still;
     // en una glorieta todos van en el mismo sentido: lo que «parece» venir de frente es la curva del anillo
     const oncoming = L.c < -0.5 && !o.ped && !o.circ && !inRing(v) && !(o.npc && inRing(o.ref));

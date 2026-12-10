@@ -115,15 +115,13 @@
    "lampSpacing": 26,
    "sidewalk": "baldosa_gris (bordillo amarillo)",
    "sidewalkW": 1.8,
-   "trees": "árboles jóvenes sueltos (jacarandas, algún naranjo)",
-   "treeSpecies": "jacaranda, naranjo",
-   "treePit": "alcorque",
+   "trees": "ninguno (árboles de las parcelas)",
    "bins": "contenedores_superficie",
-   "overheadWires": true,
+   "overheadWires": false,
    "poles": "hormigon",
    "parking": "línea",
    "seen": "a_10 J. Turina, a_11 I. Albéniz, a_12 Virreina; s78, s94",
-   "note": "farol villa gris a un lado cada ~26 m; postes de hormigón con tendido en algunas calles"
+   "note": "farol villa gris a un lado cada ~26 m; sin tendido salvo en Isaac Albéniz (postes de hormigón); algún árbol joven suelto en Joaquín Turina"
   },
   "diamantino": {
    "lamps": "farol_villa",
@@ -429,11 +427,17 @@
    "parking": "ninguno",
    "bollards": "ninguno",
    "seen": "c_10, s176-s185",
-   "note": "caminos del término: sin farolas ni mobiliario; tendido en postes de madera donde lo hay",
+   "note": "caminos del término: sin farolas ni mobiliario; tendido en postes de madera donde lo hay; calles con casas del diseminado (bordes de Gelves y Coria): columna recta",
    "porTipo": {
     "residential": {
-     "lamps": "poste_brazo",
-     "lampSpacing": 40
+     "lamps": "columna_recta",
+     "lampColor": "galvanizado",
+     "lampHeight": 7,
+     "lampArm": 0.5,
+     "lampSpacing": 32,
+     "overheadWires": false,
+     "bins": "contenedores_superficie",
+     "parking": "línea"
     }
    }
   }
@@ -454,7 +458,8 @@
    "overheadWires": false,
    "bins": "contenedores_superficie",
    "parking": "línea",
-   "note": "s120, s122, s126, s131: columna galvanizada con farol villa gris oscuro; naranjos jóvenes en alcorque"
+   "note": "s120, s122, s126, s131, a_16: columna galvanizada con farol villa gris oscuro (no hay faroles negros de casco); naranjos jóvenes en alcorque en la acera de las casas",
+   "treeSide": "un_lado"
   },
   "Calle Hacienda Santa María": {
    "trees": "árboles jóvenes en alcorque en una acera",
@@ -594,7 +599,7 @@
   "Calle Joaquín Turina": {
    "trees": "jacarandas jóvenes sueltas",
    "treeSpecies": "jacaranda",
-   "note": "a_10"
+   "note": "a_10: sin tendido aéreo"
   },
   "Calle Virreina": {
    "lamps": "ninguna",
@@ -602,6 +607,11 @@
    "overheadWires": true,
    "poles": "madera",
    "note": "a_12"
+  },
+  "Calle Isaac Albéniz": {
+   "overheadWires": true,
+   "poles": "hormigon",
+   "note": "a_11: postes de hormigón con tendido en la acera opuesta al farol"
   }
  }
 }

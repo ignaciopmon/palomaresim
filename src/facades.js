@@ -492,7 +492,7 @@ function surveyScore(S, F, rule, fl) {
 }
 // variantes de un estilo con o sin cochera / balcones (solo las que pide el censo; cada una es una textura más)
 const derived = new Map();
-const MAX_DERIVED = 22;
+const MAX_DERIVED = 26;
 function deriveStyle(S, garage, balc, glass = 0) {
   const key = S.index + '|' + garage + '|' + balc + (glass > 0 ? '|esc' : glass < 0 ? '|cierre' : '');
   if (derived.has(key)) return derived.get(key);

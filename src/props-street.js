@@ -402,7 +402,7 @@ function roadZones(town, roads) {
     const byName = r.n && nameZone.get(normName(r.n)); if (byName) return byName;
     const m = r.p[Math.floor(r.p.length / 2)];
     for (const [zn, b] of boxes) if (m[0] >= b[0] && m[0] <= b[2] && m[1] >= b[1] && m[1] <= b[3]) return zn;
-    return Math.hypot(m[0] - CORE[0], m[1] - CORE[1]) > 900 ? 'diseminado' : null;
+    return (r.k === 'track' || r.k === 'unclassified') && Math.hypot(m[0] - CORE[0], m[1] - CORE[1]) > 900 ? 'diseminado' : null;
   });
 }
 
@@ -1310,11 +1310,11 @@ export function buildStreet(o) {
       const w = inRoadway(x, z) ? 'calzada' : islandAt(x, z) ? 'isleta' : inBuilding(x, z, 0) ? 'edificio' : inParcel(x, z) ? 'parcela' : null;
       if (w) { (bad[k + ':' + w] ||= []).push([x, z]); }
     };
-    for (const [k, st] of Object.entries(sets)) {
-      if (k === 'farolPared' || k === 'farolLejos' || k === 'alcorque' || !st.pos) continue;
-      for (let i = 0; i < st.pos.length; i += 2) chk(k, st.pos[i], st.pos[i + 1]);
+    for (const [k, L] of Object.entries(debug)) if (!/tapa|alcorque|farolesPared|direccionProhibida|arboles/.test(k)) for (const q of L) {
+      if (k !== 'paradas') { chk(k, q[0], q[1]); continue; }
+      const c = Math.cos(q[2]), s = Math.sin(q[2]);      // el índice de paradas guarda el sitio de la papelera
+      chk(k, q[0] - (-2.5 * c - 0.2 * s), q[1] - (2.5 * s - 0.2 * c));
     }
-    for (const [k, L] of Object.entries(debug)) if (!/tapa|alcorque|farolesPared|direccionProhibida|arboles/.test(k)) for (const q of L) chk(k, q[0], q[1]);
     counts.malColocados = Object.values(bad).reduce((a, L) => a + L.length, 0);
     if (counts.malColocados) { debug.malColocados = Object.values(bad).flat(); counts.malColocadosPorTipo = Object.fromEntries(Object.entries(bad).map(([k, L]) => [k, L.length])); }
   }
