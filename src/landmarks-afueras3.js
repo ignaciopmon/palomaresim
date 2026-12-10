@@ -281,6 +281,23 @@ function buildRotondaCoria(H, far, near, town, gh, hide) {
   }
 }
 
+// Entorno de la rotonda (Street View sept. 2026, w6/fin/01–05): tótem informativo rojo en la isleta, junto al
+// templete (foto 05, rumbo 315), y valla publicitaria grande verde azulada sobre dos postes al SO (fotos 03 y 04).
+function buildRotondaCoriaEntorno(H, far, near, town, gh) {
+  const ms = near(-202, 600, 320);
+  // tótem: fuste rojo de ~3,6 m con paneles claros en las dos caras
+  { const x = -196.0, z = 592.0, y = ringAvg(gh, -202, 590.5, 9.36) + 0.14, M = H.mul(tr0(x, y, z), H.rotY(Math.PI / 4));
+    H.box(ms, 'pintura', M, 0, 1.8, 0, 0.42, 3.6, 0.14, C(0xc0272d));
+    for (const s of [-1, 1]) H.box(ms, 'pintura', M, 0, 2.0, s * 0.075, 0.32, 2.6, 0.01, C(0xe6e2d6));
+    H.box(ms, 'pintura', M, 0, 0.06, 0, 0.6, 0.12, 0.3, C(0x6b6e70)); }
+  // valla publicitaria: panel de 8 × 3 m sobre dos postes de 3 m, mirando a la rotonda
+  { const x = -218.0, z = 626.0, y = gh(x, z), yaw = Math.atan2(-202 - x, 606 - z), M = H.mul(tr0(x, y, z), H.rotY(yaw));
+    for (const s of [-2.6, 2.6]) H.box(far, 'pintura', M, s, 1.6, -0.15, 0.22, 3.2, 0.22, C(0x55595c));
+    H.box(far, 'pintura', M, 0, 4.6, -0.12, 8.2, 3.2, 0.16, C(0x2c3134));
+    signQuad(far, M, 0, 4.6, -0.03, 8.0, 3.0, signUV('Minería moderna\nque transforma · EMERITA', 8 / 3, { bg: '#1e7a74', fg: '#ffffff' }));
+    SEGS.push([x - 2.7 * Math.cos(yaw), z + 2.7 * Math.sin(yaw), x + 2.7 * Math.cos(yaw), z - 2.7 * Math.sin(yaw)]); }
+}
+
 // ═════════════════════════ 2. ROTONDA DE LA GASOLINERA (Avda. del Aljarafe / Ctra. de Almensilla) ═════════════════════════
 // Street View (sept. 2026, desde (−1262, 300)): isleta de grava blanca de mármol con un montículo central de
 // corteza y césped, dos medialunas de corteza en el lado sur (ortofoto), una Washingtonia de ~12 m (la copa
@@ -610,6 +627,7 @@ export function buildAfueras3(H, far, near, town, gh, mats, hide) {
   const ids = [];
   const safe = (name, fn) => { try { const r = fn(); if (Array.isArray(r)) ids.push(...r); } catch (e) { console.warn('landmarks-afueras3:', name, e); } };
   safe('rotonda Avda. de Coria', () => buildRotondaCoria(H, far, near, town, gh, hide));
+  safe('entorno rotonda Avda. de Coria', () => buildRotondaCoriaEntorno(H, far, near, town, gh));
   safe('rotonda gasolinera', () => buildRotondaBP(H, far, near, town, gh, hide));
   safe('rotonda Mampela', () => buildRotondaMampela(H, far, near, town, gh, hide));
   safe('rotondas de césped', () => buildRotondasCesped(H, far, near, town, gh));

@@ -223,6 +223,11 @@ const STYLES = [
     blind: null, frame: '#e4e3de', door: '#3f5f9a', garage: '#3f5f9a', door2: 'panel', gar: 'sectional', reja: 'plana',
     ground: ['winL', 'winL', 'door', 'winL'], upper: ['winL', 'winL', 'winL', 'winL'],
     carpSet: ['#3f5f9a'], gateSet: ['#3f5f9a'] },
+  // 24 — edificio a medio construir (ficha obra: true): estructura de hormigón vista, forjados y pilares, sin
+  // cerramientos salvo algún paño de bloque en el bajo (rotonda Av. de Coria / Av. del Aljarafe)
+  { name: 'obra', kind: 'obra', wall: '#b9b6ae', zoc: 'none', zocH: 0, zocColor: '#b9b6ae', trim: '#b9b6ae', trimT: 'none', blind: null, frame: '#b9b6ae',
+    door: '#55585b', garage: '#8c8f8f', door2: 'panel', gar: 'sectional', reja: null,
+    ground: ['blank', 'blank', 'blank', 'blank'], upper: ['blank', 'blank', 'blank', 'blank'] },
 ];
 const SI = Object.fromEntries(STYLES.map((S, i) => [S.name, i]));
 // portones con montante acristalado (determinista por estilo y módulo: el relieve 3D lo respeta)
@@ -379,9 +384,25 @@ function synthFrom(pr, key, blockP = 0) {
  * cercana a su planta (< 35 m); sin perfil de calle, el de la zona que lo contiene. Con `uniform`, toda la
  * manzana de esa calle sale igual. Idempotente; la llaman tapias.js y prepareFacades (lo que llegue antes).
  */
+// fichas por POSICIÓN (clave «@x,z» en `buildings`): para huellas que cambian de id (manzanas partidas en
+// edificios); la ficha va al edificio cuya huella contiene el punto, solo si ese edificio no tiene ficha propia
+function resolvePosFichas(town) {
+  const pip = (x, z, P) => { let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) { const a = P[i], b = P[j]; if ((a[1] > z) !== (b[1] > z) && x < (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0]) c = !c; } return c; };
+  for (const k of [...SURVEY.keys()]) {
+    if (k[0] !== '@') continue;
+    const F = SURVEY.get(k), [x, z] = k.slice(1).split(',').map(Number); SURVEY.delete(k);
+    if (!Number.isFinite(x) || !Number.isFinite(z)) continue;
+    for (const b of town.buildings) {
+      if (!b.parts?.some(p => p.f > 0 && p.p?.length >= 3 && Math.abs(p.p[0][0] - x) < 300 && Math.abs(p.p[0][1] - z) < 300 && pip(x, z, p.p))) continue;
+      if (!SURVEY.has(b.id)) SURVEY.set(b.id, { ...F, at: k });
+      break;
+    }
+  }
+}
 export function prepareSurvey(town) {
   if (synthDone || !town?.buildings) return; synthDone = true;
   ensureSurvey();
+  resolvePosFichas(town);
   if (!PROFILES.size && !ZONE_P.length && !ZPROF.size) return;
   const G = 40, grid = new Map();
   for (const r of town.roads || []) {
@@ -533,11 +554,12 @@ function deriveStyle(S, garage, balc, glass = 0) {
  *   'escaparate' local con escaparate acristalado (lo normal) · 'persiana' cerrado con persianas metálicas ·
  *   'puerta' local tradicional del casco: puerta y ventana enrejada, sin escaparate (bares de toda la vida) ·
  *   'super' supermercado / local grande de una pieza: escaparate corrido, marquesina y rótulo en banda ·
- *   'nave' nave con portón y rótulo en banda.  null si no es un local.
+ *   'nave' nave con portón y rótulo en banda · 'oficina' oficina pública: ventanales de vidrio sin género expuesto.
+ *   null si no es un local.
  */
 export function shopFront(F) {
   if (!F || !(F.shop || F.shopKind)) return null;
-  if (/^(escaparate|persiana|puerta|super|nave)$/.test(F.front || '')) return F.front;
+  if (/^(escaparate|persiana|puerta|super|nave|oficina)$/.test(F.front || '')) return F.front;
   const n = F.note || '';
   if (/supermercado|cash\b/i.test(n + ' ' + (F.shop || ''))) return 'super';
   if (/persiana|cierre met/i.test(n) && !/escaparate/i.test(n)) return 'persiana';
@@ -545,6 +567,7 @@ export function shopFront(F) {
 }
 function surveyStyle(b, ruleIdx) {
   const F = surveyOf(b); if (!F || F.missing) return ruleIdx;
+  if (F.obra === true) return SI.obra;
   const rule = STYLES[ruleIdx];
   // centros de enseñanza (ficha que lo dice): pabellón de ventanales, no la fachada de edificio público del casco
   const EDU = /colegio|\bCEIP?\b|instituto|\bIES\b|guarder|escuela infantil/i;
@@ -554,6 +577,7 @@ function surveyStyle(b, ruleIdx) {
   if (front === 'nave') return rule.kind === 'ind' ? ruleIdx : SI['nave-panel'];
   if (rule.kind === 'ind' && !F.front) return ruleIdx;      // nave del mapa: lo sigue siendo salvo que la ficha diga otro bajo
   if (front === 'super') return SI.super;
+  if (front === 'oficina') return SI.colegio;               // oficina pública (Policía Local…): ventanales de vidrio, sin escaparate
   // plantas: las vistas en la calle (ficha con conf ≥ 2) mandan sobre las del mapa (un local de 2 plantas que el
   // mapa da de 3 no es un bloque de pisos)
   const fl = (+F.conf || 1) >= 2 && +F.floors > 0 ? +F.floors : maxFloors(b);
@@ -1439,7 +1463,32 @@ function paintHole(G, S, R, hole, ground, col) {
   }
 }
 
+function paintObra(G, S, R) {
+  const C = '#b9b6ae', interior = '#2b2a27';
+  for (let col = 0; col < FACADE_COLS; col++) for (const row of [0, 1]) cell(G, col, row, () => {
+    const g = G.c, y0 = 0.32;
+    // hueco entre forjados: interior en sombra, con el techo algo más claro y pilares interiores al fondo
+    const gr = g.createLinearGradient(0, FLOOR_H, 0, y0); gr.addColorStop(0, '#4a4843'); gr.addColorStop(0.25, interior); gr.addColorStop(1, '#1f1e1c');
+    fill(G, gr, 0, y0, MODULE_W, FLOOR_H - y0);
+    fill(G, 'rgba(120,118,110,0.35)', 1.75, y0, 0.22, FLOOR_H - y0);
+    // cerramiento de bloque de hormigón en algunos paños del bajo (blanco y gris), como en la foto
+    if (row === 0 && (col === 1 || col === 2)) {
+      const bc = col === 1 ? '#e4e1d8' : '#9d9a92';
+      fill(G, bc, 0, y0, MODULE_W, FLOOR_H - y0 - 0.4);
+      hlines(G, 'rgba(0,0,0,0.18)', 0, y0, MODULE_W, FLOOR_H - y0 - 0.4, 0.2, 0.012);
+      for (let yy = y0, k = 0; yy < FLOOR_H - 0.4; yy += 0.2, k++) vlines(G, 'rgba(0,0,0,0.16)', (k % 2) * 0.2, yy, MODULE_W, 0.2, 0.4, 0.012);
+      rough(G, 0.9, 0, y0, MODULE_W, FLOOR_H - y0);
+    }
+    // forjado (canto de la losa) y pilares de hormigón en los extremos del módulo
+    fill(G, C, 0, 0, MODULE_W, y0); fill(G, 'rgba(0,0,0,0.18)', 0, y0, MODULE_W, 0.04);
+    fill(G, C, 0, 0, 0.3, FLOOR_H); fill(G, shade(C, -0.12), 0.26, y0, 0.04, FLOOR_H - y0);
+    for (let i = 0; i < 4; i++) grime(G, R() * MODULE_W, y0, 0.04 + R() * 0.08, 0.3 + R() * 0.5);
+    rough(G, 0.9, 0, 0, MODULE_W, y0); rough(G, 0.9, 0, 0, 0.3, FLOOR_H);
+  });
+}
+
 function paintStyle(G, S, R) {
+  if (S.kind === 'obra') { paintObra(G, S, R); speckle(G, R); return; }
   if (S.brick) paintBrickAll(G, S, R); else paintWallBase(G, S, R);
   if (S.kind === 'ind') {
     paintIndustrial(G, S, R);
@@ -1479,6 +1528,7 @@ function paintMask(S, rc) {
   for (let col = 0; col < FACADE_COLS; col++) {
     for (const row of [0, 1]) {
       const ground = row === 0;
+      if (S.kind === 'obra') { rect(col, row, 0, 0, MODULE_W, FLOOR_H, NONE); continue; }
       if (S.kind === 'ind') {
         if (!ground) continue;   // chapa de la nave: se tiñe con el color alto de la ficha (wall2; si no, el del muro)
         if (S.zocH) rect(col, row, 0, 0, MODULE_W, S.zocH, 'rgb(128,0,0)');
@@ -1489,8 +1539,14 @@ function paintMask(S, rc) {
       if (S.imposta) rect(col, row, 0, FLOOR_H - 0.2, MODULE_W, FLOOR_H - 0.02, TRIM);
       for (const h of moduleHoles(S, ground ? S.ground[col] : S.upper[col], ground)) {
         const { k, cx, d, ext } = h;
+        if (k === 'shop') {
+          // escaparate: solo el marco y el vidrio quedan fuera del muro; las fajas de 5 cm a los lados y el paño
+          // de encima (si no hay rótulo pintado) son muro y toman el color de la ficha (antes salían blancas)
+          rect(col, row, S.pierBrick ? ext.x0 : 0.25, 0, S.pierBrick ? ext.x1 : MODULE_W - 0.25, 2.4, NONE);
+          if (!S.noSign) rect(col, row, ext.x0, 2.4, ext.x1, ext.y1, NONE);
+        }
         if (!d || /^(shop|shutter|portal)$/.test(k)) {
-          rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE);
+          if (k !== 'shop') rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE);
           // marcas para la noche (R y B < 0,2: no tocan muro/zócalo/recercado/carpintería del censo):
           // vidrio del escaparate (B ≈ 0,16) y rótulo pintado (R ≈ 0,16)
           if (k === 'shop') { rect(col, row, 0.3, 0.07, MODULE_W - 0.3, 2.35, SHOPGL); }

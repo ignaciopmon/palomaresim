@@ -173,7 +173,7 @@ const SCHOOLS = [
   // de la ficha (IES s189: muro de bloque gris con paños metálicos grises); sin ella, murete de 0,6 m con malla verde
   { name: 'I.E.S. PALOMARES', sub: 'Junta de Andalucía', fence: false, poi: [-1408.8, 286.3], ring: [[-1437.73, 291.95], [-1468.58, 267.15], [-1426.72, 214.67], [-1318.08, 300.8], [-1363.83, 351.01]], skip: [] },
   { name: 'C.E.I.P. ÁGORA', sub: 'Junta de Andalucía', fence: { wallH: 0.6, wall: 'cal', bars: 0xf2f2ee, h: 1.4, post: 0xf2f2ee }, poi: [-1490.0, 290.3], ring: [[-1520.0, 267.07], [-1499.06, 242.2], [-1468.58, 267.15], [-1437.73, 291.95], [-1479.58, 343.21], [-1494.53, 316.21], [-1490.98, 312.42], [-1500.03, 305.02]], skip: [2] },
-  { name: 'C.E.I.P. LA REGÜELA', sub: 'Junta de Andalucía', poi: [-771.6, 516.2], ring: [[-857.86, 475.12], [-861.49, 477.7], [-873.62, 491.63], [-853.88, 508.37], [-858.7, 527.76], [-787.53, 545.07], [-755.36, 551.47], [-739.82, 551.93], [-729.55, 551.71], [-724.66, 552.69], [-700.0, 559.32], [-694.6, 561.33], [-677.94, 576.92], [-664.45, 585.13], [-622.64, 512.17], [-698.83, 517.29], [-711.65, 518.16], [-717.64, 518.45], [-723.66, 517.5], [-742.81, 514.11], [-753.78, 510.09], [-777.02, 499.82], [-787.1, 495.37], [-832.53, 475.28], [-836.08, 474.55], [-840.19, 474.2], [-844.13, 475.74], [-851.93, 476.08]], skip: [] },
+  { name: 'C.E.I.P. LA REGÜELA', sub: 'Junta de Andalucía', parcel: '9843519QB5394S', poi: [-771.6, 516.2], ring: [[-857.86, 475.12], [-861.49, 477.7], [-873.62, 491.63], [-853.88, 508.37], [-858.7, 527.76], [-787.53, 545.07], [-755.36, 551.47], [-739.82, 551.93], [-729.55, 551.71], [-724.66, 552.69], [-700.0, 559.32], [-694.6, 561.33], [-677.94, 576.92], [-664.45, 585.13], [-622.64, 512.17], [-698.83, 517.29], [-711.65, 518.16], [-717.64, 518.45], [-723.66, 517.5], [-742.81, 514.11], [-753.78, 510.09], [-777.02, 499.82], [-787.1, 495.37], [-832.53, 475.28], [-836.08, 474.55], [-840.19, 474.2], [-844.13, 475.74], [-851.93, 476.08]], skip: [] },
   { name: 'C.E.I.P. VICENTE ALEIXANDRE', sub: 'Junta de Andalucía', poi: [9.3, -175.1], ring: [[48.68, -133.01], [44.04, -185.45], [39.97, -195.5], [61.66, -195.57], [62.65, -195.57], [56.12, -206.33], [24.35, -258.66], [19.02, -259.67], [-34.84, -203.48], [-41.72, -195.79], [-46.19, -184.79], [-48.81, -167.46], [-49.08, -165.65], [-50.85, -135.31], [-20.31, -141.99], [-2.42, -144.98], [18.08, -146.59], [18.91, -125.78], [38.82, -127.7]], skip: [5, 6, 7] },
 ];
 // huellas sustituidas: [id, altura LiDAR sobre el suelo medio, plantas]
@@ -205,6 +205,14 @@ function schoolBlock(H, far, gh, ring, top, floors) {
   }
   ringSegs(r);
 }
+function ringDist(x, z, R) {
+  let m = Infinity;
+  for (let i = 0; i < R.length; i++) {
+    const a = R[i], c = R[(i + 1) % R.length], dx = c[0] - a[0], dz = c[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+    const t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / l2)); m = Math.min(m, Math.hypot(x - a[0] - dx * t, z - a[1] - dz * t));
+  }
+  return m;
+}
 function buildSchools(H, far, near, town, gh) {
   const ids = [];
   for (const [id, top, floors] of SCHOOL_BLOCKS) {
@@ -213,7 +221,7 @@ function buildSchools(H, far, near, town, gh) {
     ids.push(id);
   }
   for (const S of SCHOOLS) {
-    const R = S.ring;
+    const R = S.ring, PR = S.parcel ? town.parcels?.find(q => q.id === S.parcel)?.p : null;
     // tramo más próximo al acceso → rótulo y cancela
     let best = 0, bd = Infinity;
     for (let i = 0; i < R.length; i++) {
@@ -227,7 +235,22 @@ function buildSchools(H, far, near, town, gh) {
       const a = R[i], c = R[(i + 1) % R.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 0.5) continue;
       const dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
       // en el tramo del acceso queda un hueco de 5 m para la cancela (centrado)
-      const runs = i === best ? [[0, L / 2 - 2.5], [L / 2 + 2.5, L]] : [[0, L]];
+      let runs = i === best ? [[0, L / 2 - 2.5], [L / 2 + 2.5, L]] : [[0, L]];
+      // donde la parcela del colegio ya tiene su valla de ficha (tapias.js, vista en Street View) no se dibuja
+      // la malla genérica encima: se trocea el tramo en paños de ~2,5 m y se quitan los que caen junto al lindero
+      if (PR) {
+        const out = [];
+        for (const [r0, r1] of runs) {
+          const n = Math.max(1, Math.round((r1 - r0) / 2.5)); let st = null;
+          for (let k = 0; k <= n; k++) {
+            const u0 = r0 + (r1 - r0) * k / n, u1 = r0 + (r1 - r0) * (k + 1) / n, um = (u0 + u1) / 2;
+            const keep = k < n && ringDist(a[0] + dx * um, a[1] + dz * um, PR) > 3.5;
+            if (keep && st == null) st = u0;
+            if (!keep && st != null) { out.push([st, u0]); st = null; }
+          }
+        }
+        runs = out;
+      }
       for (const [s0, s1] of runs) {
         if (s1 - s0 < 0.3 || S.fence === false) continue;
         const A = [a[0] + dx * s0, a[1] + dz * s0], B = [a[0] + dx * s1, a[1] + dz * s1];
@@ -249,6 +272,7 @@ function buildSchools(H, far, near, town, gh) {
         const out = outOf(R, i);
         for (const s of S.fence === false ? [] : [L / 2 - 2.6, L / 2 + 2.6]) {
           const x = a[0] + dx * s, z = a[1] + dz * s;
+          if (PR && ringDist(x, z, PR) < 3.5) continue;          // acceso por la valla de la parcela: sin pilares de obra
           H.box(far, 'pintura', tr0(x, gh(x, z), z), 0, 1.05, 0, 0.5, 2.5, 0.5, C(0xb0705a));
           SEGS.push([x - 0.25, z - 0.25, x + 0.25, z + 0.25]);
         }

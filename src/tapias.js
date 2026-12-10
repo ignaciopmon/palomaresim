@@ -712,7 +712,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
       case 'reja_sobre_murete': {   // murete (≈1 m) con paños entre pilares de obra que llegan a la altura total
         const hh = h || 1.8, m = +f.baseH > 0 ? Math.min(1.6, +f.baseH) : Math.max(0.45, Math.min(1.15, hh * 0.55));
         const pn = panel || (gateReja === false && /chapa/.test(f.gate || '') && !baseC ? 'chapa' : 'reja');
-        return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: matC(baseC || col || calC), iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false, pil: hh >= 1.3 || !!pilM, panel: pn, screen };
+        return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: matC(baseC || col || calC), iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false, pil: f.pil === false ? false : hh >= 1.3 || !!pilM, posts: f.pil === false, panel: pn, screen };   // pil: false = sin pilares de obra (postes)
       }
       case 'malla': { const hh = h || 1.6; return { ...base, H: +f.baseH > 0 ? +f.baseH : 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - (+f.baseH || 0.35)), cal: matC(baseC || calC), iron: col || C(0x5d6b5c), target: false, panel: /^(perf|reja|lamas|canizo)$/.test(f.panel || '') ? f.panel : 'malla', pil: !!pilM, posts: !pilM, screen }; }
       case 'seto':                                        // con baseColor: murete y seto detrás

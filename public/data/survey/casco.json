@@ -930,10 +930,10 @@
    }
   },
   "0748858QB6304N": {
-   "wall": "#e0a08a",
-   "plinth": "#7a756c",
+   "wall": "#d27c62",
+   "plinth": "#c9b9a0",
    "plinthMat": "piedra",
-   "plinthH": 1.0,
+   "plinthH": 1.1,
    "trim": "#f4f2ec",
    "floors": 1,
    "door": "madera",
@@ -943,9 +943,11 @@
    "shop": "ASADOR EL HUERTO DEL PORTUGUÉS",
    "shopKind": "bar",
    "conf": 3,
-   "note": "rótulo en letras sobre friso blanco; porche/pérgola blanca; persiana metálica gris",
+   "note": "muro salmón-teja; zócalo de mampostería de piedra irregular (~1,1 m); rótulo de chapa oscura «El Huerto del Portugués» con letras blancas; toldos crema con letras marrones «COMIDAS CASERAS» / «ASADOR EL HUERTO DEL PORTUGUÉS»; persianas metálicas en las ventanas (f7/sv/shop_4)",
    "side": "Calle Velázquez",
-   "awning": "#5a3a24"
+   "awning": "#efe9d8",
+   "signBg": "#2e3033",
+   "signColor": "#ffffff"
   },
   "0848101QB6304N": {
    "wall": "#f4f2ec",
@@ -1647,7 +1649,17 @@
    "shop": "COKA'S Belleza & Bienestar",
    "shopKind": "otro",
    "conf": 3,
-   "note": "bajo aplacado imitación madera; cornisas albero"
+   "note": "Av. Coria 43: plantas altas blancas con cornisas albero; bajo aplacado rojizo con rótulo blanco y letras rojas «COKA'S belleza & bienestar». A C. Virgen del Amparo 2 (mismo edificio): oficina de Correos con banda amarilla y letras azules, bajo con arcos blancos (sv/casco/g21_0, f7/sv/shop_2)",
+   "signBg": "#f4f2ec",
+   "signColor": "#c0392b",
+   "side": "Avenida de Coria",
+   "shop2": {
+    "shop": "CORREOS",
+    "side": "Calle Virgen del Amparo",
+    "shopKind": "otro",
+    "signBg": "#ffcd00",
+    "signColor": "#003b7a"
+   }
   },
   "0543316QB6304S": {
    "wall": "#f4f2ec",
@@ -1777,8 +1789,8 @@
   },
   "0543305QB6304S": {
    "wall": "#f4f2ec",
-   "plinth": "#c8b090",
-   "plinthMat": "ladrillo",
+   "plinth": "#5a3a24",
+   "plinthMat": "pintado",
    "plinthH": 3.0,
    "trim": "#7a4a2a",
    "floors": 2,
@@ -1788,7 +1800,11 @@
    "shop": "FARMACIA",
    "shopKind": "farmacia",
    "conf": 3,
-   "note": "bajo de ladrillo visto beige con marco de madera; cruz verde"
+   "note": "Av. Coria 30: bajo con escaparates enmarcados en madera oscura y friso gris claro con letras verdes «FARMACIA»; cruz verde en banderola; plantas altas blancas. El ladrillo beige con cochera es la casa vecina 0543304 (f7/sv/shop_5, sv/casco/g22_3)",
+   "front": "escaparate",
+   "signBg": "#d8d8d4",
+   "signColor": "#1f7a44",
+   "side": "Avenida de Coria"
   },
   "0748859QB6304N": {
    "wall": "#ecd5b5",
@@ -1892,9 +1908,10 @@
    "shop": "CARNICERÍA RAFAEL UCLÉS",
    "shopKind": "tienda",
    "conf": 3,
-   "signBg": "#f4f2ec",
-   "signColor": "#1f4f9a",
-   "note": "banda blanca con letras azules «CARNICERÍA RAFAEL UCLÉS» y teléfono; puerta y escaparate de aluminio (sv nueva v_1)"
+   "signBg": "#1f5a9e",
+   "signColor": "#ffffff",
+   "note": "banda AZUL con letras blancas «CARNICERÍA RAFAEL UCLÉS 685 591 829» sobre el escaparate; puerta y escaparate de aluminio; zócalo y jambas de granito gris (f7/sv/shop_1)",
+   "side": "Avenida de Coria"
   },
   "0547827QB6304N": {
    "wall": "#f4f2ec",
@@ -4131,7 +4148,8 @@
    "signBg": "#f4f2ec",
    "signColor": "#2e8b4a",
    "signW": 5.0,
-   "trim": "#f4f2ec"
+   "trim": "#f4f2ec",
+   "grilleColor": "#2d5f3f"
   },
   "0849701QB6304N": {
    "wall": "#f4f2ec",

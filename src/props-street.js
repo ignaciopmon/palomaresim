@@ -527,7 +527,10 @@ export function buildStreet(o) {
     && (edgeM <= 0 || (pEdges.dist(x, z, edgeM + 0.01) > edgeM && wallEdges.dist(x, z, edgeM + 0.01) > edgeM));
 
   // nodos de cruce
-  const roads = (town.roads || []).filter(r => r.p?.length > 1);
+  // mismos índices que town.roads (y que las fichas: SPEC.byRoad[ri]); las vías vaciadas (fuera del término,
+  // sin puntos) se quedan como huecos sin muestras. Antes se filtraban y todas las fichas de detrás del
+  // primer hueco caían en la vía equivocada.
+  const roads = (town.roads || []).map(r => (r.p?.length > 1 ? r : { ...r, k: r.k === 'fuera' ? r.k : 'fuera', p: [] }));
   const nk = p => Math.round(p[0] * 2) + ',' + Math.round(p[1] * 2);
   const nodeRoads = new Map();
   roads.forEach((r, ri) => { if (!DRIVE.has(r.k)) return; for (const p of r.p) { const k = nk(p); let s = nodeRoads.get(k); if (!s) nodeRoads.set(k, s = new Set()); s.add(ri); } });

@@ -24,7 +24,7 @@ const COLS = 4;
 
 function ironTexture() {            // forja sobre fondo transparente: mitad alta = reja de forja, mitad baja = pletina lisa
   const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
-  g.clearRect(0, 0, W, H); g.fillStyle = '#16171a'; g.strokeStyle = '#16171a';
+  g.clearRect(0, 0, W, H); g.fillStyle = '#ffffff'; g.strokeStyle = '#ffffff';     // blanco: el color va por instancia (ficha grilleColor; si no, hierro negro)
   const n = 8, bw = W / n;
   // --- forja (y 0..256): barrotes con nudos, pasamanos, banda de ces y anillas
   const F = 256;
@@ -80,6 +80,7 @@ function awnIdx(F, note) {
 
 const HEXC = v => (typeof v === 'string' && /^#?[0-9a-f]{6}$/i.test(v.trim()) ? (v.trim()[0] === '#' ? v.trim() : '#' + v.trim()) : null);
 const DOOR_T = { madera: 'wood', metal: 'panel', aluminio: 'panel', forja: 'panel' };
+const IRON_COL = '#16171a', _gc = new THREE.Color();
 function palette(b, S, F) {
   const P = rulePalette(b, S);
   P.wall = S.wall; P.wall2 = S.upBrick || S.wall; P.doorType = S.door2; P.balc = null; P.edge = null; P.rejaPlain = S.reja === 'plana'; P.shutC = P.carp;
@@ -100,6 +101,7 @@ function palette(b, S, F) {
   P.doorForja = F.door === 'forja';
   if (F.grilles) { P.reja = F.grilles !== 'ninguna'; P.rejaPlain = F.grilles === 'plana'; if (!P.reja) P.rejaUp = false; }
   if (F.shutters) P.shutters = F.shutters === 'contraventana';
+  if (HEXC(F.grilleColor)) P.grille = HEXC(F.grilleColor);
   P.shutC = HEXC(F.shutterColor) || P.carp;
   if (F.balcony) P.balc = F.balcony;
   if (F.roofEdge) P.edge = F.roofEdge;
@@ -320,6 +322,18 @@ export function init(ctx) {
       const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) + (f.street ? 50 - 2 * f.streetD : 0) - (blocked(f) ? 60 : 0);   // la fachada a una calle, cerca y despejada
       if (!cur || sc > cur.sc) shopFaces.set(f.b.id, { f, sc, F });
     }
+    // segundo local del mismo edificio en otra calle (ficha: shop2 = { shop, side, shopKind, signBg, signColor, signSub, signW }),
+    // p. ej. Correos en la fachada de C. Virgen del Amparo del edificio de COKA'S (Av. Coria)
+    for (const [id, o] of [...shopFaces]) {
+      const F2 = o.F.shop2; if (!F2 || !(F2.shop || F2.sign)) continue;
+      const side = norm(F2.side); let best = null;
+      for (const f of faces) {
+        if (f.b.id !== id || f === o.f) continue;
+        const sc = Math.min(f.len, 40) + (side && norm(f.street) === side ? 100 : 0) - (blocked(f) ? 60 : 0);
+        if (!best || sc > best.sc) best = { f, sc };
+      }
+      if (best) shopFaces.set(id + '|2', { f: best.f, sc: best.sc, F: { ...F2, note: '' } });
+    }
     for (const { f, F } of shopFaces.values()) {
       const kind = SHOP_ST[F.shopKind] ? F.shopKind : 'otro', text = String(F.sign || F.shop).slice(0, 40);
       let st = kind === 'farmacia' && /farmacia/i.test(text) ? { ...SIGN_POI.pharmacy, text: n => n, sub: undefined } : SHOP_ST[kind];
@@ -356,6 +370,7 @@ export function init(ctx) {
     const SF = surveyOf(f.b, f.street);
     if (SF?.missing || f.b.surveyMissing) return;                                // en la realidad ahí no hay casa: sin decorado
     const S = facadeStyle(f.b), Pl = palette(f.b, S, SF);
+    if (S.kind === 'obra') return;                                                // estructura de obra: sin huecos ni remates
     const dx = (f.c[0] - f.a[0]) / f.len, dz = (f.c[1] - f.a[1]) / f.len, nx = f.nx, nz = f.nz;
     const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2;
     const yaw = Math.atan2(nx, nz), ys = 1 / f.vS, y1 = f.top, wallTop = f.top + (f.flat ? 0.8 : 0);
@@ -366,7 +381,8 @@ export function init(ctx) {
       if (!cell) return; const [x, z] = W(t, out); (fine ? cell.fine : cell.coarse).push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++;
     };
     const raw = (x, y, z, yw, tilt, w, h, d, c, fine = false) => { if (!cell) return; cell.coarse.push(x, y, z, yw, tilt, w, h, d, c[0], c[1], c[2]); nBoxes++; void fine; };
-    const ironP = (t, out, yb, w, h, side = false, plain = false) => { if (!cell) return; const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h, plain ? 2 : 1); };
+    const gc = _gc.set(Pl.grille || IRON_COL);
+    const ironP = (t, out, yb, w, h, side = false, plain = false) => { if (!cell) return; const [x, z] = W(t, out); cell.iron.push(x, yb, z, side ? yaw + Math.PI / 2 : yaw, w, h, plain ? 2 : 1, gc.r, gc.g, gc.b); };
     // ¿una pieza saliente de la fachada (t0..t1, hasta `out` m) choca con otro edificio?
     const freeOut = (t0, t1, out) => { if (!cell) return true; for (const tt of [t0, (t0 + t1) / 2, t1]) { const [x, z] = W(tt, out); if (inBuilding(x, z) && !inOwn(f.b, x, z)) return false; } return true; };
     const rowY = (fl, ly) => f.base + (fl * FLOOR_H + ly) * ys;           // cota de un punto del módulo
@@ -1020,10 +1036,10 @@ export function init(ctx) {
       m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = A.coarse.length / 11; c.nAll = nb; g2.add(m); c.tris += nb * 12;
       m.computeBoundingSphere();
     }
-    const ni = A.iron.length / 7;
+    const ni = A.iron.length / 10;
     if (ni) {
       const m = new THREE.InstancedMesh(gPanel, iron, ni);
-      for (let i = 0, j = 0; i < ni; i++, j += 7) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], A.iron[j + 6])); m.setMatrixAt(i, m4); }
+      for (let i = 0, j = 0; i < ni; i++, j += 10) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], A.iron[j + 6])); m.setMatrixAt(i, m4); m.setColorAt(i, col.setRGB(A.iron[j + 7], A.iron[j + 8], A.iron[j + 9])); }
       m.castShadow = true; m.receiveShadow = true; g2.add(m); c.tris += ni * 2; m.computeBoundingSphere();
     }
     yield;
