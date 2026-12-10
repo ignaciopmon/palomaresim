@@ -19,7 +19,7 @@
 // URL: ?policia=0 desactiva el sistema.
 //
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
-import { makeCar, animateCar, carMaterials, makePerson, animatePerson, CAR_DIMS } from '../models.js';
+import { makeCar, animateCar, carMaterials, makePerson, animatePerson, CAR_DIMS, carBand } from '../models.js';
 import { pointInPoly } from '../collide.js';
 import './policia.css';
 
@@ -262,18 +262,26 @@ export function init(ctx) {
   function makePatrolCar() {
     const M = carMaterials(0xf1f3f5);
     const g = makeCar(0xf1f3f5, { materials: M });
-    const W = CAR_DIMS.width;
-    // franja azul con rótulo a ambos lados
-    const sg = new THREE.PlaneGeometry(3.55, 0.17);
-    for (const sd of [-1, 1]) {
-      const m = new THREE.Mesh(sg, STRIPE); m.position.set(sd * (W / 2 + 0.012), 0.69, 0.08); m.rotation.y = sd * Math.PI / 2; g.add(m);
+    const W = CAR_DIMS.width, sp = g.userData.spec;
+    // franja azul con rótulo a ambos lados, pegada a la chapa a media puerta y entre los pasos de rueda (no los
+    // cruza); la textura se lee bien (no en espejo) por los dos costados
+    if (carBand && g.userData.bodyModel) {
+      const ra = g.userData.bodyModel.ra;
+      for (const sd of [-1, 1]) g.add(new THREE.Mesh(carBand(g, sd, 0.49, 0.66, sp.rz + ra + 0.05, sp.fz - ra - 0.05, 10), STRIPE));
+    } else {
+      const sg = new THREE.PlaneGeometry(1.7, 0.15);
+      for (const sd of [-1, 1]) { const m = new THREE.Mesh(sg, STRIPE); m.position.set(sd * (W / 2 + 0.012), 0.8, 0.08); m.rotation.y = sd * Math.PI / 2; g.add(m); }
     }
     // capó: banda azul
-    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.012, 1.0), new THREE.MeshStandardMaterial({ color: 0x1d4fd8, roughness: 0.45 }));
-    hood.position.set(0, 0.885, -1.4); hood.rotation.x = 0.08; g.add(hood);
+    const hood = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.012, 0.7), new THREE.MeshStandardMaterial({ color: 0x1d4fd8, roughness: 0.45 }));
+    const BM = g.userData.bodyModel, hy = BM ? BM.top(1.2) + 0.008 : 0.885, ha = BM ? Math.atan2(BM.top(0.85) - BM.top(1.55), 0.7) : 0.08;
+    hood.position.set(0, hy, -1.2); hood.rotation.x = ha; g.add(hood);
     // rotativos: base oscura + dos tulipas (izquierda/derecha) + halos aditivos
-    const bar = new THREE.Group(); bar.position.set(0, 1.6, 0.55); g.add(bar);
-    const base = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.07, 0.26), barBase); bar.add(base);
+    // puente de luces sobre el techo, con sus dos patas
+    const roofY = (sp?.gh?.roof ?? 1.535) + 0.02, barZ = -((sp?.gh?.a1 ?? 0) + (sp?.gh?.c1 ?? -1.1)) / 2 - 0.15;
+    const bar = new THREE.Group(); bar.position.set(0, roofY + 0.07, barZ); g.add(bar);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.06, 0.28), barBase); bar.add(base);
+    for (const sd of [-1, 1]) { const ft = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.07, 0.2), barBase); ft.position.set(sd * 0.48, -0.06, 0); bar.add(ft); }
     const lens = [], glows = [];
     for (const sd of [-1, 1]) {
       const mat = new THREE.MeshBasicMaterial({ color: 0x0b1f55 });

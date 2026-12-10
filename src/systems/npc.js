@@ -806,8 +806,10 @@ function templateFromGroup(THREE, grp, skip) {
 }
 
 function vehicleTemplates(THREE) {
-  const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.32, metalness: 0.45 });
-  const glass = new THREE.MeshStandardMaterial({ color: 0x1b252e, roughness: 0.08, metalness: 0.6 });
+  const paint = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.36, metalness: 0.35 });
+  // lunas tintadas semitransparentes (el interior oscuro de models.js se ve detrás)
+  const glass = Models.glassMat ? Models.glassMat() : new THREE.MeshStandardMaterial({ color: 0x0b1014, roughness: 0.16, metalness: 0 });
+  const glassO = new THREE.MeshStandardMaterial({ color: 0x18222a, roughness: 0.12, metalness: 0.3 });   // opaca (autobús, tractor: sin interior detrás)
   const trim = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.75 });
   const head = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0xfff4d0, emissiveIntensity: 0.3, roughness: 0.2 });   // se enciende de noche
   const tail = new THREE.MeshBasicMaterial({ color: 0xffffff });         // color por instancia (freno)
@@ -819,55 +821,67 @@ function vehicleTemplates(THREE) {
   // intermitentes (delante y detrás en cada esquina, y repetidor lateral opcional)
   const inds = (pts) => [-1, 1].map(sd => ({ mat: sd < 0 ? indL : indR, geo: mergeGeometries(pts.map(([x, y, z, w, h, d]) => box(w, h, d, sd * x, y, z).toNonIndexed())) }));
   const T = {};
-  // ---- utilitario (modelo de models.js, fusionado por material y sin ruedas)
-  let carParts = null;
-  try {
-    if (Models.makeCar && Models.carMaterials) {
-      const mats = Models.carMaterials(0xffffff);
-      const car = Models.makeCar(0xffffff, { materials: mats });
-      const skip = new Set((car.userData.wheels || []).map(w => w.pivot));
-      carParts = templateFromGroup(THREE, car, skip).map(p => {
-        let mat = p.mat;
-        if (mat === mats.paint) mat = paint; else if (mat === mats.tail) mat = tail; else if (mat === mats.head) mat = head;
-        else if (mat === mats.glass) mat = glass; else if (mat === mats.trim || mat === mats.rev) mat = trim;
-        return { mat, geo: p.geo };
-      });
-    }
-  } catch (e) { console.warn('npc: makeCar', e); carParts = null; }
-  if (!carParts) {
-    carParts = [
-      { mat: paint, geo: mergeGeometries([box(1.76, 0.6, 4.0, 0, 0.6, 0), box(1.6, 0.5, 2.0, 0, 1.15, 0.3)]) },
-      { mat: glass, geo: box(1.62, 0.42, 1.9, 0, 1.17, 0.3) },
-      { mat: trim, geo: mergeGeometries([box(1.78, 0.18, 0.16, 0, 0.34, -2.02), box(1.78, 0.18, 0.16, 0, 0.34, 2.02)]) },
-      { mat: head, geo: mergeGeometries([box(0.36, 0.12, 0.06, -0.6, 0.67, -2.02), box(0.36, 0.12, 0.06, 0.6, 0.67, -2.02)]) },
-      { mat: tail, geo: mergeGeometries([box(0.28, 0.2, 0.06, -0.7, 0.8, 2.02), box(0.28, 0.2, 0.06, 0.7, 0.8, 2.02)]) },
-    ];
-  }
+  // ---- turismos y furgoneta: tipologías de models.js (carrocería por secciones), fusionadas por material y sin
+  // ruedas (las ruedas van instanciadas aparte). Clave 'car_<tipología>'; la furgoneta conserva la clave 'van'.
   const CD = Models.CAR_DIMS || { length: 4.05, width: 1.76, wheelBase: 2.55, track: 1.5, wheelR: 0.31 };
-  T.car = {
-    parts: [...carParts, ...inds([[0.8, 0.6, -2.03, 0.13, 0.07, 0.08], [0.8, 0.62, 2.06, 0.12, 0.08, 0.04], [0.965, 0.99, -0.62, 0.04, 0.045, 0.09]])],
-    halfL: CD.length / 2, halfW: CD.width / 2, wheelR: CD.wheelR, wheelW: 0.2, wheelBase: CD.wheelBase, kmax: 1 / 3.4, acc: 1.7,
-    wheels: [[-CD.track / 2, -1.27, 1], [CD.track / 2, -1.27, 1], [-CD.track / 2, 1.28, 0], [CD.track / 2, 1.28, 0]],
-    vf: 1, colors: Models.CAR_COLORS || [0xb3261e, 0xe9ebec, 0x1f3f78, 0x8d9296, 0x1d1f22, 0x2f5d3a, 0xc9a15a],
-  };
-  // ---- furgoneta de reparto (genérica, sin rótulos)
-  {
-    const L = 4.95, W = 1.96, R = 0.33, fz = -1.6, rz = 1.45;
-    const body = [box(W, 1.5, 3.6, 0, 1.45, 0.62), box(W, 0.75, 1.35, 0, 0.92, -1.8), box(W - 0.06, 0.5, 0.9, 0, 1.5, -1.45)];
-    const hood = new THREE.BoxGeometry(W - 0.04, 0.12, 0.95).rotateX(0.32).translate(0, 1.33, -2.12);
-    T.van = {
-      parts: [
-        { mat: paint, geo: mergeGeometries([...body, hood]) },
-        { mat: glass, geo: mergeGeometries([new THREE.BoxGeometry(W - 0.14, 0.62, 0.06).rotateX(-0.5).translate(0, 1.62, -1.95), box(W + 0.02, 0.45, 0.8, 0, 1.6, -1.42)]) },
-        { mat: trim, geo: mergeGeometries([box(W + 0.04, 0.26, 0.18, 0, 0.42, -2.45), box(W + 0.04, 0.26, 0.18, 0, 0.42, 2.45), box(W + 0.02, 0.18, 4.2, 0, 0.38, 0.1), box(0.9, 0.18, 0.04, 0, 0.78, -2.48), box(0.02, 1.3, 0.02, 0, 1.4, 2.43)]) },
-        { mat: head, geo: mergeGeometries([box(0.3, 0.14, 0.05, -0.68, 0.98, -2.48), box(0.3, 0.14, 0.05, 0.68, 0.98, -2.48)]) },
-        { mat: tail, geo: mergeGeometries([box(0.16, 0.36, 0.05, -0.86, 1.0, 2.44), box(0.16, 0.36, 0.05, 0.86, 1.0, 2.44)]) },
-        ...inds([[0.88, 0.98, -2.49, 0.14, 0.1, 0.05], [0.86, 0.72, 2.46, 0.14, 0.1, 0.04], [0.99, 1.12, -1.25, 0.04, 0.05, 0.1]]),
-      ],
-      halfL: L / 2, halfW: W / 2, wheelR: R, wheelW: 0.22, wheelBase: rz - fz, kmax: 1 / 3.9, acc: 1.4,
-      wheels: [[-0.84, fz, 1], [0.84, fz, 1], [-0.84, rz, 0], [0.84, rz, 0]],
-      vf: 0.92, colors: [0xf2f2f0, 0xeeeeea, 0xe8e2d0, 0x9aa4ae, 0xf4d030],
+  const fromKind = (kind) => {
+    const mats = Models.carMaterials(0xffffff);
+    const car = Models.makeCar(0xffffff, { materials: mats, kind, detail: 1 });
+    const sp = car.userData.spec || { L: CD.length, W: CD.width, R: CD.wheelR, track: CD.track, fz: 1.27, rz: -1.28 };
+    const skip = new Set((car.userData.wheels || []).map(w => w.pivot));
+    const parts = templateFromGroup(THREE, car, skip).map(p => {
+      let mat = p.mat;
+      if (mat === mats.paint) mat = paint; else if (mat === mats.tail) mat = tail; else if (mat === mats.head) mat = head;
+      else if (mat === mats.glass) mat = glass; else if (mat === mats.trim || mat === mats.rev) mat = trim;
+      return { mat, geo: p.geo };
+    });
+    // intermitentes junto a faros y pilotos (en el borde exterior de cada grupo óptico)
+    const bb = new THREE.Box3(), hB = new THREE.Box3(), tB = new THREE.Box3();
+    const L0 = car.userData.parts?.lights;
+    if (L0) { for (const m of L0.head) hB.union(bb.setFromObject(m)); for (const m of L0.tail) tB.union(bb.setFromObject(m)); }
+    const hx = hB.isEmpty() ? sp.W / 2 - 0.15 : hB.max.x - 0.02, hy = hB.isEmpty() ? 0.65 : (hB.min.y + hB.max.y) / 2, hz = hB.isEmpty() ? -sp.L / 2 : hB.min.z + 0.02;
+    const tx = tB.isEmpty() ? sp.W / 2 - 0.15 : tB.max.x - 0.04, ty = tB.isEmpty() ? 0.75 : tB.min.y - 0.035, tz = tB.isEmpty() ? sp.L / 2 : tB.max.z - 0.01;
+    const yM = Models.CAR_KINDS ? Math.min(1.1, (sp.top?.[4]?.[1] ?? 0.95)) : 0.95;
+    // grupos ópticos y lunas de la tipología (trafico-danos.js pone ahí los faros rotos y las grietas)
+    const lb = (B) => { const c = B.getCenter(new THREE.Vector3()), d = B.getSize(new THREE.Vector3()); return [Math.abs(c.x) + d.x / 4, c.y, c.z, Math.max(0.12, d.x / 2), Math.max(0.06, d.y)]; };
+    const broken = hB.isEmpty() || tB.isEmpty() ? null : { head: lb(hB), tail: lb(tB), hard: car.userData.hard || null };
+    return {
+      broken,
+      parts: [...parts, ...inds([[hx, hy, hz, 0.1, 0.06, 0.07], [tx, ty, tz, 0.1, 0.05, 0.05], [sp.W / 2 + 0.005, yM - 0.06, -(sp.fz + sp.R + 0.2), 0.04, 0.04, 0.09]])],
+      halfL: sp.L / 2, halfW: sp.W / 2, wheelR: sp.R, wheelW: sp.W > 1.7 ? 0.21 : 0.19, wheelBase: sp.fz - sp.rz,
+      wheels: [[-sp.track / 2, -sp.fz, 1], [sp.track / 2, -sp.fz, 1], [-sp.track / 2, -sp.rz, 0], [sp.track / 2, -sp.rz, 0]],
+      kind,
     };
+  };
+  const CAR_COLS = Models.CAR_COLORS || [0xb3261e, 0xe9ebec, 0x1f3f78, 0x8d9296, 0x1d1f22, 0x2f5d3a, 0xc9a15a];
+  // giro y empuje según la tipología (los grandes giran algo más abierto y aceleran menos)
+  const KDYN = { compacto: [3.4, 1.7, 1], utilitario: [3.2, 1.6, 0.98], berlina: [3.7, 1.75, 1.02], suv: [3.7, 1.6, 1], monovolumen: [3.7, 1.5, 0.97], todoterreno: [3.9, 1.3, 0.92], antiguo: [3.3, 1.3, 0.9] };
+  try {
+    for (const k of Object.keys(KDYN)) {
+      if (Models.CAR_KINDS && !Models.CAR_KINDS[k]) continue;
+      const t = fromKind(k), [r, acc, vf] = KDYN[k];
+      T['car_' + k] = Object.assign(t, { kmax: 1 / r, acc, vf, colors: k === 'antiguo' ? [0xc9b48a, 0xe9ebec, 0x7e1d1d, 0x3d5a80, 0x2f4d3a] : k === 'todoterreno' ? [0x2f4d3a, 0xe9ebec, 0x8d9296, 0x6f5a3a, 0x1d1f22] : CAR_COLS });
+    }
+  } catch (e) { console.warn('npc: makeCar', e); }
+  if (!T.car_compacto) {
+    T.car_compacto = {
+      parts: [
+        { mat: paint, geo: mergeGeometries([box(1.76, 0.6, 4.0, 0, 0.6, 0), box(1.6, 0.5, 2.0, 0, 1.15, 0.3)]) },
+        { mat: glass, geo: box(1.62, 0.42, 1.9, 0, 1.17, 0.3) },
+        { mat: head, geo: mergeGeometries([box(0.36, 0.12, 0.06, -0.6, 0.67, -2.02), box(0.36, 0.12, 0.06, 0.6, 0.67, -2.02)]) },
+        { mat: tail, geo: mergeGeometries([box(0.28, 0.2, 0.06, -0.7, 0.8, 2.02), box(0.28, 0.2, 0.06, 0.7, 0.8, 2.02)]) },
+        ...inds([[0.8, 0.6, -2.03, 0.13, 0.07, 0.08], [0.8, 0.62, 2.06, 0.12, 0.08, 0.04]]),
+      ],
+      halfL: CD.length / 2, halfW: CD.width / 2, wheelR: CD.wheelR, wheelW: 0.2, wheelBase: CD.wheelBase, kmax: 1 / 3.4, acc: 1.7,
+      wheels: [[-CD.track / 2, -1.27, 1], [CD.track / 2, -1.27, 1], [-CD.track / 2, 1.28, 0], [CD.track / 2, 1.28, 0]], vf: 1, colors: CAR_COLS, kind: 'compacto',
+    };
+  }
+  // ---- furgoneta de reparto (tipología «furgoneta» de models.js, genérica y sin rótulos)
+  {
+    let t = null;
+    try { if (Models.CAR_KINDS?.furgoneta) t = fromKind('furgoneta'); } catch (e) { console.warn('npc: furgoneta', e); }
+    if (!t) t = Object.assign({}, T.car_compacto);
+    T.van = Object.assign(t, { kmax: 1 / 3.9, acc: 1.4, vf: 0.92, colors: [0xf2f2f0, 0xeeeeea, 0xe8e2d0, 0x9aa4ae, 0xf4d030] });
   }
   // ---- ciclomotor con conductor (casco del color de la moto)
   {
@@ -897,38 +911,20 @@ function vehicleTemplates(THREE) {
     };
   }
   // ---- autobús interurbano del Consorcio (líneas M-15x): blanco con faldón y filetes verdes, sin logotipos.
-  // Las puertas (que se abren), los letreros de línea y destino y el interior van aparte, por autobús (busExtra).
+  // Carrocería de models.js (makeBusModel). Las puertas (que se abren), los letreros de línea y destino y el interior
+  // van aparte, por autobús (busExtra).
   {
-    const L = 11.6, W = 2.5, hl = L / 2, G = 0x2f8f4a, K = 0x141618;
-    const doorHole = zc => vc(box(0.03, 2.1, 1.2, W / 2 + 0.004, 1.62, zc), 0x0d0f10);
-    const miscG = mergeGeometries([
-      // (solo en los costados y los frentes: por dentro el autobús tiene que quedar hueco)
-      ...[-1, 1].map(sd => vc(box(0.03, 0.5, L - 0.3, sd * (W / 2 + 0.005), 0.86, 0.05), G)),                // faldón verde
-      vc(box(W + 0.03, 0.5, 0.03, 0, 0.86, hl + 0.005), G),
-      ...[-1, 1].map(sd => vc(box(0.03, 0.07, L - 0.5, sd * (W / 2 + 0.006), 1.52, 0.2), G)),               // filete bajo las ventanas
-      ...[-1, 1].map(sd => vc(box(0.03, 0.07, L - 0.5, sd * (W / 2 + 0.006), 2.78, 0.2), G)),               // filete sobre las ventanas
-      vc(box(2.1, 0.36, 0.08, 0, 2.95, -hl - 0.03), K),                    // caja del letrero frontal
-      vc(box(W - 0.2, 0.42, 0.05, 0, 0.78, -hl - 0.03), K),                // frontal inferior (rejilla)
-      vc(box(W - 0.4, 0.3, 0.05, 0, 2.95, hl + 0.03), K),                  // letrero trasero
-      doorHole(-hl + 1.6), doorHole(0.8),
-      ...[-1, 1].map(sd => vc(box(0.06, 0.06, 0.55, sd * (W / 2 + 0.2), 2.75, -hl + 0.15), K)),          // brazos de los retrovisores
-      ...[-1, 1].map(sd => vc(box(0.1, 0.42, 0.18, sd * (W / 2 + 0.45), 2.45, -hl - 0.12), K)),          // retrovisores
-      vc(box(1.5, 0.28, 2.6, 0, 3.27, 0.8), 0xd9dcda),                     // climatizador en el techo
-    ]);
+    const L = 11.6, W = 2.5, hl = L / 2;
+    let parts = null;
+    try {
+      if (Models.makeBusModel) {
+        const bm = Models.makeBusModel({ paint, glass: glassO, trim, misc, head, tail });
+        parts = templateFromGroup(THREE, bm, new Set());
+      }
+    } catch (e) { console.warn('npc: bus', e); }
+    if (!parts) parts = [{ mat: paint, geo: mergeGeometries([box(W, 2.5, L, 0, 1.83, 0)]) }, { mat: glassO, geo: box(W + 0.02, 1.1, L - 3.0, 0, 2.17, 0.95) }];
     T.bus = {
-      parts: [
-        { mat: paint, geo: mergeGeometries([box(W, 2.5, L, 0, 1.83, 0), box(W - 0.24, 0.12, L - 0.4, 0, 3.12, 0)]) },
-        { mat: glass, geo: mergeGeometries([
-          box(W + 0.02, 1.1, L - 3.0, 0, 2.17, 0.95).toNonIndexed(),                       // ventanas laterales
-          box(W + 0.02, 1.15, 1.0, 0, 2.15, -hl + 0.55).toNonIndexed(),                    // ventanilla del conductor
-          new THREE.PlaneGeometry(W - 0.12, 1.55).rotateY(Math.PI).translate(0, 2.02, -hl - 0.02).toNonIndexed(),   // parabrisas (solo por fuera)
-          new THREE.PlaneGeometry(W - 0.5, 0.75).translate(0, 2.3, hl + 0.02).toNonIndexed()]) },                     // luna trasera
-        { mat: trim, geo: mergeGeometries([box(W + 0.04, 0.3, 0.18, 0, 0.6, -hl), box(W + 0.04, 0.3, 0.18, 0, 0.6, hl), box(W + 0.02, 0.18, L - 1, 0, 0.52, 0)]) },
-        { mat: misc, geo: miscG },
-        { mat: head, geo: mergeGeometries([box(0.4, 0.16, 0.05, -0.92, 0.98, -hl - 0.04), box(0.4, 0.16, 0.05, 0.92, 0.98, -hl - 0.04)]) },
-        { mat: tail, geo: mergeGeometries([box(0.18, 0.55, 0.05, -1.08, 1.25, hl + 0.02), box(0.18, 0.55, 0.05, 1.08, 1.25, hl + 0.02)]) },
-        ...inds([[1.12, 1.15, -hl - 0.04, 0.16, 0.1, 0.05], [1.08, 1.68, hl + 0.03, 0.16, 0.14, 0.04], [1.26, 1.0, -hl + 2.6, 0.04, 0.08, 0.16]]),
-      ],
+      parts: [...parts, ...inds([[1.1, 0.98, -hl - 0.04, 0.16, 0.1, 0.05], [1.04, 0.92, hl + 0.03, 0.16, 0.14, 0.04], [1.26, 1.15, -hl + 2.6, 0.04, 0.08, 0.16]])],
       halfL: hl, halfW: W / 2, wheelR: 0.5, wheelW: 0.32, wheelBase: 6.0, kmax: 1 / 7.5, acc: 1.0,
       wheels: [[-1.02, -hl + 2.5, 1], [1.02, -hl + 2.5, 1], [-1.02, hl - 3.1, 0], [1.02, hl - 3.1, 0]],
       vf: 0.85, bus: true, colors: [0xf1f3f1],
@@ -939,7 +935,7 @@ function vehicleTemplates(THREE) {
     T.tractor = {
       parts: [
         { mat: paint, geo: mergeGeometries([box(0.86, 0.85, 1.7, 0, 1.15, -0.75), box(0.45, 0.12, 1.25, -0.86, 1.62, 0.85), box(0.45, 0.12, 1.25, 0.86, 1.62, 0.85), box(1.5, 0.09, 1.35, 0, 2.62, 0.78)]) },
-        { mat: glass, geo: box(1.3, 1.0, 1.15, 0, 2.05, 0.78) },
+        { mat: glassO, geo: box(1.3, 1.0, 1.15, 0, 2.05, 0.78) },
         { mat: trim, geo: mergeGeometries([box(1.1, 0.5, 1.2, 0, 1.0, 0.7), box(0.06, 1.1, 0.06, -0.68, 2.05, 0.2), box(0.06, 1.1, 0.06, 0.68, 2.05, 0.2), box(0.06, 1.1, 0.06, -0.68, 2.05, 1.38), box(0.06, 1.1, 0.06, 0.68, 2.05, 1.38), box(0.12, 0.9, 0.12, 0.3, 2.0, -1.1), box(0.9, 0.14, 0.3, 0, 0.6, -1.6)]) },
         { mat: head, geo: mergeGeometries([box(0.2, 0.12, 0.05, -0.32, 1.3, -1.62), box(0.2, 0.12, 0.05, 0.32, 1.3, -1.62)]) },
         { mat: tail, geo: mergeGeometries([box(0.12, 0.1, 0.05, -1.0, 1.55, 1.48), box(0.12, 0.1, 0.05, 1.0, 1.55, 1.48)]) },
@@ -1718,7 +1714,11 @@ export async function init(ctx) {
   // ------------------------------------------------------------ vehículos
   const VT = vehicleTemplates(THREE);
   const vehicles = [];
-  const fleet = [...Array(14).fill('car'), 'van', 'van', 'van', 'moto', 'moto', 'tractor', ...Array(BL.lines.length ? 4 : 0).fill('bus')];
+  // 14 turismos repartidos por tipologías (muchos compactos, utilitarios y SUV; alguna berlina y monovolumen; un
+  // todoterreno y un antiguo), 3 furgonetas, 2 motos, un tractor y los autobuses. La clave es la de la malla; el
+  // tipo lógico (v.type) de los turismos sigue siendo 'car'.
+  const CARK = ['compacto', 'compacto', 'compacto', 'utilitario', 'utilitario', 'utilitario', 'suv', 'suv', 'suv', 'berlina', 'berlina', 'monovolumen', 'todoterreno', 'antiguo'].map(k => (VT.T['car_' + k] ? 'car_' + k : 'car_compacto'));
+  const fleet = [...CARK, 'van', 'van', 'van', 'moto', 'moto', 'tractor', ...Array(BL.lines.length ? 4 : 0).fill('bus')];
   const vMeshes = {};
   for (const type of Object.keys(VT.T)) {
     const n = fleet.filter(f => f === type).length, tp = VT.T[type]; if (!n) continue;
@@ -1735,17 +1735,17 @@ export async function init(ctx) {
   {
     let wi = 0; const cnt = {};
     fleet.forEach((type, id) => {
-      const tp = VT.T[type];
+      const tp = VT.T[type], mk = type;
       const v = {
-        id, type, tp, slot: (cnt[type] = (cnt[type] ?? -1) + 1), wheel0: wi, x: 0, z: 0, y: 0, h: 0, v: 0, yawRate: 0, steer: 0, spin: 0, pitch: 0, roll: 0,
+        id, type: mk.startsWith('car_') ? 'car' : mk, mk, tp, slot: (cnt[mk] = (cnt[mk] ?? -1) + 1), wheel0: wi, x: 0, z: 0, y: 0, h: 0, v: 0, yawRate: 0, steer: 0, spin: 0, pitch: 0, roll: 0,
         P: [], k: 0, s: 0, J: [], CR: [], lane: null, last: null, active: false, braking: false, blink: 0, mode: 'drive', modeT: 0,
-        drv: lerp(0.9, 1.08, rand()), T: lerp(1.0, 1.5, rand()), color: pick(tp.colors), halfL: tp.halfL, halfW: tp.halfW, limit: '',
+        drv: lerp(0.9, 1.08, rand()), T: lerp(1.0, 1.5, rand()), color: tp.kind && Models.kindColor ? Models.kindColor(pick(tp.colors), tp.kind) : pick(tp.colors), halfL: tp.halfL, halfW: tp.halfW, limit: '',
         off: 0, offT: 0, passS: 0, waitT: 0, faceT: 0, holdT: 0, revS: 0, revBlk: 0, backReq: 0, stall: 0, stun: 0, vetoT: 0,
         honked: false, honkCD: 0, crashCD: 0, sirenT: 0, plan: null, nextPark: 60 + rand() * 200, route: null, avoid: null, yieldC: null,
         bus: tp.bus ? { queue: [], at: null, doors: 0, req: false, hold: 0, vb: null } : null, cors: new Set(), wf: null, wk: '', ovrT: 0, unstickT: 0, npcV: true, line: null, liApp: 0, lsegs: [], retryT: 0, sol: null, rerouteT: 0, stuckLong: 0, cantBack: -1e9, stillWait: 0, passFailT: 0, revWhy: "",
       };
       wi += tp.wheels.length;
-      vMeshes[type].forEach(m => { if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(v.color)); });
+      vMeshes[mk].forEach(m => { if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(+v.color)); });
       vehicles.push(v);
     });
     for (const ms of Object.values(vMeshes)) for (const m of ms) m.instanceColor.needsUpdate = true;
@@ -3308,7 +3308,7 @@ export async function init(ctx) {
   }
 
   function renderVehicle(v, dt) {
-    const tp = v.tp, ms = vMeshes[v.type];
+    const tp = v.tp, ms = vMeshes[v.mk || v.type];
     if (!v.active) { for (const m of ms) m.setMatrixAt(v.slot, ZERO); for (let w = 0; w < tp.wheels.length; w++) { tires.setMatrixAt(v.wheel0 + w, ZERO); rims.setMatrixAt(v.wheel0 + w, ZERO); } return; }
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = tp.halfL * 0.65, hw = tp.moto ? 0 : tp.halfW * 0.8;
     const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);

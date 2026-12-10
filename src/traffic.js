@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS } from './models.js';
+import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS, CAR_KINDS, carKindFor, kindColor } from './models.js';
 import { inPolygon } from './collide.js';
 import { streetSpecs } from './props-street.js';
 
@@ -57,22 +57,38 @@ function polyIndex(polys, cell) {
   };
 }
 
-// plantilla de coche fusionada por material (sin ruedas articuladas)
-function carTemplate() {
-  const mats = carMaterials(0xffffff);
-  const car = makeCar(0xffffff, { materials: mats });
+// Plantillas por tipología y nivel de detalle, fusionadas en pocas mallas: pintura (color por instancia), lunas
+// (semitransparentes, con el interior oscuro detrás), matrículas (textura) y «resto» con colores por vértice (negros,
+// neumáticos, llantas, faros y pilotos apagados). De lejos (det 0) las lunas y la matrícula van en el «resto».
+const KINDS = Object.keys(CAR_KINDS).filter(k => k !== 'default' && k !== 'furgon');
+let _shared = null;
+function sharedMats() {
+  if (_shared) return _shared;
+  const base = carMaterials(0xffffff);
+  return (_shared = { base, paint: base.paint, glass: base.glass, plate: base.plate, misc: new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.55, metalness: 0.15, vertexColors: true }) });
+}
+function carTemplate(kind, det) {
+  const S = sharedMats(), B = S.base;
+  const car = makeCar(0xffffff, { kind, materials: B, detail: det });
   car.updateMatrixWorld(true);
-  const byMat = new Map();
+  const lists = { paint: [], glass: [], plate: [], misc: [] };
+  const GLASS = new THREE.Color(0x0d1216), PLATE = new THREE.Color(0xd8d8d2), HEAD = new THREE.Color(0xc9d0d4), TAIL = new THREE.Color(0x6a0c0a);
   car.traverse(o => {
     if (!o.isMesh) return;
     let g = o.geometry.clone().applyMatrix4(o.matrixWorld);
     if (g.index) g = g.toNonIndexed();
+    const m = o.material;
+    let key = m === B.paint ? 'paint' : m === B.glass ? (det ? 'glass' : 'misc') : m === B.plate ? (det ? 'plate' : 'misc') : 'misc';
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    let L = byMat.get(o.material); if (!L) byMat.set(o.material, L = []); L.push(g);
+    if (key !== 'plate') g.deleteAttribute('uv');
+    if (key === 'misc') {
+      const c = m === B.glass ? GLASS : m === B.plate ? PLATE : m === B.head ? HEAD : m === B.tail ? TAIL : m.color, n = g.attributes.position.count, a = new Float32Array(n * 3);
+      for (let i = 0; i < n; i++) { a[i * 3] = c.r; a[i * 3 + 1] = c.g; a[i * 3 + 2] = c.b; }
+      g.setAttribute('color', new THREE.BufferAttribute(a, 3));
+    }
+    lists[key].push(g);
   });
-  mats.tail.emissiveIntensity = 0; mats.head.emissiveIntensity = 0.05;
-  return { parts: [...byMat].map(([m, gs]) => ({ mat: m, geo: mergeGeometries(gs) })), mats };
+  return Object.entries(lists).filter(([, gs]) => gs.length).map(([k, gs]) => ({ mat: S[k], geo: mergeGeometries(gs), paint: k === 'paint' }));
 }
 
 // Hueco junto al bordillo más cercano a (x,z) para dejar un coche (p. ej. el del jugador).
@@ -158,13 +174,15 @@ export function buildParked(town, groundHeight, collider, avoid) {
     return false;
   };
 
-  const L = CAR_DIMS.length + 0.1, HW = CAR_DIMS.width / 2;
+  // medidas por tipología (la de cada plaza sale de un hash de su posición: siempre la misma)
+  let L = CAR_DIMS.length + 0.1, HW = CAR_DIMS.width / 2, DEPTH = L + 0.3;
+  const setKind = (x, z) => { const k = carKindFor(hash(x, z, 9)), d = CAR_KINDS[k].dims; L = d.length + 0.1; HW = d.width / 2; DEPTH = L + 0.3; return k; };
   const probe = { x: 0, z: 0 };
   const addCar = c => { placed.push(c); const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c); };
   // Aparcamiento en batería (ficha de la calle: parking = batería): coches perpendiculares al bordillo, de
   // frente, en plazas de ~2,5 m. Solo donde la calzada tiene fondo para el coche (≈ 4,5 m) y aún queda al lado
   // un carril libre de ≥ 3,2 m; en calles muy anchas, a los dos lados.
-  const SLOT = 2.5, DEPTH = L + 0.3, FREE = 3.2;
+  const SLOT = 2.5, FREE = 3.2;
   let inWalkF = null; const inWalk = (x, z) => (inWalkF || (inWalkF = polyIndex(town.sidewalks || [], 25)))(x, z);
   function batteryRoad(r, ri) {
     const SP = town.streetSpec, dens = 0.62 + 0.25 * hash(r.p[0][0], r.p[0][1], 2);
@@ -179,6 +197,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
         const cx = ax + dx * s, cz = az + dz * s;
         if (!inRoad(cx, cz) || nearJunction(cx, cz, 11)) continue;
         if (SP.specOf?.(ri, cx, cz)?.parking !== 'bateria') continue;
+        const kind = setKind(cx, cz);
         const dR = roadEdges.ray(cx, cz, nx, nz, 14), dL = roadEdges.ray(cx, cz, -nx, -nz, 14), wid = dR + dL;
         if (wid > 26) continue;
         // sin fondo en la calzada (polígonos industriales: se aparca en la explanada delante de las naves, fuera
@@ -199,7 +218,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
             if (!ok || nearCar(x, z, 2.3)) continue;
             if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
             const heading = Math.atan2(fx, -fz) + (hash(x, z, 9) - 0.5) * 0.08 + (hash(x, z, 10) < 0.25 ? Math.PI : 0);
-            const c = { x, z, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], bat: true };
+            const c = { x, z, heading, kind, color: kindColor(CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], kind), bat: true };
             if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;
             addCar(c); break;
           }
@@ -229,7 +248,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
           if (!ok || nearCar(x, z, 2.3)) continue;
           if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
           const heading = Math.atan2(fx, -fz) + (hash(x, z, 9) - 0.5) * 0.08 + (hash(x, z, 10) < 0.25 ? Math.PI : 0);   // alguno, de culo
-          const c = { x: x + fx * (hash(x, z, 8) - 0.5) * 0.3, z: z + fz * (hash(x, z, 8) - 0.5) * 0.3, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], bat: true };
+          const c = { x: x + fx * (hash(x, z, 8) - 0.5) * 0.3, z: z + fz * (hash(x, z, 8) - 0.5) * 0.3, heading, kind, color: kindColor(CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], kind), bat: true };
           if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;
           addCar(c);
         }
@@ -264,6 +283,7 @@ export function buildParked(town, groundHeight, collider, avoid) {
         const cx = ax + dx * s, cz = az + dz * s;
         if (!inRoad(cx, cz) || nearJunction(cx, cz, 13)) continue;
         if (SP) { const pk = SP.specOf?.(ri, cx, cz)?.parking; if (pk === 'ninguno') continue; }
+        const kind = setKind(cx, cz);
         // bordillos a ambos lados
         const dR = roadEdges.ray(cx, cz, nx, nz, 9), dL = roadEdges.ray(cx, cz, -nx, -nz, 9);
         const wid = dR + dL; if (wid < 5.4 || wid > 13) continue;
@@ -296,13 +316,13 @@ export function buildParked(town, groundHeight, collider, avoid) {
             }
             if (!ok) break;
           }
-          if (!ok || nearCar(x, z, 5.0)) continue;
+          if (!ok || nearCar(x, z, Math.max(5.0, L / 2 + 2.75))) continue;
           if (collider) { probe.x = x; probe.z = z; if (collider.resolve(probe, 1.3)) continue; }
           // en el sentido de la marcha del carril (derecha) o, en calles de un sentido, el de la vía
           let heading = Math.atan2(dx, -dz);
           if (!r.ow && sd < 0) heading += Math.PI;
           heading += (hash(x, z, 9) - 0.5) * 0.05;
-          const c = { x: x + dx * (hash(x, z, 8) - 0.5) * 0.5, z: z + dz * (hash(x, z, 8) - 0.5) * 0.5, heading, color: CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)] };
+          const c = { x: x + dx * (hash(x, z, 8) - 0.5) * 0.5, z: z + dz * (hash(x, z, 8) - 0.5) * 0.5, heading, kind, color: kindColor(CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], kind) };
           if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;   // hueco libre donde aparece el coche del jugador
           addCar(c);
         }
@@ -311,85 +331,84 @@ export function buildParked(town, groundHeight, collider, avoid) {
     }
   }
 
-  // InstancedMesh por material
+  // Mallas: una maestra de poses (invisible, una instancia por coche: fisica.js la mueve por índice de coche) y la
+  // vista compactada (abajo), con una InstancedMesh por tipología, nivel de detalle y material.
   const N = placed.length;
   const segs = [];
   if (N) {
-    const tpl = carTemplate();
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
-    const mats = placed.map(c => {
+    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), pos = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1);
+    const tiny = new THREE.BufferGeometry(); tiny.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
+    const master = new THREE.InstancedMesh(tiny, new THREE.MeshBasicMaterial(), N); master.name = 'parked-cars-poses'; master.visible = false;
+    placed.forEach((c, i) => {
       const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), rx = -fz, rz = fx;
       const hF = groundHeight(c.x + fx * 1.3, c.z + fz * 1.3), hB = groundHeight(c.x - fx * 1.3, c.z - fz * 1.3);
       const hR = groundHeight(c.x + rx * 0.75, c.z + rz * 0.75), hL = groundHeight(c.x - rx * 0.75, c.z - rz * 0.75);
       e.set(Math.atan2(hF - hB, 2.6), -c.heading, -Math.atan2(hR - hL, 1.5), 'YXZ'); q.setFromEuler(e);
       pos.set(c.x, (hF + hB + hR + hL) / 4 - 0.02, c.z);
-      // contorno para colisión (rectángulo algo redondeado: 6 lados)
-      const hl = CAR_DIMS.length / 2 + 0.05, hw = HW + 0.03, ch = 0.35;
+      // contorno para colisión (rectángulo algo redondeado: 8 lados), con las medidas de su tipología
+      const d = CAR_KINDS[c.kind]?.dims || CAR_DIMS;
+      const hl = d.length / 2 + 0.05, hw = d.width / 2 + 0.03, ch = 0.35;
       const P = [[-hw + ch, -hl], [hw - ch, -hl], [hw, -hl + ch], [hw, hl - ch], [hw - ch, hl], [-hw + ch, hl], [-hw, hl - ch], [-hw, -hl + ch]]
         .map(([a, b]) => [c.x + rx * a - fx * b, c.z + rz * a - fz * b]);
       // cada segmento lleva el índice del coche (body) y su pose: makeCollider los agrupa en un cuerpo móvil
       // que src/systems/fisica.js puede desplazar (coches empujables)
       const ci = segs.length / 8 | 0;
-      for (let i = 0; i < P.length; i++) { const A = P[i], B = P[(i + 1) % P.length], s = [A[0], A[1], B[0], B[1]]; s.body = 'parked' + ci; if (!i) s.pose = [c.x, c.z, c.heading]; segs.push(s); }
-      c.y = pos.y; c.pitch0 = e.x; c.roll0 = e.z;
-      return m4.clone().compose(pos, q, one);
+      for (let k = 0; k < P.length; k++) { const A = P[k], B = P[(k + 1) % P.length], s = [A[0], A[1], B[0], B[1]]; s.body = 'parked' + ci; if (!k) s.pose = [c.x, c.z, c.heading]; segs.push(s); }
+      c.y = pos.y; c.pitch0 = e.x; c.roll0 = e.z; c.ki = KINDS.indexOf(c.kind);
+      master.setMatrixAt(i, m4.compose(pos, q, one));
     });
-    for (const part of tpl.parts) {
-      const im = new THREE.InstancedMesh(part.geo, part.mat, N);
-      for (let i = 0; i < N; i++) {
-        im.setMatrixAt(i, mats[i]);
-        if (part.mat === tpl.mats.paint) im.setColorAt(i, col.set(placed[i].color));
-      }
-      im.castShadow = true; im.receiveShadow = part.mat === tpl.mats.paint;
-      im.computeBoundingSphere();
-      // maestra: guarda la pose de TODOS los coches (fisica.js la actualiza por índice de coche); no se
-      // dibuja: lo que se ve es su copia compactada con solo los coches cercanos (abajo)
-      im.visible = false;
-      group.add(im);
-    }
+    group.add(master);
   }
   group.userData.count = N;
-  group.userData.cars = placed;            // {x,z,heading,color,y}: la física los reconoce por s.body = 'parked'+índice
+  group.userData.cars = placed;            // {x,z,heading,color,kind,y}: la física los reconoce por s.body = 'parked'+índice
   return { group, segs, cars: placed, update: N ? makeParkedView(group, placed) : () => {} };
 }
 
-// Vista compactada: solo los coches a menos de R m de la cámara, copiados de las mallas maestras cuando la
-// cámara se mueve o la física mueve algún coche (versión del búfer). Antes se dibujaban los ~N coches del
-// término en cada fotograma.
-const PARK_R = 480, PARK_CELL = 100;
+// Vista compactada: solo los coches a menos de R m de la cámara, copiados de la malla maestra de poses cuando la
+// cámara se mueve o la física mueve algún coche (versión del búfer). Cerca (< PARK_NEAR) con detalle 1 (lunas con
+// interior, matrículas); lejos, detalle 0 (menos triángulos y dos mallas por tipología).
+const PARK_R = 480, PARK_CELL = 100, PARK_NEAR = 70;
 function makeParkedView(group, cars) {
-  const masters = group.children.filter(o => o.isInstancedMesh);
+  const master = group.children.find(o => o.isInstancedMesh);
   const view = new THREE.Group(); view.name = 'parked-cars-cerca'; group.add(view);
   const cells = new Map();
   cars.forEach((c, i) => { const k = Math.floor(c.x / PARK_CELL) * 100003 + Math.floor(c.z / PARK_CELL); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); });
-  let cap = 0, meshes = [];
-  const alloc = n => {
-    for (const m of meshes) { m.removeFromParent(); m.dispose(); }
-    cap = Math.max(64, Math.ceil(n * 1.3));
-    meshes = masters.map(M => {
-      const m = new THREE.InstancedMesh(M.geometry, M.material, cap); m.name = 'parked-cars-vista';
-      if (M.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = M.castShadow; m.receiveShadow = M.receiveShadow; m.count = 0;
+  // capas: [tipología][lod] → { parts, meshes, cap, sel }; las plantillas se crean la primera vez que hacen falta
+  const layers = KINDS.map(k => [0, 1].map(lod => ({ kind: k, det: lod ? 0 : 1, parts: null, meshes: [], cap: 0, sel: [] })));
+  const alloc = (Ly, n) => {
+    if (!Ly.parts) Ly.parts = carTemplate(Ly.kind, Ly.det);
+    for (const m of Ly.meshes) { m.removeFromParent(); m.dispose(); }
+    Ly.cap = Math.max(16, Math.ceil(n * 1.3));
+    Ly.meshes = Ly.parts.map(p => {
+      const m = new THREE.InstancedMesh(p.geo, p.mat, Ly.cap); m.name = 'parked-cars-vista';
+      if (p.paint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Ly.cap * 3), 3);
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !p.mat.transparent; m.receiveShadow = p.paint; m.count = 0; m.userData.paint = p.paint;
       view.add(m); return m;
     });
   };
   let lx = 1e9, lz = 1e9, ver = -1;
-  const sel = [];
+  const col = new THREE.Color();
   return function update(x, z) {
-    const v = masters[0].instanceMatrix.version;
+    const v = master.instanceMatrix.version;
     if ((x - lx) ** 2 + (z - lz) ** 2 < 100 && v === ver) return;
-    lx = x; lz = z; ver = v; sel.length = 0;
-    const R2 = PARK_R * PARK_R;
+    lx = x; lz = z; ver = v;
+    for (const K of layers) for (const Ly of K) Ly.sel.length = 0;
+    const R2 = PARK_R * PARK_R, N2 = PARK_NEAR * PARK_NEAR;
     for (let i = Math.floor((x - PARK_R) / PARK_CELL); i <= Math.floor((x + PARK_R) / PARK_CELL); i++) for (let j = Math.floor((z - PARK_R) / PARK_CELL); j <= Math.floor((z + PARK_R) / PARK_CELL); j++) {
-      const a = cells.get(i * 100003 + j); if (a) for (const id of a) { const c = cars[id]; if ((c.x - x) ** 2 + (c.z - z) ** 2 < R2) sel.push(id); }
+      const a = cells.get(i * 100003 + j); if (a) for (const id of a) { const c = cars[id], d2 = (c.x - x) ** 2 + (c.z - z) ** 2; if (d2 < R2) layers[c.ki < 0 ? 0 : c.ki][d2 < N2 ? 0 : 1].sel.push(id); }
     }
-    if (sel.length > cap || sel.length < cap * 0.25) alloc(sel.length);
-    meshes.forEach((m, k) => {
-      const src = masters[k].instanceMatrix.array, dst = m.instanceMatrix.array, sc = masters[k].instanceColor?.array, dc = m.instanceColor?.array;
-      for (let n = 0; n < sel.length; n++) { const id = sel[n]; dst.set(src.subarray(id * 16, id * 16 + 16), n * 16); if (dc) { dc[n * 3] = sc[id * 3]; dc[n * 3 + 1] = sc[id * 3 + 1]; dc[n * 3 + 2] = sc[id * 3 + 2]; } }
-      m.count = sel.length; m.visible = sel.length > 0;
-      m.instanceMatrix.needsUpdate = true; if (dc) m.instanceColor.needsUpdate = true;
-      if (sel.length) m.computeBoundingSphere();
-    });
+    const src = master.instanceMatrix.array;
+    for (const K of layers) for (const Ly of K) {
+      const sel = Ly.sel;
+      if (!sel.length && !Ly.meshes.length) continue;
+      if (sel.length > Ly.cap || (sel.length < Ly.cap * 0.25 && Ly.cap > 16)) alloc(Ly, sel.length);
+      for (const m of Ly.meshes) {
+        const dst = m.instanceMatrix.array, dc = m.userData.paint ? m.instanceColor.array : null;
+        for (let n = 0; n < sel.length; n++) { const id = sel[n]; dst.set(src.subarray(id * 16, id * 16 + 16), n * 16); if (dc) { col.set(+cars[id].color); dc[n * 3] = col.r; dc[n * 3 + 1] = col.g; dc[n * 3 + 2] = col.b; } }
+        m.count = sel.length; m.visible = sel.length > 0;
+        m.instanceMatrix.needsUpdate = true; if (dc) m.instanceColor.needsUpdate = true;
+        if (sel.length) m.computeBoundingSphere();
+      }
+    }
   };
 }
