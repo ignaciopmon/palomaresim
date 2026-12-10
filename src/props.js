@@ -239,21 +239,24 @@ function trunk(r0, r1, h, color, sides = 6) {
 
 // naranja en el árbol de noviembre a abril (la época real de la fruta en las calles de Sevilla)
 const ORANGE_SEASON = (() => { const m = new Date().getMonth(); return m >= 10 || m <= 3; })();
+// naranjo de alineación (Street View de la Plaza de Andalucía y del casco): fuste limpio de ~2 m ENCALADO hasta
+// ~1.5 m y copa pequeña recortada en bola (≈2.6 m de diámetro, de 2 a 4.2 m de altura), verde claro y densa
 function geoNaranjo() {
-  const parts = [trunk(0.13, 0.09, 1.7, '#5e5246')];
-  // copa recortada de alcorque: algo aplanada por abajo, con un par de lóbulos que rompen la bola
-  const canopy = blob(1.3, 1, 11, '#21391f', '#4d6b33', 0.84, 0.16);
-  canopy.translate(0, 2.65, 0);
+  const parts = [trunk(0.12, 0.085, 2.25, '#6a5e52')];
+  parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7));     // encalado
+  // copa recortada: bola algo aplanada por abajo, con un lóbulo que rompe la silueta
+  const canopy = blob(1.22, 1, 11, '#35552a', '#7c9f48', 0.85, 0.15);
+  canopy.translate(0, 3.1, 0);
   parts.push(canopy);
-  const l1 = blob(0.75, 1, 12, '#233c21', '#55743a', 0.8, 0.18); l1.translate(0.75, 3.15, 0.3); parts.push(l1);
+  const l1 = blob(0.7, 1, 12, '#37572b', '#82a54b', 0.8, 0.16); l1.translate(0.6, 3.65, 0.25); parts.push(l1);
   // naranjas
   const R = rng(77);
   for (let i = 0; i < (LEAF_CARDS ? (ORANGE_SEASON ? 22 : 3) : 0); i++) {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
-    const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.3;
+    const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.2;
     const o = new THREE.IcosahedronGeometry(0.065, 0);
-    o.translate(Math.cos(th) * rr, 2.65 + y * 0.88, Math.sin(th) * rr);
+    o.translate(Math.cos(th) * rr, 3.05 + y * 0.8, Math.sin(th) * rr);
     parts.push(paint(o, ORANGE_SEASON ? '#e8841e' : '#6f8a3a'));
   }
   return mergeTree(parts);
@@ -507,7 +510,7 @@ export function buildProps(town, groundHeight, opt = {}) {
     return new THREE.Color(v * (1 + w * 0.22), v * (1 + w * 0.06), v * (0.94 - w * 0.12 + h2(x, z, 5) * 0.08));
   };
   // árboles reales detectados en la ortofoto (tools/detect_trees.py): [x, z, radio de copa, altura LiDAR]
-  const BASE_H = { naranjo: 3.8, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
+  const BASE_H = { naranjo: 4.2, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
   const BASE_R = { naranjo: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2, jacaranda: 2.6, ficus: 2.2, cipres: 1.0 };
   // escala de la instancia: de la copa y altura medidas (si las hay) o al azar
   const sizeTree = t => {
@@ -521,6 +524,8 @@ export function buildProps(town, groundHeight, opt = {}) {
       t.s = (big ? 0.85 : 0.78) + h2(x, z, 2) * (big ? 0.35 : 0.5);
       t.sy = 0.92 + h2(x, z, 6) * 0.2;
     }
+    // naranjo de alcorque: siempre recortado a copa pequeña (el LiDAR funde copas vecinas y daba bolas de 4–5 m)
+    if (type === 'naranjo') { t.s = Math.min(t.s, 1.0); t.sy = Math.min(1.12, Math.max(0.9, t.sy)); }
     // arbolado joven (ficha de calle) o LiDAR de menos de 3 m: arbolito de 2-3 m con copa pequeña
     if (t.young || (t.hgt > 0 && t.hgt < 3 && t.src !== 'real')) { t.s = Math.min(t.s, 0.42 + h2(x, z, 10) * 0.16); t.sy = Math.min(1.25, Math.max(t.sy, 1.05)); }
     return t;
@@ -567,9 +572,12 @@ export function buildProps(town, groundHeight, opt = {}) {
       : pickW(x, z, { olivo: 0.45, naranjo: 0.3, palmera: 0.25 }, zv);
   };
   const real = town.realTrees || [];
+  // Plaza de Andalucía: los alcorques cartografiados son los naranjos reales; las copas LiDAR fundidas sobran
+  const pAnd = (town.areas || []).find(a => a.k === 'plaza' && /andaluc/i.test(a.n || ''));
+  const inAnd = (x, z) => !!pAnd && pointInPoly(x, z, pAnd.p);
   for (const t of real) {
     let [x, z, r, hgt] = t;
-    if (!inBounds(x, z) || inBuilding(x, z, 0.3)) continue;
+    if (!inBounds(x, z) || inBuilding(x, z, 0.3) || inAnd(x, z)) continue;
     if (onRoad(x, z, 0.4)) {            // la copa vuela sobre la calzada: el tronco va en la acera más cercana
       let found = null;
       for (let d = 1; d <= r + 2.5 && !found; d += 0.75) for (let a = 0; a < 12; a++) {
@@ -583,9 +591,10 @@ export function buildProps(town, groundHeight, opt = {}) {
   }
   // árboles cartografiados (alcorques de calle y plaza): sobre todo naranjos
   for (const t of town.trees || []) {
-    if (real.length && tGrid.near(t[0], t[1], 2.5)) continue;
+    const and = inAnd(t[0], t[1]);
+    if (real.length && !and && tGrid.near(t[0], t[1], 2.5)) continue;
     if (!inBounds(t[0], t[1]) || inBuilding(t[0], t[1], 0.3)) continue;
-    addTree(pick(t[0], t[1], [0.72, 0.14, 0, 0, 0.14]), t[0], t[1]);
+    addTree(and ? 'naranjo' : pick(t[0], t[1], [0.72, 0.14, 0, 0, 0.14]), t[0], t[1]);
   }
 
   // dispersión determinista en parques, huertos y arboledas

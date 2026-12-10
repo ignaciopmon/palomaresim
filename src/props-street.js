@@ -655,6 +655,7 @@ export function buildStreet(o) {
     for (const t of recs) {
       if (!inBounds(t.x, t.z, 1) || inParcel(t.x, t.z) || partAt(t.x, t.z)) continue;
       const ar = areaAt(t.x, t.z); if (ar && ar.k !== 'plaza') continue;       // parques y jardines: su propio arbolado
+      if (ar && /andaluc/i.test(ar.n || '')) continue;                          // Plaza de Andalucía: naranjos (props.js)
       const n = nearestRoad(t.x, t.z, 14); if (!n) continue;
       const r = roads[n.ri]; if (n.d > hwOf(r) + 7) continue;
       const sp = specOf(n.ri, t.x, t.z); if (!sp) continue;
@@ -938,7 +939,8 @@ export function buildStreet(o) {
       solid.put(g.geo, x, y, z, yaw); addLampLights(g.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, 0, 1.3, 4.9, '#1a1b1d');
       occ.add(x, z, 0.4); lampOcc.add(x, z, 0); n++; inc('fernandinasBrazos');
     }
-    // perímetro
+    // perímetro (la Plaza de Andalucía real solo tiene la fernandina central y faroles de fachada)
+    if (/andaluc/i.test(a.n || '')) continue;
     let acc = 0, next = 6;
     for (let i = 0; i < a.p.length; i++) {
       const p0 = a.p[i], p1 = a.p[(i + 1) % a.p.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 0.1) continue;
@@ -992,6 +994,7 @@ export function buildStreet(o) {
   };
   for (const a of areas) {
     if (!inBounds(...centroid(a.p))) continue;
+    if ((a.k === 'plaza' && /andaluc/i.test(a.n || ''))) continue;   // sus bancos de fundición van en landmarks.js
     if (a.k === 'plaza' || a.k === 'playground') {
       const [cx, cz] = centroid(a.p), step = a.k === 'plaza' ? 9 : 8;
       let next = step * 0.5, acc = 0;
@@ -1038,6 +1041,7 @@ export function buildStreet(o) {
     return best;
   };
   const andalucia = plazas.find(a => /andaluc/i.test(a.n || ''));
+  const inAndP = (x, z) => !!andalucia && pip(x, z, andalucia.p);   // Plaza de Andalucía: sin bolardos ni pilonas (Street View)
   if (andalucia) {
     // buzón: borde de la plaza hacia la calle, cerca del Ayuntamiento
     const b = spotInArea(andalucia, 0.4, 900, (x, z) => rwEdges.dist(x, z, 8) + (th ? 0.25 * Math.hypot(x - th.p[0], z - th.p[1]) : 0));
@@ -1057,6 +1061,7 @@ export function buildStreet(o) {
   // maceteros grandes en las plazas, junto a los bordes que dan a la calzada
   const maceteros = [M.geoMacetero(1).geo(), M.geoMacetero(2.3).geo(), M.geoMacetero(4.1).geo()];
   for (const a of plazas) {
+    if (/andaluc/i.test(a.n || '')) continue;                    // jardineras de ladrillo propias (landmarks.js)
     const A = areaOf(a.p), want = Math.min(8, Math.max(2, Math.round(A / 350)));
     let n = 0;
     for (let i = 0; i < 120 && n < want; i++) {
@@ -1067,6 +1072,7 @@ export function buildStreet(o) {
   }
   // bolardos de fundición en el borde plaza/calzada
   for (const a of plazas) {
+    if (/andaluc/i.test(a.n || '')) continue;                    // la real tiene bordillo y murete, sin bolardos
     for (let i = 0; i < a.p.length; i++) {
       const p0 = a.p[i], p1 = a.p[(i + 1) % a.p.length], L = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]); if (L < 1) continue;
       const dx = (p1[0] - p0[0]) / L, dz = (p1[1] - p0[1]) / L;
@@ -1105,7 +1111,7 @@ export function buildStreet(o) {
           const k = sd === 1 ? 0 : 1; if (smp.s < nextBol[k]) continue;
           const P = sidewalkPt(smp, sd, 0.25, r);
           if (P.S.curb == null || P.w < 0.8 || crossOcc.near(P.x, P.z, 1.2)) continue;
-          if (okSpot(P.x, P.z, 0.2, 0.12, 0.3, 0)) {
+          if (okSpot(P.x, P.z, 0.2, 0.12, 0.3, 0) && !inAndP(P.x, P.z)) {
             (sp.bollards === 'fundicion' ? sets.bolardo : sets.pilona).add(P.x, gh(P.x, P.z) - 0.03, P.z, 0); occ.add(P.x, P.z, 0.2); inc(sp.bollards === 'fundicion' ? 'bolardos' : 'pilonas');
             nextBol[k] = smp.s + step;
           }
@@ -1125,7 +1131,7 @@ export function buildStreet(o) {
         for (const sd of [1, -1]) {
           const P = sidewalkPt(smp, sd, 0.25, r);
           if (P.S.curb == null || P.w < 0.9 || P.w > 4) continue;
-          if (okSpot(P.x, P.z, 0.55, 0.12, 0.3)) { sets.bolardo.add(P.x, gh(P.x, P.z) - 0.03, P.z, 0); occ.add(P.x, P.z, 0.3); inc('bolardos'); }
+          if (okSpot(P.x, P.z, 0.55, 0.12, 0.3) && !inAndP(P.x, P.z)) { sets.bolardo.add(P.x, gh(P.x, P.z) - 0.03, P.z, 0); occ.add(P.x, P.z, 0.3); inc('bolardos'); }
         }
       }
       // contenedores en grupo (acera ancha, lejos de cruces)
@@ -1213,7 +1219,7 @@ export function buildStreet(o) {
       const ux = Math.cos(yaw), uz = -Math.sin(yaw);
       let ok = true;
       for (const t of [-1.4, 0, 1.4]) if (!okSpot(x + ux * t, z + uz * t, 0.55, 0.6, 0.6)) { ok = false; break; }
-      if (!ok || tGrid.near(x, z, 1.6)) continue;
+      if (!ok || tGrid.near(x, z, 1.6) || inAndP(x, z)) continue;
       solid.put(aparca, x, gh(x, z) - 0.02, z, yaw);
       for (const t of [-1.2, 0, 1.2]) occ.add(x + ux * t, z + uz * t, 0.5);
       inc('aparcabicis'); done = true;
@@ -1224,6 +1230,7 @@ export function buildStreet(o) {
     if (!inBounds(x, z, 1) || inParcel(x, z) || partAt(x, z) || inRoadway(x, z)) continue;
     const ar = areaAt(x, z);
     if (ar && ar.k !== 'plaza') continue;
+    if (ar && /andaluc/i.test(ar.n || '')) continue;            // alcorques de césped con bordillo blanco (landmarks.js)
     const rd = rwEdges.dist(x, z, 6); if (!ar && rd > 5) continue;
     if (rd < 0.6) continue;
     const n = nearestRoad(x, z, 20), yaw = n ? Math.atan2(n.dx, n.dz) : 0;

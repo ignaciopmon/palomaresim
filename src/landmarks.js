@@ -164,6 +164,18 @@ function checkerTex(a, b, cells = 2, sizeM = 0.36) {
     for (let i = 0; i <= cells; i++) { g.beginPath(); g.moveTo(i * s, 0); g.lineTo(i * s, h); g.moveTo(0, i * s); g.lineTo(w, i * s); g.stroke(); }
   }, sizeM);
 }
+// teja árabe vidriada en canales alternos azul cobalto / blanco a lo largo de la pendiente (quiosco de la plaza)
+function stripeTex() {
+  return canvasTex(64, 64, (g, w, h) => {
+    for (let c = 0; c < 2; c++) {
+      const base = c ? [242, 240, 232] : [38, 72, 140], x0 = c * w / 2;
+      const gr = g.createLinearGradient(x0, 0, x0 + w / 2, 0);
+      gr.addColorStop(0, `rgb(${base.map(v => v * 0.6 | 0)})`); gr.addColorStop(0.45, `rgb(${base.map(v => Math.min(255, v * 1.1) | 0)})`); gr.addColorStop(1, `rgb(${base.map(v => v * 0.65 | 0)})`);
+      g.fillStyle = gr; g.fillRect(x0, 0, w / 2, h);
+    }
+    g.fillStyle = 'rgba(20,25,40,0.35)'; for (const y of [h / 2 - 2, h - 2]) g.fillRect(0, y, w, 2);   // hiladas
+  }, 0.44);
+}
 function brickTex() {
   return canvasTex(256, 256, (g, w, h) => {
     g.fillStyle = '#c9b8a0'; g.fillRect(0, 0, w, h);
@@ -895,6 +907,7 @@ function buildPlazaAndalucia(ms, town, gh, used) {
     ms.geo('chorro', new THREE.CylinderGeometry(0.02, 0.04, 0.35, 6, 1, true), mul(m, tr(0, 1.15, 0)));
     for (let i = 0; i < 6; i++) ms.geo('chorro', new THREE.CylinderGeometry(0.015, 0.03, 0.55, 5, 1, true), mul(m, rotY(i * Math.PI / 3), tr(1.08, 0.68, 0), rotZ(0.15)));
   }
+  plazaAndaluciaMobiliario(ms, town, gh, plaza.p, fa ? fa.c : centroid(plaza.p));
   // quiosco de prensa: edificio pequeño exento dentro de la plaza
   let kb = null, ka = Infinity;
   for (const b of town.buildings) {
@@ -909,12 +922,14 @@ function buildPlazaAndalucia(ms, town, gh, used) {
   const cu = (F.u0 + F.u1) / 2, cv = (F.v0 + F.v1) / 2, w = F.u1 - F.u0, d = F.v1 - F.v0;
   const M = frameM(F, cu, base, cv);
   box(ms, 'cal', M, 0, Hk + 0.08, 0, w + 0.3, 0.16, d + 0.3);
+  // esquinas revestidas de azulejo azul y blanco (pilastras) bajo la cornisa
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) box(ms, 'azulejoP', M, sx * w / 2, 0.25 + (Hk - 0.25) / 2, sz * d / 2, 0.3, Hk - 0.25, 0.3);
   // tejadillo a cuatro aguas en damero azul/blanco
   const hip = new THREE.Matrix4().makeScale((w + 1.1) / (d + 1.1), 1, 1);
   ms.geo('azulejoK', pyramidGeo(4, (d + 1.1) / Math.SQRT2, 1.05, Math.PI / 4), mul(M, tr(0, Hk + 0.16, 0), hip));
   ms.geo('albero', new THREE.SphereGeometry(0.1, 8, 6), mul(M, tr(0, Hk + 1.25, 0)));
   // frente (mirando fuera del Ayuntamiento): persiana metálica y rótulo
-  const away = th ? sub(centroid(mainPart(kb).p), th.p) : [0, 1];
+  const away = [-1, 0.25];   // Street View: la persiana de cerrajería da a C/ Cortinales (oeste)
   let best = null;
   for (let i = 0; i < ring.length; i++) { const n = outN(ring, i), dd = n[0] * away[0] + n[1] * away[1]; if (!best || dd > best.dd) best = { i, dd, n }; }
   const a = ring[best.i], c = ring[(best.i + 1) % ring.length], em = edgeM(a, c, best.n, base);
@@ -930,6 +945,86 @@ function buildPlazaAndalucia(ms, town, gh, used) {
   }
   used.add(kb.id);
   return kb.id;
+}
+
+// matriz con x local a lo largo de u (unitario, en planta), y arriba y z = u × y (base directa)
+function segM(x, y, z, u) {
+  return new THREE.Matrix4().makeBasis(new THREE.Vector3(u[0], 0, u[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-u[1], 0, u[0])).setPosition(x, y, z);
+}
+// Street View (sept. 2026): la plaza es un andén de solería sobre murete de ladrillo visto con albardilla blanca hacia
+// C/ Iglesia (más alto donde la calle baja, al este) y seto alto tras pilares de ladrillo en el lindero oriental; hacia
+// C/ Cortinales, poyete bajo de ladrillo. Naranjos en alcorques cuadrados de césped artificial con bordillo blanco,
+// bancos de fundición gris oscuro con papeleras de fundición. El terreno del juego no está aterrazado: el murete se
+// levanta sobre la rasante existente (sin peldaños: con la plaza a la cota de la calle no tendrían sentido).
+function plazaAndaluciaMobiliario(ms, town, gh, P, fc) {
+  const [pcx, pcz] = centroid(P);
+  // calzada (con sus huecos): el murete va en el borde del andén, no sobre el adoquín
+  const RW = (town.roadway || []).filter(r => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; for (const q of r.p) { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); } return pcx > a - 60 && pcx < c + 60 && pcz > b - 60 && pcz < d + 60; });
+  const onRw = (x, z) => RW.some(r => pointInPoly(x, z, r.p) && !(r.h || []).some(h => pointInPoly(x, z, h)));
+  // tramos de borde: [vértice inicial, altura vista desde la calle, desde t0, hasta (L - t1), seto]
+  const runs = [[2, 0.85, 0.5, 0.6, true], [3, 0.62, 0.6, 2.6, false], [4, 0.4, 0.6, 1.6, false], [5, 0.42, 1.8, 1.6, false]];
+  for (const [i, hOut, t0, t1, seto] of runs) {
+    const A = P[i % P.length], B = P[(i + 1) % P.length], d = sub(B, A), L = len2(d); if (L < 4) continue;
+    const u = [d[0] / L, d[1] / L], zl = [-u[1], u[0]];
+    const sIn = ((pcx - A[0]) * zl[0] + (pcz - A[1]) * zl[1]) > 0 ? 1 : -1;   // signo de z local hacia dentro
+    // poyete de Cortinales: con un paso en el centro
+    const gaps = i === 5 ? [[L / 2 - 1.2, L / 2 + 1.2]] : [];
+    for (let sA = t0; sA < L - t1 - 0.05;) {
+      let sB = Math.min(L - t1, sA + 1.2);
+      const g = gaps.find(q => sA < q[1] && sB > q[0]);
+      if (g) { if (sA < g[0]) sB = g[0]; else { sA = g[1]; continue; } }
+      const m = (sA + sB) / 2;
+      let off = 0.2; while (off < 5 && onRw(A[0] + u[0] * m + zl[0] * sIn * (off - 0.25), A[1] + u[1] * m + zl[1] * sIn * (off - 0.25))) off += 0.25;
+      if (off >= 5) { sA = sB; continue; }
+      if (off > 0.3) off += 0.45;                  // la calzada del dato acaba antes que el adoquín visible
+      const x = A[0] + u[0] * m + zl[0] * sIn * off, z = A[1] + u[1] * m + zl[1] * sIn * off;
+      const go = gh(x - zl[0] * sIn * 0.6, z - zl[1] * sIn * 0.6), gi = gh(x + zl[0] * sIn * 0.6, z + zl[1] * sIn * 0.6);
+      const top = Math.max(go + hOut, gi + 0.3), bot = Math.min(go, gi) - 0.25, M = segM(x, 0, z, u), w = sB - sA + 0.01;
+      box(ms, 'ladrillo', M, 0, (top + bot) / 2, 0, w, top - bot, 0.34);
+      box(ms, 'albardilla', M, 0, top + 0.035, 0, w + 0.01, 0.07, 0.44);
+      if (seto) {
+        const hs = 1.25 + 0.5 * Math.abs(Math.sin(sA * 2.3)), ws = 0.8 + 0.25 * Math.abs(Math.sin(sA * 1.7));
+        box(ms, 'seto', M, 0, top + hs / 2 - 0.05, sIn * 0.25, w + 0.15, hs, ws);
+        if (Math.round(sA / 1.2) % 3 === 0) box(ms, 'ladrillo', M, -w / 2 + 0.2, (top + 2.1 + bot) / 2, 0, 0.42, top + 2.1 - bot, 0.42);   // pilares
+      }
+      sA = sB;
+    }
+  }
+  // alcorques: césped artificial con bordillo blanco, alineados con el lado largo de la plaza
+  const e0 = sub(P[2], P[1]), yaw = Math.atan2(-e0[1], e0[0]);
+  for (const t of town.trees || []) {
+    if (!pointInPoly(t[0], t[1], P)) continue;
+    const M = mul(tr(t[0], gh(t[0], t[1]), t[1]), rotY(yaw));
+    box(ms, 'albardilla', M, 0, 0.03, 0, 1.3, 0.1, 1.3);
+    box(ms, 'cesped', M, 0, 0.075, 0, 1.05, 0.03, 1.05);
+  }
+  // bancos de fundición (respaldo y asiento de pletinas) mirando a la fuente, y papeleras de fundición
+  const trees = (town.trees || []).filter(t => pointInPoly(t[0], t[1], P));
+  let nb = 0;
+  const kio = town.buildings.find(b => b.id.startsWith('0849416')), kc = kio ? centroid(mainPart(kio).p) : [1e9, 0];
+  const placed = [], edgeD = (x, z) => { let d = Infinity; for (let i = 0; i < P.length; i++) { const a = P[i], b = P[(i + 1) % P.length], dx = b[0] - a[0], dz = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (z - a[1]) * dz) / (dx * dx + dz * dz || 1))); d = Math.min(d, Math.hypot(a[0] + dx * t - x, a[1] + dz * t - z)); } return d; };
+  for (let k = 0; k < 48 && nb < 7; k++) {
+    const a = (k % 16) * Math.PI / 8 + 0.2, R = 4.6 + Math.floor(k / 16) * 1.4, x = fc[0] + Math.cos(a) * R, z = fc[1] + Math.sin(a) * R;
+    if (!pointInPoly(x, z, P) || edgeD(x, z) < 2.0 || trees.some(t => Math.hypot(t[0] - x, t[1] - z) < 1.25)) continue;
+    if (Math.hypot(kc[0] - x, kc[1] - z) < 3.5 || placed.some(q => Math.hypot(q[0] - x, q[1] - z) < 4.5)) continue;
+    placed.push([x, z]);
+    // z local del banco = hacia la fuente (el que se sienta mira a la fuente)
+    const f = [fc[0] - x, fc[1] - z], fl = Math.hypot(...f), M = mul(tr(x, gh(x, z), z), rotY(Math.atan2(f[0] / fl, f[1] / fl)));
+    for (const sx of [-0.72, 0.72]) {
+      box(ms, 'fundicion', M, sx, 0.22, 0.05, 0.06, 0.44, 0.5);
+      box(ms, 'fundicion', M, sx, 0.62, -0.22, 0.06, 0.4, 0.06);
+      box(ms, 'fundicion', M, sx, 0.62, 0.18, 0.06, 0.05, 0.46);   // brazo
+    }
+    for (let j = 0; j < 5; j++) box(ms, 'fundicion', M, 0, 0.45, -0.17 + j * 0.09, 1.6, 0.03, 0.06);
+    for (let j = 0; j < 4; j++) box(ms, 'fundicion', M, 0, 0.56 + j * 0.1, -0.24, 1.6, 0.05, 0.025);
+    if (nb % 2 === 0) {
+      const pm = mul(M, tr(1.25, 0, 0.1));
+      ms.geo('fundicion', new THREE.CylinderGeometry(0.21, 0.19, 0.62, 12, 1, true), mul(pm, tr(0, 0.52, 0)));
+      box(ms, 'fundicion', pm, 0, 0.42, 0, 0.06, 0.84, 0.06);
+      ms.geo('fundicion', new THREE.CylinderGeometry(0.22, 0.22, 0.04, 12), mul(pm, tr(0, 0.84, 0)));
+    }
+    nb++;
+  }
 }
 
 // ───────────────────────── 4. HACIENDA ULLOA ─────────────────────────
@@ -1645,7 +1740,7 @@ export function buildLandmarks(town, groundHeight) {
     persianaV: std(0x3e4a3a, { roughness: 0.7 }),
     hojas: std(0xffffff, { vertexColors: true, map: ombuLeafTex(), alphaTest: 0.45, side: THREE.DoubleSide, roughness: 0.6 }),
     azulejo: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.34), roughness: 0.3, metalness: 0.05 }),
-    azulejoK: std(0xffffff, { map: checkerTex('#2f4e8c', '#f2f0ea', 2, 0.22), roughness: 0.3, side: THREE.DoubleSide }),
+    azulejoK: std(0xffffff, { map: stripeTex(), roughness: 0.3, side: THREE.DoubleSide }),
     azulejoP: std(0xffffff, { map: checkerTex('#2f4e8c', '#e9e3d0', 4, 0.6), roughness: 0.35 }),
     ladrillo: std(0xffffff, { map: brickT, bumpMap: brickB, bumpScale: 2 }),
     ladrilloK: std(0xffffff, { map: brickTex() }),
@@ -1664,6 +1759,8 @@ export function buildLandmarks(town, groundHeight) {
     pizarra: std(0x8a8a86, { roughness: 0.7 }),
     ceramica: std(0x3f8a5a, { roughness: 0.35, vertexColors: false }),
     seto: std(0x3f5f2a, { roughness: 1 }),
+    cesped: std(0x4c8a3c, { roughness: 1 }),
+    fundicion: std(0x2c2f2e, { roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }),
     corteza: std(0x7b6d5c, { roughness: 1, flatShading: true }),
     copa: std(0x4e6e2c, { roughness: 0.95, flatShading: true }),
     pintura: std(0xffffff, { vertexColors: true, roughness: 0.5 }),
