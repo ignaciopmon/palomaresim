@@ -368,6 +368,10 @@ export function init(ctx) {
   function animMarker(g, t, dim = 1) {
     const u = g.userData, p = t + u.phase, cp = camera.position;
     const dx = cp.x - g.position.x, dz = cp.z - g.position.z, dCam = Math.hypot(dx, dz, cp.y - g.position.y);
+    // rendimiento: una baliza a más de 420 m no se dibuja (eran ~65 órdenes de dibujo permanentes)
+    const lejos = dCam > 420;
+    if (lejos !== u.lejos) { u.lejos = lejos; for (const k of ['beam', 'disc', 'ring', 'ring2', 'sp']) if (u[k]) u[k].visible = !lejos; }
+    if (lejos) return;
     u.ring.scale.setScalar(u.ringR * (1 + 0.03 * Math.sin(p * 3)));
     const k = (p * 0.55) % 1;
     u.ring2.scale.setScalar(u.ringR * (0.25 + 0.75 * k)); u.ring2.material.opacity = (1 - k) * 0.5 * dim;
