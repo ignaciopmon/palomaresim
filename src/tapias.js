@@ -1138,6 +1138,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
     // cambio de nivel sin hueco: el nuevo entra y el anterior se suelta en el mismo paso
     if (c.walls) { disposeTree(c.walls); verts -= c.nv; }
     c.nv = nv; verts += nv; c.mode = plain ? 1 : 2; c.want = 0;
+    { const cs = (c.d ?? 0) < (LOD && LOD.shadowFar > 0 ? LOD.shadowFar : 60); g.userData.cast = cs; for (const m of g.children) m.castShadow = cs; }
     freeAfterUpload(g); c.walls = g; group.add(g);
   }
   function* buildDeco(c) {
@@ -1153,6 +1154,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const update = (x, z) => {
     for (const c of cells.values()) {
       const d = Math.hypot(Math.max(Math.abs(x - c.cx) - CELL / 2, 0), Math.max(Math.abs(z - c.cz) - CELL / 2, 0));
+      c.d = d;
       if (c.jobs.length) {
         // LOD: detalle (pilares, albardilla, zócalo, rejas con tela, setos con volumen, trepadoras, testeros, buzones)
         // en las celdas a menos de LOD.tapias (src/lod.js, según la calidad); más lejos, muro plano
@@ -1160,6 +1162,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
         if (d < WALL_R) {
           if (c.mode !== m && c.want !== m) { if (c.want) stream.cancel('tw' + c.k + c.want); c.want = m; stream.request('tw' + c.k + m, d + (m === 2 ? 0 : 20), () => buildWalls(c, m === 1)); }
         } else if (d > WALL_R + DROP) { if (c.want) { stream.cancel('tw' + c.k + c.want); c.want = 0; } if (c.walls) { disposeTree(c.walls); verts -= c.nv; c.walls = null; c.mode = 0; } }
+        // sombra proyectada solo en las celdas a menos de LOD.shadowFar (las lejanas solo la reciben)
+        if (c.walls) { const cs = d < (LOD && LOD.shadowFar > 0 ? LOD.shadowFar : 60); if (c.walls.userData.cast !== cs) { c.walls.userData.cast = cs; for (const m of c.walls.children) m.castShadow = cs; } }
       }
       if (c.tiles.length) {
         if (d < TILE_R) { if (!c.deco) stream.request('td' + c.k, d + 30, () => buildDeco(c)); }

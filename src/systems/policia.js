@@ -1179,7 +1179,7 @@ export function init(ctx) {
     car.reconocido = true; describe(car, false, 1);
     const before = nivel();
     // si un testigo ya dio el aviso de ESE coche y te están buscando, verlo es solo recuperar el contacto
-    if (!(car.avisoTestigo && before >= 1)) raise(1.0);
+    if (!(car.avisoTestigo && before >= 1)) raise(1.5);
     if (before === 0 || INF.robo.amt >= (INF[mainReason]?.amt || 0)) mainReason = 'robo';
     reasons.push('robo'); if (reasons.length > 8) reasons.shift();
     seenT = 0; lostSaid = false; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now;

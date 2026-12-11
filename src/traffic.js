@@ -143,7 +143,7 @@ const ZONE_PARK = {
   carramolos: ZONE_PARK_KIND.rural, ctra_mairena: ZONE_PARK_KIND.rural, diseminado: ZONE_PARK_KIND.rural, riopudio: ZONE_PARK_KIND.rural,
   rural_oeste: ZONE_PARK_KIND.rural, sur_corredor: ZONE_PARK_KIND.rural, poligono: ZONE_PARK_KIND.industrial, puebla_rio_ctra: ZONE_PARK_KIND.industrial,
 };
-export function buildParked(town, groundHeight, collider, avoid) {
+export function buildParked(town, groundHeight, collider, avoid, opt = {}) {
   const group = new THREE.Group(); group.name = 'parked-cars';
   const roadEdges = edgeGrid(town.roadway, 10);
   const inRoad = polyIndex(town.roadway || [], 25);
@@ -361,14 +361,16 @@ export function buildParked(town, groundHeight, collider, avoid) {
   }
   group.userData.count = N;
   group.userData.cars = placed;            // {x,z,heading,color,kind,y}: la física los reconoce por s.body = 'parked'+índice
-  return { group, segs, cars: placed, update: N ? makeParkedView(group, placed) : () => {} };
+  return { group, segs, cars: placed, update: N ? makeParkedView(group, placed, opt.lod) : () => {} };
 }
 
 // Vista compactada: solo los coches a menos de R m de la cámara, copiados de la malla maestra de poses cuando la
 // cámara se mueve o la física mueve algún coche (versión del búfer). Cerca (< PARK_NEAR) con detalle 1 (lunas con
 // interior, matrículas); lejos, detalle 0 (menos triángulos y dos mallas por tipología).
+// Distancias por calidad (src/lod.js: lod.aparcados y lod.aparcadosCerca; se leen en cada actualización, así que
+// cambiar de calidad en marcha se nota al momento). Sin tabla, las de antes. Sombra: solo la capa cercana.
 const PARK_R = 480, PARK_CELL = 100, PARK_NEAR = 70;
-function makeParkedView(group, cars) {
+function makeParkedView(group, cars, lod = null) {
   const master = group.children.find(o => o.isInstancedMesh);
   const view = new THREE.Group(); view.name = 'parked-cars-cerca'; group.add(view);
   const cells = new Map();
@@ -382,19 +384,20 @@ function makeParkedView(group, cars) {
     Ly.meshes = Ly.parts.map(p => {
       const m = new THREE.InstancedMesh(p.geo, p.mat, Ly.cap); m.name = 'parked-cars-vista';
       if (p.paint) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(Ly.cap * 3), 3);
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = !p.mat.transparent; m.receiveShadow = p.paint; m.count = 0; m.userData.paint = p.paint;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.castShadow = Ly.det === 1 && !p.mat.transparent; m.receiveShadow = p.paint; m.count = 0; m.userData.paint = p.paint;
       view.add(m); return m;
     });
   };
-  let lx = 1e9, lz = 1e9, ver = -1;
+  let lx = 1e9, lz = 1e9, ver = -1, lsig = '';
   const col = new THREE.Color();
   return function update(x, z) {
     const v = master.instanceMatrix.version;
-    if ((x - lx) ** 2 + (z - lz) ** 2 < 100 && v === ver) return;
-    lx = x; lz = z; ver = v;
+    const RR = lod?.aparcados ?? PARK_R, NR = Math.min(RR, lod?.aparcadosCerca ?? PARK_NEAR), sig = RR + '|' + NR;
+    if ((x - lx) ** 2 + (z - lz) ** 2 < 100 && v === ver && sig === lsig) return;
+    lx = x; lz = z; ver = v; lsig = sig;
     for (const K of layers) for (const Ly of K) Ly.sel.length = 0;
-    const R2 = PARK_R * PARK_R, N2 = PARK_NEAR * PARK_NEAR;
-    for (let i = Math.floor((x - PARK_R) / PARK_CELL); i <= Math.floor((x + PARK_R) / PARK_CELL); i++) for (let j = Math.floor((z - PARK_R) / PARK_CELL); j <= Math.floor((z + PARK_R) / PARK_CELL); j++) {
+    const R2 = RR * RR, N2 = NR * NR;
+    for (let i = Math.floor((x - RR) / PARK_CELL); i <= Math.floor((x + RR) / PARK_CELL); i++) for (let j = Math.floor((z - RR) / PARK_CELL); j <= Math.floor((z + RR) / PARK_CELL); j++) {
       const a = cells.get(i * 100003 + j); if (a) for (const id of a) { const c = cars[id], d2 = (c.x - x) ** 2 + (c.z - z) ** 2; if (d2 < R2) layers[c.ki < 0 ? 0 : c.ki][d2 < N2 ? 0 : 1].sel.push(id); }
     }
     const src = master.instanceMatrix.array;

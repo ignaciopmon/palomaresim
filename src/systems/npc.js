@@ -1782,14 +1782,17 @@ export async function init(ctx) {
     const n = fleet.filter(f => f === type).length, tp = VT.T[type]; if (!n) continue;
     vMeshes[type] = tp.parts.map(p => {
       const m = new THREE.InstancedMesh(p.geo, p.mat, n); m.name = 'npc-veh-' + type;
-      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = p.mat !== VT.indL && p.mat !== VT.indR; m.receiveShadow = p.mat === VT.paint;
+      m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = true; m.castShadow = p.mat !== VT.indL && p.mat !== VT.indR; m.receiveShadow = p.mat === VT.paint;
+      m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.visible = false;
       for (let i = 0; i < n; i++) { m.setMatrixAt(i, ZERO); m.setColorAt(i, col.setHex(0xffffff)); }
       scene.add(m); return m;
     });
   }
+  const vBox = {}; for (const k of Object.keys(vMeshes)) vBox[k] = { n: 0, x0: 0, x1: 0, z0: 0, z1: 0, y: 0 };
+  const wBox = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y: 0 };
   const NW = fleet.reduce((s, f) => s + VT.T[f].wheels.length, 0);
   const tires = new THREE.InstancedMesh(VT.tireG, VT.tireM, NW), rims = new THREE.InstancedMesh(VT.rimG, VT.rimM, NW);
-  for (const m of [tires, rims]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = true; for (let i = 0; i < NW; i++) m.setMatrixAt(i, ZERO); scene.add(m); m.name = 'npc-wheels'; }
+  for (const m of [tires, rims]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.visible = false; m.castShadow = true; for (let i = 0; i < NW; i++) m.setMatrixAt(i, ZERO); scene.add(m); m.name = 'npc-wheels'; }
   {
     let wi = 0; const cnt = {};
     fleet.forEach((type, id) => {
@@ -4115,8 +4118,35 @@ export async function init(ctx) {
       beams.setMatrixAt(v.id, mR);
     }
     beams.instanceMatrix.needsUpdate = true;
-    for (const ms of Object.values(vMeshes)) for (const m of ms) { m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true; }
-    tires.instanceMatrix.needsUpdate = true; rims.instanceMatrix.needsUpdate = true;
+    // mallas por tipo: ocultas si no hay ningún vehículo de ese tipo activo; si hay, esfera envolvente de los
+    // activos (el recorte por frustum funciona: antes iban todas con frustumCulled = false, siempre dibujadas)
+    for (const k in vBox) { const b = vBox[k]; b.n = 0; b.x0 = b.z0 = 1e9; b.x1 = b.z1 = -1e9; b.y = 0; }
+    let wAny = false;
+    for (const v of vehicles) {
+      if (!v.active) continue;
+      const b = vBox[v.mk || v.type]; if (!b) continue;
+      b.n++; wAny = true; b.y += v.y;
+      if (v.x - v.halfL < b.x0) b.x0 = v.x - v.halfL; if (v.x + v.halfL > b.x1) b.x1 = v.x + v.halfL;
+      if (v.z - v.halfL < b.z0) b.z0 = v.z - v.halfL; if (v.z + v.halfL > b.z1) b.z1 = v.z + v.halfL;
+      const w = wBox; if (v.x < w.x0) w.x0 = v.x; if (v.x > w.x1) w.x1 = v.x; if (v.z < w.z0) w.z0 = v.z; if (v.z > w.z1) w.z1 = v.z; w.y = v.y;
+    }
+    for (const k in vMeshes) {
+      const b = vBox[k], vis = b.n > 0;
+      for (const m of vMeshes[k]) {
+        m.visible = vis;
+        if (!vis) continue;
+        m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true;
+        const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
+        sp.center.set((b.x0 + b.x1) / 2, b.y / b.n + 1.5, (b.z0 + b.z1) / 2); sp.radius = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4;
+      }
+    }
+    for (const m of [tires, rims]) {
+      m.visible = wAny; if (!wAny) continue;
+      const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
+      sp.center.set((wBox.x0 + wBox.x1) / 2, wBox.y, (wBox.z0 + wBox.z1) / 2); sp.radius = Math.hypot(wBox.x1 - wBox.x0, wBox.z1 - wBox.z0) / 2 + 8;
+      m.instanceMatrix.needsUpdate = true;
+    }
+    wBox.x0 = wBox.z0 = 1e9; wBox.x1 = wBox.z1 = -1e9;
 
     ctx.autobus?.post?.(dt);                   // pasajero: cámara y posición con el autobús ya movido
     const ms = performance.now() - tA;
