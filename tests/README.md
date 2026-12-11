@@ -52,6 +52,14 @@ fuera del término, NaN) son de cero absoluto.
 6. **juego**: choque a 60 km/h contra un muro (se para, no atraviesa, daños); atropello a 30 km/h (sin NaN, acaba
    en el suelo/herido); robo de un aparcado (acaba conduciéndolo); a pie a la Plaza de Andalucía por los peldaños
    (y ≈ 35,2) y contra el murete este (no entra).
+6b. **informes** (en `full`; `tests/lib/informes.js`): lo que pidieron los primeros jugadores. Estrellas de lío
+   (sin testigo no hay delito; el dueño denuncia tarde y solo marca el coche; +1 nivel al reconocerlo de cerca, una
+   vez; avisos seguidos: un nivel como mucho y tiempo mínimo entre subidas; abandonar el coche despista),
+   detención visible (alto, agente a pie, captura, fundido, hora, Jefatura) y huida, agentes a pie (uniforme,
+   ronda, testigo con aviso al instante, se cansan), patrullas en calma (1) y refuerzos desde la Jefatura o las
+   entradas, la Jefatura como base (icono del HUD, patrullas aparcadas), huella del autobús sin pisar isletas,
+   tabla de daños farola/muro/aparcado a 10–100 km/h, vallas con reja (hTotal), capó/techo pisables y cámara
+   (mismo giro a 60/25/12 fps, sin saltos, sensibilidad).
 7. **geometria**: `counts.malColocados` de props-street, coches aparcados en edificios, `terrain.height` finito
    en ≥ 200 puntos del término, hitos con > 100 mallas, puntos de carril dentro de edificios o fuera del término.
 8. **render** (`--render`): draw calls, triángulos (total y del pase de sombras, y su fracción sobre el pase

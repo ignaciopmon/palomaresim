@@ -282,7 +282,7 @@ export function init(ctx) {
     return { x: cx, z: cz, door, spots, lane: ln, inMap: !!poly };
   })();
   ctx.jefatura = jefatura;
-  // entradas del pueblo por carretera: carriles que empiezan en un nodo sin carriles que lleguen (el borde del mapa)
+  // entradas del pueblo por carretera: carriles que salen de un nodo del borde del término (npc.js: node.border)
   const entradas = (() => {
     const out = [];
     for (const l of RG.lanes) if (l.from?.border && l.len > 25 && l.pts.length > 3 && (l.vmax || 0) >= 8) { const i = Math.min(l.pts.length - 2, 3); out.push({ l, i, x: l.pts[i].x, z: l.pts[i].z }); }
@@ -763,6 +763,10 @@ export function init(ctx) {
       if (!g.visible || v.baseDrawn === v.baseK + ':' + v.x) return;
       v.baseDrawn = v.baseK + ':' + v.x;
     } else { g.visible = true; v.baseDrawn = null; }
+    // sombras según la distancia (src/lod.js: shadowFar; un coche es grande: el doble)
+    { const dc = Math.hypot(v.x - camera.position.x, v.z - camera.position.z), sh = dc < (ctx.lod?.shadowFar ?? 90) * 2;
+      if (v.shadowOn !== sh) { v.shadowOn = sh; g.traverse(o => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = sh && o.userData.cs0; } }); }
+      if (dc > 650) { g.visible = false; return; } }
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = 1.3, hw = 0.7;
     const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);
     const hR = terrain.height(v.x + rx * hw, v.z + rz * hw), hL = terrain.height(v.x - rx * hw, v.z - rz * hw);
@@ -1717,6 +1721,7 @@ export function init(ctx) {
   function pieOne(a, dt, camX, camZ) {
       const dCam = Math.hypot(a.x - camX, a.z - camZ), dP = Math.hypot(a.x - pp.x, a.z - pp.z);
       // lejos de todo: se mueven a saltos (0,5 s) y no se dibujan
+      if (!Number.isFinite(a.h)) a.h = 0;
       const far = dCam > 220 && dP > 220 && a.mode === 'ronda';
       if (far) { a.lodT -= dt; if (a.lodT > 0) { a.fig.visible = false; return; } dt = 0.5; a.lodT = 0.5; }
       a.t += dt; a.radioT = Math.max(0, a.radioT - dt);

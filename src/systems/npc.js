@@ -3470,6 +3470,21 @@ export async function init(ctx) {
   const WALKISH = new Set(['walk', 'wait', 'idle', 'return', 'chat', 'angry', 'follow', 'talk2']);
   function renderPed(p, dt) {
     const L = p.look, a = p.anim;
+    // nivel de detalle (src/lod.js): más allá de peopleFar no se dibuja; más allá de peopleShadow, la pose se
+    // rehace a 10 Hz (entre medias se reutiliza la última)
+    const LD = ctx.lod, ddx = p.x - camera.position.x, ddz = p.z - camera.position.z, d2 = ddx * ddx + ddz * ddz;
+    if (LD) {
+      if (d2 > LD.peopleFar * LD.peopleFar) { p.lodAcc = 0.1; return; }
+      if (d2 > LD.peopleShadow * LD.peopleShadow && a.pose) {
+        p.lodAcc = (p.lodAcc || 0) + dt;
+        if (p.lodAcc < 0.1) {
+          const prop0 = L.cane ? (p.state === 'sit' ? 3 : WALKISH.has(p.state) ? 1 : 0) : L.cart ? (WALKISH.has(p.state) ? 2 : 0) : 0;
+          crowd.add(p.i, L, a.pose, p.x, p.y + p.lift, p.z, p.pitch, -p.h + p.spin, p.roll, d2, prop0, p.y);
+          return;
+        }
+        dt = p.lodAcc; p.lodAcc = 0;
+      }
+    }
     a.lookY = p.headYaw;
     if (p.waveT > 0) p.waveT -= dt;
     a.waveW += ((p.waveT > 0 ? 1 : 0) - a.waveW) * Math.min(1, dt * 6);

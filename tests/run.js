@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Batería de regresión de PalomareSim. Uso:
 //   node tests/run.js [--suite quick|full|render] [--render] [--shots] [--only grupo,grupo] [--update-baseline] [--keep] [--calidades baja,alta]
-// Grupos: build, arranque, geometria, simulacion, trafico, autobus, juego, render, capturas
+// Grupos: build, arranque, geometria, simulacion, trafico, autobus, juego, informes, render, capturas
 // quick = build + arranque + geometria + simulacion · full = quick + trafico + autobus + juego · render = build + render + capturas
 import fs from 'node:fs';
 import path from 'node:path';
@@ -10,12 +10,13 @@ import { withGame } from './lib/browser.js';
 import { Report, FAIL, CRASH } from './lib/report.js';
 import * as grp from './lib/groups.js';
 import { estructura, capturas } from './lib/render.js';
+import { informes } from './lib/informes.js';
 
 const argv = process.argv.slice(2);
 const arg = (k, d) => { const i = argv.findIndex(a => a === '--' + k || a.startsWith('--' + k + '=')); if (i < 0) return d; const a = argv[i]; return a.includes('=') ? a.split('=').slice(1).join('=') : (argv[i + 1] && !argv[i + 1].startsWith('--') ? argv[i + 1] : true); };
 const SUITES = {
   quick: ['build', 'arranque', 'geometria', 'simulacion'],
-  full: ['build', 'arranque', 'geometria', 'simulacion', 'trafico', 'autobus', 'juego'],
+  full: ['build', 'arranque', 'geometria', 'simulacion', 'trafico', 'autobus', 'juego', 'informes'],
   render: ['build', 'render', 'capturas'],
 };
 const suite = arg('suite', 'quick');
@@ -92,6 +93,9 @@ try {
   if (has('autobus')) await session('autobus', { query: 'render=0&nostart=1&x=20&z=18' }, G => grp.autobus(G, R, { secs: +arg('bus-secs', 360) }));
   // ── 6. jugabilidad
   if (has('juego')) await session('juego', { query: 'render=0&nostart=1&x=20&z=18&policia=0' }, G => grp.jugabilidad(G, R));
+  // ── 6b. informes de jugadores (policía, detención, agentes a pie, Jefatura, bus en glorietas, daños, vallas,
+  //        capó pisable, cámara): con la policía activa
+  if (has('informes')) await session('informes', { query: 'render=0&nostart=1&x=20&z=18' }, G => informes(G, R));
   // ── 8, 9. render
   if (has('render') || has('capturas')) {
     await session('render', { query: 'nostart=1&hora=12&calidad=media&cam=' + '-5,22,55,25,0,22', stopLoop: true, viewport: { width: 1280, height: 720 } }, async G => {

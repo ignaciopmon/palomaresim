@@ -397,7 +397,8 @@ export async function informes(G, R) {
     const out = { log, agMin: +agMin.toFixed(1), tMove, fadeAtMove, dDoor: +Math.hypot(ps.x - J.door.x, ps.z - J.door.z).toFixed(1), mode: ps.mode, hour0: h0, hour1: g.ctx.ambience?.hour, txt: txt.slice(0, 160) };
     // huir: a pie, cuando el agente da el alto, echar a correr
     Pol.limpiar(); for (const o of Pol.patrullas) Pol._debug.parkAtBase(o);
-    I.toFoot(); I.place(st.x, st.z, st.a); Pol._debug.grace = 0; Pol._debug.setLio(1.5);
+    I.toFoot(); c.x = st.x - st.fx * 80; c.z = st.z - st.fz * 80; c.speed = 0; P.resetCarVert(c); c.px = c.x; c.pz = c.z;   // el coche, fuera de la carrera
+    I.place(st.x, st.z, st.a); Pol._debug.grace = 0; Pol._debug.setLio(1.5);
     Object.assign(v, { mode: 'persigue', active: true, siren: true, x: st.x - st.fx * 10, z: st.z - st.fz * 10, h: st.a, v: 0, vuelta: false, salida: false, needPath: true });
     lk.x = ps.x; lk.z = ps.z; lk.t = 1e9;
     let alto = false; I.run(8, 1 / 30, () => { if (Pol.detencion?.fase === 'alto' || Pol.agente) { alto = true; return false; } });
@@ -442,11 +443,11 @@ export async function informes(G, R) {
     Pol.limpiar(); I.quiet(ag.x, ag.z, 60);
     const fx = Math.sin(ag.h), fz = -Math.cos(ag.h);
     let spot = null;
-    for (const d of [6, 8, 10, 4]) for (let k = 0; k < 12 && !spot; k++) { const a = ag.h + (k % 2 ? 1 : -1) * Math.ceil(k / 2) * 0.25, x = ag.x + Math.sin(a) * d, z = ag.z - Math.cos(a) * d; if (P.freeSpot(x, z, 0.35) && !g.ctx.collider.crosses(ag.x, ag.z, x, z) && g.ctx.npc.graph.raster.at(x, z) !== 3) spot = { x, z }; }
+    for (const d of [6, 8, 10, 4]) for (let k = 0; k < 16 && !spot; k++) { const a = k * 0.3927, x = ag.x + Math.sin(a) * d, z = ag.z - Math.cos(a) * d; if (P.freeSpot(x, z, 0.35) && !g.ctx.collider.crosses(ag.x, ag.z, x, z) && g.ctx.npc.graph.raster.at(x, z) !== 3) spot = { x, z }; }
     if (!spot) spot = { x: ag.x + 2, z: ag.z };
     I.place(spot.x, spot.z, ag.h);
     const r0 = Pol.stats.radioPie || 0;
-    out.pre = { grace: Pol._debug.grace, mode: ag.mode, d: +Math.hypot(ag.x - ps.x, ag.z - ps.z).toFixed(1), w: !!Pol._debug.witness(ps.x, ps.z) };
+    out.pre = { h: ag.h, grace: Pol._debug.grace, mode: ag.mode, d: +Math.hypot(ag.x - ps.x, ag.z - ps.z).toFixed(1), w: !!Pol._debug.witness(ps.x, ps.z) };
     const ok = Pol._debug.infraction('atropello', ps.x, ps.z);
     out.testigo = ok; out.radio = (Pol.stats.radioPie || 0) - r0; out.nivel = Pol.nivel; out.seenT = +Pol._debug.seenT.toFixed(2);
     // persecución: el jugador huye corriendo; el agente arranca fuerte y se cansa

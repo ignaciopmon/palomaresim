@@ -196,7 +196,13 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   });
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
-  dom.addEventListener('click', () => { if (document.pointerLockElement !== dom) dom.requestPointerLock?.(); });
+  // ratón «en bruto» (sin la aceleración del sistema) si el navegador lo admite; si no, la captura normal
+  dom.addEventListener('click', () => {
+    if (document.pointerLockElement === dom || !dom.requestPointerLock) return;
+    let r; try { r = dom.requestPointerLock({ unadjustedMovement: true }); } catch (_) { r = null; }
+    if (r && typeof r.catch === 'function') r.catch(() => { try { dom.requestPointerLock(); } catch (_) { /* sin captura */ } });
+    else if (r === null) { try { dom.requestPointerLock(); } catch (_) { /* sin captura */ } }
+  });
   // Cámara con el ratón: movementX/Y se ACUMULAN entre fotogramas y se aplican enteros una vez por fotograma
   // (el ángulo girado no depende de los fps ni hay suavizado que meta retardo). Se descartan los saltos
   // espurios del navegador justo al capturar/soltar el puntero (primer evento con un movementX enorme).
@@ -989,6 +995,11 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       sane(c);
       syncBody(c);
       if (driven || !c.asleep) poseCar(c, dt);
+      // sombras y dibujo según la distancia a la cámara (src/lod.js: shadowFar; un coche, el doble)
+      const dcx = c.x - camera.position.x, dcz = c.z - camera.position.z, dc2 = dcx * dcx + dcz * dcz, sf = (gctx()?.lod?.shadowFar ?? 90) * 2;
+      const sh = dc2 < sf * sf, vis = dc2 < 650 * 650;
+      if (c.shadowOn !== sh) { c.shadowOn = sh; c.mesh.traverse(o => { if (o.isMesh) { if (o.userData.cs0 === undefined) o.userData.cs0 = o.castShadow; o.castShadow = sh && o.userData.cs0; } }); }
+      if (c.mesh.visible !== vis) c.mesh.visible = vis;
     }
     sanePlayer();
     healthTick(dt);
