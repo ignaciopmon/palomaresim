@@ -112,6 +112,23 @@ export function npcMass(v) {
 // personaje a pie
 const WALK = { walk: 2.4, run: 6.5, acc: 12, dec: 16, air: 3, jump: 4.7, step: 0.36, r: 0.32 };
 
+// ------------------------------------------------------------------ coches pisables a pie (por zonas)
+// Altura de la chapa sobre la base del coche a lo largo del eje (s hacia delante, models.js: CAR_KINDS.top/gh):
+// capó y maletero siguen el perfil de la cintura; el habitáculo (parabrisas + techo + luneta) es un bloque a la
+// altura del techo (el cristal no se sube andando: hay que saltar del capó al techo). Furgonetas: caja alta.
+const CAR_TOPS = new Map();
+export function carTopProfile(kind) {
+  let P = CAR_TOPS.get(kind); if (P) return P;
+  const sp = CAR_KINDS[kind] || CAR_KINDS.compacto, gh = sp.gh, top = sp.top;
+  const at = s => { if (s <= top[0][0]) return top[0][1]; for (let i = 1; i < top.length; i++) if (s <= top[i][0]) { const a = top[i - 1], b = top[i], t = (s - a[0]) / (b[0] - a[0] || 1); return a[1] + (b[1] - a[1]) * t; } return top[top.length - 1][1]; };
+  const HL = sp.L / 2, HW = sp.W / 2, N = 48, y = new Float32Array(N + 1);
+  for (let i = 0; i <= N; i++) { const s = -HL + 2 * HL * i / N; y[i] = s < gh.a0 && s > gh.c0 ? Math.max(gh.roof, at(s)) : at(s); }
+  P = { kind, HL, HW, N, y, roof: gh.roof, hood: at((gh.a0 + HL) / 2), trunk: at((gh.c0 - HL) / 2) };
+  P.h = s => { const u = (s + HL) / (2 * HL) * N; if (u <= 0) return y[0]; if (u >= N) return y[N]; const i = u | 0; return Math.max(y[i], y[Math.min(N, i + 1)]); };
+  CAR_TOPS.set(kind, P);
+  return P;
+}
+
 export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   const person = makePerson(); scene.add(person);
   const h0 = spawn.heading || 0;

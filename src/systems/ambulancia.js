@@ -138,7 +138,7 @@ export function init(ctx) {
     const u = mesh.userData;
     const p0 = pts[0], p1 = pts[1];
     const v = { x: p0.x, z: p0.z, h: Math.atan2(p1.x - p0.x, -(p1.z - p0.z)), v: 9, halfL: u.halfL, halfW: u.halfW, active: true, mesh, pts, k: 0, s: 0, siren: true, blk: 0, y: terrain.height(p0.x, p0.z), pitch: 0, spin: 0, ambulancia: true };
-    v.body = collider.addBody?.('ambulancia' + stats.servicios, v.x, v.z, v.h, v.halfL, v.halfW, 2.6);
+    v.body = collider.addBody?.('ambulancia' + stats.servicios, v.x, v.z, v.h, v.halfL, v.halfW, 2.6); if (v.body) v.body.solid = true;
     if (v.body) { v.body.m = undefined; v.body.amb = v; }
     vehiculos.push(v); s.veh = v; s.estado = 'viene'; s.t = 0;
     return true;

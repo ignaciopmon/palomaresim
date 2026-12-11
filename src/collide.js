@@ -9,7 +9,9 @@
 //    pide (opt.mask & 1): el tráfico y los peatones NPC siguen como antes; el jugador sí choca con ellos.
 //    Cada círculo puede llevar `h` (altura: se puede pasar por encima saltando) y `ref` (datos del dueño).
 //
-// resolve(p, r[, opt]) — empuja p={x,z} fuera; opt = { mask, hits: [], skip: cuerpo, skipFree, footY, groundY }
+// resolve(p, r[, opt]) — empuja p={x,z} fuera; opt = { mask, hits: [], skip: cuerpo, skipFree, skipCars, footY, groundY }
+//    skipCars: ningún cuerpo móvil cuenta salvo los marcados body.solid (el jugador a pie pisa los coches por zonas).
+//    Altura de un segmento: sg.hTotal (cerramiento completo: murete + reja/panel/malla/seto) o, si no hay, sg.h.
 //    skipFree: no cuentan los cuerpos de coches sueltos (body.free), que el coche del jugador resuelve aparte.
 // addBody/removeBody: cuerpos móviles creados después (coches sueltos: el del jugador, robados, abandonados),
 //    para que el tráfico, los peatones y la cámara los vean como obstáculo.
@@ -105,7 +107,7 @@ export function makeCollider(segs, cell = 12) {
   const NOOPT = {};
   function resolve(p, r, opt = NOOPT) {
     let hit = false;
-    const hits = opt.hits, skip = opt.skip, mask = opt.mask | 0, skipFree = !!opt.skipFree;
+    const hits = opt.hits, skip = opt.skip, mask = opt.mask | 0, skipFree = !!opt.skipFree, skipCars = !!opt.skipCars;
     const above = opt.footY != null ? opt.footY - (opt.groundY ?? -1e9) : -1;   // altura de los pies sobre el suelo
     for (let it = 0; it < 3; it++) {
       const i0 = Math.floor((p.x - r) / cell), i1 = Math.floor((p.x + r) / cell);
@@ -117,7 +119,10 @@ export function makeCollider(segs, cell = 12) {
           const id = a[n], s = segs[id];
           if (skip && segBody[id] === skip) continue;
           if (skipFree && segBody[id]?.free) continue;
-          if (s.h != null && above > s.h) continue;          // muro bajo con altura conocida: se pasa por encima
+          if (skipCars && segBody[id] && !segBody[id].solid) continue;   // coches: el jugador a pie los resuelve por zonas (player.js)
+          // muro bajo con altura conocida: se pasa por encima si los pies van más altos que TODO el cerramiento
+          // (murete + reja/panel/malla: sg.hTotal, contrato de tapias.js); los muretes sin reja usan h
+          { const ht = s.hTotal ?? s.h; if (ht != null && above > ht) continue; }
           const dx = s[2] - s[0], dz = s[3] - s[1], l2 = dx * dx + dz * dz || 1e-9;
           let t = ((p.x - s[0]) * dx + (p.z - s[1]) * dz) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
           const qx = s[0] + dx * t, qz = s[1] + dz * t, ex = p.x - qx, ez = p.z - qz, d2 = ex * ex + ez * ez;
