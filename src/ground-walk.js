@@ -42,9 +42,32 @@ export function* buildWalk(w, hT, nT, walkMat, curbMat, out, swAt = null) {
   g.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
   g.setAttribute('aRaise', new THREE.BufferAttribute(rai, 1));
   g.setAttribute('aSw', new THREE.BufferAttribute(sw, 2));
-  g.setIndex(new THREE.BufferAttribute(T.slice(), 1));
-  g.computeBoundingSphere(); g.computeBoundingBox();
-  const walk = new THREE.Mesh(g, walkMat); walk.receiveShadow = true; walk.castShadow = false; walk.name = 'acera';
+  // trozos de CH_S m (mismos atributos, índices propios): se descartan fuera de cámara y se ocultan lejos
+  const CH_S = 100, chunks = new Map(), ckey = (x, z) => Math.floor(x / CH_S) + ',' + Math.floor(z / CH_S), corner = k => { const [i, j] = k.split(',').map(Number); return [i * CH_S, j * CH_S, CH_S]; };
+  for (let t = 0; t < nt; t++) {
+    const a = T[t * 3], b = T[t * 3 + 1], c = T[t * 3 + 2];
+    const k = ckey((V[a * 3] + V[b * 3] + V[c * 3]) / 3, (V[a * 3 + 1] + V[b * 3 + 1] + V[c * 3 + 1]) / 3);
+    let L = chunks.get(k); if (!L) chunks.set(k, L = []); L.push(a, b, c);
+    if ((t & 16383) === 16383) yield;
+  }
+  const grp = new THREE.Group(); grp.name = 'aceras';
+  const bsOf = (P, idx) => {
+    let x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
+    for (const i of idx) { const x = P[i * 3], y = P[i * 3 + 1], z = P[i * 3 + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    const bb = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1));
+    return [bb, bb.getBoundingSphere(new THREE.Sphere())];
+  };
+  const IT = nv > 65535 ? Uint32Array : Uint16Array;
+  for (const [k, L] of chunks) {
+    const cg = new THREE.BufferGeometry();
+    for (const n of ['position', 'normal', 'aRaise', 'aSw']) cg.setAttribute(n, g.attributes[n]);
+    cg.setIndex(new THREE.BufferAttribute(IT.from(L), 1));
+    [cg.boundingBox, cg.boundingSphere] = bsOf(pos, L);
+    const walk = new THREE.Mesh(cg, walkMat); walk.receiveShadow = true; walk.castShadow = false; walk.name = 'acera';
+    walk.userData.c = corner(k);
+    grp.add(walk);
+    yield;
+  }
   yield;
   // caras: bordillo (cara vertical + chaflán de 1,5 cm) por arista de borde
   const CH = 0.015, DEEP = 0.05;
@@ -74,17 +97,28 @@ export function* buildWalk(w, hT, nT, walkMat, curbMat, out, swAt = null) {
     v += 6; q += 12;
     if ((e & 2047) === 2047) yield;
   }
-  let curbMesh = null;
+  // bordillos: también por trozos (sombra solo de los cercanos)
   if (q) {
-    const h = new THREE.BufferGeometry();
-    h.setAttribute('position', new THREE.BufferAttribute(cp.subarray(0, v * 3), 3));
-    h.setAttribute('normal', new THREE.BufferAttribute(cn.subarray(0, v * 3), 3));
-    h.setAttribute('aCuv', new THREE.BufferAttribute(cu.subarray(0, v * 2), 2));
-    h.setAttribute('color', new THREE.BufferAttribute(cc.subarray(0, v * 3), 3));
-    h.setIndex(new THREE.BufferAttribute(ci.subarray(0, q), 1));
-    h.computeBoundingSphere(); h.computeBoundingBox();
-    curbMesh = new THREE.Mesh(h, curbMat); curbMesh.castShadow = true; curbMesh.receiveShadow = true; curbMesh.name = 'bordillo';
+    const byC = new Map();
+    for (let f = 0; f < q; f += 12) { const i0 = ci[f]; const k = ckey(cp[i0 * 3], cp[i0 * 3 + 2]); let L = byC.get(k); if (!L) byC.set(k, L = []); L.push(f); }
+    for (const [k, L] of byC) {
+      const n = L.length, hp = new Float32Array(n * 18), hn = new Float32Array(n * 18), hu = new Float32Array(n * 12), hc = new Float32Array(n * 18), hi = new Uint32Array(n * 12);
+      L.forEach((f, j) => {
+        const v0 = ci[f];
+        hp.set(cp.subarray(v0 * 3, v0 * 3 + 18), j * 18); hn.set(cn.subarray(v0 * 3, v0 * 3 + 18), j * 18);
+        hu.set(cu.subarray(v0 * 2, v0 * 2 + 12), j * 12); hc.set(cc.subarray(v0 * 3, v0 * 3 + 18), j * 18);
+        for (let m = 0; m < 12; m++) hi[j * 12 + m] = ci[f + m] - v0 + j * 6;
+      });
+      const h = new THREE.BufferGeometry();
+      h.setAttribute('position', new THREE.BufferAttribute(hp, 3)); h.setAttribute('normal', new THREE.BufferAttribute(hn, 3));
+      h.setAttribute('aCuv', new THREE.BufferAttribute(hu, 2)); h.setAttribute('color', new THREE.BufferAttribute(hc, 3));
+      h.setIndex(new THREE.BufferAttribute(hi, 1));
+      h.computeBoundingSphere(); h.computeBoundingBox();
+      const curbMesh = new THREE.Mesh(h, curbMat); curbMesh.castShadow = true; curbMesh.receiveShadow = true; curbMesh.name = 'bordillo';
+      curbMesh.userData.c = corner(k);
+      grp.add(curbMesh);
+      yield;
+    }
   }
-  const grp = new THREE.Group(); grp.name = 'aceras'; grp.add(walk); if (curbMesh) grp.add(curbMesh);
   out.group = grp;
 }

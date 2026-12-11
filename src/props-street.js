@@ -8,6 +8,7 @@
 // InstancedMesh "compactados" por celdas de 100 m: en cada actualización solo se copian a la GPU las
 // instancias a menos de R metros de la cámara (un draw call por tipo, triángulos acotados).
 import * as THREE from 'three';
+import { LOD } from './lod.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './props-models.js';
 import { inPolygon } from './collide.js';
@@ -139,6 +140,7 @@ class CellSet {
     if (color) { this.hasColor = true; _col.set(color); this.cols.push(_col.r, _col.g, _col.b); } else this.cols.push(1, 1, 1);
   }
   get count() { return this.pos.length / 2; }
+  small() { this.isSmall = true; return this; }
   build(group) {
     const n = this.count; if (!n) return;
     this.M = new Float32Array(this.mats); this.C = new Float32Array(this.cols); this.mats = this.cols = null;
@@ -157,7 +159,8 @@ class CellSet {
   update(cx, cz) {
     if (!this.mesh) return;
     const im = this.mesh.instanceMatrix.array, ic = this.mesh.instanceColor?.array;
-    const R1 = this.r1, R0 = this.r0, ci0 = Math.floor((cx - R1) / 100), ci1 = Math.floor((cx + R1) / 100), cj0 = Math.floor((cz - R1) / 100), cj1 = Math.floor((cz + R1) / 100);
+    // radios por calidad (src/lod.js: LOD.mobiliario, 120 m en media = ×0,8); lo pequeño no proyecta sombra fuera de alta
+    const k = Math.min(1, LOD.mobiliario / 150), R1 = this.r0 ? this.r1 : this.r1 * k, R0 = this.r0 * k, ci0 = Math.floor((cx - R1) / 100), ci1 = Math.floor((cx + R1) / 100), cj0 = Math.floor((cz - R1) / 100), cj1 = Math.floor((cz + R1) / 100);
     let n = 0;
     for (let i = ci0; i <= ci1; i++) for (let j = cj0; j <= cj1; j++) {
       const a = this.cells.get(key(i, j)); if (!a) continue;
@@ -170,6 +173,7 @@ class CellSet {
       }
     }
     const mesh = this.mesh;
+    mesh.castShadow = this.cast && !(this.isSmall && LOD.calidad !== 'alta');
     mesh.count = n; mesh.visible = n > 0;
     mesh.instanceMatrix.clearUpdateRanges(); mesh.instanceMatrix.addUpdateRange(0, Math.max(16, n * 16)); mesh.instanceMatrix.needsUpdate = true;
     if (ic) { mesh.instanceColor.clearUpdateRanges(); mesh.instanceColor.addUpdateRange(0, Math.max(3, n * 3)); mesh.instanceColor.needsUpdate = true; }
@@ -218,7 +222,7 @@ class DynMerged {
   }
   update(x, z) {
     if (!this.mesh) return;
-    const R = this.r1 + 71, RF = R + 160, sel = []; let n = 0;
+    const R = this.r1 * Math.min(1, LOD.mobiliario / 150) + 71, RF = R + 160, sel = []; let n = 0;
     for (const c of this.cells.values()) {
       const d2 = (c.cx - x) ** 2 + (c.cz - z) ** 2;
       if (d2 < R * R) { if (!c.a) this.bake(c); sel.push(c); n += c.n; } else if (c.a && d2 > RF * RF) { c.a = null; this.baked--; }
@@ -608,9 +612,9 @@ export function buildStreet(o) {
     farolLejosLed: new CellSet('farol-lejos-led', M.geoFarolLejos(true), matMetal, { r0: 150, r1: 520, cast: false }),
     halo: new CellSet('halo', M.geoHalo(), HALO_MAT, { r1: 560, cast: false }),
     banco: new CellSet('banco', M.geoBanco(), matMatte, { r1: 110 }),
-    papelera: new CellSet('papelera', M.geoPapelera(), matMetal, { r1: 85 }),
-    bolardo: new CellSet('bolardo', M.geoBolardo(), matMetal, { r1: 75 }),
-    pilona: new CellSet('pilona', M.geoPilona(), matMetal, { r1: 75 }),
+    papelera: new CellSet('papelera', M.geoPapelera(), matMetal, { r1: 85 }).small(),
+    bolardo: new CellSet('bolardo', M.geoBolardo(), matMetal, { r1: 75 }).small(),
+    pilona: new CellSet('pilona', M.geoPilona(), matMetal, { r1: 75 }).small(),
     contenedor: new CellSet('contenedor', M.geoContenedor(), matMatte, { r1: 140 }),
     soterrado: new CellSet('soterrado', M.geoSoterrado(), matMatte, { r1: 120 }),
     alcorque: new CellSet('alcorque', M.geoAlcorque(1.2).geo(), matFlat, { r1: 90, cast: false }),

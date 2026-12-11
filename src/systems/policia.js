@@ -20,6 +20,7 @@
 //
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
 import { makeCar, animateCar, carMaterials, makePerson, animatePerson, CAR_DIMS, carBand } from '../models.js';
+import * as People from '../people.js';
 import { pointInPoly } from '../collide.js';
 import './policia.css';
 
@@ -240,6 +241,54 @@ export function init(ctx) {
     return { x: x0 + 6, z: z0 + 6 };
   })();
 
+  // Jefatura de la Policía Local (censo de fachadas: edificio blanco de una planta con cuerpo acristalado hacia
+  // la Av. Aljarafe, en el extremo norte de la calle Villanueva del Ariscal). Es la BASE: patrullas aparcadas
+  // delante, agentes que entran y salen, las patrullas salen de aquí y vuelven aquí, y el detenido sale por esta
+  // puerta. Si el edificio no está en el mapa (recorte), se usa la posición del censo.
+  const jefatura = (() => {
+    const IDS = ['OV008193', 'OV008190', 'OV008189'];
+    let poly = null, cx = -396.3, cz = 469.2;
+    for (const id of IDS) { const b = (town.buildings || []).find(o => o.id === id); if (b?.parts?.[0]?.p?.length) { poly = b.parts[0].p; break; } }
+    if (poly) { cx = 0; cz = 0; for (const q of poly) { cx += q[0]; cz += q[1]; } cx /= poly.length; cz /= poly.length; }
+    // calle de servicio: el carril más cercano
+    const ln = nearestLane(cx, cz, 90, 0, 0, false, false);
+    const lp = ln ? ln.l.pts[ln.i] : { x: cx + 20, z: cz };
+    // puerta: la acera libre más cercana al edificio, del lado de la calle
+    let door = null, bd = 1e9;
+    for (let r = 3; r < 40; r += 1) {
+      for (let a = 0; a < 6.283; a += 0.15) {
+        const x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+        if (R.at(x, z) !== 1 || collider.clearance(x, z, 3) < 0.8) continue;
+        const c = r + Math.hypot(x - lp.x, z - lp.z) * 0.35; if (c < bd) { bd = c; door = { x, z }; }
+      }
+      if (door && r > bd) break;
+    }
+    if (!door) door = { x: lp.x, z: lp.z };
+    // dos plazas para las patrullas, fuera de la calzada (la plaza de delante) o, si no cabe, junto al bordillo
+    const spots = [], hl = ln ? Math.atan2(ln.l.pts[Math.min(ln.i + 1, ln.l.pts.length - 1)].x - lp.x, -(ln.l.pts[Math.min(ln.i + 1, ln.l.pts.length - 1)].z - lp.z)) : 0;
+    const okSpot = (x, z, h, road) => {
+      if (R.at(x, z) === 3 || (!road && R.at(x, z) === 2) || collider.clearance(x, z, 3) < 1.15) return false;
+      if (npc.graph.solids?.box?.(x, z, h, 2.15, 0.95)) return false;
+      const fx = Math.sin(h), fz = -Math.cos(h), rx = -fz, rz = fx;
+      for (const [o, l] of [[1.9, 0.8], [1.9, -0.8], [-1.9, 0.8], [-1.9, -0.8], [0, 0]]) { const px = x + fx * o + rx * l, pz = z + fz * o + rz * l; if (R.at(px, pz) === 3 || collider.clearance(px, pz, 2) < 0.25) return false; }
+      for (const o of spots) if (Math.hypot(o.x - x, o.z - z) < 5.2) return false;
+      if (road && nearestLane(x, z, 2.6, 0, 0, true, false)) return false;
+      return true;
+    };
+    for (const road of [false, true]) for (let r = 5; r < 28 && spots.length < 3; r += 1) for (let a = 0; a < 6.283 && spots.length < 3; a += 0.25) {
+      const x = door.x + Math.cos(a) * r, z = door.z + Math.sin(a) * r;
+      for (const h of [hl, hl + Math.PI / 2]) if (spots.length < 3 && okSpot(x, z, h, road)) spots.push({ x, z, h, road });
+    }
+    return { x: cx, z: cz, door, spots, lane: ln, inMap: !!poly };
+  })();
+  ctx.jefatura = jefatura;
+  // entradas del pueblo por carretera: carriles que empiezan en un nodo sin carriles que lleguen (el borde del mapa)
+  const entradas = (() => {
+    const out = [];
+    for (const l of RG.lanes) if (l.from?.border && l.len > 25 && l.pts.length > 3 && (l.vmax || 0) >= 8) { const i = Math.min(l.pts.length - 2, 3); out.push({ l, i, x: l.pts[i].x, z: l.pts[i].z }); }
+    return out;
+  })();
+
   // ================================================================ modelos: coche patrulla y agente
   function stripeTex() {
     const c = document.createElement('canvas'); c.width = 512; c.height = 48; const g = c.getContext('2d');
@@ -294,7 +343,7 @@ export function init(ctx) {
     return g;
   }
   function makeAgent() {
-    const p = makePerson({ shirt: 0xc8e632, pants: 0x1c2638, hair: 0x2b1d14, skin: 0xc18a62 });
+    const p = makePerson({ uniform: 'policia', shirt: 0xc8e632, pants: 0x1c2638, hair: 0x2b1d14, skin: 0xc18a62 });
     // gorra azul marino con visera
     let head = null; p.traverse(o => { if (!head && o.isMesh && o.geometry?.parameters?.radius === 0.105) head = o; });
     if (head) {
@@ -405,12 +454,12 @@ export function init(ctx) {
   }
   // replanificar hacia (tx,tz): se conserva el carril actual y se calcula la ruta más corta (con sirena,
   // también a contramano por las calles de sentido único)
-  function plan(v, tx, tz) {
+  function plan(v, tx, tz, rev = true) {
     v.planT = 0.9 + Math.random() * 0.3; v.planX = tx; v.planZ = tz;
-    const goal = nearestLane(tx, tz, 45, 0, 0, true, false); if (!goal) return false;
+    const goal = nearestLane(tx, tz, 45, 0, 0, rev, false); if (!goal) return false;
     let cur = v.P[Math.min(v.k + 1, v.P.length - 1)]?.lane;
-    if (!cur || Math.hypot(v.P[v.k].x - v.x, v.P[v.k].z - v.z) > 12) {      // fuera de la ruta: volver al carril más cercano
-      const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), true); if (!n) return false;
+    if (!cur || !v.P[v.k] || Math.hypot(v.P[v.k].x - v.x, v.P[v.k].z - v.z) > 12 || (!rev && cur.rev)) {      // fuera de la ruta: volver al carril más cercano
+      const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), rev); if (!n) return false;
       pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); cur = n.l;
     }
     // recortar la ruta al final del carril actual
@@ -422,9 +471,61 @@ export function init(ctx) {
       for (let j = v.k; j < v.P.length; j++) if (Math.hypot(v.P[j].x - gp.x, v.P[j].z - gp.z) < 3.5) { ahead = true; break; }
       if (ahead) { v.route = []; return true; }
     }
-    const r = route(cur, goal.l, true);
+    const r = route(cur, goal.l, rev);
     v.route = r || null;
     return !!r;
+  }
+  // ---- base: aparcar en la Jefatura, salir de ella y volver
+  function freeK(self) {
+    const n = Math.max(1, jefatura.spots.length);
+    for (let k = 0; k < n; k++) if (!patrols.some(o => o !== self && o.active && o.mode === 'base' && o.baseK === k)) return k;
+    return 0;
+  }
+  function baseSpot(k) { return jefatura.spots[k] || { x: jefatura.door.x + 3 * k, z: jefatura.door.z, h: 0 }; }
+  function parkAtBase(v, k = freeK(v)) {
+    const sp = baseSpot(k);
+    corLeaveAll(v); if (v.drv?.active) TSx.proxyOff(v.drv);
+    Object.assign(v, { x: sp.x, z: sp.z, h: sp.h, v: 0, active: true, mode: 'base', siren: false, lights: false, aviso: null, vuelta: false, salida: false, route: null, baseK: k, stuck: 0, rev: 0, multaT: 0, offT: 0, P: [], k: 0, s: 0, needPath: true });
+    v.y = terrain.height(sp.x, sp.z);
+    return v;
+  }
+  function placeOnLane(v, l, i) {
+    const p = l.pts[i], q = l.pts[Math.min(i + 1, l.pts.length - 1)];
+    corLeaveAll(v); TSx?.proxyOff?.(v.drv);
+    Object.assign(v, { x: p.x, z: p.z, h: Math.atan2(q.x - p.x, -(q.z - p.z)), v: 5, active: true, mode: 'patrulla', stuck: 0, rev: 0, off: 0, offT: 0, multaT: 0, sees: false, yieldReq: 0, wf: null, vuelta: false, salida: false });
+    v.y = terrain.height(v.x, v.z);
+    pathReset(v, l, Math.min(i + 1, l.pts.length - 1)); pathExtend(v, false);
+    v.mesh.visible = true;
+  }
+  // una patrulla de la base sale a la calle. Con aviso urgente y la Jefatura muy lejos del sitio, el refuerzo es
+  // el que entraba al pueblo por carretera (aparece en una entrada del término, fuera de la vista, y viene)
+  function salir(v, urgent, tx = pp.x, tz = pp.z) {
+    const dJ = Math.hypot(jefatura.x - tx, jefatura.z - tz);
+    if (urgent && entradas.length && dJ > 450 && !onCamera(v.x, v.z, 0.2)) {
+      let best = null, bd = 1e9;
+      for (const e of entradas) {
+        const d = Math.hypot(e.x - tx, e.z - tz); if (d < 110 || d > bd || d > dJ - 200 || onCamera(e.x, e.z, 0.15)) continue;
+        if (npc.vehicles.some(o => o.active && Math.hypot(o.x - e.x, o.z - e.z) < 12 + o.halfL)) continue;
+        if (patrols.some(o => o !== v && o.active && Math.hypot(o.x - e.x, o.z - e.z) < 20)) continue;
+        bd = d; best = e;
+      }
+      if (best) { placeOnLane(v, best.l, best.i); v.desde = 'entrada'; stats.desdeEntrada = (stats.desdeEntrada || 0) + 1; return true; }
+    }
+    const n = nearestLane(v.x, v.z, 45, Math.sin(v.h), -Math.cos(v.h), true, false); if (!n) return false;
+    v.mode = 'patrulla'; v.desde = 'jefatura'; v.vuelta = false; corLeaveAll(v);
+    pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.salida = true; v.needPath = false; v.v = 0;
+    stats.salidas = (stats.salidas || 0) + 1;
+    return true;
+  }
+  function vueltaDrive(v, dt) {
+    const k = v.baseK ?? freeK(v), sp = baseSpot(k), d = Math.hypot(v.x - sp.x, v.z - sp.z);
+    if (d < 10 || (!onCamera(v.x, v.z, 0.2) && Math.hypot(v.x - pp.x, v.z - pp.z) > 260)) { parkAtBase(v, freeK(v)); stats.vueltas = (stats.vueltas || 0) + 1; return; }
+    if (v.drv?.active) TSx.proxyOff(v.drv);
+    if (v.needPath) { v.needPath = false; const n = nearestLane(v.x, v.z, 30, Math.sin(v.h), -Math.cos(v.h), false); if (n) pathReset(v, n.l, Math.min(n.i + 1, n.l.pts.length - 1)); v.route = null; v.planT = 0; }
+    v.planT -= dt;
+    if (v.planT <= 0 && (!v.route || v.P[v.P.length - 1].s - v.s < 10)) { if (!plan(v, sp.x, sp.z, false)) v.planT = 2; }
+    else if (v.planT <= 0) v.planT = 0.8;
+    drive(v, dt, false, null, 0.9);
   }
   function spawnPatrol(v, minD, maxD, any) {
     const it = RG.buckets.sample(pp.x, pp.z, minD, maxD, Math.random, q => q.lane.pts[q.i], (q, d, tries) => {
@@ -442,7 +543,7 @@ export function init(ctx) {
     const l = it.lane, p = l.pts[it.i], q = l.pts[it.i + 1];
     v.x = p.x; v.z = p.z; v.h = Math.atan2(q.x - p.x, -(q.z - p.z)); v.v = 5; v.y = terrain.height(v.x, v.z);
     corLeaveAll(v); TSx?.proxyOff?.(v.drv);
-    v.active = true; v.mode = 'patrulla'; v.stuck = 0; v.rev = 0; v.off = v.offT = 0; v.multaT = 0; v.sees = false; v.yieldReq = 0; v.wf = null;
+    v.active = true; v.mode = 'patrulla'; v.stuck = 0; v.rev = 0; v.off = v.offT = 0; v.multaT = 0; v.sees = false; v.yieldReq = 0; v.wf = null; v.vuelta = false; v.salida = false;
     pathReset(v, l, it.i + 1); pathExtend(v, false);
     v.mesh.visible = true;
     return true;
@@ -657,7 +758,11 @@ export function init(ctx) {
   const _e = new THREE.Euler();
   function render(v, dt, night) {
     const g = v.mesh; if (!v.active) { g.visible = false; return; }
-    g.visible = true;
+    if (v.mode === 'base') {            // aparcada en la Jefatura: quieta; de lejos ni se dibuja
+      g.visible = Math.hypot(v.x - camera.position.x, v.z - camera.position.z) < 450;
+      if (!g.visible || v.baseDrawn === v.baseK + ':' + v.x) return;
+      v.baseDrawn = v.baseK + ':' + v.x;
+    } else { g.visible = true; v.baseDrawn = null; }
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = 1.3, hw = 0.7;
     const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);
     const hR = terrain.height(v.x + rx * hw, v.z + rz * hw), hL = terrain.height(v.x - rx * hw, v.z - rz * hw);
@@ -766,7 +871,7 @@ export function init(ctx) {
       const arm = a.userData?.armR || a.userData?.arms?.[1]; if (arm && d < 80 && !ctrl.passed) arm.rotation.x = -2.6;
     }
     // parar ante el control = te has entregado
-    if (lv >= 1 && d < 16 && pp.speed < 1 && grace <= 0) { nearT += dt; if (nearT > 1.5) { fineNow(lv, false, ctrl.cars[0]); ctrl.t = 1e3; } }
+    if (lv >= 1 && d < 16 && pp.speed < 1 && grace <= 0) { nearT += dt; if (nearT > 1.5 && !ag && !cap && !fade) { startStop(ctrl.cars[0]); nearT = 0; } }
   }
 
   // ================================================================ estado del lío
@@ -774,6 +879,20 @@ export function init(ctx) {
   const lastKnown = { x: 0, z: 0, vx: 0, vz: 0, t: -1e9 };
   const reasons = [];
   const nivel = () => (heat >= 1 ? Math.min(5, Math.floor(heat)) : 0);
+  // Subir el lío con mesura: cada aviso o infracción sube COMO MUCHO un nivel, y entre dos subidas de nivel
+  // tiene que pasar un tiempo mínimo (RISE_GAP); dentro de ese tiempo solo se llena la barra del nivel actual.
+  // Los delitos pasados no se acumulan de golpe: lo que no se ha visto no cuenta, y lo que se denuncia tarde
+  // (el dueño de un coche robado) solo sirve para reconocer el coche al verlo.
+  const RISE_GAP = 12;
+  let riseT = -1e9;
+  function raise(amt) {
+    if (!(amt > 0)) return;
+    const lv0 = nivel(), base = lv0 >= 1 ? lv0 : 0;
+    let cap = base + 1 + 0.5;                                  // un nivel más (y media barra)
+    if (lv0 >= 1 && now - riseT < RISE_GAP) cap = lv0 + 0.95;  // recién subido: solo llena el nivel actual
+    heat = Math.min(MAXLIO, Math.max(heat, Math.min(heat + amt, cap)));
+    if (nivel() > lv0) { riseT = now; stats.subidas = (stats.subidas || 0) + 1; }
+  }
   function sensitive() {
     const a = ctx.missions?.active; const id = a?.def?.id || '';
     return id === 'encargo:procesion' || id === 'encargo:gato';
@@ -783,6 +902,7 @@ export function init(ctx) {
     // línea de visión: ni edificios (ráster) ni tapias altas en medio (collider.sightBlocked)
     const sees = (ax, az, st = 2) => los(ax, az, x, z, st) && !collider.sightBlocked?.(ax, az, x, z);
     for (const v of patrols) if (v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && sees(v.x, v.z, 1.5)) return { tipo: 'patrulla', v };
+    const ap = pieWitness(x, z); if (ap) return { tipo: 'patrulla', v: null, agentePie: ap };
     if (extraPed && extraPed.active) return { tipo: 'vecino' };
     for (const p of npc.pedestrians) {
       if (!p.active || p.state === 'down') continue;
@@ -794,20 +914,21 @@ export function init(ctx) {
   function infraction(tipo, x, z, byPatrol, extraPed) {
     if (grace > 0 || sensitive()) return false;
     if ((cd[tipo] || 0) > now) return false;
-    const w = byPatrol ? { tipo: 'patrulla', v: byPatrol } : witness(x, z, extraPed);
+    const w = byPatrol === PIEW ? { tipo: 'patrulla', v: null, agentePie: pieWitness(x, z) } : byPatrol ? { tipo: 'patrulla', v: byPatrol } : witness(x, z, extraPed);
     stats.intentos++;
     if (!w) { stats.sinTestigos++; return false; }
     cd[tipo] = now + ({ atropello: 2, choque: 3, velocidad: 5, plaza: 6, stop: 4, sentido: 10, claxon: 15, embestir: 3 }[tipo] || 4);
     const before = nivel();
-    heat = Math.min(MAXLIO, heat + INF[tipo].amt);
+    raise(INF[tipo].amt);
     if (INF[tipo].amt >= (INF[mainReason]?.amt || 0) || before === 0) mainReason = tipo;
     reasons.push(tipo); if (reasons.length > 8) reasons.shift();
     if (w.tipo === 'patrulla' || nivel() >= 1) { lastKnown.x = x; lastKnown.z = z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now; }
     if (w.tipo === 'patrulla') describe(pp.car ? ps.car : null, !pp.car, 1);
     if (w.tipo === 'patrulla') { seenT = 0; lostSaid = false; }
+    if (w.agentePie) pieActua(w.agentePie, tipo);
     const lv = nivel();
     const head = lv > before ? (before === 0 ? `Te han visto · <em>Te buscan</em>` : `Te han visto · <em>Lío ${lv}</em>`) : 'Te han visto';
-    const sub = w.tipo === 'patrulla' ? 'La patrulla lo ha visto todo' : lv >= 1 ? 'Un vecino ha llamado a la Policía Local' : 'Un vecino toma nota… y te mira mal';
+    const sub = w.agentePie ? `El agente ${w.agentePie.name} lo ha visto y avisa por radio` : w.tipo === 'patrulla' ? 'La patrulla lo ha visto todo' : lv >= 1 ? 'Un vecino ha llamado a la Policía Local' : 'Un vecino toma nota… y te mira mal';
     notify(`<b>${head}</b> · ${esc(INF[tipo].txt)}<small>${sub}${lv > before && lv >= 3 ? ' · Han pedido refuerzos' : ''}</small>`, lv >= 1 ? 'is-hunt' : 'is-seen');
     if (lv !== lastLevel) { lostSaid = false; emit('nivel', { nivel: lv, antes: lastLevel }); lastLevel = lv; }
     emit('infraccion', { tipo, texto: INF[tipo].txt, testigo: w.tipo, lio: heat, nivel: lv, x, z });
@@ -817,7 +938,8 @@ export function init(ctx) {
   // ---- escucha de eventos del tráfico
   // (con testigos.js, los vecinos dan el aviso llamando, con su retraso y su descripción: aquí solo cuenta lo que
   // ve una patrulla presente)
-  const patrolWitness = (x, z) => patrols.find(v => v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && los(v.x, v.z, x, z));
+  const patrolWitness = (x, z) => patrols.find(v => v.active && v.mode !== 'multa' && Math.hypot(v.x - x, v.z - z) < WITNESS_R && los(v.x, v.z, x, z)) || (pieWitness(x, z) ? PIEW : null);
+  const PIEW = { pie: true };
   npc.on('pedHit', ev => { if (ev?.jugador) return; readPlayer(); if (ctx.testigos) { const w = patrolWitness(ev?.x ?? pp.x, ev?.z ?? pp.z); if (w) infraction('atropello', ev.x, ev.z, w); return; } infraction('atropello', ev?.x ?? pp.x, ev?.z ?? pp.z, null, ev?.ped); });
   npc.on('crash', ev => { if (ps.mode === 'coche' && Math.abs(ps.car.speed) > 2.5 && ev?.porJugador !== false) { readPlayer(); if (ctx.testigos) { const w = patrolWitness(ev?.x ?? pp.x, ev?.z ?? pp.z); if (w) infraction('choque', ev.x, ev.z, w); return; } infraction('choque', ev?.x ?? pp.x, ev?.z ?? pp.z); } });
   // claxon de noche (H en coche, como ambience.js)
@@ -869,6 +991,9 @@ export function init(ctx) {
   const alertEl = document.createElement('div'); alertEl.className = 'po-alert is-off'; root.appendChild(alertEl);
   const ticket = document.createElement('div'); ticket.className = 'po-ticket is-off'; root.appendChild(ticket);
   const payEl = document.createElement('div'); payEl.className = 'po-pay is-off'; root.appendChild(payEl);
+  const fadeEl = document.createElement('div'); fadeEl.className = 'po-fade'; root.appendChild(fadeEl);
+  fadeEl.innerHTML = '<div class="po-fade-box"><div class="po-fade-k">Policía Local · Palomares del Río</div><div class="po-fade-t"></div><div class="po-fade-m"></div><div class="po-fade-s"></div></div>';
+  let fade = null, cap = null;
   let alertT = 0, ticketT = 0, meterShownT = 0;
   function notify(html, cls) {
     alertEl.className = 'po-alert ' + cls; alertEl.innerHTML = html;
@@ -993,10 +1118,10 @@ export function init(ctx) {
 
   // ================================================================ multas
   let agentT = 0;
-  function fineNow(lv, voluntaria, v) {
+  function fineNow(lv, voluntaria, v, fig = null) {
     // proporcionalidad: lo leve y por primera vez, advertencia; lo grave (lío 4–5, robo, atropello), detención
     if (!voluntaria && lv <= 1 && LEVES.has(mainReason) && !warned.has(mainReason)) { warned.add(mainReason); return warnNow(v); }
-    if (!voluntaria && (lv >= 4 || (mainReason === 'robo' && lv >= 3))) return arrestNow(lv, v);
+    if (!voluntaria && (lv >= 4 || (mainReason === 'robo' && lv >= 2))) return arrestNow(lv, v);
     const importe = fineOf(lv, voluntaria);
     const ms = ctx.missions?.state;
     const money = ms ? ms.money : 0;
@@ -1017,24 +1142,28 @@ export function init(ctx) {
     emit('nivel', { nivel: 0, antes });
     if (v) {   // la patrulla se queda parada con el agente fuera mientras dura el sermón
       v.mode = 'multa'; v.multaT = ticketT + 1; v.v = 0;
-      let dx = pp.x - v.x, dz = pp.z - v.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-      const q = { x: v.x + dx * Math.min(2.4, d - 1.6), z: v.z + dz * Math.min(2.4, d - 1.6) };
-      collider.resolve(q, 0.4);
-      agent.position.set(q.x, terrain.height(q.x, q.z), q.z); agent.rotation.y = -Math.atan2(pp.x - q.x, -(pp.z - q.z));
-      agent.visible = true; agentT = v.multaT;
+      if (fig !== agent || !agent.visible) {
+        let dx = pp.x - v.x, dz = pp.z - v.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
+        const q = { x: v.x + dx * Math.min(2.4, d - 1.6), z: v.z + dz * Math.min(2.4, d - 1.6) };
+        collider.resolve(q, 0.4);
+        agent.position.set(q.x, terrain.height(q.x, q.z), q.z);
+      }
+      agent.rotation.y = -Math.atan2(pp.x - agent.position.x, -(pp.z - agent.position.z));
+      if (fig === agent || !fig) { agent.visible = true; agentT = v.multaT; }
     }
   }
   function clearAll() {
     heat = 0; lastLevel = 0; seenT = 1e9; lostSaid = true; mainReason = 'general'; reasons.length = 0;
     nearT = 0;
-    for (const v of patrols) { v.siren = false; if (v.mode !== 'multa') { v.mode = 'patrulla'; v.route = null; } v.offT = 0; }
+    for (const v of patrols) { if (v.mode === 'base') continue; v.siren = false; if (v.mode !== 'multa') { v.mode = 'patrulla'; v.route = null; } v.offT = 0; }
   }
   const loseTime = () => 10 + 3 * nivel();
   const lostFor = () => Math.min(seenT, now - lastKnown.t);
   const fineOf = (lv, vol) => Math.round(FINES[clamp(lv, 1, 5)] / (vol ? 2 : 1));
 
   // ================================================================ cerebro: persecución
-  let sightT = 0, nearT = 0, pedT = 0, mkT = 0, mapT = 0, hidden = false;
+  let sightT = 0, nearT = 0, pedT = 0, mkT = 0, mapT = 0, hidden = false, refT = 0;
+  const RONDA = 1;                 // patrullas de ronda en calma (un pueblo de 9.000 habitantes)
   const _tgt = { x: 0, z: 0, v: 0, stop: 6 };
   function isHidden() {
     if (pp.speed > 0.5) return false;
@@ -1044,6 +1173,21 @@ export function init(ctx) {
     const rx = -pp.fz, rz = pp.fx;
     const narrow = collider.crosses(pp.x, pp.z, pp.x + rx * 4.5, pp.z + rz * 4.5) && collider.crosses(pp.x, pp.z, pp.x - rx * 4.5, pp.z - rz * 4.5);
     return narrow || (c === 0 && collider.clearance(pp.x, pp.z, 5) < 3.5);
+  }
+  const RECON_R = 30;
+  function reconoce(car, v) {
+    car.reconocido = true; describe(car, false, 1);
+    const before = nivel();
+    // si un testigo ya dio el aviso de ESE coche y te están buscando, verlo es solo recuperar el contacto
+    if (!(car.avisoTestigo && before >= 1)) raise(1.0);
+    if (before === 0 || INF.robo.amt >= (INF[mainReason]?.amt || 0)) mainReason = 'robo';
+    reasons.push('robo'); if (reasons.length > 8) reasons.shift();
+    seenT = 0; lostSaid = false; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now;
+    stats.reconocidos = (stats.reconocidos || 0) + 1;
+    const lv = nivel();
+    notify(`<b>¡Es el coche robado!</b>${lv > before ? ` · <em>${before === 0 ? 'Te buscan' : 'Lío ' + lv}</em>` : ''}<small>${v?.pie ? 'Un agente' : 'La patrulla'} ha reconocido la matrícula</small>`, 'is-hunt');
+    if (lv !== lastLevel) { emit('nivel', { nivel: lv, antes: lastLevel }); lastLevel = lv; }
+    emit('infraccion', { tipo: 'robo', texto: INF.robo.txt, testigo: 'patrulla', lio: heat, nivel: lv, x: pp.x, z: pp.z, reconocido: true });
   }
   function brain(dt) {
     const lv = nivel(), hunting = lv >= 1 && !sensitive();
@@ -1058,12 +1202,9 @@ export function init(ctx) {
         const d = Math.hypot(v.x - pp.x, v.z - pp.z);
         if (d < R0 && los(v.x, v.z, pp.x, pp.z)) {
           v.sees = true;
-          // un coche denunciado por robo se reconoce al verlo (matrícula y color)
-          if (pp.car && ps.car.denunciado && !ps.car.reconocido && d < 45 && grace <= 0 && !sensitive()) {
-            ps.car.reconocido = true; describe(ps.car, false, 1);
-            if (!ps.car.denunciaContada) infraction('robo', pp.x, pp.z, v);
-            else { heat = Math.max(heat, 1.5); notify('<b>¡Es el coche robado!</b><small>La patrulla lo ha reconocido</small>', 'is-hunt'); }
-          }
+          // un coche denunciado por robo se reconoce al verlo DE CERCA (matrícula y color) y con línea de vista:
+          // sube un nivel, una sola vez por coche
+          if (pp.car && ps.car.denunciado && !ps.car.reconocido && d < RECON_R && grace <= 0 && !sensitive() && !collider.sightBlocked?.(v.x, v.z, pp.x, pp.z)) reconoce(ps.car, v);
           if (!hunting || recognizes(v, d)) any = true;
         }
       }
@@ -1083,24 +1224,34 @@ export function init(ctx) {
     }
     // persecución: ¿cuántas patrullas hacen falta?
     const need = hunting ? Math.min(MAXPAT, lv >= 3 ? 3 : lv) : 0;
-    const base = 2;
-    // activar refuerzos
-    let act = patrols.filter(v => v.active).length;
-    for (const v of patrols) if (!v.active && act < Math.max(base, need)) { if (spawnPatrol(v, hunting ? 80 : 60, hunting ? 170 : 220, false)) act++; }
+    // En calma: UNA patrulla de ronda (el resto, aparcadas en la Jefatura). Con aviso o persecución salen
+    // refuerzos de la Jefatura (o llegan por una entrada del pueblo); al acabar, vuelven a la base.
+    for (const v of patrols) if (!v.active) parkAtBase(v);            // (una que se perdió lejos: de vuelta en la base)
+    const outN = patrols.filter(v => v.active && v.mode !== 'base' && !v.vuelta).length;
+    refT -= dt;
+    if (outN < Math.max(RONDA, need) && refT <= 0) {
+      refT = 1.5;
+      const back = patrols.find(o => o.active && o.vuelta && !o.aviso);
+      if (back) back.vuelta = false;                                     // la que volvía se da la vuelta
+      else { const v = patrols.find(o => o.active && o.mode === 'base'); if (v) salir(v, hunting); }
+    }
     // reciclar las lejanas
+    const ronda = patrols.filter(v => v.active && v.mode !== 'base' && !v.vuelta && !v.aviso && v.mode !== 'multa').sort((a, b) => a.id - b.id)[0];
     for (const v of patrols) {
-      if (!v.active || v.mode === 'multa') continue;
+      if (!v.active || v.mode === 'multa' || v.mode === 'base' || v.vuelta || v.aviso || v.salida) continue;
       const d = Math.hypot(v.x - pp.x, v.z - pp.z);
-      // solo se recolocan lejos y fuera de la vista
-      if ((!v.siren && d > 320 && (!onCamera(v.x, v.z, 0.15) || d > 420)) || (v.siren && d > 260 && !onCamera(v.x, v.z, 0.2))) {
-        if (!spawnPatrol(v, hunting ? 80 : 90, hunting ? 160 : 220, false) && d > 500) { v.active = false; v.mesh.visible = false; }
-      } else if (!hunting && v.id >= base && d > 120 && !onCamera(v.x, v.z, 0.2)) { v.active = false; v.mesh.visible = false; }
+      if (!hunting) {
+        if (v !== ronda) { v.vuelta = true; v.siren = false; v.needPath = true; v.route = null; v.planT = 0; continue; }
+        // la de ronda, lejos y fuera de la vista: se recoloca (sigue de ronda por otra zona del pueblo)
+        if (d > 320 && (!onCamera(v.x, v.z, 0.15) || d > 420)) spawnPatrol(v, 90, 220, false);
+      } else if (v.siren && d > 260 && !onCamera(v.x, v.z, 0.2)) spawnPatrol(v, 80, 160, false);
     }
     // reparto de papeles: las más cercanas persiguen
-    const cand = patrols.filter(v => v.active && v.mode !== 'multa' && !v.aviso && v.mode !== 'aparcada').sort((a, b) => Math.hypot(a.x - lastKnown.x, a.z - lastKnown.z) - Math.hypot(b.x - lastKnown.x, b.z - lastKnown.z));
+    const cand = patrols.filter(v => v.active && v.mode !== 'multa' && !v.aviso && v.mode !== 'aparcada' && v.mode !== 'base').sort((a, b) => Math.hypot(a.x - lastKnown.x, a.z - lastKnown.z) - Math.hypot(b.x - lastKnown.x, b.z - lastKnown.z));
     cand.forEach((v, i) => {
       const chase = i < need;
-      if (chase && !v.siren) { v.siren = true; v.route = null; v.planT = 0; }
+      if (chase && v.vuelta) { v.vuelta = false; }
+      if (chase && !v.siren) { v.siren = true; v.route = null; v.planT = 0; v.salida = false; v.needPath = true; }
       if (!chase && v.siren) { v.siren = false; v.mode = 'patrulla'; v.route = null; v.offT = 0; }
       v.role = i;
     });
@@ -1109,10 +1260,12 @@ export function init(ctx) {
     if (hunting && grace <= 0) for (const v of patrols) { if (!v.active || !v.siren) continue; const d = Math.hypot(v.x - pp.x, v.z - pp.z); // (si la patrulla no puede acercarse más por el tráfico y estás parado, el agente se baja y va andando)
       if ((d < 8.5 || (d < 12 && pp.speed < 1) || (d < 26 && pp.speed < 0.5 && ((v.vetoT || 0) > 1 || v.blockT > 2))) && los(v.x, v.z, pp.x, pp.z, 1)) { close = v; break; } }
     if (close && pp.speed < 3.5) nearT += dt; else nearT = Math.max(0, nearT - dt * 2);
-    if (close && ((pp.speed < 1 && nearT > 1.2) || nearT > 3)) { fineNow(lv, false, close); return; }
+    // la patrulla se detiene, el agente se baja y se acerca andando (agentTick, modo 'detiene'): nada de multas a
+    // distancia ni teletransportes
+    if (close && !ag && !cap && !fade && ((pp.speed < 1 && nearT > 1.2) || nearT > 3)) { startStop(close); nearT = 0; }
     // lío: sube un poco si huyes a la vista; baja si los despistas
     if (hunting) {
-      if (seenT < 1 && pp.speed > 12) heat = Math.min(MAXLIO, heat + 0.03 * dt);
+      if (seenT < 1 && pp.speed > 12) raise(0.03 * dt);
       if (lostFor() > loseTime()) {
         if (!lostSaid) { lostSaid = true; notify('<b>Despistados</b><small>Ya no te ven. Quédate quietecito y el lío irá bajando</small>', 'is-lost'); emit('despistados', { nivel: lv }); }
         heat = Math.max(0, heat - (hidden ? 0.25 : 0.08) * dt);
@@ -1129,8 +1282,18 @@ export function init(ctx) {
     }
   }
   function steerPatrol(v, dt) {
+    if (v.mode === 'base') { v.v = 0; if (v.drv?.active) TSx.proxyOff(v.drv); return; }
+    if (v.siren) v.salida = false;
     if (v.aviso && avisoDrive(v, dt)) return;
     if (v.mode === 'aparcada') { v.v = 0; if (v.drv?.active) TSx.proxyOff(v.drv); return; }
+    if (v.salida && v.mode !== 'multa') {
+      // saliendo de la plaza de aparcamiento de la Jefatura hasta el carril
+      if (v.drv?.active) TSx.proxyOff(v.drv);
+      drive(v, dt, false, null, 0.55);
+      if (v.k >= 2 || v.salidaT > 20) { v.salida = false; v.needPath = true; v.salidaT = 0; } else v.salidaT = (v.salidaT || 0) + dt;
+      return;
+    }
+    if (v.vuelta && !v.siren && v.mode !== 'multa') { vueltaDrive(v, dt); return; }
     if (v.mode === 'multa') {
       if (v.drv?.active) TSx.proxyOff(v.drv);
       v.v = 0; v.multaT -= dt;
@@ -1224,12 +1387,21 @@ export function init(ctx) {
       emit('aviso', a);
       return true;
     }
+    // el dueño echa en falta su coche (nadie vio el robo): queda denunciado, pero la policía no sabe dónde está
+    // ni quién lo lleva. No sube el lío: solo una patrulla que LO VEA de cerca lo reconoce (brain → reconoce)
+    if (a.dueno) {
+      if (a.coche) { a.coche.denunciado = true; a.coche.denunciaContada = true; }
+      stats.denunciasDueno = (stats.denunciasDueno || 0) + 1;
+      notify(`<b>Denuncia de un robo</b><small>${esc(a.desc || 'El dueño de un coche lo ha echado en falta')} · Las patrullas tienen la matrícula</small>`, 'is-seen');
+      emit('aviso', a);
+      return true;
+    }
     if (a.coche !== undefined || a.pie !== undefined) describe(a.coche || null, !!a.pie, a.fiab ?? 0.7);
     const inf = INF[a.tipo] || INF.choque;
     // el mismo suceso denunciado por varios (o el mismo coche robado): una sola vez el lío, el resto solo afina
     const dup = avisos.slice(0, -1).find(o => o.tipo === a.tipo && now - o.t < 90 && (Math.hypot(o.x - a.x, o.z - a.z) < 70 || (a.coche && o.coche === a.coche)));
-    if (a.coche && a.tipo === 'robo') a.coche.denunciaContada = true;
-    if (dup && a.tipo !== 'obstruccion') { lastKnown.x = a.x; lastKnown.z = a.z; lastKnown.t = now - 3; heat = Math.max(heat, 1); return true; }
+    if (a.coche && a.tipo === 'robo') { a.coche.denunciaContada = true; a.coche.avisoTestigo = true; a.coche.denunciado = true; }
+    if (dup && a.tipo !== 'obstruccion') { lastKnown.x = a.x; lastKnown.z = a.z; lastKnown.t = now - 3; if (heat < 1) raise(1 - heat); return true; }
     if (a.tipo === 'obstruccion') {
       // no es para perseguir a nadie: una patrulla va a ver qué pasa
       dispatch(a, false);
@@ -1238,7 +1410,7 @@ export function init(ctx) {
       return true;
     }
     const before = nivel();
-    heat = Math.min(MAXLIO, heat + inf.amt);
+    raise(inf.amt);
     if (inf.amt >= (INF[mainReason]?.amt || 0) || before === 0) mainReason = INF[a.tipo] ? a.tipo : 'choque';
     reasons.push(mainReason); if (reasons.length > 8) reasons.shift();
     lastKnown.x = a.x; lastKnown.z = a.z; lastKnown.vx = a.vx || 0; lastKnown.vz = a.vz || 0; lastKnown.t = now - 3;   // posición aproximada
@@ -1253,11 +1425,11 @@ export function init(ctx) {
   // la patrulla libre más cercana acude por las calles al sitio del aviso (luces; sirena si es urgente)
   function dispatch(a, urgent) {
     let best = null, bd = 1e9;
-    for (const v of patrols) { if (!v.active || v.mode === 'multa' || v.aviso || v.siren) continue; const d = Math.hypot(v.x - a.x, v.z - a.z); if (d < bd) { bd = d; best = v; } }
-    // la más cercana está lejos: sale otra (o esa misma, recolocada fuera de la vista) más cerca del aviso
+    for (const v of patrols) { if (!v.active || v.mode === 'multa' || v.mode === 'base' || v.aviso || v.siren) continue; const d = Math.hypot(v.x - a.x, v.z - a.z); if (d < bd) { bd = d; best = v; } }
+    // la más cercana está lejos: sale otra de la Jefatura (o llega por la entrada del pueblo más cercana)
     if (!best || bd > 170) {
-      const v = patrols.find(o => !o.active) || (best && !onCamera(best.x, best.z, 0.2) ? best : null);
-      if (v) { readPlayer(); const sx = pp.x, sz = pp.z; pp.x = a.x; pp.z = a.z; if (spawnPatrol(v, 70, 140, false)) best = v; pp.x = sx; pp.z = sz; }
+      const v = patrols.find(o => o.active && o.mode === 'base');
+      if (v && salir(v, true, a.x, a.z)) best = v;
     }
     if (!best) return null;
     best.aviso = { ...a, fase: 'va', t: 0, urgent }; best.siren = true; best.route = null; best.planT = 0; best.needPath = true;
@@ -1299,18 +1471,22 @@ export function init(ctx) {
   // ---- agente a pie: baja de la patrulla para ordenar (despejar la calzada) o para alcanzar al que huye andando
   let ag = null;
   const AGL = { orden: ['¡Policía Local! Despeje la calzada, por favor.', 'Caballero, apártese de la calzada. Ya.'], obedece: ['Gracias. Que no se repita, ¿eh?', 'Eso es. Circulando.'],
+    megaCoche: ['¡Policía Local! Pare el motor y baje del vehículo despacio.', '¡Policía Local! Apague el motor y quédese donde está.'],
+    megaPie: ['¡Policía Local! ¡Quieto ahí, no se mueva!', '¡Policía! Quédese donde está, con las manos a la vista.'],
+    rinde: ['Muy bien, sin hacer tonterías.', 'Así me gusta. Tranquilo.'],
+    huye: ['¡Alto! ¡Central, se nos escapa!', '¡Que se va! ¡Pide apoyo!'],
     alto: ['¡Alto! ¡Policía!', '¡Quieto ahí!'], cogido: ['Se acabó la carrera.', 'Las manos donde las vea.'] };
   const sayAg = (lines, s = 2.6) => ctx.bocadillos?.decir(() => ({ x: agent.position.x, y: agent.position.y + 1.95, z: agent.position.z }), pick(lines), s, { cls: 'is-radio' });
   function agentOut(v, modo) {
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx;
     const q = { x: v.x - rx * 1.4 + fx * 0.4, z: v.z - rz * 1.4 + fz * 0.4 }; collider.resolve(q, 0.35);
-    ag = { v, modo, x: q.x, z: q.z, h: v.h, t: 0, said: false, warnT: 0 };
+    ag = { v, modo, x: q.x, z: q.z, h: v.h, t: 0, said: false, warnT: 0, sta: 7 };
     agent.visible = true; agent.position.set(q.x, terrain.height(q.x, q.z), q.z);
     v.mode = 'aparcada'; v.v = 0;
     emit('agente', { modo, x: q.x, z: q.z });
   }
-  function agentBack() {
-    const v = ag.v; agent.visible = false; ag = null;
+  function agentBack(keep = false) {
+    const v = ag.v; if (!keep) agent.visible = false; ag = null;
     if (v.aviso) endAviso(v); else if (v.mode === 'aparcada') v.mode = 'patrulla';
   }
   function agentTick(dt) {
@@ -1321,8 +1497,17 @@ export function init(ctx) {
     }
     if (!ag) return;
     ag.t += dt;
-    const dx = pp.x - ag.x, dz = pp.z - ag.z, d = Math.hypot(dx, dz);
+    let dx = pp.x - ag.x, dz = pp.z - ag.z, d = Math.hypot(dx, dz);
     let sp = 0, tx = pp.x, tz = pp.z;
+    const dP = d;
+    if (ag.modo === 'detiene' && pp.car && ps.car) {
+      // en coche: el agente va a la puerta del conductor (izquierda)
+      const c = ps.car, fx = Math.sin(c.heading), fz = -Math.cos(c.heading), hw = (c.K?.HWD ?? 0.9) + 0.55;
+      tx = c.x + fz * hw + fx * 0.4; tz = c.z - fx * hw + fz * 0.4;
+      // si esa puerta da contra un muro, la otra
+      if (collider.clearance(tx, tz, 1) < 0.35) { tx = c.x - fz * hw + fx * 0.4; tz = c.z + fx * hw + fz * 0.4; }
+      dx = tx - ag.x; dz = tz - ag.z; d = Math.hypot(dx, dz);
+    }
     if (ag.modo === 'orden') {
       // se acerca a 2,5 m, ordena despejar; si obedece, advertencia; si no, multa; si sale corriendo, persecución
       if (!ag.said && d < 6) { ag.said = true; sayAg(AGL.orden, 3); notify('<b>Un agente te ordena despejar la calzada</b><small>Apártate a la acera (o mueve el coche) en unos segundos</small>', 'is-seen'); }
@@ -1335,20 +1520,34 @@ export function init(ctx) {
       }
       if (fled && ag.said) { infraction('desobediencia', pp.x, pp.z, ag.v); seenT = 0; agentBack(); return; }
       if (ag.warnT > 14) { mainReason = 'obstruccion'; heat = Math.max(heat, 1); warned.add('obstruccion'); fineNow(1, false, ag.v); agentBack(); return; }
+    } else if (ag.modo === 'detiene') {
+      // se baja, da la orden por megafonía y se acerca andando. Quieto = te entregas; si arrancas o echas a
+      // correr, vuelve a la persecución (en coche: vuelve a la patrulla; a pie: corre detrás)
+      if (!ag.said) { ag.said = true; sayAg(pp.car ? AGL.megaCoche : AGL.megaPie, 3.2); notify(`<b>¡Alto, Policía Local!</b><small>${pp.car ? 'Para el motor y quédate quieto para entregarte' : 'Quédate quieto para entregarte'} · Si huyes, irán a por ti</small>`, 'is-hunt'); emit('alto', { x: ag.x, z: ag.z, coche: pp.car }); }
+      const fled = pp.car ? pp.speed > 4 || dP > 30 : (pp.speed > 2.6 && dP > 3) || dP > 22;
+      if (fled && ag.t > 0.6) {
+        sayAg(AGL.huye, 2.4); infraction('desobediencia', pp.x, pp.z, ag.v); seenT = 0;
+        if (pp.car) { const v = ag.v; agentBack(); if (!v.control) { v.mode = 'persigue'; v.siren = true; v.planT = 0; v.needPath = true; } return; }
+        ag.modo = 'persigue'; ag.sta = ag.sta ?? 7; return;
+      }
+      const near = pp.car ? 0.7 : 1.5;
+      sp = d > near ? (ag.t < 1.2 ? 0 : 1.7) : 0;          // primero se baja del coche
+      if (d < near + 0.15 && pp.speed < 1.2 && ag.t > 1.5) { if (pp.speed < 0.5) sayAg(AGL.rinde, 2); const v = ag.v, fig = agent; agentBack(true); capture(fig, v, ag0 => ag0); return; }
     } else {
-      // persecución a pie: corre algo menos que tú (salvo que vayas cojeando)
+      // persecución a pie: arranca fuerte pero se cansa (más lento que tú en un esprint largo, salvo que cojees)
       if (pp.car || d > 45 || nivel() < 1) { agentBack(); return; }
-      sp = 5.6;
-      if (d < 1.15) { sayAg(AGL.cogido); const v = ag.v; agentBack(); readPlayer(); fineNow(nivel(), false, v); return; }
+      ag.sta = Math.max(0, (ag.sta ?? 7) - dt);
+      sp = ag.sta > 0 ? 6.1 : 4.3;
+      if (d < 1.15) { sayAg(AGL.cogido); const v = ag.v, fig = agent; agentBack(true); readPlayer(); capture(fig, v); return; }
     }
     if (sp > 0) {
       const nx = ag.x + dx / (d || 1) * sp * dt, nz = ag.z + dz / (d || 1) * sp * dt;
       const q = { x: nx, z: nz }; collider.resolve(q, 0.32);
-      if (!collider.crosses(ag.x, ag.z, q.x, q.z)) { ag.x = q.x; ag.z = q.z; }
+      if (!collider.crosses(ag.x, ag.z, q.x, q.z, ps.car?.body || null)) { ag.x = q.x; ag.z = q.z; }
     }
-    ag.h = Math.atan2(tx - ag.x, -(tz - ag.z));
+    ag.h = Math.atan2((ag.modo === 'detiene' && d < 1.2 ? pp.x : tx) - ag.x, -((ag.modo === 'detiene' && d < 1.2 ? pp.z : tz) - ag.z));
     agent.position.set(ag.x, terrain.height(ag.x, ag.z), ag.z); agent.rotation.y = -ag.h;
-    animatePerson(agent, dt, sp);
+    gesture(agent, dt, sp, ag.modo === 'detiene' && ag.t < 2.2 ? 'radio' : ag.modo === 'orden' && ag.said ? 'alto' : null);
   }
   function warnNow(v) {
     const motivo = INF[mainReason]?.txt || 'Alterar la paz del pueblo';
@@ -1358,42 +1557,286 @@ export function init(ctx) {
     if (v) { v.mode = 'multa'; v.multaT = 5; v.v = 0; }
   }
   // detención: la noche en el calabozo de la Jefatura y el coste (multa, grúa, abogado de oficio)
+  // detención: gesto, fundido a negro con el texto, la noche en el calabozo de la Jefatura (avanza la hora) y
+  // amaneces saliendo por la puerta de la Jefatura de la Policía Local, con un texto de salida
   function arrestNow(lv, v) {
     const ms = ctx.missions?.state, importe = 150 + 60 * lv;
     const pagado = ms ? Math.min(importe, Math.max(0, ms.money)) : 0;
     if (ms) { ms.money -= pagado; ms.rep -= lv * 2; }
     const motivo = INF[mainReason]?.txt || 'Alterar la paz del pueblo';
-    showTicket(pick(AGENTS), motivo, importe, pagado, 'Quedas detenido. Esta noche la pasas en el calabozo de la Jefatura y mañana, al juzgado de guardia. ' + (SERMON[mainReason] ? pick(SERMON[mainReason]) : ''), 'Detenido · Noche en comisaría');
-    const antes = nivel(); clearAll(); grace = 15;
-    // amaneces delante del Ayuntamiento (la Jefatura de la Policía Local)
-    if (ps.mode === 'coche') { ps.mode = 'pie'; player.person.visible = true; }
-    ps.rag = null; const q = { x: ayto.x, z: ayto.z }; collider.resolve(q, 0.5);
-    ps.x = q.x; ps.z = q.z; ps.y = terrain.height(q.x, q.z); ps.vx = ps.vz = 0;
-    if (ps.car) ps.car.denunciado = false;
+    const antes = nivel(); clearAll(); grace = 30;
+    if (v) { v.mode = 'multa'; v.multaT = 4; v.v = 0; }
+    stats.detenciones = (stats.detenciones || 0) + 1;
+    fade = { t: 0, lv: antes, importe, pagado, motivo, moved: false, done: false };
+    fadeEl.querySelector('.po-fade-t').textContent = 'Detenido';
+    fadeEl.querySelector('.po-fade-s').textContent = `Pasas la noche en el calabozo de la Jefatura de la Policía Local. Multa: ${importe} €${pagado < importe ? ` (pagas ${pagado} €; el resto, en trabajos para la comunidad)` : ''}.`;
+    fadeEl.querySelector('.po-fade-m').textContent = motivo;
+    fadeEl.className = 'po-fade is-on';
+    alertT = 0; alertEl.classList.add('is-off');
     emit('detencion', { nivel: antes, importe, pagado, motivo }); emit('nivel', { nivel: 0, antes });
-    if (v) { v.mode = 'multa'; v.multaT = 6; v.v = 0; }
+  }
+  // fases: 0–1,2 s fundido a negro · negro con el texto · a los 2,5 s, traslado y hora · 5,5–7 s vuelve la imagen
+  function fadeTick(dt) {
+    if (!fade) return;
+    fade.t += dt;
+    freezePlayer();
+    if (!fade.moved && fade.t > 2.5) {
+      fade.moved = true;
+      if (ps.mode === 'coche') { if (player.exitCar) player.exitCar(true); else { ps.mode = 'pie'; player.person.visible = true; } }
+      if (ps.car) { ps.car.denunciado = false; ps.car.speed = 0; }
+      ps.rag = null; ps.ko = 0; ps.stun = 0;
+      const dq = jefatura.door, q = { x: dq.x, z: dq.z }; collider.resolve(q, 0.5);
+      ps.x = q.x; ps.z = q.z; ps.y = terrain.height(q.x, q.z); ps.vx = ps.vz = ps.vy = 0; ps.air = false; ps.wpx = ps.x; ps.wpz = ps.z;
+      // de espaldas a la puerta, mirando a la calle
+      ps.heading = Math.atan2(q.x - jefatura.x, -(q.z - jefatura.z)); ps.camYaw = ps.heading;
+      const am = ctx.ambience; if (am?.setHour) am.setHour(8.25);
+      readPlayer();
+    }
+    if (fade.t > 5.5 && !fade.out) { fade.out = true; fadeEl.className = 'po-fade is-on is-out'; }
+    if (fade.t > 7) {
+      fadeEl.className = 'po-fade';
+      notify('<b>Jefatura de la Policía Local</b><small>Sales a la calle a primera hora, con el sermón aprendido. Tus cosas, en la bolsa; el coche, en el depósito.</small>', 'is-lost');
+      emit('liberado', { x: ps.x, z: ps.z });
+      fade = null;
+    }
+  }
+  function freezePlayer() {
+    if (ps.mode === 'coche' && ps.car) { ps.car.speed *= 0.8; ps.car.vl *= 0.8; }
+    else { ps.vx = ps.vz = 0; ps.stun = Math.max(ps.stun || 0, 0.3); }
+  }
+  // detenido/multado en el sitio: el agente llega hasta ti, gesto de detención (brazo, te sujeta) y se resuelve
+  function capture(fig, v) {
+    readPlayer();
+    if (pp.car && player.exitCar) player.exitCar(true);
+    cap = { t: 0, fig, v, lv: Math.max(1, nivel()) };
+    stats.capturas = (stats.capturas || 0) + 1;
+    emit('captura', { x: pp.x, z: pp.z });
+  }
+  function capTick(dt) {
+    if (!cap) return;
+    cap.t += dt; readPlayer(); freezePlayer();
+    const f = cap.fig, dx = pp.x - f.position.x, dz = pp.z - f.position.z, d = Math.hypot(dx, dz) || 1;
+    if (d > 0.9) { f.position.x += dx / d * Math.min(1.2 * dt, d - 0.9); f.position.z += dz / d * Math.min(1.2 * dt, d - 0.9); f.position.y = terrain.height(f.position.x, f.position.z); }
+    f.rotation.y = -Math.atan2(dx, -dz);
+    ps.heading += wrap(Math.atan2(-dx, dz) - ps.heading) * Math.min(1, dt * 4);   // el jugador, de cara al agente
+    gesture(f, dt, d > 0.95 ? 1 : 0, 'esposa');
+    if (cap.t > 1.6) {
+      const c = cap; cap = null;
+      if (c.fig === agent) agentT = 0.01;
+      fineNow(c.lv, false, c.v, c.fig);
+      if (c.fig.userData.pie) { c.fig.userData.pie.mode = 'mira'; c.fig.userData.pie.t = 0; }
+    }
+  }
+  // poses de los agentes: andar + gesto (megáfono/radio = mano a la boca; alto = brazo arriba; esposa = brazos al frente)
+  const I3 = new Float32Array([1, 0, 0, 0, 1, 0, 0, 0, 1]);
+  function gesture(fig, dt, speed, g) {
+    const u = fig.userData, a = u.anim; if (!a) { animatePerson(fig, dt, speed); return; }
+    a.limp = 0;
+    People.poseLoco(a, a.tgt, dt, speed, u.look);
+    if (g === 'radio') People.overlayPhone(a, a.tgt, dt, 1);
+    else if (g === 'alto') People.overlayWave(a, a.tgt, dt, 1);
+    else if (g === 'charla' || g === 'esposa') { a.talkW = Math.min(1, (a.talkW || 0) + dt * 3); People.overlayTalk(a, a.tgt, dt, a.talkW); }
+    if (g === 'esposa') People.overlayFist(a, a.tgt, dt, 1);
+    People.settle(a, 'loco', dt);
+    People.writeBones(u.data, 0, I3, 0, 0, 0, a.pose, u.look, 0, 0);
+    u.tex.needsUpdate = true;
+  }
+  function startStop(v) {
+    // la patrulla se queda parada con las luces; baja el agente y da la orden
+    v.v = 0; v.lights = true;
+    agentOut(v, 'detiene');
+    stats.altos = (stats.altos || 0) + 1;
   }
 
   // ================================================================ bucle
+  // ================================================================ agentes a pie (Policía Local patrullando)
+  // Dos parejas: una alrededor de la Jefatura (entran y salen del edificio) y otra por la plaza, el Ayuntamiento
+  // y las calles comerciales del centro. Andan por el grafo peatonal de npc.js, se paran a mirar y a charlar con
+  // los vecinos, y son testigos cualificados: si ven un delito, actúan y avisan por radio AL INSTANTE (sin la
+  // llamada de un vecino). Persiguen corriendo (arrancan fuerte, se cansan: en un esprint largo el jugador les
+  // gana), piden apoyo y, si te alcanzan, te detienen como el agente de la patrulla.
+  const PG = npc.graph.ped, pedRoute = npc.graph.pedRoute, nearestNode = npc.graph.nearestNode;
+  const plazaC = (() => { const a = (town.areas || []).find(o => o.k === 'plaza' && /andaluc/i.test(o.n || '')); if (!a) return { x: 24, z: 24 }; let x = 0, z = 0; for (const q of a.p) { x += q[0]; z += q[1]; } return { x: x / a.p.length, z: z / a.p.length }; })();
+  const ZONAS = [
+    { n: 'jefatura', x: jefatura.door.x, z: jefatura.door.z, r: 110, door: jefatura.door },
+    { n: 'centro', x: (plazaC.x + ayto.x) / 2, z: (plazaC.z + ayto.z) / 2, r: 170, door: ayto },
+  ];
+  for (const Z of ZONAS) Z.nodes = (PG?.good || PG?.nodes || []).filter(n => Math.hypot(n.x - Z.x, n.z - Z.z) < Z.r);
+  const AGP = { ronda: 1.25, corre: 6.1, cansado: 4.2, sta: 8 };
+  const PIE_NAMES = ['Reyes', 'Martín', 'Toscano', 'Fuentes'];
+  const pie = [];
+  if (pedRoute && nearestNode) ZONAS.forEach((Z, zi) => {
+    if (!Z.nodes.length) return;
+    for (let k = 0; k < 2; k++) {
+      const female = (zi + k) % 2 === 1;
+      const fig = makePerson({ uniform: 'policia', female, shirt: 0xc8e632, pants: 0x1c2638, hair: female ? 0x3a2418 : 0x2b1d14, skin: k ? 0xd09a72 : 0xb98560 });
+      fig.visible = false; scene.add(fig);
+      const n0 = Z.nodes[(Math.random() * Z.nodes.length) | 0];
+      const a = { id: pie.length, pie: true, fig, zona: Z, x: n0.x + k * 0.8, z: n0.z, h: 0, v: 0, mode: 'ronda', t: 0, wait: Math.random() * 6, route: null, ri: 0, lead: k ? null : undefined, sta: AGP.sta, sees: false, seeT: 0, radioT: 0, name: PIE_NAMES[pie.length % 4], dentro: false, lodT: 0 };
+      fig.userData.pie = a;
+      pie.push(a);
+    }
+    pie[pie.length - 1].lead = pie[pie.length - 2];        // el segundo de la pareja sigue al primero
+  });
+  const sayPie = (a, txt, s = 2.6, cls = 'is-radio') => ctx.bocadillos?.decir(() => ({ x: a.x, y: terrain.height(a.x, a.z) + 1.95, z: a.z }), txt, s, { cls });
+  function pieGoal(a) {
+    const Z = a.zona;
+    // en la Jefatura, de vez en cuando entran (y salen al rato)
+    if (Z.n === 'jefatura' && Math.random() < 0.3) return { x: Z.door.x, z: Z.door.z, entra: true };
+    const n = Z.nodes[(Math.random() * Z.nodes.length) | 0]; return { x: n.x, z: n.z };
+  }
+  function pieWalkTo(a, tx, tz, sp, dt) {
+    const dx = tx - a.x, dz = tz - a.z, d = Math.hypot(dx, dz);
+    if (d < 0.25) { a.v = 0; return true; }
+    const st = Math.min(sp * dt, d), q = { x: a.x + dx / d * st, z: a.z + dz / d * st };
+    collider.resolve(q, 0.3);
+    if (!collider.crosses(a.x, a.z, q.x, q.z)) { a.x = q.x; a.z = q.z; }
+    a.h += wrap(Math.atan2(dx, -dz) - a.h) * Math.min(1, dt * 8); a.v = sp;
+    return d < 0.6;
+  }
+  function pieSeesPlayer(a, R0) {
+    const d = Math.hypot(pp.x - a.x, pp.z - a.z); if (d > R0) return false;
+    const rel = Math.abs(wrap(Math.atan2(pp.x - a.x, -(pp.z - a.z)) - a.h));
+    if (rel > 2.0 && d > 8) return false;                                       // campo de visión amplio (miran a su alrededor)
+    return los(a.x, a.z, pp.x, pp.z, 1.5) && !collider.sightBlocked?.(a.x, a.z, pp.x, pp.z);
+  }
+  // un agente a pie ve un delito: actúa (va a por ti si vas andando y estás cerca) y avisa por radio al instante
+  function pieActua(a, tipo) {
+    a.radioT = 3; a.mode = pp.car ? 'radio' : 'persigue'; a.t = 0; a.sta = AGP.sta;
+    sayPie(a, pp.car ? '¡Central! Un turismo acaba de… Lo tengo a la vista, mandad una patrulla.' : '¡Alto, Policía Local! ¡Central, persigo a uno a pie!', 3);
+    if (a.lead === null || a.lead === undefined) { for (const o of pie) if (o.lead === a && !o.dentro) { o.mode = a.mode; o.t = 0; o.sta = AGP.sta; } }
+    else if (a.lead && !a.lead.dentro) { a.lead.mode = a.mode; a.lead.t = 0; a.lead.sta = AGP.sta; }
+    stats.radioPie = (stats.radioPie || 0) + 1;
+    emit('radio', { agente: a.name, tipo, x: pp.x, z: pp.z });
+  }
+  function pieTick(dt) {
+    if (!pie.length) return;
+    const camX = camera.position.x, camZ = camera.position.z;
+    for (const a of pie) pieOne(a, dt, camX, camZ);
+  }
+  function pieOne(a, dt, camX, camZ) {
+      const dCam = Math.hypot(a.x - camX, a.z - camZ), dP = Math.hypot(a.x - pp.x, a.z - pp.z);
+      // lejos de todo: se mueven a saltos (0,5 s) y no se dibujan
+      const far = dCam > 220 && dP > 220 && a.mode === 'ronda';
+      if (far) { a.lodT -= dt; if (a.lodT > 0) { a.fig.visible = false; return; } dt = 0.5; a.lodT = 0.5; }
+      a.t += dt; a.radioT = Math.max(0, a.radioT - dt);
+      let sp = 0, g = null;
+      if (a.dentro) {                                              // dentro de la Jefatura
+        a.fig.visible = false; a.wait -= dt;
+        if (a.wait <= 0) { a.dentro = false; a.mode = 'ronda'; a.route = null; a.wait = 1; const d = a.zona.door; a.x = d.x; a.z = d.z; }
+        return;
+      }
+      if (a.mode === 'persigue') {
+        // persecución a pie: arranca fuerte y se cansa
+        if (pp.car || dP > 60 || nivel() < 1 && a.t > 4 || grace > 0 || fade) { a.mode = 'ronda'; a.route = null; }
+        else {
+          a.sta = Math.max(0, a.sta - dt); sp = a.sta > 0 ? AGP.corre : AGP.cansado;
+          pieWalkTo(a, pp.x, pp.z, sp, dt);
+          if (pieSeesPlayer(a, 40)) { seenT = 0; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now; }
+          if (dP < 1.1 && !cap && !fade && !ps.rag) { a.mode = 'captura'; capture(a.fig, null); }
+          if (a.t > 2.5 && a.t < 2.5 + dt * 1.5) sayPie(a, '¡Central, que no se me escapa! Pido apoyo.', 2.4);
+        }
+      } else if (a.mode === 'radio') {
+        // se queda mirando y dando el aviso; con el jugador a pie y cerca, va a por él
+        g = 'radio'; a.h += wrap(Math.atan2(pp.x - a.x, -(pp.z - a.z)) - a.h) * Math.min(1, dt * 5);
+        if (!pp.car && dP < 25 && nivel() >= 1) { a.mode = 'persigue'; a.t = 0; }
+        else if (a.t > 6) { a.mode = 'ronda'; a.route = null; }
+      } else if (a.mode === 'mira' || a.mode === 'captura') {
+        a.h += wrap(Math.atan2(pp.x - a.x, -(pp.z - a.z)) - a.h) * Math.min(1, dt * 4);
+        if (!cap && a.t > 4) { a.mode = 'ronda'; a.route = null; }
+        if (a.mode === 'captura' && cap?.fig === a.fig) { a.x = a.fig.position.x; a.z = a.fig.position.z; return; }
+      } else if (a.lead) {
+        // el compañero: al lado del primero (charla con él andando)
+        const L = a.lead;
+        if (L.dentro) { a.dentro = true; a.wait = L.wait + 0.8; a.fig.visible = false; return; }
+        const tx = L.x - Math.cos(L.h) * 0.85, tz = L.z - Math.sin(L.h) * 0.85;
+        const d = Math.hypot(tx - a.x, tz - a.z);
+        if (d > 8 && (far || dCam > 60 || !onCamera(a.x, a.z, 0.2))) { a.x = tx; a.z = tz; a.h = L.h; }   // se había quedado atrás (un muro, la LOD)
+        else if (d > 0.3) { sp = Math.min(d > 3 ? 2.4 : L.v + 0.3, Math.max(0.6, d * 2)); pieWalkTo(a, tx, tz, sp, dt); }
+        else { a.v = 0; a.h += wrap(L.h - a.h) * Math.min(1, dt * 3); }
+        if (L.mode === 'charla') g = 'charla';
+      } else {
+        // ronda: de un punto a otro del grafo peatonal; en cada parada, miran o charlan con un vecino
+        if (a.wait > 0) {
+          a.wait -= dt;
+          if (a.mode === 'charla') { g = 'charla'; const p = a.with; if (p?.active) a.h += wrap(Math.atan2(p.x - a.x, -(p.z - a.z)) - a.h) * Math.min(1, dt * 3); }
+          if (a.wait <= 0) { if (a.with) { a.with.ext = false; if (a.with.state === 'ext') a.with.state = 'walk'; } a.with = null; a.mode = 'ronda'; }
+        } else if (!a.route) {
+          const G0 = pieGoal(a), n0 = nearestNode(a.x, a.z, false), n1 = nearestNode(G0.x, G0.z, false);
+          a.route = (n0 && n1 && pedRoute(n0, n1, 1200)) || [{ x: G0.x, z: G0.z }];
+          a.ri = 0; a.entra = !!G0.entra;
+        } else {
+          const q = a.route[a.ri];
+          if (!q) { a.route = null; return; }
+          sp = AGP.ronda;
+          if (pieWalkTo(a, q.x, q.z, sp, dt)) {
+            a.ri++;
+            if (a.ri >= a.route.length) {
+              a.route = null;
+              if (a.entra) { a.dentro = true; a.wait = 15 + Math.random() * 30; a.fig.visible = false; stats.entradasJefatura = (stats.entradasJefatura || 0) + 1; return; }
+              // ¿un vecino cerca? se para a charlar
+              let who = null;
+              for (const p of npc.pedestrians) if (p.active && !p.ext && !p.rag && p.state === 'walk' && Math.hypot(p.x - a.x, p.z - a.z) < 4) { who = p; break; }
+              if (who && Math.random() < 0.6) { a.mode = 'charla'; a.with = who; who.ext = true; who.state = 'ext'; who.v = 0; who.h = Math.atan2(a.x - who.x, -(a.z - who.z)); a.wait = 5 + Math.random() * 8; stats.charlas = (stats.charlas || 0) + 1; }
+              else a.wait = 2 + Math.random() * 6;
+            }
+          }
+        }
+      }
+      // vista: cada 0,25 s. Ve el coche denunciado de cerca, o un sospechoso que buscan
+      a.seeT -= dt;
+      if (a.seeT <= 0 && a.mode !== 'persigue') {
+        a.seeT = 0.25;
+        a.sees = dP < 45 && pieSeesPlayer(a, 45);
+        if (a.sees && !grace && !sensitive()) {
+          if (pp.car && ps.car?.denunciado && !ps.car.reconocido && dP < 20) { reconoce(ps.car, a); pieActua(a, 'robo'); }
+          else if (nivel() >= 1 && recognizes(a, dP)) {
+            seenT = 0; lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now;
+            if (a.mode === 'ronda' || a.mode === 'charla') { if (a.with) { a.with.ext = false; a.with.state = 'walk'; a.with = null; } a.wait = 0; pieActua(a, 'busca'); }
+          }
+        }
+      }
+      // dibujo
+      a.fig.visible = !far && dCam < 260;
+      if (a.fig.visible) {
+        a.fig.position.set(a.x, terrain.height(a.x, a.z), a.z); a.fig.rotation.y = -a.h;
+        gesture(a.fig, dt, sp, g || (a.radioT > 0 ? 'radio' : null));
+      }
+    }
+
+  // testigo a pie: a < 35 m con línea de vista
+  function pieWitness(x, z) {
+    for (const a of pie) {
+      if (a.dentro || a.mode === 'captura') continue;
+      const d = Math.hypot(a.x - x, a.z - z); if (d > 35) continue;
+      if (los(a.x, a.z, x, z, 1.5) && !collider.sightBlocked?.(a.x, a.z, x, z)) return a;
+    }
+    return null;
+  }
+
   const stats = { ms: 0, msMax: 0, intentos: 0, sinTestigos: 0, init: 0 };
   let msAcc = 0, msN = 0;
-  for (const v of patrols.slice(0, 2)) { readPlayer(); spawnPatrol(v, 50, 200, true); }
+  readPlayer(); spawnPatrol(patrols[0], 50, 200, true);
+  patrols.slice(1).forEach(v => parkAtBase(v));
   let initDone = false;
   function update(dt) {
     const tA = performance.now();
     dt = Math.min(dt, 0.05); now += dt;
     readPlayer();
-    if (!initDone) { initDone = true; for (const v of patrols.slice(0, 2)) if (!v.active) spawnPatrol(v, 50, 200, true); }
+    if (!initDone) { initDone = true; if (!patrols[0].active || patrols[0].mode === 'base') spawnPatrol(patrols[0], 50, 200, true); }
     grace = Math.max(0, grace - dt);
     for (const k in cd) if (cd[k] < now - 60) delete cd[k];
     watch(dt); hornCheck();
     brain(dt);
     const night = ctx.ambience?.night ?? 0;
-    for (const v of patrols) if (v.active) { steerPatrol(v, dt); separate(v, dt); }
+    for (const v of patrols) if (v.active) { steerPatrol(v, dt); if (v.mode !== 'base') separate(v, dt); }
     for (const v of patrols) render(v, dt, night);
     controlTick(dt, night);
     // agente del sermón
-    if (agentT > 0) { agentT -= dt; animatePerson(agent, dt, 0); if (agentT <= 0) agent.visible = false; }
+    pieTick(dt);
+    capTick(dt); fadeTick(dt);
+    if (cap) { /* el agente lo mueve capTick */ }
+    else if (agentT > 0) { agentT -= dt; gesture(agent, dt, 0, 'charla'); if (agentT <= 0) agent.visible = false; }
     else agentTick(dt);
     payCheck(dt);
     sirenUpdate(dt);
@@ -1418,8 +1861,9 @@ export function init(ctx) {
     patrullas: patrols, controles, get control() { return ctrl; },
     limpiar() { const antes = nivel(); clearAll(); payRing.visible = false; if (antes) emit('nivel', { nivel: 0, antes }); },
     avisar, get sospechoso() { return susp; }, get agente() { return ag; }, get avisos() { return avisos; },
+    agentesPie: pie, jefatura, entradas, get detencion() { return fade ? { fase: fade.moved ? 'fuera' : 'fundido', t: fade.t } : cap ? { fase: 'captura', t: cap.t } : ag?.modo === 'detiene' ? { fase: 'alto', t: ag.t } : null; },
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     stats,
-    _debug: { tryControl, endControl, infraction, witness, setLio: v => { heat = clamp(v, 0, MAXLIO); }, fine: (voluntaria = false) => fineNow(Math.max(1, nivel()), voluntaria, patrols.find(v => v.active)), ayto, stops, zones, lastKnown, get seenT() { return seenT; }, get hidden() { return hidden; }, onewayAt, casco, inZone, plan, nearestLane, route, spawnPatrol },
+    _debug: { tryControl, endControl, infraction, witness, setLio: v => { heat = clamp(v, 0, MAXLIO); }, fine: (voluntaria = false) => fineNow(Math.max(1, nivel()), voluntaria, patrols.find(v => v.active)), ayto, stops, zones, lastKnown, get seenT() { return seenT; }, get hidden() { return hidden; }, onewayAt, casco, inZone, plan, nearestLane, route, spawnPatrol, parkAtBase, salir, raise, reconoce, startStop, capture, get riseT() { return riseT; }, get grace() { return grace; }, set grace(v) { grace = v; } },
   };
 }

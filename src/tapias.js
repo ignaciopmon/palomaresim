@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
 import { surveyOf, surveyParcel, prepareSurvey, surveyZone } from './facades.js';
+import { LOD } from './lod.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
 //
@@ -35,6 +36,8 @@ const NEAR_HOUSE = 30;     // m
 const PIECE = 1.0;         // resolución de clasificación del lindero (m)
 const SEG = 3.0;           // longitud máxima de tramo que se apoya en el terreno (m)
 const CELL = 200, WALL_R = 450, TILE_R = 260, DROP = 200;   // celdas perezosas (m)
+// distancia de detalle de las tapias: la de la calidad gráfica actual (src/lod.js: LOD.tapias); 90 m si no hay
+const LOD_T = () => (LOD && LOD.tapias > 0 ? LOD.tapias : 90);
 
 // ───────────────────────── utilidades ─────────────────────────
 function areaOf(p) { let a = 0; for (let i = 0, n = p.length; i < n; i++) { const q = p[(i + 1) % n]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return a / 2; }
@@ -403,18 +406,36 @@ export function buildTapias(town, groundHeight, opt = {}) {
   };
 
   // parcelas candidatas: con edificio, no enormes, no en parques ni plazas
-  const openAreas = (town.areas || []).filter(a => /park|plaza|pitch|playground|grass/.test(a.k)).map(a => a.p);
+  // (parques, plazas, pistas y zonas verdes de OSM: la parcela que está, en su mayor parte, dentro de una de ellas
+  // es espacio público y no lleva tapia; ni la que el censo marca como parque — ficha de parcela `pub`)
+  const openAreas = (town.areas || []).filter(a => /park|plaza|pitch|playground|grass|garden/.test(a.k)).map(a => ({ p: a.p, b: bbox(a.p) }));
+  const inOpen = (x, z) => openAreas.some(o => x >= o.b[0] && x <= o.b[2] && z >= o.b[1] && z <= o.b[3] && pip(x, z, o.p));
+  const openFrac = q => {         // fracción de la parcela dentro de un área pública (muestreo en rejilla de ≤ 8×8)
+    const b = bbox(q.p); if (!openAreas.some(o => o.b[0] < b[2] && o.b[2] > b[0] && o.b[1] < b[3] && o.b[3] > b[1])) return 0;
+    let n = 0, k = 0; const sx = (b[2] - b[0]) / 8, sz = (b[3] - b[1]) / 8;
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const x = b[0] + sx * (i + 0.5), z = b[1] + sz * (j + 0.5); if (!pip(x, z, q.p)) continue; n++; if (inOpen(x, z)) k++; }
+    return n ? k / n : 0;
+  };
+  const poolIn = new Set();
+  for (const pl of town.pools || []) { if (!pl.p?.length) continue; let cx = 0, cz = 0; for (const p of pl.p) { cx += p[0]; cz += p[1]; } cx /= pl.p.length; cz /= pl.p.length; const i = parcelAt(cx, cz); if (i >= 0) poolIn.add(i); }
   let eligible = new Uint8Array(parcels.length);
   parcels.forEach((q, i) => {
-    const vs = byId.get(q.id); if (!vs || q.p.length < 3) return;
+    if (q.p.length < 3) return;
+    if (surveyParcel(q.id)?.pub) { eligible[i] = 4; return; }      // parque / plaza / pista del censo: su valla real, sin tapia
+    const vs = byId.get(q.id); if (!vs) return;
     const A = Math.abs(areaOf(q.p));
     const built = vs.reduce((s, v) => s + Math.abs(areaOf(v.p)), 0);
+    // sin casa de verdad (casetas, quioscos, volúmenes LiDAR sueltos de pocos m², sin piscina): no es un patio
+    // privado, no lleva tapia de vivienda (zonas verdes sin cartografiar, solares con un cuarto de contadores…)
+    if (built < 30 && built < 0.04 * A && !poolIn.has(i)) return;
     // parcelas grandes poco edificadas (rústicas, manzanas de promoción): solo el cerramiento a la calle cerca de
     // las viviendas (≤ NEAR_HOUSE m), sin medianeras
     const big = A > MAX_PARCEL && built / A < 0.35;
     if (big && (A > 200000 || !vs.some(v => v.b.use === 'residential'))) return;
     let cx = 0, cz = 0; for (const p of q.p) { cx += p[0]; cz += p[1]; } cx /= q.p.length; cz /= q.p.length;
-    if (openAreas.some(p => pip(cx, cz, p))) return;
+    // parcelas sintéticas (SYN…, sin Catastro: suelen abarcar parque + equipamiento + aparcamiento) con un cuarto en
+    // un área pública: no son patio de vivienda
+    if (inOpen(cx, cz) || openFrac(q) > (/^SYN/.test(q.id) ? 0.25 : 0.5)) return;
     eligible[i] = big ? 2 : 1;
   });
 
@@ -476,11 +497,19 @@ export function buildTapias(town, groundHeight, opt = {}) {
     let per = 0; for (let k = 0; k < q.p.length; k++) { const a = q.p[k], b = q.p[(k + 1) % q.p.length]; per += Math.hypot(b[0] - a[0], b[1] - a[1]); }
     if (A / (per * per) < 0.025) return;
     let cx = 0, cz = 0; for (const p of q.p) { cx += p[0]; cz += p[1]; } cx /= q.p.length; cz /= q.p.length;
-    if (openAreas.some(p => pip(cx, cz, p)) || onLane(cx, cz, 4) || inBuilding(cx, cz)) return;
+    if (inOpen(cx, cz) || openFrac(q) > 0.5 || onLane(cx, cz, 4) || inBuilding(cx, cz)) return;
     if (!bGrid.near(cx, cz, 60, tmp).length) return;
     eligible[i] = 3;
   });
 
+  // altura TOTAL del cerramiento (murete + reja / panel / malla, o seto, o concertina): lo que de verdad cierra el paso
+  const totalH = spec => {
+    let h = spec.hedgeOnly ? (spec.hedgeH || spec.H) : spec.H + (spec.cope != null ? 0.07 : 0) + (spec.low ? (spec.rh || 0.85) : 0);
+    if (spec.hedge) h = Math.max(h, spec.hedgeH || Math.max(spec.H + (spec.rh || 0), 1.2) + 0.6);
+    if (spec.wire) h += 0.5;
+    return +h.toFixed(2);
+  };
+  const tipoOf = spec => spec.tipo || (spec.hedgeOnly ? 'seto' : spec.panel === 'malla' ? 'malla' : spec.low ? 'reja_sobre_murete' : spec.med ? 'medianera' : 'tapia');
   // plan (sink null): colisión y soportes de azulejos; con sink {W, M}: geometría
   function wall(B, N, closed, spec, sink, mask) {
     const n = B.length; if (n < 2) return;
@@ -506,13 +535,31 @@ export function buildTapias(town, groundHeight, opt = {}) {
       const k0 = s, k1 = (s + 1) % n;
       const nx = N[s][0], nz = N[s][1];
       const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
-      if (sink ? mask[s] : (mask[s] = onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7) ? 1 : 0)) { u += L; continue; }   // dejaría la calle impracticable
+      if (spec.open && Math.floor((u + 0.01) / spec.open) !== Math.floor((u + L) / spec.open)) { u += L; continue; }   // paso abierto (parques)
+      if (sink ? mask[s] : (mask[s] = onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7) ? 1 : 0)) { if (!sink) { stats.laneDrop = (stats.laneDrop || 0) + L; if (DBG) (window.__tapiasDrop ||= []).push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]); } u += L; continue; }   // dejaría la calle impracticable
       if (!sink) {
-        { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; segs.push(sg); }   // la altura permite saltar los muretes bajos
+        { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; sg.hTotal = totalH(spec); sg.tipo = tipoOf(spec); if (DBG) sg.pid = spec.pid; segs.push(sg); }   // h: murete (obra); hTotal: cerramiento entero (contrato con collide.js)
         if (spec.target) facadeTargets.push({ ax: P(k0, h2, 0)[0], az: P(k0, h2, 0)[2], bx: P(k1, h2, 0)[0], bz: P(k1, h2, 0)[2], nx, nz, L, kind: 't', H: spec.H });
         u += L; continue;
       }
       const y0a = G[k0] - 0.35, y0b = G[k1] - 0.35, ya = G[k0] + spec.H, yb = G[k1] + spec.H;
+      if (sink.plain) {   // LOD lejano: muro plano (dos caras y coronación), paño de reja en un solo plano, seto como caja
+        if (!spec.hedgeOnly) {
+          const yt = cp ? cH : 0, bk = spec.brick ? 2 : spec.block ? 1 : spec.stone ? 3 : 0, cc = spec.zoc != null ? cal.clone().lerp(zc, 0.25) : cal;
+          for (const side of [1, -1]) W.quad(P(k0, side * h2, y0a), P(k1, side * h2, y0b), P(k1, side * h2, yb + yt), P(k0, side * h2, ya + yt), [nx * side, 0, nz * side], cc, [u / 3, bk, (u + L) / 3, bk, (u + L) / 3, bk + spec.H / 3, u / 3, bk + spec.H / 3]);
+          W.quad(P(k0, h2, ya + yt), P(k1, h2, yb + yt), P(k1, -h2, yb + yt), P(k0, -h2, ya + yt), [0, 1, 0], cp || cal);
+          if (spec.low) { const r0 = ya + yt, r1 = yb + yt, rh = spec.rh || 0.85, vb = MB[spec.panel] || MB.reja, nr = spec.panel && spec.panel !== 'reja' ? L : Math.max(1, Math.round(L)); M.quad(P(k0, 0, r0), P(k1, 0, r1), P(k1, 0, r1 + rh), P(k0, 0, r0 + rh), [nx, 0, nz], spec.iron, [u, vb[0], u + nr, vb[0], u + nr, vb[1], u, vb[1]]); }
+        }
+        if (spec.hedge || spec.hedgeOnly) {
+          const ht = spec.hedgeOnly ? (spec.hedgeH || spec.H) : spec.hedgeH || Math.max(spec.H + (spec.rh || 0), 1.2) + 0.6, hw = spec.hedgeOnly ? 0.4 : 0.32, wc = spec.hedgeOnly ? 0 : -h2 - 0.04 - hw;
+          const hc = spec.hedgeC || (ht >= 2 ? CIPRES : SETO), uvb = [u, LB[0][0], u + L, LB[0][0], u + L, LB[0][1], u, LB[0][1]];
+          const Q = (k, w, y) => P(k, w, y), q4 = (a, b, c, d, nn) => sink.H.quadV([a, b, c, d], [nn, nn, nn, nn], [[hc.r, hc.g, hc.b], [hc.r, hc.g, hc.b], [hc.r, hc.g, hc.b], [hc.r, hc.g, hc.b]], uvb);
+          q4(Q(k0, wc + hw, G[k0] - 0.1), Q(k1, wc + hw, G[k1] - 0.1), Q(k1, wc + hw, G[k1] + ht), Q(k0, wc + hw, G[k0] + ht), [nx, 0, nz]);
+          q4(Q(k0, wc - hw, G[k0] - 0.1), Q(k1, wc - hw, G[k1] - 0.1), Q(k1, wc - hw, G[k1] + ht), Q(k0, wc - hw, G[k0] + ht), [-nx, 0, -nz]);
+          q4(Q(k0, wc + hw, G[k0] + ht), Q(k1, wc + hw, G[k1] + ht), Q(k1, wc - hw, G[k1] + ht), Q(k0, wc - hw, G[k0] + ht), [0, 1, 0]);
+        }
+        u += L; continue;
+      }
       const za = G[k0] + 0.5, zb = G[k1] + 0.5;
       const bk = spec.brick ? 2 : spec.block ? 1 : spec.stone ? 3 : 0;   // banda del atlas de muro: bloque visto, ladrillo visto o mampostería
       if (!spec.hedgeOnly) {
@@ -583,7 +630,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
       u += L;
     }
     if (!sink) return mask;
-    if (!closed && !spec.hedgeOnly) {   // testeros (jambas de cancela incluidas)
+    if (!closed && !spec.hedgeOnly && !sink.plain) {   // testeros (jambas de cancela incluidas)
       for (const [k, sg] of [[0, 0], [n - 1, nsg - 1]]) {
         const dx = ctr[k === 0 ? 1 : n - 2][0] - ctr[k][0], dz = ctr[k === 0 ? 1 : n - 2][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
         const en = [-dx / l, 0, -dz / l];
@@ -609,8 +656,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
   // kind: 0 cancela sola, 1 portón de coches (corredera de chapa), 2 puerta peatonal (con buzón y contador al lado)
   function gate(a, b, n, spec, hsh, sink, kind = 0) {
     const ga = gh(a[0], a[1]), gb = gh(b[0], b[1]);
-    const fullH = spec.H + (spec.low ? (spec.rh || 0.85) : 0);
-    const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(Math.max(fullH - 0.12, spec.low ? 1.5 : 0), 2.15);
+    const fullH = Math.max(spec.H + (spec.low ? (spec.rh || 0.85) : 0), Math.min(totalH(spec), 2.2));   // con seto detrás, la hoja llega a la altura del seto
+    const g0 = Math.min(ga, gb), top = Math.max(ga, gb) + Math.min(Math.max(fullH - 0.12, spec.low ? 1.5 : 0, Math.min(fullH, 1.5)), 2.15);   // la hoja, como mínimo, a la altura del muro
     const pa = [a[0] - n[0] * spec.d0, a[1] - n[1] * spec.d0], pb = [b[0] - n[0] * spec.d0, b[1] - n[1] * spec.d0];
     const col = spec.gateCol || C(CHAPAS[hsh % CHAPAS.length]);
     const L = Math.hypot(pb[0] - pa[0], pb[1] - pa[1]);
@@ -619,6 +666,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const rep = Math.max(1, Math.round(L)), v0 = band[0], v1 = band[1];
     if (sink) {
       sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]);
+      if (sink.plain) return;
       if (kind === 1 && !reja) {        // portón: guía inferior y marco
         const dx = (pb[0] - pa[0]) / L, dz = (pb[1] - pa[1]) / L, fc = col.clone().multiplyScalar(0.7);
         boxW(sink.W, (pa[0] + pb[0]) / 2, (pa[1] + pb[1]) / 2, top - 0.06, top, dx, dz, L / 2, 0.04, fc);
@@ -633,7 +681,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
       }
       return;
     }
-    segs.push([pa[0], pa[1], pb[0], pb[1]]);
+    { const sg = [pa[0], pa[1], pb[0], pb[1]]; sg.h = sg.hTotal = top - g0; sg.tipo = kind === 1 ? 'porton' : 'cancela'; segs.push(sg); }   // cancela cerrada
     stats.gates++;
   }
 
@@ -642,6 +690,20 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const cellAt = (x, z) => { const i = Math.floor(x / CELL), j = Math.floor(z / CELL), k = i * 4099 + j; let c = cells.get(k); if (!c) cells.set(k, c = { k, cx: (i + .5) * CELL, cz: (j + .5) * CELL, jobs: [], tiles: [], walls: null, deco: null }); return c; };
   // el tramo se guarda compacto (coordenadas en Float64Array) con la máscara de tramos omitidos
   const putWall = (B, N, closed, spec) => {
+    // vértice del muro sobre el carril de una vía (Catastro y el eje de OSM no casan): se mete hacia dentro de la
+    // parcela lo justo (≤ 4,2 m) para dejar paso, sin entrar en la casa; el muro sigue continuo (tramos en diagonal)
+    const n = B.length, nsg = closed ? n : n - 1;
+    for (let k = 0; k < n; k++) {
+      const p = B[k], cx = p[0], cz = p[1];
+      const na = N[closed ? (k - 1 + nsg) % nsg : Math.max(0, k - 1)], nb = N[closed ? k % nsg : Math.min(nsg - 1, k)];
+      let nx = na[0] + nb[0], nz = na[1] + nb[1]; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+      if (!onLane(cx - nx * spec.d0, cz - nz * spec.d0, 1.7)) continue;
+      for (const e of [0.6, 1.2, 1.8, 2.4, 3.0, 3.6, 4.2]) {
+        const x = cx - nx * (spec.d0 + e), z = cz - nz * (spec.d0 + e);
+        if (inBuilding(x, z)) break;
+        if (!onLane(x, z, 1.7)) { B[k] = [cx - nx * e, cz - nz * e]; stats.vshift = (stats.vshift || 0) + 1; break; }
+      }
+    }
     const mask = wall(B, N, closed, spec, null); if (!mask) return;
     cellAt(B[0][0], B[0][1]).jobs.push([0, Float64Array.from(B.flat()), Float32Array.from(N.flat()), closed, spec, Uint8Array.from(mask)]);
   };
@@ -714,6 +776,9 @@ export function buildTapias(town, groundHeight, opt = {}) {
         const pn = panel || (gateReja === false && /chapa/.test(f.gate || '') && !baseC ? 'chapa' : 'reja');
         return { ...base, H: m, zoc: null, low: true, rh: Math.max(0.4, hh - m), cal: matC(baseC || col || calC), iron: (baseC && col) || HEXV(f.gateColor) || C(0x1e1f21), target: false, pil: f.pil === false ? false : hh >= 1.3 || !!pilM, posts: f.pil === false, panel: pn, screen };   // pil: false = sin pilares de obra (postes)
       }
+      case 'parque': {   // valla baja de parque (barandilla de madera o malla baja), con pasos abiertos cada ~25 m
+        const hh = h || 0.9; return { ...base, H: 0.05, zoc: null, cope: null, low: true, rh: hh - 0.05, cal: C(0x8a8478), iron: col || C(0x7a5a3a), target: false, panel: /^(malla|reja|lamas)$/.test(f.panel || '') ? f.panel : 'lamas', pil: false, posts: true, screen: null, climber: null, tipo: 'valla_parque', open: 25 };
+      }
       case 'malla': { const hh = h || 1.6; return { ...base, H: +f.baseH > 0 ? +f.baseH : 0.35, zoc: null, cope: null, low: true, rh: Math.max(0.5, hh - (+f.baseH || 0.35)), cal: matC(baseC || calC), iron: col || C(0x5d6b5c), target: false, panel: /^(perf|reja|lamas|canizo)$/.test(f.panel || '') ? f.panel : 'malla', pil: !!pilM, posts: !pilM, screen }; }
       case 'seto':                                        // con baseColor: murete y seto detrás
         if (baseC || mat) return { ...base, H: +f.baseH > 0 ? +f.baseH : 0.6, zoc: null, cal: matC(baseC || calC), hedge: true, hedgeH: h || 1.8, hedgeC: col && col.getHSL({}).l < 0.4 ? col : null, target: false, pil: !!pilM };
@@ -725,18 +790,19 @@ export function buildTapias(town, groundHeight, opt = {}) {
   // ── tapias por parcela ──
   const DBG = typeof location !== 'undefined' && /[?&]dbgtapias=1/.test(location.search) ? (window.__tapiasDbg = []) : null;   // depuración
   const CLS_NONE = 0, CLS_STREET = 1, CLS_LOW = 2, CLS_MED = 3;
+  // Dos pasadas: (1) clasificación de las piezas de ~1 m de TODOS los linderos; (2) por parcela, se resuelven las
+  // medianeras que cada parcela espera que dibuje la vecina (si la vecina no la dibuja, la dibuja ésta), se ajustan
+  // los encuentros con las fachadas al centímetro y se trazan los tramos. El cerramiento queda continuo: los únicos
+  // huecos son las cancelas (cerradas, con colisión).
+  const W_NONE = 0, W_FAC = 1, W_MEDO = 2;            // por qué una pieza no lleva muro: otra causa, fachada, la vecina
+  // ¿el lindero en (x,z) lo cierra una fachada? (edificio sobre él, o a ≤ 0,45 m a uno u otro lado, en la normal)
+  const facadeAt = (x, z, nx, nz) => !!(inBuilding(x, z) || inBuilding(x - nx * 0.45, z - nz * 0.45) || inBuilding(x + nx * 0.45, z + nz * 0.45));
+  const allPcs = new Array(parcels.length);
   parcels.forEach((q, pi) => {
     if (!eligible[pi]) return;
     const ring = q.p, nE = ring.length, s = areaOf(ring) > 0 ? 1 : -1;
-    const hsh = hashStr(q.id);
-    const H = 2.2 + rnd01(hsh, 1) * 0.4;
-    const zoc = ZOCALOS[hsh % ZOCALOS.length], cope = REMATES[(hsh >>> 3) % REMATES.length];
-    const calC = C(CAL).multiplyScalar(0.97 + rnd01(hsh, 2) * 0.03);
-    const vacant = eligible[pi] === 3;
-    const fence = vacant ? (fenceOf(q) || { type: 'malla', color: rnd01(hsh, 4) < 0.8 ? '#2f5a34' : '#8a9094', h: 1.8 + rnd01(hsh, 5) * 0.3, baseH: 0.12, gate: 'ninguna', ficha: true,
-      screen: rnd01(hsh, 6) < 0.3 ? 'tela_verde' : 'ninguna', climber: 'ninguna', note: '' }) : fenceOf(q);   // censo casa a casa: tipo, color y cancela reales de la valla a la calle
-    if (DBG) DBG.push({ id: q.id, el: eligible[pi], fence, c: q.p[0] });
-    const bigP = eligible[pi] === 2, houses = bigP ? (byId.get(q.id) || []).filter(v => v.b.use === 'residential').map(v => ({ bb: bbox(v.p) })) : null;
+    const vacant = eligible[pi] >= 3, bigP = eligible[pi] === 2;
+    const houses = bigP ? (byId.get(q.id) || []).filter(v => v.b.use === 'residential').map(v => ({ bb: bbox(v.p) })) : null;
     // piezas de ~1 m a lo largo del contorno
     const pcs = [];
     for (let i = 0; i < nE; i++) {
@@ -745,44 +811,106 @@ export function buildTapias(town, groundHeight, opt = {}) {
       const nx = s * dz / L, nz = -s * dx / L, k = Math.max(1, Math.round(L / PIECE));
       for (let j = 0; j < k; j++) {
         const tm = (j + 0.5) / k, mx = A[0] + dx * tm, mz = A[1] + dz * tm;
-        let cls;
+        let cls = CLS_NONE, why = W_NONE, nb = -1;
         if (Math.abs(mx) > lim || Math.abs(mz) > lim) cls = CLS_NONE;          // borde del recorte: no se sabe qué hay fuera
         else if (vacant && !nearAxis(mx + nx * 3, mz + nz * 3, 7)) cls = CLS_NONE;           // solar: solo el frente a la calle
         else if (bigP && !houses.some(v => { const b = v.bb; return mx > b[0] - NEAR_HOUSE && mx < b[2] + NEAR_HOUSE && mz > b[1] - NEAR_HOUSE && mz < b[3] + NEAR_HOUSE; })) cls = CLS_NONE;
-        else if (nearBuilding(mx, mz, 0.6)) cls = CLS_NONE;
+        else if (facadeAt(mx, mz, nx, nz)) why = W_FAC;
         else {
           const o1 = parcelAt(mx + nx * 0.6, mz + nz * 0.6, pi), o2 = parcelAt(mx + nx * 1.4, mz + nz * 1.4, pi);
           if (o1 < 0 && o2 < 0) {
-            if (inBuilding(mx + nx * 0.6, mz + nz * 0.6)) cls = CLS_NONE;
-            else {
-              // fachada justo detrás (jardín delantero): murete con reja
-              let low = false;
-              for (const d of [1.2, 2.2, 3.4, 4.6]) if (inBuilding(mx - nx * d, mz - nz * d)) { low = true; break; }
-              cls = low ? CLS_LOW : CLS_STREET;
-            }
+            // fachada justo detrás (jardín delantero): murete con reja
+            let low = false;
+            for (const d of [1.2, 2.2, 3.4, 4.6]) if (inBuilding(mx - nx * d, mz - nz * d)) { low = true; break; }
+            cls = low ? CLS_LOW : CLS_STREET;
           } else {
-            const nb = o1 >= 0 ? o1 : o2;
-            // medianera: se dibuja una sola vez por pareja
+            nb = o1 >= 0 ? o1 : o2;
             // al otro lado, otra parcela: si es un camino (parcela sin casa sobre el eje de una vía), frente a la calle
-            const road = !isEl(nb) && eligible[nb] !== 3 && nearAxis(mx + nx * 3, mz + nz * 3, bigP || vacant ? 6 : 4.5);
-            cls = road ? CLS_STREET : bigP || vacant || (isEl(nb) && nb < pi) ? CLS_NONE : CLS_MED;
+            const road = !isEl(nb) && eligible[nb] < 3 && nearAxis(mx + nx * 3, mz + nz * 3, bigP || vacant ? 6 : 4.5);
+            // medianera: una sola vez por pareja (la dibuja la de índice menor; si ésa no lo hace, la otra: 2.ª pasada)
+            if (road) cls = CLS_STREET;
+            else if (bigP || vacant) cls = CLS_NONE;
+            else if (isEl(nb) && nb < pi) why = W_MEDO;
+            else cls = CLS_MED;
           }
         }
-        pcs.push({ e: i, t0: j / k, t1: (j + 1) / k, cls, A, B, n: [nx, nz] });
+        pcs.push({ e: i, t0: j / k, t1: (j + 1) / k, cls, why, nb, A, B, n: [nx, nz], L });
       }
     }
+    allPcs[pi] = pcs;
+  });
+  // ¿la parcela nb cierra (con cualquier muro) el punto (x,z) de su lindero?
+  const drawnBy = (nb, x, z) => {
+    const P = allPcs[nb]; if (!P) return false;
+    for (const pc of P) {
+      if (pc.cls === CLS_NONE) continue;
+      const ax = pc.A[0] + (pc.B[0] - pc.A[0]) * pc.t0, az = pc.A[1] + (pc.B[1] - pc.A[1]) * pc.t0, bx = pc.A[0] + (pc.B[0] - pc.A[0]) * pc.t1, bz = pc.A[1] + (pc.B[1] - pc.A[1]) * pc.t1;
+      if (segDist(x, z, { ax, az, bx, bz }).d < 0.6) return true;
+    }
+    return false;
+  };
+  // medianeras que la vecina no dibuja (vecina grande, solar, o lindero que ella ve como fachada / calle): las pone ésta
+  parcels.forEach((q, pi) => {
+    const pcs = allPcs[pi]; if (!pcs) return;
+    for (const pc of pcs) {
+      if (pc.why !== W_MEDO) continue;
+      const tm = (pc.t0 + pc.t1) / 2, x = pc.A[0] + (pc.B[0] - pc.A[0]) * tm, z = pc.A[1] + (pc.B[1] - pc.A[1]) * tm;
+      if (!drawnBy(pc.nb, x, z)) pc.res = 1;       // se marca aparte: drawnBy de otras parcelas lee cls de la 1.ª pasada
+    }
+  });
+  for (const pcs of allPcs) if (pcs) for (const pc of pcs) if (pc.res) pc.cls = CLS_MED;
+
+  parcels.forEach((q, pi) => {
+    const pcs = allPcs[pi]; if (!pcs) return;
+    allPcs[pi] = null;
+    const nE = q.p.length;
+    const hsh = hashStr(q.id);
+    const H = 2.2 + rnd01(hsh, 1) * 0.4;
+    const zoc = ZOCALOS[hsh % ZOCALOS.length], cope = REMATES[(hsh >>> 3) % REMATES.length];
+    const calC = C(CAL).multiplyScalar(0.97 + rnd01(hsh, 2) * 0.03);
+    const vacant = eligible[pi] === 3, bigP = eligible[pi] === 2;
+    const fence = eligible[pi] === 4 ? fenceOf(q) || { type: 'ninguna' } : vacant ? (fenceOf(q) || { type: 'malla', color: rnd01(hsh, 4) < 0.8 ? '#2f5a34' : '#8a9094', h: 1.8 + rnd01(hsh, 5) * 0.3, baseH: 0.12, gate: 'ninguna', ficha: true,
+      screen: rnd01(hsh, 6) < 0.3 ? 'tela_verde' : 'ninguna', climber: 'ninguna', note: '' }) : fenceOf(q);   // censo casa a casa: tipo, color y cancela reales de la valla a la calle
+    if (DBG) DBG.push({ id: q.id, el: eligible[pi], fence, c: q.p[0] });
     const np = pcs.length; if (!np) return;
     // limpieza: piezas sueltas de 1 m rodeadas de otra clase
     for (let pass = 0; pass < 2; pass++) for (let i = 0; i < np; i++) {
       const a = pcs[(i - 1 + np) % np].cls, b = pcs[(i + 1) % np].cls;
-      if (a === b && pcs[i].cls !== a && !(pcs[i].cls === CLS_NONE && a === CLS_MED)) pcs[i].cls = a;
+      // nunca se quita un trozo de muro (dejaría un hueco): solo se rellenan piezas sueltas o se igualan clases
+      const c = pcs[i].cls;
+      if (a === b && a !== CLS_NONE && c !== a && (c !== CLS_NONE || (a !== CLS_MED && pcs[i].why !== W_MEDO))) pcs[i].cls = a;
     }
+    // encuentro con la fachada: el muro entra en la pieza de fachada hasta donde empieza el edificio (bisección al
+    // centímetro) y 0,2 m más, así que muro y fachada se solapan y no queda rendija
+    {
+      const out = [];
+      const fac = (pc, t) => facadeAt(pc.A[0] + (pc.B[0] - pc.A[0]) * t, pc.A[1] + (pc.B[1] - pc.A[1]) * t, pc.n[0], pc.n[1]);
+      const edge = (pc, ta, tm) => {     // primer t (desde ta hacia tm) en que hay fachada
+        if (fac(pc, ta)) return ta;
+        let lo = ta, hi = tm; for (let it = 0; it < 9; it++) { const m = (lo + hi) / 2; if (fac(pc, m)) hi = m; else lo = m; }
+        return hi;
+      };
+      for (let i = 0; i < np; i++) {
+        const pc = pcs[i];
+        if (pc.cls !== CLS_NONE || pc.why !== W_FAC) { out.push(pc); continue; }
+        const pv = pcs[(i - 1 + np) % np], nx = pcs[(i + 1) % np], tm = (pc.t0 + pc.t1) / 2, ext = 0.2 / pc.L;
+        let a = pc.t0, b = pc.t1;
+        if (pv.cls !== CLS_NONE) { const t = Math.min(tm, edge(pc, pc.t0, tm) + ext); if (t > pc.t0 + 1e-4) { out.push({ ...pc, t1: t, cls: pv.cls }); a = t; } }
+        let tail = null;
+        if (nx.cls !== CLS_NONE) { const t = Math.max(a, edge(pc, pc.t1, tm) - ext); if (t < pc.t1 - 1e-4) { tail = { ...pc, t0: t, cls: nx.cls }; b = t; } }
+        if (b > a + 1e-4) out.push({ ...pc, t0: a, t1: b });
+        if (tail) out.push(tail);
+      }
+      pcs.length = 0; pcs.push(...out);
+    }
+    const np2 = pcs.length;
+    if (DBG) DBG[DBG.length - 1].pcs = pcs.map(p => [+(p.A[0] + (p.B[0] - p.A[0]) * p.t0).toFixed(2), +(p.A[1] + (p.B[1] - p.A[1]) * p.t0).toFixed(2), +(p.A[0] + (p.B[0] - p.A[0]) * p.t1).toFixed(2), +(p.A[1] + (p.B[1] - p.A[1]) * p.t1).toFixed(2), p.cls, p.why]);
     // tramos (runs) de la misma clase, empezando en un cambio
-    let st = 0; while (st < np && pcs[st].cls === pcs[(st - 1 + np) % np].cls) st++;
-    const allSame = st === np; if (allSame) st = 0;
+    let st = 0; while (st < np2 && pcs[st].cls === pcs[(st - 1 + np2) % np2].cls) st++;
+    const allSame = st === np2; if (allSame) st = 0;
     const runs = []; let cur = null;
-    for (let k = 0; k < np; k++) {
-      const pc = pcs[(st + k) % np];
+    for (let k = 0; k < np2; k++) {
+      const pc = pcs[(st + k) % np2];
       if (!cur || pc.cls !== cur.cls) { cur = { cls: pc.cls, pcs: [] }; runs.push(cur); }
       cur.pcs.push(pc);
     }
@@ -796,11 +924,11 @@ export function buildTapias(town, groundHeight, opt = {}) {
       }
       const len = st => Math.hypot(st.B[0] - st.A[0], st.B[1] - st.A[1]) * (st.t1 - st.t0);
       const total = straights.reduce((a, st) => a + len(st), 0);
-      if (total < 0.8) continue;
+      if (total < 0.1) continue;                 // (antes 0,8 m: dejaba rendijas junto a las esquinas)
       const closed = allSame && runs.length === 1;
       if (fence && fence.type === 'ninguna' && run.cls !== CLS_MED) continue;
       const street = run.cls === CLS_STREET || (fence && run.cls === CLS_LOW);
-      let spec = run.cls === CLS_MED ? { t: T_MED, d0: 0, H: H_MED, zoc: null, cope: null, cal: calC.clone().multiplyScalar(0.97) }
+      let spec = run.cls === CLS_MED ? { t: T_MED, d0: 0, H: H_MED, zoc: null, cope: null, cal: calC.clone().multiplyScalar(0.97), med: true }
         : fence ? fenceSpec(fence, H, zoc, cope, calC, hsh)
         : run.cls === CLS_LOW ? { t: T_STREET, d0: T_STREET / 2 + 0.02, H: H_LOW, zoc, cope, low: true, cal: calC, iron: C(CHAPAS[hsh % CHAPAS.length]) }
           : { t: T_STREET, d0: T_STREET / 2 + 0.02, H, zoc, cope, cal: calC, target: true, seed: hsh, climber: rnd01(hsh, 21) < 0.06 ? { band: LB[1], col: C(0xf2eef0), kind: 'buganvilla' } : null };
@@ -817,6 +945,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
           }
         }
       }
+      if (DBG) spec = { ...spec, pid: q.id };
       stats[run.cls === CLS_MED ? 'med' : run.cls === CLS_LOW ? 'low' : 'street'] += total;
       // ¿cancela? en tramos largos a calle
       let gateAt = -1, gw = 0, gt = 0, pair = false;
@@ -996,8 +1125,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const leafT = leafTex();
   const leafMat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, map: leafT, bumpMap: leafT, bumpScale: 3, roughness: 0.88, metalness: 0 });
   let verts = 0;
-  function* buildWalls(c) {
-    const sink = { W: new Buf(), M: new Buf(), H: new Buf() }; let n = 0;
+  function* buildWalls(c, plain) {
+    const sink = { W: new Buf(), M: new Buf(), H: new Buf(), plain }; let n = 0;
     for (const j of c.jobs) { if (j[0]) gate(j[1], j[2], j[3], j[4], j[5], sink, j[6]); else wall(unpack(j[1], 2), unpack(j[2], 2), j[3], j[4], sink, j[5]); if (slice()) yield; }
     yield;
     const g = new THREE.Group(); g.name = 'tapias-' + c.k;
@@ -1005,7 +1134,10 @@ export function buildTapias(town, groundHeight, opt = {}) {
     yield;
     if (sink.M.idx.length) { const m = sink.M.mesh(metalMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-cancelas'; g.add(m); }
     if (sink.H.idx.length) { const m = sink.H.mesh(leafMat); m.castShadow = m.receiveShadow = true; m.name = 'tapias-setos'; g.add(m); }
-    c.nv = sink.W.pos.length / 3 + sink.M.pos.length / 3 + sink.H.pos.length / 3; verts += c.nv;
+    const nv = sink.W.pos.length / 3 + sink.M.pos.length / 3 + sink.H.pos.length / 3;
+    // cambio de nivel sin hueco: el nuevo entra y el anterior se suelta en el mismo paso
+    if (c.walls) { disposeTree(c.walls); verts -= c.nv; }
+    c.nv = nv; verts += nv; c.mode = plain ? 1 : 2; c.want = 0;
     freeAfterUpload(g); c.walls = g; group.add(g);
   }
   function* buildDeco(c) {
@@ -1022,8 +1154,12 @@ export function buildTapias(town, groundHeight, opt = {}) {
     for (const c of cells.values()) {
       const d = Math.hypot(Math.max(Math.abs(x - c.cx) - CELL / 2, 0), Math.max(Math.abs(z - c.cz) - CELL / 2, 0));
       if (c.jobs.length) {
-        if (d < WALL_R) { if (!c.walls) stream.request('tw' + c.k, d + 20, () => buildWalls(c)); }
-        else if (d > WALL_R + DROP) { stream.cancel('tw' + c.k); if (c.walls) { disposeTree(c.walls); verts -= c.nv; c.walls = null; } }
+        // LOD: detalle (pilares, albardilla, zócalo, rejas con tela, setos con volumen, trepadoras, testeros, buzones)
+        // en las celdas a menos de LOD.tapias (src/lod.js, según la calidad); más lejos, muro plano
+        const near = LOD_T(), m = d < near ? 2 : d < near + 40 && c.mode === 2 ? 2 : 1;   // 40 m de histéresis
+        if (d < WALL_R) {
+          if (c.mode !== m && c.want !== m) { if (c.want) stream.cancel('tw' + c.k + c.want); c.want = m; stream.request('tw' + c.k + m, d + (m === 2 ? 0 : 20), () => buildWalls(c, m === 1)); }
+        } else if (d > WALL_R + DROP) { if (c.want) { stream.cancel('tw' + c.k + c.want); c.want = 0; } if (c.walls) { disposeTree(c.walls); verts -= c.nv; c.walls = null; c.mode = 0; } }
       }
       if (c.tiles.length) {
         if (d < TILE_R) { if (!c.deco) stream.request('td' + c.k, d + 30, () => buildDeco(c)); }
@@ -1031,11 +1167,12 @@ export function buildTapias(town, groundHeight, opt = {}) {
       }
     }
   };
-  if (!stream) for (const c of cells.values()) { for (const it of [buildWalls(c), buildDeco(c)]) while (!it.next().done); }
+  if (!stream) for (const c of cells.values()) { for (const it of [buildWalls(c, false), buildDeco(c)]) while (!it.next().done); }
 
   group.userData.stats = {
     ms: Math.round(performance.now() - t0), streetM: Math.round(stats.street), lowM: Math.round(stats.low), medM: Math.round(stats.med),
-    gates: stats.gates, shifted: stats.shifted || 0, numbers: nAddr, plates: nPlates, segs: segs.length, cells: cells.size, get verts() { return verts; },
+    gates: stats.gates, shifted: stats.shifted || 0, vshift: stats.vshift || 0, laneDropM: Math.round(stats.laneDrop || 0), lod: LOD_T(),
+    get modos() { const m = [0, 0, 0]; for (const c of cells.values()) if (c.jobs.length) m[c.mode || 0]++; return m; },   // celdas [sin construir, planas, con detalle] numbers: nAddr, plates: nPlates, segs: segs.length, cells: cells.size, get verts() { return verts; },
   };
   return { group, segs, update: stream ? update : () => {} };
 }

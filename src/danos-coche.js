@@ -2,9 +2,9 @@
 // daños (lo que se ve y se oye) y el HUD.
 //
 // Cada golpe llega como energía absorbida por la carrocería (J) en un punto del coche. La deformación sale de
-// una rigidez de aplastamiento por zona (E = ½·K·d²): un frontal a 50 km/h contra un muro (~120 kJ) hunde el
-// morro ~0,5 m, como en los ensayos reales; un golpe contra algo estrecho (farola, árbol, persona) concentra
-// la energía y hunde más con menos. De la deformación salen las averías: faros y pilotos rotos, paragolpes
+// una rigidez de aplastamiento por zona (E = ½·K·d²) descontado un umbral que se traga el paragolpes (E_PARAG):
+// un frontal a 50 km/h contra un muro (~120 kJ) hunde el morro ~0,5 m, como en los ensayos reales; un golpe
+// contra algo estrecho (farola, árbol, persona) concentra la energía y hunde algo más con menos. De la deformación salen las averías: faros y pilotos rotos, paragolpes
 // descolgado, capó levantado, lunas agrietadas, puertas que no cierran, dirección torcida, ruedas pinchadas y
 // el motor (radiador, humo, pérdida de potencia y, al final, se para).
 //
@@ -17,6 +17,16 @@ const HL0 = CAR_DIMS.length / 2, HW0 = CAR_DIMS.width / 2;
 // rigidez de aplastamiento (N/m) por zona, para un golpe a todo lo ancho
 const K = { f: 9.0e5, r: 7.5e5, l: 4.5e5, d: 4.5e5 };
 const MIN_CRUSH = 0.025;          // por debajo, el paragolpes lo absorbe sin marcas
+// Umbral: el paragolpes y sus absorbedores se tragan los primeros julios de cada golpe sin deformar la chapa
+// (≈ 7 km/h de un compacto contra algo rígido): un roce o un toque de aparcamiento no deja marca
+const E_PARAG = 2500;
+// objeto estrecho (poste, farola, árbol): concentra la energía y hunde más con la misma energía, pero no tanto
+// como un 1/3 de la rigidez (una farola a 30 km/h abolla el frontal y como mucho rompe un faro)
+const NARROW_K = 0.6;
+// motor y radiador: detrás del paragolpes y la traviesa (~20 cm de morro hundido antes de tocarlos); a partir de
+// ahí pierden salud con el hundimiento. 50 km/h contra un muro (~0,5 m) lo deja tocado, 60 km/h muy tocado y
+// 100 km/h (o varios golpes fuertes) lo para
+const MOTOR_D0 = 0.2, MOTOR_K = 1.6;
 // posición de las ruedas (lo, la): FL FR RL RR
 const WHEELS0 = [[1.27, -0.75], [1.27, 0.75], [-1.28, -0.75], [-1.28, 0.75]];
 
@@ -55,15 +65,17 @@ export function impacto(D, lo, la, nlo, nla, E, opts = {}) {
   if (!(E > 0)) return 0;
   const HL = D.dims?.HL ?? HL0, HW = D.dims?.HW ?? HW0, WHEELS = D.dims?.wheels ?? WHEELS0;
   const zone = zoneOf(lo, la, nlo, nla, HL, HW);
-  const k = K[zone] * (opts.narrow ? 0.32 : 1);
+  const k = K[zone] * (opts.narrow ? NARROW_K : 1);
   const prev = D.crush[zone];
+  D.energia += E;
+  E -= E_PARAG; if (E <= 0) return 0;
   // la carrocería ya hundida es más dura (los largueros): cada golpe suma sobre la deformación previa
   const tot = Math.sqrt(prev * prev + 2 * E / k);
   let dNew = Math.max(0, tot - prev - (prev < MIN_CRUSH ? MIN_CRUSH : 0));
-  if (dNew <= 0.002) { D.energia += E; return 0; }
+  if (dNew <= 0.002) return 0;
   dNew = Math.min(dNew, 0.9 - prev);
   D.crush[zone] = prev + dNew;
-  D.energia += E; D.golpes++; D.ver++;
+  D.golpes++; D.ver++;
   const c = D.crush[zone];
   const sd = la < 0 ? 0 : 1;
   const seed = opts.seed ?? (Math.abs(lo * 7.3 + la * 13.1 + E * 1e-3) % 1);
@@ -75,17 +87,19 @@ export function impacto(D, lo, la, nlo, nla, E, opts = {}) {
   const fx = t => { D.fx.push({ tipo: t, lo, la }); if (D.fx.length > 16) D.fx.shift(); };
   const corner = Math.abs(la) > HW * 0.35;
   if (zone === 'f') {
-    // motor y radiador: a partir de ~6 cm de morro hundido
+    // motor y radiador: a partir de ~20 cm de morro hundido (MOTOR_D0)
     const before = D.motor;
-    D.motor = clamp(D.motor - Math.max(0, c - 0.06 - Math.max(0, prev - 0.06)) * 1.65, 0, 1);
+    D.motor = clamp(D.motor - Math.max(0, c - MOTOR_D0 - Math.max(0, prev - MOTOR_D0)) * MOTOR_K, 0, 1);
     if (before > 0.6 && D.motor <= 0.6) fx('humo');
     if (D.motor <= 0.02 && !D.calado) { D.calado = true; fx('motor'); }
-    for (const s of [0, 1]) if (D.faros[s] && (corner ? sd === s : true) && c > 0.05) { D.faros[s] = 0; fx('faro'); }
+    // faros: un golpe en la esquina rompe el de ese lado en cuanto abolla; uno centrado (poste en el morro), solo
+    // si el frontal se hunde de verdad
+    for (const s of [0, 1]) if (D.faros[s] && (corner ? sd === s && c > 0.06 : c > 0.18)) { D.faros[s] = 0; fx('faro'); }
     if (c > 0.1) { const b = D.paragolpes[0]; D.paragolpes[0] = clamp((c - 0.1) * 3.5, b, 1); if (b < 0.3 && D.paragolpes[0] >= 0.3) fx('pieza'); }
     if (c > 0.22 && D.capo < 1) { D.capo = clamp((c - 0.2) * 3, D.capo, 1); fx('pieza'); }
     if ((c > 0.34 || (opts.narrow && c > 0.22)) && D.parabrisas < 1) { D.parabrisas = 1; fx('luna'); }
   } else if (zone === 'r') {
-    for (const s of [0, 1]) if (D.pilotos[s] && (corner ? sd === s : true) && c > 0.05) { D.pilotos[s] = 0; fx('faro'); }
+    for (const s of [0, 1]) if (D.pilotos[s] && (corner ? sd === s && c > 0.06 : c > 0.16)) { D.pilotos[s] = 0; fx('faro'); }
     if (c > 0.1) { const b = D.paragolpes[1]; D.paragolpes[1] = clamp((c - 0.1) * 3.5, b, 1); if (b < 0.3 && D.paragolpes[1] >= 0.3) fx('pieza'); }
     if (c > 0.3 && D.luneta < 1) { D.luneta = 1; fx('luna'); }
   } else {

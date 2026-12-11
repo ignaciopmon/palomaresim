@@ -190,13 +190,13 @@ function onSurface(geo, hit, off = 0, sd = 0) {
 const _wheelCache = new Map();
 function wheelGeos(R, w, det) {
   const key = R + ':' + w + ':' + det; let e = _wheelCache.get(key); if (e) return e;
-  const seg = det >= 2 ? 12 : det ? 10 : 8;
+  const seg = det >= 2 ? 12 : det ? 10 : 6;           // detalle 0 (aparcados lejanos): 6 lados
   // neumático con perfil: flanco abombado, hombro y banda de rodadura
-  const tp = det >= 2 ? [[0.66, -0.5], [0.86, -0.53], [0.97, -0.44], [1, -0.25], [1, 0.25], [0.97, 0.44], [0.86, 0.53], [0.66, 0.5]] : [[0.66, -0.5], [0.95, -0.5], [1, 0], [0.95, 0.5], [0.66, 0.5]];
+  const tp = det >= 2 ? [[0.66, -0.5], [0.86, -0.53], [0.97, -0.44], [1, -0.25], [1, 0.25], [0.97, 0.44], [0.86, 0.53], [0.66, 0.5]] : det ? [[0.66, -0.5], [0.95, -0.5], [1, 0], [0.95, 0.5], [0.66, 0.5]] : [[0.66, -0.5], [1, -0.4], [1, 0.4], [0.66, 0.5]];
   const tire = new THREE.LatheGeometry(tp.map(([r, y]) => new THREE.Vector2(r * R, y * w)), seg); tire.deleteAttribute('uv');
   // llanta: plato con radios (huecos oscuros) y buje; hacia +y (luego hacia fuera de cada lado)
-  const rp = det >= 2 ? [[0.05, 0.49], [0.2, 0.47], [0.58, 0.42], [0.66, 0.47], [0.67, 0.1]] : [[0.05, 0.47], [0.6, 0.42], [0.67, 0.47]];
-  const rim = new THREE.LatheGeometry(rp.map(([r, y]) => new THREE.Vector2(r * R, y * w)), det ? seg : 8); rim.deleteAttribute('uv');
+  const rp = det >= 2 ? [[0.05, 0.49], [0.2, 0.47], [0.58, 0.42], [0.66, 0.47], [0.67, 0.1]] : det ? [[0.05, 0.47], [0.6, 0.42], [0.67, 0.47]] : [[0.05, 0.47], [0.67, 0.44]];
+  const rim = new THREE.LatheGeometry(rp.map(([r, y]) => new THREE.Vector2(r * R, y * w)), seg); rim.deleteAttribute('uv');
   const holes = [];
   if (det >= 2) for (let k = 0; k < 5; k++) {
     const a0 = k / 5 * Math.PI * 2 + 0.22, a1 = a0 + Math.PI * 2 / 5 - 0.44, r0 = 0.25 * R, r1 = 0.55 * R, y = 0.455 * w;
@@ -404,7 +404,7 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
     // intermitente delantero (ámbar no: va con el faro) y repetidor lateral
     // retrovisor: carcasa en pintura con brazo negro y espejo
     const sM = gh.a0 - 0.14, yM = B.top(sM) + 0.07, xM = hw0 + 0.02;
-    const mg = new THREE.SphereGeometry(1, det >= 2 ? 8 : 6, det >= 2 ? 5 : 4); mg.scale(0.11, 0.065, 0.05); mg.translate(sd * (xM + 0.1), yM + 0.03, -sM + 0.03); mg.deleteAttribute('uv');
+    const mg = new THREE.SphereGeometry(1, det >= 2 ? 8 : det ? 6 : 4, det >= 2 ? 5 : det ? 4 : 3); mg.scale(0.11, 0.065, 0.05); mg.translate(sd * (xM + 0.1), yM + 0.03, -sM + 0.03); mg.deleteAttribute('uv');
     const mir = new THREE.Mesh(mg, M.paint); g.add(mir); lights.mirror.push(mir);
     T.push(new THREE.BoxGeometry(0.1, 0.03, 0.05).translate(sd * (xM + 0.03), yM, -sM + 0.03));
     T.push(new THREE.PlaneGeometry(0.18, 0.09).rotateY(Math.PI).translate(sd * (xM + 0.1), yM + 0.03, -sM + 0.075).rotateY(0));
@@ -427,7 +427,7 @@ export function makeCar(color = CAR_COLORS[0], opts = {}) {
     T.push(grid([sk.map(p => p[0]), sk.map(p => p[1])], false, sd < 0));
     // pasos de rueda: aleta interior oscura
     for (const c of [sp.fz, sp.rz]) {
-      const rows = []; const n = det >= 2 ? 9 : 6;
+      const rows = []; const n = det >= 2 ? 9 : det ? 6 : 4;
       for (const xx of [sd * (B.HW * 0.55), sd * (B.HW * 0.93)]) { const r = []; for (let k = 0; k <= n; k++) { const a = Math.PI * k / n; r.push([xx, R + Math.sin(a) * (B.ra - 0.012), -(c + Math.cos(a) * (B.ra - 0.012))]); } rows.push(r); }
       T.push(grid(rows, false, sd > 0));
       // SUV / todoterreno: moldura negra en el borde del paso de rueda (más marcado)

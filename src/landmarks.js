@@ -1730,11 +1730,44 @@ function hideTreesUnder(group, x, z, r) {
   group.add(probe);
 }
 
+// parte una malla (sin instancias) en trozos por celdas de C m según el centroide de cada triángulo
+function splitByCell(mesh, C) {
+  const g = mesh.geometry, P = g.attributes.position; if (!P || P.count < 3000) return null;
+  g.computeBoundingSphere(); if (g.boundingSphere.radius < C) return null;
+  const idx = g.index ? g.index.array : null, nt = (idx ? idx.length : P.count) / 3, vi = k => idx ? idx[k] : k;
+  const cells = new Map();
+  for (let t = 0; t < nt; t++) {
+    const a = vi(t * 3), b = vi(t * 3 + 1), c = vi(t * 3 + 2);
+    const key = Math.floor((P.getX(a) + P.getX(b) + P.getX(c)) / 3 / C) + ',' + Math.floor((P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3 / C);
+    let L = cells.get(key); if (!L) cells.set(key, L = []); L.push(a, b, c);
+  }
+  if (cells.size < 2) return null;
+  const out = [];
+  for (const L of cells.values()) {
+    const map = new Map(), order = [];
+    const ix = L.map(v => { let n = map.get(v); if (n === undefined) { n = order.length; map.set(v, n); order.push(v); } return n; });
+    const ng = new THREE.BufferGeometry();
+    for (const [name, at] of Object.entries(g.attributes)) {
+      const isz = at.itemSize, arr = new at.array.constructor(order.length * isz);
+      order.forEach((v, j) => { for (let k = 0; k < isz; k++) arr[j * isz + k] = at.array[v * isz + k]; });
+      ng.setAttribute(name, new THREE.BufferAttribute(arr, isz, at.normalized));
+    }
+    ng.setIndex(ix); ng.computeBoundingSphere();
+    const m = new THREE.Mesh(ng, mesh.material); m.name = mesh.name; m.castShadow = mesh.castShadow; m.receiveShadow = mesh.receiveShadow;
+    m.position.copy(mesh.position); m.quaternion.copy(mesh.quaternion); m.scale.copy(mesh.scale);
+    out.push(m);
+  }
+  return out;
+}
+
 // hitos de las afueras: malla lejana (siempre), grupos de detalle con visibilidad por distancia,
 // tendidos eléctricos (LineSegments) y árboles genéricos que se sustituyen (cipreses del cementerio)
 function addAfueras(group, afu, mats) {
   Object.assign(mats, afu.mats);
   const fg = afu.far.build(mats); fg.name = 'landmarks-afueras'; group.add(fg);
+  // la malla lejana abarca todo el término (radio de 2 km): partida en celdas para que la cámara y la sombra
+  // descarten lo que no ven (antes se dibujaba entera dos veces por fotograma)
+  for (const m of [...fg.children]) if (m.isMesh && !m.isInstancedMesh) { const parts = splitByCell(m, 400); if (parts) { m.removeFromParent(); m.geometry.dispose(); for (const q of parts) fg.add(q); } }
   const lod = [];
   for (const n of afu.nears) {
     const g = n.ms.build(mats); g.name = 'landmarks-afueras-detalle'; g.visible = false;

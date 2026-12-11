@@ -217,3 +217,14 @@
   box-shadow: 0 3px 12px rgba(0, 0, 0, 0.35);
   transition: opacity 0.3s, visibility 0.3s;
 }
+
+/* detención: fundido a negro con el texto (policia.js: arrestNow / fadeTick) */
+.po-fade { position: fixed; inset: 0; z-index: 60; background: #000; opacity: 0; visibility: hidden; pointer-events: none;
+  display: flex; align-items: center; justify-content: center; transition: opacity 1.2s ease, visibility 1.2s; }
+.po-fade.is-on { opacity: 1; visibility: visible; }
+.po-fade.is-on.is-out { opacity: 0; transition: opacity 1.5s ease; }
+.po-fade-box { max-width: 560px; padding: 0 28px; text-align: center; color: #e8ecf4; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+.po-fade-k { font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: #8fa6d8; margin-bottom: 10px; }
+.po-fade-t { font-size: 34px; font-weight: 700; letter-spacing: 0.02em; margin-bottom: 6px; }
+.po-fade-m { font-size: 15px; color: #b9c4da; margin-bottom: 16px; }
+.po-fade-s { font-size: 17px; line-height: 1.45; }

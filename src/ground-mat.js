@@ -47,12 +47,15 @@ export async function loadGround(DATA, renderer) {
     return v;
   });
   const SCL = gm.layers.map(l => l.m);
-  const shared = { uGAlb: { value: alb }, uGNrm: { value: nrm }, uGK: { value: kRef } };
+  // uGQ (por calidad, src/lod.js): x..y = tramo en que el detalle del suelo se funde con la ortofoto; z = hasta dónde
+  // se toma la segunda muestra anti-repetición (cada una son 2 lecturas de textura más por material)
+  const shared = { uGAlb: { value: alb }, uGNrm: { value: nrm }, uGK: { value: kRef }, uGQ: { value: new THREE.Vector3(70, 190, 120) } };
 
   const unitCode = Object.entries(UNIT).map(([c, u]) => `if (c == ${c}) U = vec3(${u.map(v => v.toFixed(4)).join(',')});`).join(' else ');
   const common = /* glsl */`
 uniform mediump sampler2DArray uGAlb, uGNrm;
 uniform vec3 uGK[16];
+uniform vec3 uGQ; float gCamD = 0.;
 const float G_SCL[16] = ${f1(SCL)};
 const float G_ROT[16] = ${f1(ROT)};
 const float G_RGH[16] = ${f1(RGH)};
@@ -72,12 +75,12 @@ vec3 gMat(int c, vec2 w, vec2 dx, vec2 dy, float mac, out vec2 nrm, out float ca
   vec4 a = textureGrad(uGAlb, vec3(w * sc, L), dx * sc, dy * sc);
   vec4 n = textureGrad(uGNrm, vec3(w * sc, L), dx * sc, dy * sc);
   vec2 nn = n.rg * 2. - 1.;
-  if (G_ROT[c] > .5) {               // segunda muestra girada y a otra escala: sin repetición visible
+  if (G_ROT[c] > .5 && gCamD < uGQ.z) { // segunda muestra girada y a otra escala: sin repetición visible
     const mat2 R = mat2(.8, .6, -.6, .8); float s2 = sc * .73;
     vec2 uv2 = R * (w * s2) + vec2(.37, .11);
     vec4 a2 = textureGrad(uGAlb, vec3(uv2, L), R * dx * s2, R * dy * s2);
     vec4 n2 = textureGrad(uGNrm, vec3(uv2, L), R * dx * s2, R * dy * s2);
-    float k = smoothstep(.3, .7, mac);
+    float k = smoothstep(.3, .7, mac) * (1. - smoothstep(uGQ.z * .6, uGQ.z, gCamD));
     a = mix(a, a2, k); nn = mix(nn, transpose(R) * (n2.rg * 2. - 1.), k); n.b = mix(n.b, n2.b, k);
   }
   vec3 U = vec3(0.); ${unitCode}
@@ -99,7 +102,7 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
   vec2 dwx = dFdx(w), dwy = dFdy(w);
   float pf = max(length(dwx), length(dwy));
   float camD = length(cameraPosition - vGWp);
-  float fFar = smoothstep(70.0, 190.0, camD);
+  float fFar = smoothstep(uGQ.x, uGQ.y, camD); gCamD = camD;
   if (uHi > .5 && fFar < .999) {
     { float l = length(vCob); if (l > .01) gCob = vCob / l; }
     float N = uClsN;

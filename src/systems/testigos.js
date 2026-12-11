@@ -235,6 +235,12 @@ export function init(ctx) {
       const aviso = { tipo: ev.tipo, x, z, desc: describe(ev.tipo, ev.x, ev.z, ev.fiab ?? 0.75, ev.ajeno), ajeno: ev.ajeno, fiab: ev.fiab };
       stats.avisos++; ctx.policia?.avisar?.(aviso); emit('aviso', aviso); return;
     }
+    if (ev.dueno) {
+      // el dueño de un coche robado sin testigos: sabe qué coche y dónde lo dejó; del ladrón, nada
+      const c = ev.coche, col = COLORES[c?.color] || 'de un color', calle = streetName(ev.x, ev.z);
+      const aviso = { tipo: 'robo', dueno: true, x: ev.x, z: ev.z, coche: c || null, desc: `«Me han robado el coche${calle ? ' en ' + calle : ''}: un turismo ${col}»`, fiab: 1 };
+      stats.avisos++; ctx.policia?.avisar?.(aviso); emit('aviso', aviso); return;
+    }
     const aviso = { tipo: ev.tipo, x, z, desc: describe(ev.tipo, ev.x, ev.z, ev.fiab ?? 0.75), coche: ps.mode === 'coche' ? ps.car : null, pie: ps.mode !== 'coche', fiab: ev.fiab, vx: (pp.x - ev.x) * 0.1, vz: (pp.z - ev.z) * 0.1 };
     if (ev.coche) aviso.coche = ev.coche;
     stats.avisos++;
@@ -441,7 +447,8 @@ export function init(ctx) {
 
   // ------------------------------------------------------------ avisos que llegan de otros sistemas (robo.js)
   function avisar(a) {
-    const ev = { tipo: a.tipo, x: a.x, z: a.z, fiab: 0.8, coche: a.coche, grave: a.tipo === 'robo' };
+    const ev = { tipo: a.tipo, x: a.x, z: a.z, fiab: 0.8, coche: a.coche, grave: a.tipo === 'robo', dueno: !!a.dueno };
+    if (a.dueno) { report(ev); return; }
     if (a.quien && a.quien.active && !a.quien.rag && !owned.has(a.quien)) startCall(a.quien, ev);
     else report(ev);
   }

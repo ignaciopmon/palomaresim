@@ -174,7 +174,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   };
   st.car = makeFreeCar(CAR_COLORS[0], spawn.x + 4, spawn.z + 2, h0, { owned: true });
   st.y = terrain.height(st.x, st.z);
-  const api = { surfOverride: null, cars, makeFreeCar, removeFreeCar };  // surfOverride: forzar un firme (pruebas)
+  const api = { surfOverride: null, cars, makeFreeCar, removeFreeCar, golpes: [] };   // golpes: últimos daños al coche propio (pruebas)  // surfOverride: forzar un firme (pruebas)
   Object.defineProperty(api, 'car', { get: () => st.car.mesh });
   const events = [];                   // impactos, chispas, golpes: los consumen danos.js y fisica.js
   const emit = e => { if (events.length < 64) events.push(e); };
@@ -285,6 +285,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     toLocal(c, px, pz, _L);
     const fx = Math.sin(c.heading), fz = -Math.cos(c.heading);
     const d = impacto(c.dano, _L.lo, _L.la, nx * fx + nz * fz, nx * -fz + nz * fx, E, opts);
+    if (c === st.car) { const H = api.golpes; H.push({ E: Math.round(E), d: +d.toFixed(3), narrow: !!opts?.narrow, src: opts?.src || '' }); if (H.length > 16) H.shift(); }
     c.dmg = danoGlobal(c.dano);
     return d;
   }
@@ -371,7 +372,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const imp = -r.vn;
     const narrow = kind !== 'muro';
     hitEffects(c, imp, r.j / c.K.m);
-    const dNew = damageCar(c, px, pz, nx, nz, r.dE * (narrow ? 0.9 : 0.95), { narrow, y: 0.5 });
+    const dNew = damageCar(c, px, pz, nx, nz, r.dE * (narrow ? 0.9 : 0.95), { narrow, y: 0.5, src: kind });
     // la chapa se ha hundido dNew: el coche llega hasta donde le deja el morro arrugado (el contorno de
     // colisión ya ha encogido lo mismo), así el golpe dura lo que tarda en aplastarse y no queda hueco
     if (dNew > 0.01 && !narrow) { const k = Math.min(dNew, 0.6) * 0.92; if (!collider.crosses(c.x, c.z, c.x - nx * k, c.z - nz * k, c.body)) { c.x -= nx * k; c.z -= nz * k; } c.lastCrush = dNew; }
@@ -443,8 +444,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       c.hit = Math.max(c.hit, Math.min(closing, (ref.anchor || 0) / 400 + closing * ref.m / (ref.m + K.m) * 2));
       if (c === st.car && st.mode === 'coche') st.shake = Math.min(1, st.shake + 0.05 + closing * 0.01 * (ref.m / 100));
       // energía que se queda en la chapa: la del objeto arrancado + el anclaje
-      const E = 0.5 * (ref.m * K.m / (ref.m + K.m)) * closing * closing + (ref.anchor || 0) * closing * 0.5;
-      if (ref.m > 40) damageCar(c, px, pz, -nx, -nz, E, { narrow: true, y: 0.55 });
+      // (el anclaje que se arranca se lleva la mayor parte de su trabajo: a la chapa le llega una cuarta parte)
+      const E = 0.5 * (ref.m * K.m / (ref.m + K.m)) * closing * closing + (ref.anchor || 0) * closing * 0.125;
+      if (ref.m > 40) damageCar(c, px, pz, -nx, -nz, E, { narrow: true, y: 0.55, src: 'derribo:' + ref.kind });
     }
   }
 
@@ -1082,9 +1084,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   }
   // la chapa más alta que toca un círculo de radio r en (x,z) (absoluta); con maxY, solo las que quedan por
   // debajo (para apoyarse). Devuelve CT = { top, e }
-  const CT = { top: -1e9, e: null };
+  const CTP = { top: -1e9, e: null };
   function carTop(x, z, r, maxY = Infinity) {
-    CT.top = -1e9; CT.e = null;
+    CTP.top = -1e9; CTP.e = null;
     for (const e of ents) {
       if (!entPose(e)) continue;
       const P = e.P, HL = e.HL || P.HL, HW = e.HW || P.HW;
@@ -1098,9 +1100,9 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       else { const s0 = clamp(s - r, -HL, HL), s1 = clamp(s + r, -HL, HL); t = Math.max(P.h(s0), P.h(s1), P.h(clamp(s, -HL, HL))); }
       const top = e.y + t;
       if (top > maxY) continue;
-      if (top > CT.top) { CT.top = top; CT.e = e; }
+      if (top > CTP.top) { CTP.top = top; CTP.e = e; }
     }
-    return CT;
+    return CTP;
   }
   let supEnt = null, platE = null;
   const plat = { lo: 0, la: 0, dh: 0, h: 0, x: 0, z: 0 };
@@ -1121,20 +1123,33 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       platE = null; emit({ type: 'caidaCoche', x: st.x, z: st.z });
     }
   }
+  const platOwn = {};          // copia propia (las entradas de ents se reciclan cada 0,25 s)
   function platformGrab() {
     if (st.air || !supEnt) { platE = null; return; }
-    const e = supEnt; if (platE !== e) { plat.n = 0; plat.vx = plat.vz = 0; }
-    platE = e; plat.n = (plat.n || 0) + 1;
+    if (!platE || platE.ref !== supEnt.ref) { Object.assign(platOwn, supEnt); plat.n = 0; plat.vx = plat.vz = 0; }
+    const e = platE = platOwn; entPose(e); plat.n = (plat.n || 0) + 1;
     const fx = Math.sin(e.h), fz = -Math.cos(e.h), dx = st.x - e.x, dz = st.z - e.z;
     plat.lo = dx * fx + dz * fz; plat.la = dx * -fz + dz * fx; plat.h = e.h; plat.x = e.x; plat.z = e.z;
   }
   // bloquear el paso contra una chapa más alta que un escalón (deslizando por los lados)
   function carBlock(p) {
     const lim = st.y + WALK.step + 0.02, r = WALK.r * 0.9;
-    if (carTop(p.x, p.z, r).top <= lim) return false;
+    const t = carTop(p.x, p.z, r); if (t.top <= lim) return false;
+    const e = t.e;
     if (carTop(st.x, st.z, r).top > lim) return false;      // ya metido (te ha arrollado un coche, apareces encima…): que salga
-    if (carTop(p.x, st.z, r).top <= lim) { p.z = st.z; st.vz = 0; return true; }
-    if (carTop(st.x, p.z, r).top <= lim) { p.x = st.x; st.vx = 0; return true; }
+    // deslizar a lo largo de la chapa: se quita la componente del movimiento que entra en el escalón (en los
+    // ejes del coche: contra el costado se sigue a lo largo; contra el parabrisas, no se cae por los lados)
+    const fx = Math.sin(e.h), fz = -Math.cos(e.h), dx = p.x - st.x, dz = p.z - st.z;
+    const ds = dx * fx + dz * fz, dl = dx * -fz + dz * fx;
+    for (const [a, b] of [[0, 1], [1, 0]]) {
+      const qx = st.x + fx * ds * a - fz * dl * b, qz = st.z + fz * ds * a + fx * dl * b;
+      if (carTop(qx, qz, r).top <= lim) {
+        p.x = qx; p.z = qz;
+        const vs = st.vx * fx + st.vz * fz, vl = st.vx * -fz + st.vz * fx;
+        st.vx = fx * vs * a - fz * vl * b; st.vz = fz * vs * a + fx * vl * b;
+        return true;
+      }
+    }
     p.x = st.x; p.z = st.z; st.vx = st.vz = 0; return true;
   }
   // choque a pie con los vecinos: contacto de verdad (se frena uno, se tambalea el otro), no empujones

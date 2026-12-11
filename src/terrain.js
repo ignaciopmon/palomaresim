@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOD } from './lod.js';
 import { freeAfterUpload } from './stream.js';
 const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
 
@@ -431,6 +432,41 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     }
   }
 
+  // Terreno lejano fusionado: todas las teselas en una sola malla gruesa (40 m) con la vista general; las teselas
+  // cercanas (con ortofoto, malla fina o a menos de LOD.terrainHi) se dibujan aparte y se quitan del índice de
+  // la fusionada. Ahorra ~150 llamadas de dibujo (una por tesela lejana) a cambio de unos 50 000 triángulos.
+  let far = null;
+  if (stream && overview) {
+    const SG = 10, parts = [];
+    let nv = 0, ni = 0;
+    for (const t of tiles) { const o = {}; runGen(tileGeometry(t.x0, t.zN, S, SG, drawHeight, cell, o)); parts.push(o.g); t.fv = nv; t.fi = ni; nv += o.g.attributes.position.count; ni += o.g.index.count; t.fn = o.g.index.count; }
+    const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), src = new Uint32Array(ni);
+    tiles.forEach((t, k) => {
+      const g = parts[k], v0 = t.fv;
+      P.set(g.attributes.position.array, v0 * 3); N.set(g.attributes.normal.array, v0 * 3);
+      const uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { U[v0 * 2 + i] = (uv[i] + t.i) / T; U[v0 * 2 + i + 1] = (uv[i + 1] + t.j) / T; }
+      const id = g.index.array; for (let i = 0; i < id.length; i++) src[t.fi + i] = id[i] + v0;
+      g.dispose();
+    });
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.BufferAttribute(P, 3)); fg.setAttribute('normal', new THREE.BufferAttribute(N, 3)); fg.setAttribute('uv', new THREE.BufferAttribute(U, 2));
+    const ix = new THREE.BufferAttribute(new Uint32Array(ni), 1); ix.setUsage(THREE.DynamicDrawUsage); fg.setIndex(ix);
+    fg.computeBoundingSphere(); fg.computeBoundingBox(); fg.setDrawRange(0, 0);
+    const fm = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: overview, roughness: 1, metalness: 0 }));
+    fm.name = 'terreno-lejano'; fm.receiveShadow = true; group.add(fm);
+    far = { mesh: fm, src, ix, key: '' };
+  }
+  // qué teselas van aparte (las demás, en la malla fusionada)
+  function farSync() {
+    if (!far) return;
+    let key = '';
+    for (const t of tiles) { const ind = !!(t.gHi || t.state || t.gstate === 1 || t.gstate === 2 || t.walkGrp || t.ind); t.mesh.visible = ind; key += ind ? '1' : '0'; }
+    if (key === far.key) return; far.key = key;
+    const a = far.ix.array; let n = 0;
+    for (const t of tiles) if (!t.mesh.visible) { a.set(far.src.subarray(t.fi, t.fi + t.fn), n); n += t.fn; }
+    far.mesh.geometry.setDrawRange(0, n); far.ix.clearUpdateRanges(); far.ix.addUpdateRange(0, n); far.ix.needsUpdate = true;
+    far.mesh.visible = n > 0;
+  }
   function ensure(t) {
     if (t.state || !t.has) return; t.state = 1;
     const done = g => {
@@ -469,7 +505,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   }
   // aceras elevadas: solo con la malla fina (se apoyan en sus triángulos)
   function wantWalk(t) {
-    if (!GR || t.walkGrp || t.gstate !== 2 || !t.walk || !t.gHi) return;
+    if (!GR || t.walkGrp || t.gstate !== 2 || !t.walk || !t.gHi || t.walkOK === false) return;
     if (!t.walkMat) t.walkMat = groundMat(t, t.gtex || t.low, true);
     const out = {}, key = 'acera' + t.i + '_' + t.j;
     const gen = function* () {
@@ -500,6 +536,13 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   let acc = 1;
   function update(x, z, dt = 1) {
     timeU.value += Math.min(dt, 0.1);
+    if (GR) GR.shared.uGQ.value.set(LOD.groundFar[0], LOD.groundFar[1], LOD.groundRot);
+    // trozos de acera/bordillo: visibles solo cerca; el bordillo proyecta sombra solo muy cerca
+    for (const t of tiles) if (t.walkGrp) for (const m of t.walkGrp.children) {
+      const c = m.userData.c; if (!c) continue;
+      const d = Math.hypot(Math.max(c[0] - x, 0, x - c[0] - c[2]), Math.max(c[1] - z, 0, z - c[1] - c[2]));
+      m.visible = d < LOD.walk; if (m.castShadow !== undefined && m.name === 'bordillo') m.castShadow = d < LOD.shadowFar;
+    }
     if ((acc += dt) < 0.4) return; acc = 0;
     plan(x, z);
   }
@@ -508,8 +551,13 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
       const d = Math.hypot(Math.max(Math.abs(x - t.cx) - S / 2, 0), Math.max(Math.abs(z - t.cz) - S / 2, 0));   // distancia al borde de la tesela
       if (!stream || d < 260) ensure(t); else if (d > 520) release(t);
       if (!stream || d < 200) ensureGround(t); else if (d > 330) releaseGround(t);
-      if (!job || d < HI_R) wantHi(t, d); else if (d > HI_DROP) dropHi(t);
+      if (!job || d < LOD.terrainHi) wantHi(t, d); else if (d > LOD.terrainHi + HI_DROP - HI_R) dropHi(t);
+      t.ind = d < LOD.terrainHi;
+      // aceras elevadas (bordillo en 3D) solo cerca: más lejos el bordillo lo dibuja el shader del suelo
+      t.walkOK = !job || d < LOD.walk;
+      if (t.walkOK) wantWalk(t); else if (d > LOD.walk + 120) dropWalk(t);
     }
+    farSync();
   }
   if (!stream) update(0, 0);
   // las aceras que se montaron antes de tener las fichas de calle salieron sin color: se rehacen

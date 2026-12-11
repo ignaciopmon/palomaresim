@@ -572,6 +572,10 @@ def main():
     print(f'parcelas {len(parcels)}  piscinas {len(pools)}  portales {len(addresses)}  calzada {len(roadway)} pol. ({a_road:.0f} m²)  '
           f'aceras {len(sidewalks)} pol.  espacio público {a_pub:.0f} m² ({100 * a_pub / (4 * HALF * HALF):.1f} % del recorte)')
     print(f'terreno {n}x{n}  {h.min():.1f}–{h.max():.1f} m   town.json {os.path.getsize(os.path.join(OUT, "town.json")) / 1e6:.2f} MB')
+    # edificios que el LiDAR ve y ninguna fuente de huellas trae (revisados con ortofoto): tools/add_missing.py
+    if N > 2:
+        import add_missing
+        add_missing.main()
 
 if __name__ == '__main__':
     main()

@@ -335,8 +335,14 @@ function buildRoadGraph(town, R, collider, SX) {
       for (let i = 0; i + 1 < n; i++) { const p = r.p[i], q = r.p[i + 1]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); A += p[0] * -q[1] - q[0] * -p[1]; }
       A /= 2;
       if (per < 300 && 4 * Math.PI * Math.abs(A) / (per * per) > 0.7) {
-        // minirrotonda (isleta pintada, < ~14 m de radio): se trata como un cruce normal en su centro
-        if (per < 90) { let cx = 0, cz = 0; for (let i = 0; i + 1 < n; i++) { cx += r.p[i][0]; cz += r.p[i][1]; } mini.push({ pts: r.p, c: [cx / (n - 1), cz / (n - 1)] }); continue; }
+        // minirrotonda con isleta PINTADA (< ~14 m de radio y sin isleta física en el ráster): se trata como un
+        // cruce normal en su centro. Si la isleta es de verdad (bordillo, césped: no es calzada), es una glorieta
+        // más: se circula por el anillo y nadie (ni el autobús) pasa por encima de la isleta
+        if (per < 90) {
+          let cx = 0, cz = 0; for (let i = 0; i + 1 < n; i++) { cx += r.p[i][0]; cz += r.p[i][1]; } cx /= n - 1; cz /= n - 1;
+          let isl = 0; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; let q = 0; while (q < 6 && R.at(cx + Math.cos(a) * q, cz + Math.sin(a) * q) !== 2) q += 0.25; isl += q / 8; }
+          if (isl < 2.5) { mini.push({ pts: r.p, c: [cx, cz] }); continue; }
+        }
         roads.push({ ...r, p: A > 0 ? r.p : r.p.slice().reverse(), ow: 1, ring: true }); continue;
       }
     }
@@ -730,7 +736,7 @@ function buildRoadGraph(town, R, collider, SX) {
   console.info(`npc: carriles: ${dropped.length} descartados sin paso, ${fstat.shifted} de ${fstat.pts} puntos desplazados, ${fstat.toRoad} fuera de la calzada dibujada, ${connCut} giros sin sitio quitados, ${fstat.srcs} entradas y ${fstat.sinks} salidas en el límite del término`);
   const buckets = new Buckets(40);
   for (const l of live) for (let i = 0; i + 1 < l.pts.length; i += 2) if (l.len - l.pts[i].s > 6) buckets.add(l.pts[i].x, l.pts[i].z, { lane: l, i });
-  return { lanes: live, nodes, edges, buckets, dropped, fstat, connCut, connClear };
+  return { lanes: live, nodes, edges, buckets, dropped, fstat, connCut, connClear, minis: mini, linkCurve };
 }
 function norm(x, z) { const l = Math.hypot(x, z) || 1; return { x: x / l, z: z / l }; }
 // curva de enlace entre dos carriles (Bézier cúbica tangente a ambos): punto y tangente en t∈[0,1]
@@ -1455,10 +1461,39 @@ export async function init(ctx) {
     }
     laneBusC.set(l, r); return r;
   }
+  // isletas de glorieta (anillos cerrados casi circulares del callejero): el autobús nunca las pisa
+  const islands = [];
+  for (const r of town.roads || []) {
+    const n = r.p?.length || 0; if (n < 5 || Math.hypot(r.p[0][0] - r.p[n - 1][0], r.p[0][1] - r.p[n - 1][1]) > 0.5) continue;
+    let per = 0, A = 0, cx = 0, cz = 0; for (let i = 0; i + 1 < n; i++) { const p = r.p[i], q = r.p[i + 1]; per += Math.hypot(q[0] - p[0], q[1] - p[1]); A += p[0] * q[1] - q[0] * p[1]; cx += p[0]; cz += p[1]; }
+    if (per > 300 || 4 * Math.PI * Math.abs(A / 2) / (per * per) < 0.7) continue;
+    islands.push({ p: r.p, x: cx / (n - 1), z: cz / (n - 1), rad: per / (2 * Math.PI) });
+  }
+  const onIsland = (x, z) => { if (R.at(x, z) === 2) return false; for (const q of islands) if ((x - q.x) ** 2 + (z - q.z) ** 2 < (q.rad + 1) ** 2 && pointInPoly(x, z, q.p)) return true; return false; };
+  // huella del autobús en la curva de enlace: isleta (descarta la curva) y ruedas sobre la acera (se prefiere la que menos)
+  const _bc = { x: 0, z: 0, dx: 0, dz: 0 }; let busIslN = 0;
+  function busLinkScore(l, m, kf) {
+    const C = RG.linkCurve(l, m, kf), n = Math.max(2, Math.ceil(C.dist / 0.8)); let off = 0;
+    for (let i = 0; i <= n; i++) {
+      C.at(i / n, _bc); const fx = _bc.dx, fz = _bc.dz, rx = -fz, rz = fx;
+      for (let o = -BHL + 0.3; o <= BHL - 0.3; o += 1.4) for (const w of [-BHW + 0.15, 0, BHW - 0.15]) {
+        const x = _bc.x + fx * o + rx * w, z = _bc.z + fz * o + rz * w;
+        if (onIsland(x, z)) return -1;
+      }
+      for (const o of [BHL - 2.6, -BHL + 3]) for (const w of [-1.05, 1.05]) if (R.at(_bc.x + fx * o + rx * w, _bc.z + fz * o + rz * w) !== 2) off++;
+    }
+    return off;
+  }
   function transBus(l, m) {            // curvatura de enlace con la que cabe el autobús (o -1)
     const k = l.ix * 16384 + m.ix; let r = transBusC.get(k); if (r !== undefined) return r;
-    r = -1;
-    for (const kf of [l.nkf?.[l.next.indexOf(m)] ?? 0.42, 0.55, 0.68, 0.3]) if (RG.connClear(l, m, BHL, BHW, kf)) { r = kf; break; }
+    r = -1; let best = 1e9, any = -1;
+    for (const kf of [l.nkf?.[l.next.indexOf(m)] ?? 0.42, 0.55, 0.68, 0.3, 0.22, 0.85, [0.6, 0.3], [0.3, 0.6], [0.75, 0.4], [0.4, 0.75]]) {
+      if (!RG.connClear(l, m, BHL, BHW, kf)) continue;
+      if (any === -1) any = kf;
+      const sc = busLinkScore(l, m, kf); if (sc < 0) continue;       // pisa una isleta: no
+      if (sc < best) { best = sc; r = kf; if (!sc) break; }
+    }
+    if (r === -1 && any !== -1) { r = any; busIslN++; }
     transBusC.set(k, r); return r;
   }
   // metros de carril fuera del término (un carril que roza el límite unos metros no cuenta como «salir del pueblo»)
@@ -4106,7 +4141,7 @@ export async function init(ctx) {
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     onHonk(fn) { return this.on('honk', fn); },
     onCrash(fn) { return this.on('crash', fn); },
-    graph: { ped: PG, road: RG, raster: R, solids: SX },
+    graph: { ped: PG, road: RG, raster: R, solids: SX, pedRoute, nearestNode },
     // autobuses de línea (recorrido real): para src/systems/autobus.js (ir de pasajero) y el minimapa
     bus: {
       lines: BL.lines, stops: BL.stops, log: BL.log, fare: busData?.fare ?? 1.55,
@@ -4121,6 +4156,14 @@ export async function init(ctx) {
       hold(v, secs) { if (v?.bus) v.bus.hold = simT + secs; },
       dbg: {
         laneOkBus, transBus, laneOut, busLocate, inMuni,
+        // pruebas: trazado completo de una línea (carriles + curvas de enlace del autobús, como pathAppend)
+        path(line) {
+          const f = { P: [], last: null, line, J: [], CR: [], lsegs: [], bus: { queue: [] }, liApp: 0 };
+          line.loop.forEach((l, j) => { f.liApp = j; pathAppend(f, l); });
+          if (line.loop.length) { f.liApp = 0; pathAppend(f, line.loop[0]); }
+          return f.P.map(p => ({ x: p.x, z: p.z, s: p.s, link: !p.lane }));
+        },
+        BHL, BHW, get islaSinAlternativa() { return busIslN; }, onIsland,
         // pruebas: materializa ya el autobús k de la línea en la distancia S de su ciclo
         spawn(line, k, S) {
           const vb = line.vbs[k], L = busLocate(line, S), v = vb.veh || vehicles.find(o => o.tp.bus && !o.active); if (!v) return null;

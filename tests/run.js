@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Batería de regresión de PalomareSim. Uso:
-//   node tests/run.js [--suite quick|full|render] [--render] [--shots] [--only grupo,grupo] [--update-baseline] [--keep]
+//   node tests/run.js [--suite quick|full|render] [--render] [--shots] [--only grupo,grupo] [--update-baseline] [--keep] [--calidades baja,alta]
 // Grupos: build, arranque, geometria, simulacion, trafico, autobus, juego, render, capturas
 // quick = build + arranque + geometria + simulacion · full = quick + trafico + autobus + juego · render = build + render + capturas
 import fs from 'node:fs';
@@ -98,6 +98,9 @@ try {
       if (has('render')) await estructura(G, R);
       if (has('capturas')) await capturas(G, R, OUT);
     });
+    // otras calidades (por defecto también la baja): carga propia, porque la calidad fija también la construcción
+    if (has('render')) for (const q of String(arg('calidades', 'baja')).split(',').filter(q => q && q !== 'media'))
+      await session('render-' + q, { query: `nostart=1&hora=12&calidad=${q}&cam=-5,22,55,25,0,22`, stopLoop: true, viewport: { width: 1280, height: 720 } }, G => estructura(G, R, q));
   }
 } catch (e) {
   log('\nABORTADO: ' + e.message);

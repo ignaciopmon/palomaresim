@@ -12,6 +12,7 @@ import * as People from '../people.js';
 import { pedLibre } from './testigos.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
+const DUENO_T = [120, 300];       // s de juego hasta que el dueño de un coche robado sin testigos lo denuncia
 const LINES = {
   testigo: ['¡Eh! ¿Ese coche es tuyo?', '¡Al ladrón!', '¡Que están robando un coche!', 'Voy a llamar a la policía…'],
   conductor: ['¡¿Pero qué hace?! ¡Mi coche!', '¡Ladrón! ¡Socorro!', '¡Que me roban el coche!', '¡Suelte, suelte!'],
@@ -112,8 +113,9 @@ export function init(ctx) {
     return out;
   }
   // denuncia: sube el nivel de búsqueda (Fase 2: aviso con descripción por testigos.js / policia.js)
-  function denunciar(x, z, c, quien, retraso = 0) {
-    pend.push({ x, z, c, quien, t: now + retraso });
+  // dueno: nadie lo vio; es el dueño quien echa en falta el coche (no hay descripción del ladrón ni sitio)
+  function denunciar(x, z, c, quien, retraso = 0, dueno = false) {
+    pend.push({ x, z, c, quien, t: now + retraso, dueno });
   }
   const pend = [];
   function denunciaTick() {
@@ -121,8 +123,9 @@ export function init(ctx) {
       const d = pend[i]; if (now < d.t) continue;
       pend.splice(i, 1);
       stats.denuncias++;
-      if (d.c) { d.c.denunciado = true; d.c.denunciaT = now; }
-      if (ctx.testigos?.avisar) ctx.testigos.avisar({ tipo: 'robo', x: d.x, z: d.z, coche: d.c, quien: d.quien });
+      if (d.c) { if (d.c.removed) continue; d.c.denunciado = true; d.c.denunciaT = now; }
+      if (ctx.testigos?.avisar) ctx.testigos.avisar({ tipo: 'robo', x: d.x, z: d.z, coche: d.c, quien: d.quien, dueno: d.dueno });
+      else if (d.dueno) ctx.policia?.avisar?.({ tipo: 'robo', x: d.x, z: d.z, coche: d.c, dueno: true });
       else if (ctx.policia?._debug?.setLio) {
         const lio = ctx.policia.lio; ctx.policia._debug.setLio(Math.max(lio, Math.floor(lio) + 1.6));
         player.notice('<b>Han denunciado el robo</b><br><small>La Policía Local busca el coche</small>', 3);
@@ -141,11 +144,15 @@ export function init(ctx) {
     c.stolen = true; c.keys = true; c.owner = j.tipo;
     robados.push(c); stats.robados++;
     player.enterCar(c);
+    // un vecino que ya lo vio forcejear: su aviso es de ESTE coche
+    for (const d of pend) if (!d.c && Math.hypot(d.x - c.x, d.z - c.z) < 6) d.c = c;
     const ws = witnesses(c.x, c.z);
     emit('robo', { x: c.x, z: c.z, coche: c, tipo: j.tipo, testigos: ws.length });
     // los que lo han visto dan el aviso (tarda lo que tarda una llamada); si no, el dueño lo echará en falta
     if (ws.length) { say(ws[0], LINES.testigo, 2.8, 'is-angry'); denunciar(c.x, c.z, c, ws[0], 8 + rnd() * 6); }
-    else if (j.tipo !== 'trafico') denunciar(c.x, c.z, c, null, 60 + rnd() * 90);
+    // sin testigos no hay delito conocido: como mucho, el dueño lo echa en falta al cabo de unos minutos de juego
+    // (y no siempre) y el coche queda «denunciado»: solo una patrulla que lo vea de cerca lo reconoce
+    else if (j.tipo !== 'trafico' && !j.denunciado && rnd() < 0.85) denunciar(c.x, c.z, c, null, DUENO_T[0] + rnd() * (DUENO_T[1] - DUENO_T[0]), true);
   }
   // del tráfico: el coche pasa a ser suelto y el conductor, un vecino más (enfadado, asustado o huyendo)
   function fromTraffic(j) {
@@ -205,6 +212,7 @@ export function init(ctx) {
   void People;
   return {
     update, stats, robados,
+    pendientes: pend, DUENO_T, get now() { return now; },
     get estado() { return job ? { tipo: job.tipo, t: job.t, dur: job.dur, alarma: job.alarm } : null; },
     on(name, fn) { (listeners[name] ||= []).push(fn); return () => { listeners[name] = listeners[name].filter(f => f !== fn); }; },
     intentar,

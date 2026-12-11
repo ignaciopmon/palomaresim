@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOD } from './lod.js';
 import { pointInPoly } from './collide.js';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
 import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor } from './roofs.js';
@@ -622,13 +623,14 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   const out = { segs, faces };
   for (const b of town.buildings) walk(b, out, null);
 
+  const f32 = (a, n) => a instanceof Float32Array ? new THREE.BufferAttribute(a, n) : new THREE.Float32BufferAttribute(a, n);
   const mk = (pos, nor, uv, col, idx, mat, normals) => {
     const g = new THREE.BufferGeometry();
-    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    if (nor) g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
-    if (uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    if (col) g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    g.setIndex(idx); if (normals) g.computeVertexNormals();
+    g.setAttribute('position', f32(pos, 3));
+    if (nor) g.setAttribute('normal', f32(nor, 3));
+    if (uv) g.setAttribute('uv', f32(uv, 2));
+    if (col) g.setAttribute('color', f32(col, 3));
+    g.setIndex(ArrayBuffer.isView(idx) ? new THREE.BufferAttribute(idx, 1) : idx); if (normals) g.computeVertexNormals();
     g.computeBoundingSphere();
     return new THREE.Mesh(g, mat);
   };
@@ -658,6 +660,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     for (const W of walls.values()) {
       if (!W.idx.length) continue;
       yield;
+      // muros de toda la tesela: los arrays grandes se pasan a binario por partes (sin tirones al conducir)
+      W.pos = new Float32Array(W.pos); yield; W.nor = new Float32Array(W.nor); yield; W.uv = new Float32Array(W.uv); yield;
+      W.idx = W.pos.length / 3 > 65535 ? new Uint32Array(W.idx) : new Uint16Array(W.idx); yield;
       const m = mk(W.pos, W.nor, W.uv, null, W.idx, W.mat); m.castShadow = m.receiveShadow = true; g.add(m);
     }
     yield;
@@ -744,15 +749,16 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // carga para que entrar en una zona con un estilo nuevo no dé un tirón
   if (wallMaterial) stream.request('bmat', -1, function* () { for (const b of town.buildings) { if (!skipIds.has(b.id)) wallMaterial(b); if (slice()) yield; } });
   const dist = (T, x, z) => { const t = T.t, S = terrain.S; return Math.hypot(Math.max(t.x0 - x, 0, x - t.x0 - S), Math.max(t.zN - z, 0, z - t.zN - S)); };
-  const NEAR = opt.near ?? BLD_NEAR;
   function update(x, z) {
     camX = x; camZ = z;
+    // se construye el detalle hasta BLD_NEAR (como antes: nada de obra nueva al conducir), pero solo se ve hasta LOD.blds
+    const NEAR = opt.near ?? BLD_NEAR, VIS = Math.min(NEAR, LOD.blds);
     for (const T of tiles.values()) {
       const d = dist(T, x, z), kN = 'bn' + T.k, kF = 'bf' + T.k;
       if (!T.far && !stream.has(kF)) stream.request(kF, 400 + d, () => farGen(T));
       if (d < NEAR) {
         if (!T.near) stream.request(kN, d, () => nearGen(T));
-        T.nearV = true;
+        T.nearV = d < VIS;
       } else {
         T.nearV = false;
         if (d > NEAR + BLD_FAR_KEEP) { stream.cancel(kN); if (T.near) { dispose(T.near); T.near = null; T.dets = null; } }

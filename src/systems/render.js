@@ -6,12 +6,35 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 
+import { setLodQuality } from '../lod.js';
+
+// Calidades media y baja dibujan directamente en el lienzo (sin búferes intermedios de coma flotante ni pasada de
+// salida): el tone mapping ACES y la gradación de la pasada de salida van en el propio shader de cada material.
+THREE.ShaderChunk.tonemapping_pars_fragment = THREE.ShaderChunk.tonemapping_pars_fragment.replace(
+  'vec3 CustomToneMapping( vec3 color ) { return color; }',
+  `vec3 CustomToneMapping( vec3 color ) {
+  vec3 c = ACESFilmicToneMapping( color );
+  float y = dot( c, vec3( 0.2126, 0.7152, 0.0722 ) );
+  c = max( mix( vec3( y ), c, 1.06 ), 0.0 );
+  c *= mix( vec3( 0.985, 0.995, 1.02 ), vec3( 1.01, 1.0, 0.985 ), smoothstep( 0.01, 0.45, y ) );
+  return c;
+}`);
+
+// por calidad: resolución interna (× densidad del monitor, con tope), sombra (tamaño, medio lado del encuadre,
+// cada cuántos fotogramas se redibuja), MSAA del búfer de la composición (solo alta)
+const PRESET = {
+  alta: { pr: () => Math.min(devicePixelRatio, 1.5), sm: 4096, half: 100, every: 1, soft: true },
+  media: { pr: () => 1, sm: 2048, half: 75, every: 2, soft: true },
+  baja: { pr: () => 0.75, sm: 1024, half: 60, every: 3, soft: false },
+};
+
 export function init(ctx) {
   const { scene, camera, renderer, sky, sunDir, hemi, sun } = ctx;
   if (ctx.query.get('render') === '0') return null;
   const LEVELS = ['alta', 'media', 'baja'];
-  const stored = (() => { try { return localStorage.getItem('palomaresim.calidad'); } catch { return null; } })();
-  const save = v => { try { localStorage.setItem('palomaresim.calidad', v); } catch { } };
+  const ls = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch { return null; } };
+  const stored = ls('palomaresim.calidad'), storedAuto = ls('palomaresim.calidad.auto') === '1';
+  const save = (v, auto) => { ls('palomaresim.calidad', v); ls('palomaresim.calidad.auto', auto ? '1' : null); };
   let level = ctx.query.get('calidad') || stored || 'media';
   if (!LEVELS.includes(level)) level = 'media';
   // valores de partida (calidad media/alta): la calidad baja acorta la distancia de dibujo y la niebla
@@ -22,44 +45,44 @@ export function init(ctx) {
   const envScene = new THREE.Scene(), envSky = new Sky(); envSky.scale.setScalar(1000); envScene.add(envSky);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(900, 24), new THREE.MeshBasicMaterial({ color: 0xa89a82 }));
   ground.rotation.x = -Math.PI / 2; ground.position.y = -2; envScene.add(ground);     // rebote cálido del suelo
-  let envRT = null; const lastSun = new THREE.Vector3(9, 9, 9);
+  let envRT = null; const lastSun = new THREE.Vector3(9, 9, 9), lastSunS = new THREE.Vector3();
   function refreshEnv() {
     for (const k of ['turbidity', 'rayleigh', 'mieCoefficient', 'mieDirectionalG']) envSky.material.uniforms[k].value = sky.material.uniforms[k].value;
     envSky.material.uniforms.sunPosition.value.copy(sky.material.uniforms.sunPosition.value);
     const rt = pmrem.fromScene(envScene, 0.04, 1, 2000);
     scene.environment = rt.texture; envRT?.dispose(); envRT = rt; lastSun.copy(sunDir);
+    shadowDirty = true;
   }
   scene.environmentIntensity = 0.42;
 
-  // --- postprocesado
-  let composer = null, gtao = null;
+  // --- postprocesado (solo calidad alta: MSAA ×4 + GTAO + salida); media y baja dibujan directo
+  let composer = null, gtao = null, dyn = 1;
+  const pixelRatio = () => PRESET[level].pr() * dyn;
   function build() {
-    composer?.dispose(); composer = null; gtao = null;
-    const low = level === 'baja';
-    // calidad baja (gráficas integradas): resolución interna al 80 %, sombra de 2048², sin suavizado de sombras
-    // ni postprocesado, y distancia de dibujo / niebla más cortas
-    const pr = low ? Math.min(devicePixelRatio, 1) * 0.8 : Math.min(devicePixelRatio, level === 'alta' ? 2 : 1.25);
+    composer?.dispose(); composer?.renderTarget1?.dispose(); composer?.renderTarget2?.dispose(); composer = null; gtao = null;
+    const low = level === 'baja', P = PRESET[level], pr = pixelRatio();
+    setLodQuality(level);
     renderer.setPixelRatio(pr);
     renderer.setSize(innerWidth, innerHeight, false);
-    renderer.shadowMap.type = low ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
-    const sm = low ? 2048 : 4096;
-    if (sun.shadow.mapSize.x !== sm) { sun.shadow.mapSize.setScalar(sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
+    renderer.shadowMap.type = P.soft ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    renderer.shadowMap.autoUpdate = false; shadowDirty = true;
+    if (sun.shadow.mapSize.x !== P.sm) { sun.shadow.mapSize.setScalar(P.sm); sun.shadow.map?.dispose(); sun.shadow.map = null; }
     sun.shadow.radius = 3.5; sun.shadow.blurSamples = 12;
     camera.far = low ? Math.min(FAR0, 1800) : FAR0; camera.updateProjectionMatrix();
     if (FOG0) { scene.fog.near = low ? Math.min(FOG0[0], 250) : FOG0[0]; scene.fog.far = low ? Math.min(FOG0[1], 1700) : FOG0[1]; }
-    if (low) return;
+    const tm = level === 'alta' ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping;
+    if (renderer.toneMapping !== tm) renderer.toneMapping = tm;
+    if (level !== 'alta') return;
     const w = innerWidth, h = innerHeight;
-    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: level === 'alta' ? 4 : 2 });
+    const rt = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
     composer = new EffectComposer(renderer, rt);
     composer.setPixelRatio(pr); composer.setSize(w, h);
     composer.addPass(new RenderPass(scene, camera));
-    if (level === 'alta') {              // la oclusión ambiental vuelve a dibujar toda la escena: solo en calidad alta
     gtao = new GTAOPass(scene, camera, w, h);
     gtao.updateGtaoMaterial({ radius: 1.1, distanceExponent: 1.6, thickness: 1.4, scale: 1.25, samples: 16, screenSpaceRadius: false });
     gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 8 });
     gtao.blendIntensity = 0.9;
     composer.addPass(gtao);
-    }
     composer.addPass(makeOutput());
   }
   // salida: tone mapping + sRGB (OutputPass) con un toque de gradación y tramado en la MISMA pasada (coste ~0):
@@ -76,39 +99,54 @@ export function init(ctx) {
     }`);
     return out;
   }
+  let shadowDirty = true, shadowN = 0;
+  const shadowAt = new THREE.Vector3(1e9, 0, 0);
   build(); refreshEnv();
-  addEventListener('resize', () => composer?.setSize(innerWidth, innerHeight));
+  addEventListener('resize', () => { renderer.setPixelRatio(pixelRatio()); composer?.setSize(innerWidth, innerHeight); });
+  // tecla G (y el menú de opciones, que la simula): elección manual, se guarda y apaga el autoajuste
   addEventListener('keydown', e => {
     if (e.code !== 'KeyG') return;
-    level = LEVELS[(LEVELS.indexOf(level) + 1) % 3]; save(level); build(); auto = null;
-    toast('Calidad gráfica: ' + level + (level === 'baja' || ctx.quality === 'baja' ? ' (recarga la página para aplicar también el detalle de edificios)' : ''));
+    level = LEVELS[(LEVELS.indexOf(level) + 1) % 3]; dyn = 1; save(level, false); ls('palomaresim.calidad.techo', null); build(); auto = null;
+    toast('Calidad gráfica: ' + level);
   });
-  // detección automática conservadora (solo la primera vez, sin elección guardada): mide los fps reales
-  // entre los segundos 3 y 8 de juego y, si no llegan a 30, baja un nivel y lo recuerda. No actúa en
-  // navegadores automatizados (pruebas) ni con ?calidad=… en la dirección.
-  let auto = !stored && !ctx.query.get('calidad') && !navigator.webdriver ? { t: 0, n: 0, wall: 0, last: 0 } : null;
+  // autoajuste continuo: mide los fps reales en ventanas de 3 s (media de la ventana); primero baja la
+  // resolución interna (hasta ×0,7) y, si no basta, baja un nivel; sube de nivel si sobra mucho durante
+  // 15 s (nunca al nivel del que acaba de bajar). Guarda la elección. No actúa en navegadores automatizados
+  // (pruebas), con ?calidad=… en la dirección ni si el jugador eligió la calidad a mano (tecla G / menú).
+  let auto = !navigator.webdriver && !ctx.query.get('calidad') && (!stored || storedAuto)
+    ? { t0: performance.now(), last: 0, n: 0, ms: 0, slow: 0, fast: 0, hold: 5000 } : null;
   function autoTick() {
+    const now = performance.now();
     if (document.hidden) { auto.last = 0; return; }
-    const now = performance.now(); auto.t += auto.last ? (now - auto.last) / 1000 : 0; const dtw = auto.last ? now - auto.last : 0; auto.last = now;
-    if (auto.t < 3) return;
-    auto.n++; auto.wall += dtw;
-    if (auto.t < 8) return;
-    const fps = auto.n / (auto.wall / 1000);
-    if (fps < 30 && level !== 'baja') { level = LEVELS[LEVELS.indexOf(level) + 1]; save(level); build(); toast(`Calidad gráfica: ${level} (detectados ${Math.round(fps)} fps; G para cambiar)`); auto = level === 'baja' ? null : { t: 0, n: 0, wall: 0, last: 0 }; }
-    else { if (fps >= 30) save(level); auto = null; }
+    const d = auto.last ? now - auto.last : 0; auto.last = now;
+    if (!d || d > 1000) return;                                 // pausa, pestaña oculta, tirón de carga
+    if (now - auto.t0 < auto.hold) return;
+    auto.n++; auto.ms += d;
+    if (auto.ms < 3000) return;
+    const fps = auto.n * 1000 / auto.ms; auto.n = 0; auto.ms = 0;
+    auto.slow = fps < 27 ? auto.slow + 1 : 0;
+    auto.fast = fps > 56 ? auto.fast + 1 : 0;
+    const change = (lv, msg) => { if (LEVELS.indexOf(lv) > LEVELS.indexOf(level)) ls('palomaresim.calidad.techo', lv); level = lv; save(level, true); build(); toast(msg); auto.t0 = now; auto.hold = 4000; auto.slow = auto.fast = 0; };
+    if (fps < 24 && dyn > 0.75) { dyn = Math.round((dyn - 0.1) * 10) / 10; renderer.setPixelRatio(pixelRatio()); composer?.setPixelRatio(pixelRatio()); composer?.setSize(innerWidth, innerHeight); auto.slow = 0; return; }
+    if (auto.slow >= 2 && level !== 'baja') { dyn = 1; change(LEVELS[LEVELS.indexOf(level) + 1], `Calidad gráfica: ${level === 'alta' ? 'media' : 'baja'} (${Math.round(fps)} fps; G para cambiar)`); return; }
+    if (fps > 50 && dyn < 1) { dyn = Math.min(1, Math.round((dyn + 0.1) * 10) / 10); renderer.setPixelRatio(pixelRatio()); composer?.setPixelRatio(pixelRatio()); composer?.setSize(innerWidth, innerHeight); return; }
+    const up = LEVELS[LEVELS.indexOf(level) - 1];
+    const techo = ls('palomaresim.calidad.techo');      // nunca se vuelve a subir al nivel del que ya se bajó por lento
+    if (auto.fast >= 5 && up && !(techo && LEVELS.indexOf(up) < LEVELS.indexOf(techo))) change(up, `Calidad gráfica: ${up} (${Math.round(fps)} fps; G para cambiar)`);
+    else if (!stored && auto.fast + auto.slow === 0) save(level, true);
   }
   let tEl = null, tT = 0;
   function toast(msg) {
     if (!tEl) { tEl = document.createElement('div'); tEl.style.cssText = 'position:fixed;left:50%;top:120px;transform:translateX(-50%);background:rgba(20,24,34,.78);color:#fff;padding:6px 14px;border-radius:14px;font:13px system-ui;z-index:25;pointer-events:none'; document.body.appendChild(tEl); }
     tEl.textContent = msg; tEl.style.display = 'block'; tT = msg.length > 40 ? 4 : 2;
   }
-  if (level === 'baja') toast('Calidad gráfica: baja (G para cambiar)');
+  if (level === 'baja' && !auto) toast('Calidad gráfica: baja (G para cambiar)');
   // --- sombra del sol: el encuadre sigue a la CÁMARA (no al jugador: también vale con cámara libre) y se
   // adelanta en la dirección de la vista; el centro se ajusta a la rejilla de téxeles en el plano de la luz,
   // así los bordes no "hierven" al moverse. Mismo mapa y misma pasada que antes: coste añadido nulo.
   const _f = new THREE.Vector3(), _c = new THREE.Vector3(), _x = new THREE.Vector3(), _y = new THREE.Vector3(), UP = new THREE.Vector3(0, 1, 0);
   function fitShadow() {
-    const half = level === 'baja' ? 95 : 100, sm = sun.shadow.mapSize.x, scam = sun.shadow.camera;
+    const half = PRESET[level].half, sm = sun.shadow.mapSize.x, scam = sun.shadow.camera;
     if (scam.right !== half) { scam.left = scam.bottom = -half; scam.right = scam.top = half; scam.near = 1; scam.far = 800; scam.updateProjectionMatrix(); }
     camera.getWorldDirection(_f); _f.y = 0; const l = _f.length();
     _c.copy(camera.position); if (l > 1e-3) _c.addScaledVector(_f, half * 0.42 / l);
@@ -117,6 +155,8 @@ export function init(ctx) {
     const tx = 2 * half / sm, a = _c.dot(_x), b = _c.dot(_y);
     _c.addScaledVector(_x, Math.round(a / tx) * tx - a).addScaledVector(_y, Math.round(b / tx) * tx - b);
     sun.target.position.copy(_c); sun.position.copy(_c).addScaledVector(sunDir, 400);
+    // la sombra se redibuja cada PRESET.every fotogramas, o antes si el encuadre se ha movido mucho o cambia el sol
+    if (++shadowN >= PRESET[level].every || shadowDirty || _c.distanceToSquared(shadowAt) > 36) { renderer.shadowMap.needsUpdate = true; shadowN = 0; shadowDirty = false; shadowAt.copy(_c); }
     // sesgo proporcional al téxel: sin acné en fachadas ni sombras despegadas en aleros
     sun.shadow.normalBias = tx * 1.1; sun.shadow.bias = -0.00025;
   }
@@ -144,12 +184,22 @@ export function init(ctx) {
     if (FOG0) { if (level === 'baja') { near = Math.min(near, 250); far = Math.min(far, 1700); } scene.fog.near = near; scene.fog.far = far; }
   }
 
+  // al dibujar directo (media/baja) el tone mapping va en cada material: los que lo tenían desactivado
+  // (balizas de misión, iconos, luna…) se veían antes igualmente con tone mapping (la pasada de salida
+  // lo aplicaba a toda la imagen); se les activa para que el aspecto sea el mismo. Barato: cada ~2 s.
+  let tmN = 0;
+  const forceToneMapped = () => scene.traverse(o => {
+    const m = o.material; if (!m) return;
+    for (const q of Array.isArray(m) ? m : [m]) if (q.toneMapped === false) { q.toneMapped = true; q.needsUpdate = true; }
+  });
   ctx.renderFrame = dt => {
+    if (level !== 'alta' && tmN-- <= 0) { tmN = 120; forceToneMapped(); }
     if (auto) autoTick();
     if (lastSun.angleTo(sunDir) > 0.035) refreshEnv();
+    if (lastSunS.angleTo(sunDir) > 0.002) { shadowDirty = true; lastSunS.copy(sunDir); }
     if (tT > 0 && (tT -= dt) <= 0) tEl.style.display = 'none';
     fitShadow(); atmos();
     if (composer) composer.render(dt); else renderer.render(scene, camera);
   };
-  return { get level() { return level; }, refreshEnv };
+  return { get level() { return level; }, get pixelRatio() { return renderer.getPixelRatio(); }, get auto() { return !!auto; }, refreshEnv };
 }

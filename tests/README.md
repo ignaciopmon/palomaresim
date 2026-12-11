@@ -10,7 +10,7 @@ borra la copia (`--keep` la conserva).
 |---|---|---|
 | `npm run test:quick` | build, arranque, geometria, simulacion | 1–2 min |
 | `npm run test:full` | quick + trafico, autobus, juego | ver last.json |
-| `npm run test:render` | build, render (renderer.info en 3 cámaras), capturas (6 PNG) | lento: dibuja |
+| `npm run test:render` | build, render (renderer.info en 3 cámaras, media y baja), capturas (6 PNG) | lento: dibuja |
 
 Opciones: `node tests/run.js --suite quick|full|render [--render] [--shots] [--only trafico,juego]
 [--update-baseline] [--keep] [--trafico-secs 180] [--bus-secs 360]`.
@@ -54,7 +54,9 @@ fuera del término, NaN) son de cero absoluto.
    (y ≈ 35,2) y contra el murete este (no entra).
 7. **geometria**: `counts.malColocados` de props-street, coches aparcados en edificios, `terrain.height` finito
    en ≥ 200 puntos del término, hitos con > 100 mallas, puntos de carril dentro de edificios o fuera del término.
-8. **render** (`--render`): draw calls, triángulos, geometrías y texturas en 3 cámaras fijas (+15 %).
+8. **render** (`--render`): draw calls, triángulos (total y del pase de sombras, y su fracción sobre el pase
+   principal), geometrías, texturas y programas en 3 cámaras fijas (+15 %), en calidad media (claves
+   `render.<cámara>.*`) y baja (`render.baja.<cámara>.*`; otra lista con `--calidades baja,alta`).
 9. **capturas** (`--shots`): 6 PNG en `tests/out/shots/` para mirarlas; no se comparan píxeles.
 
 Ficheros: `run.js` (orquestador), `lib/snapshot.js` (copia, build, preview), `lib/browser.js` (Chromium, caídas),

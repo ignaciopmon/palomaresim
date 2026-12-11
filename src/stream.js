@@ -20,12 +20,13 @@ export function makeStream() {
     if (!jobs.size) return 0;
     const t0 = performance.now();
     if (!order) order = [...jobs.values()].sort((a, b) => a.pri - b.pri);
-    let k = 0;
+    let k = 0, steps = 0;
     while (order && k < order.length) {
       const j = order[k];
       if (!jobs.has(j.key)) { k++; continue; }
       if (j.pri >= maxPri) break;
       const ts = performance.now();
+      if (steps++ && ts - t0 > budget * 0.6) break;   // no se empieza otro paso con el presupuesto casi gastado
       if (!j.it) j.it = j.gen();
       let r;
       sliceT = ts;

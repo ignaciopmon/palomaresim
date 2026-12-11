@@ -5,6 +5,7 @@ import { buildBuildings } from './buildings.js';
 import { makeCollider, pointInPoly } from './collide.js';
 import { createPlayer } from './player.js';
 import { makeStream } from './stream.js';
+import { LOD, setLodQuality } from './lod.js';
 
 // módulos opcionales (se cargan si existen)
 const opt = import.meta.glob('./{props,hud,landmarks,tapias}.js');
@@ -29,6 +30,7 @@ function fatal(title, detail) {
 // calidad gráfica elegida (tecla G, guardada) o detectada en una partida anterior: «baja» aligera también la construcción
 const QUALITY = (() => { const q = Q.get('calidad') || (() => { try { return localStorage.getItem('palomaresim.calidad'); } catch { return null; } })(); return ['alta', 'media', 'baja'].includes(q) ? q : 'media'; })();
 const LOW = QUALITY === 'baja';
+setLodQuality(QUALITY);            // distancias de detalle (src/lod.js): las usan la construcción y los sistemas
 if (LOW && !Q.has('relieve')) Q.set('relieve', '0');          // sin relieve 3D de fachadas (el sistema facade3d lo lee de ctx.query)
 let renderer;
 try {
@@ -38,7 +40,7 @@ try {
   fatal('Este navegador no puede mostrar el juego', 'Hace falta WebGL 2 (Chrome, Edge, Firefox o Safari recientes, con la aceleración por hardware activada). Comprueba en chrome://gpu o about:support que WebGL 2 está disponible y actualiza los controladores de la tarjeta gráfica.');
   throw e;
 }
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.setPixelRatio(QUALITY === 'alta' ? Math.min(devicePixelRatio, 1.5) : LOW ? 0.75 : 1);
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
 
@@ -55,7 +57,7 @@ sky.material.uniforms.turbidity.value = 3; sky.material.uniforms.rayleigh.value 
 sky.material.uniforms.mieCoefficient.value = 0.004; sky.material.uniforms.mieDirectionalG.value = 0.8;
 const hemi = new THREE.HemisphereLight(0xcfe4ff, 0x9a8c70, 1.15); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xfff1d6, 2.6);
-sun.castShadow = true; sun.shadow.mapSize.setScalar(LOW ? 2048 : 4096); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
+sun.castShadow = true; sun.shadow.mapSize.setScalar(LOW ? 1024 : QUALITY === 'alta' ? 4096 : 2048); sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.05;
 const sc = sun.shadow.camera; sc.left = sc.bottom = -110; sc.right = sc.top = 110; sc.near = 1; sc.far = 600;
 scene.add(sun, sun.target);
 
@@ -112,7 +114,7 @@ async function start() {
   const terrain = await loadTerrain(town.meta, renderer, town, { stream });
   scene.add(terrain.group);
   await phase('terreno');
-  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, LOW ? { stream, near: 340 } : { stream });
+  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, { stream });
   scene.add(blds.group);
   await phase('edificios');
   if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height, { stream })); } catch (e) { console.warn(e); } }
@@ -122,9 +124,9 @@ async function start() {
   await phase('hitos');
   const segs = blds.segs.concat(lmSegs);
   let tapiasUpd = null, parkedUpd = null;
-  if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height, { stream }); tapiasUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height, { stream, lod: LOD }); tapiasUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('tapias');
-  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }, { lod: LOD }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('aparcados');
   const collider = makeCollider(segs);
   await phase('colision');
@@ -153,7 +155,8 @@ async function start() {
   const resize = () => { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); };
   addEventListener('resize', resize); resize();
   // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
-  const ctx = { quality: QUALITY, stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
+  // ctx.lod: distancias de detalle de la calidad ACTUAL (cambian con la tecla G o el autoajuste); ctx.calidad igual
+  const ctx = { quality: QUALITY, get calidad() { return LOD.calidad; }, lod: LOD, stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
   const systems = [];
   const sysList = Object.entries(systemMods);
   for (const [si, [path, imp]] of sysList.entries()) {
@@ -183,6 +186,15 @@ async function start() {
   player.update(0); if (freeCam) placeFreeCam();
   plan(camera.position.x, camera.position.z, true); parkedUpd?.(camera.position.x, camera.position.z);
   stream.flush(+(Q.get('flushms') ?? 6000), 250);
+  // precalentado de shaders: se compilan ya los programas de todo lo que hay en la escena (también lo que aún
+  // está oculto por distancia), para que acercarse a algo nuevo no dé un tirón de compilación en pleno juego
+  // (en navegadores automatizados solo con ?precompilar=1: con WebGL por software tarda ~10 s y las pruebas miden la carga)
+  if (renderer.compileAsync && (Q.has('precompilar') || !navigator.webdriver)) try {
+    const t = performance.now(), hid = []; scene.traverse(o => { if (!o.visible) { hid.push(o); o.visible = true; } });
+    let p; try { p = renderer.compileAsync(scene, camera); } finally { for (const o of hid) o.visible = false; }
+    await Promise.race([p, new Promise(r => setTimeout(r, 8000))]);
+    PH.push({ name: 'shaders', ms: Math.round(performance.now() - t), heap: 0, programs: renderer.info.programs?.length });
+  } catch (e) { console.warn('precompilación', e); }
   await phase('entorno');
   PH.push({ name: 'total', ms: Math.round(performance.now() - T0), heap: performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : 0 });
   if (PERF) {                                               // ?perf=1 → resumen de la carga en consola
@@ -193,24 +205,36 @@ async function start() {
 
   let frameN = 0;
   const clock = new THREE.Clock(); let fps = 60;
+  // medidas de CPU por fotograma (window.__game.perf): ms medios por sistema (media móvil), carga diferida por
+  // fotograma (máximo y fotogramas de más de 8 ms) y fotograma completo. perf.reset() pone a cero.
+  const perf = G.perf = {
+    ms: {}, max: {}, pumpMax: 0, pumpOver8: 0, frames: 0, frameMax: 0, frameOver33: 0,
+    sys(name, t) { const n = performance.now(), d = n - t; this.ms[name] = (this.ms[name] ?? d) * 0.97 + d * 0.03; if (d > (this.max[name] || 0)) this.max[name] = d; return n; },
+    pump(d) { if (d > this.pumpMax) this.pumpMax = d; if (d > 8) this.pumpOver8++; },
+    frame(d) { this.frames++; if (d > this.frameMax) this.frameMax = d; if (d > 33) this.frameOver33++; },
+    reset() { this.ms = {}; this.max = {}; this.pumpMax = this.pumpOver8 = this.frames = this.frameMax = this.frameOver33 = 0; },
+  };
   // un fotograma completo; las pruebas automáticas lo llaman con dt fijo (window.__game.step)
   function frame(dt, draw = true) {
+    const t0f = performance.now();
     fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
-    player.update(dt);
+    player.update(dt); perf.sys('player', t0f);
     if (carStart && frameN < 12) { frameN++; const c = player.state.car; if (player.state.mode === 'pie' && Math.abs(c.speed) < 0.05) { c.x = carStart.x; c.z = carStart.z; c.heading = carStart.heading; c.yawRate = 0; } }   // que nada lo gire antes de empezar
     if (freeCam) placeFreeCam();
     terrain.update(camera.position.x, camera.position.z, dt);   // el detalle se carga alrededor de la cámara
     plT += dt; plan(camera.position.x, camera.position.z);
-    stream.pump(BUDGET);
+    const tp = performance.now(); stream.pump(BUDGET); perf.pump(performance.now() - tp);
     parkedUpd?.(camera.position.x, camera.position.z);       // coches aparcados cercanos (y los que mueve la física)
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
-    guard('props', () => props?.updateProps?.(dt, camera));
-    for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn('sistema con error (sigue el juego):', sys._name, e); } } }
-    guard('hud', () => hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps }));
-    if (!draw) return;
+    let t = performance.now();
+    guard('props', () => props?.updateProps?.(dt, camera)); t = perf.sys('props', t);
+    for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn('sistema con error (sigue el juego):', sys._name, e); } } t = perf.sys(sys._name, t); }
+    guard('hud', () => hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps })); t = perf.sys('hud', t);
+    if (!draw) { perf.frame(performance.now() - t0f); return; }
     if (ctx.renderFrame) { if (!guard('render', () => ctx.renderFrame(dt))) renderer.render(scene, camera); }   // un sistema puede sustituir el render (postprocesado)
     else renderer.render(scene, camera);
+    perf.sys('render', t); perf.frame(performance.now() - t0f);
   }
   // una excepción en una pieza no para el bucle: aviso único en consola y se sigue con lo demás
   const warned = new Set();

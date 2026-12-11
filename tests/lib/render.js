@@ -35,23 +35,37 @@ async function settle(G, cam, maxMs) {
   }, [cam, maxMs]);
 }
 
-export async function estructura(G, R) {
+// calidad: 'media' (por defecto del juego; claves render.<cámara>.*) u otra (claves render.<calidad>.<cámara>.*).
+// Además del total (pase principal + sombras) mide el pase de sombras por separado: se dibuja una vez con el
+// mapa de sombras anulado (solo pase principal) y la sombra es la diferencia.
+export async function estructura(G, R, calidad = 'media') {
   const gr = 'render';
   for (const [name, cam] of Object.entries(STRUCT_CAMS)) {
     const st = await settle(G, cam, 60000);
     const r = await G.ev(() => {
-      const g = window.__game, i = g.renderer.info;
+      const g = window.__game, i = g.renderer.info, sm = g.renderer.shadowMap;
+      const draw = () => { if (g.ctx.renderFrame) g.ctx.renderFrame(1 / 60); else g.renderer.render(g.scene, g.camera); };
       i.autoReset = false; i.reset();
-      if (g.ctx.renderFrame) g.ctx.renderFrame(1 / 60); else g.renderer.render(g.scene, g.camera);
+      sm.needsUpdate = true;
+      draw();
       const o = { calls: i.render.calls, tris: i.render.triangles, geoms: i.memory.geometries, tex: i.memory.textures, prog: i.programs?.length ?? null };
+      const smr = sm.render; sm.render = () => { };            // solo el pase principal
+      i.reset(); draw(); sm.render = smr;
+      o.mainCalls = i.render.calls; o.mainTris = i.render.triangles;
+      o.shCalls = o.calls - o.mainCalls; o.shTris = o.tris - o.mainTris;
+      o.pr = g.renderer.getPixelRatio(); o.sm = g.ctx.sun?.shadow?.mapSize?.x ?? null;
+      o.heapMB = performance.memory ? Math.round(performance.memory.usedJSHeapSize / 1048576) : null;
       i.autoReset = true; return o;
     });
-    console.log(`    cámara ${name}: ${JSON.stringify(r)} (carga diferida ${st.ms} ms, pendientes ${st.pending})`);
-    const p = `render.${name}.`;
-    R.check(p + 'drawCalls', { group: gr, label: `draw calls (${name})`, value: r.calls, rel: 0.15 });
-    R.check(p + 'triangulos', { group: gr, label: `triángulos (${name})`, value: r.tris, rel: 0.15 });
-    R.check(p + 'geometrias', { group: gr, label: `geometrías en memoria (${name})`, value: r.geoms, rel: 0.15 });
-    R.check(p + 'texturas', { group: gr, label: `texturas en memoria (${name})`, value: r.tex, rel: 0.15 });
+    console.log(`    cámara ${name} (${calidad}): ${JSON.stringify(r)} (carga diferida ${st.ms} ms, pendientes ${st.pending})`);
+    const p = calidad === 'media' ? `render.${name}.` : `render.${calidad}.${name}.`, q = calidad === 'media' ? name : calidad + ' ' + name;
+    R.check(p + 'drawCalls', { group: gr, label: `draw calls (${q})`, value: r.calls, rel: 0.15 });
+    R.check(p + 'triangulos', { group: gr, label: `triángulos (${q})`, value: r.tris, rel: 0.15 });
+    R.check(p + 'sombraTriangulos', { group: gr, label: `triángulos del pase de sombras (${q})`, value: r.shTris, rel: 0.2 });
+    R.check(p + 'sombraFraccion', { group: gr, label: `sombras / pase principal, triángulos (${q})`, value: +(r.shTris / Math.max(1, r.mainTris)).toFixed(2), rel: 0.2, slack: 0.05 });
+    R.check(p + 'geometrias', { group: gr, label: `geometrías en memoria (${q})`, value: r.geoms, rel: 0.15 });
+    R.check(p + 'texturas', { group: gr, label: `texturas en memoria (${q})`, value: r.tex, rel: 0.15 });
+    R.check(p + 'programas', { group: gr, label: `programas de shader (${q})`, value: r.prog, rel: 0.15, slack: 3 });
   }
 }
 

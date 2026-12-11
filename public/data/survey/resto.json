@@ -582,6 +582,9 @@
   }
  },
  "buildingZone": {
+  "LIDAR01000": "poetas",
+  "LIDAR01001": "rios",
+  "LIDAR01003": "diamantino",
   "0354702QB6305N": "sorozabal",
   "41070A00200018": "diseminado",
   "LIDAR00000": "gelves_norte",
@@ -12040,5 +12043,11 @@
    "conf": 1,
    "note": "pieza alta y pequeña del LiDAR en la llanura de la SE-660: palmera o depósito, no edificio (pr_1)"
   }
+ },
+ "parcels": {
+  "9547601QB5394N": {"pub": "parque", "fence": {"type": "parque", "h": 0.9, "panel": "lamas", "color": "#7a5a3a", "gate": "ninguna"}, "note": "Street View sept 2026 (C. Guadiato / C. Guadalquivir, detrás del Cash Fresh): parque con aparatos de calistenia, barandilla baja de madera y malla baja; sin tapia"},
+  "9643502QB5394S": {"pub": "parque", "fence": {"type": "ninguna"}, "note": "Street View sept 2026 (C. Santiponce): parque abierto con zona infantil vallada aparte; sin cerramiento a la calle"},
+  "9241723QB5394S": {"pub": "parque", "fence": {"type": "ninguna"}, "note": "ortofoto PNOA: franja verde peatonal entre las traseras de C. Hacienda de Córdoba; las casas cierran con su propia medianera"},
+  "9645122QB5394N": {"pub": "plaza", "fence": {"type": "ninguna"}, "note": "ortofoto PNOA: plazuela pública en semicírculo junto a la nave (C. Villamanrique); abierta"}
  }
 }

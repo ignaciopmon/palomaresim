@@ -16,10 +16,11 @@ import * as THREE from 'three';
 import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H, setWindowGlow, setShopGlow, nightCurves } from '../facades.js';
 import { pointInPoly, inPolygon } from '../collide.js';
 import { freeAfterUpload, disposeTree, slice } from '../stream.js';
+import { LOD } from '../lod.js';
 
-const CELL = 100, FAR_CELL = 200, NEAR = 150, FINE = 30, TILES = 90, FAR_VIS = 650;
-// construcción perezosa: las celdas se hornean un poco antes de verse y se liberan bastante después
-const NEAR_BUILD = NEAR + 150, NEAR_DROP = NEAR + 300, FAR_BUILD = FAR_VIS + 260, FAR_DROP = FAR_VIS + 480;
+// distancias (relieve cercano, piezas finas, tejas, coronación lejana): LOD.facade* en src/lod.js, por calidad.
+// Construcción perezosa: las celdas se hornean un poco antes de verse y se liberan bastante después.
+const CELL = 100, FAR_CELL = 200;
 const COLS = 4;
 
 function ironTexture() {            // forja sobre fondo transparente: mitad alta = reja de forja, mitad baja = pletina lisa
@@ -1034,53 +1035,68 @@ export function init(ctx) {
     for (const f of c.faces) { emitFace(f, A, null); if (slice()) yield; }
     yield;
     const g2 = new THREE.Group(); g2.visible = false; c.tris = 0;
-    const nb = (A.coarse.length + A.fine.length) / 11;
-    if (nb) {
-      const m = new THREE.InstancedMesh(gUnit, stone, nb); let i = 0;
-      for (const L of [A.coarse, A.fine]) for (let j = 0; j < L.length; j += 11, i++) {
+    // cajas por cuadrantes de 50 m (gruesas primero, finas después: .count recorta las finas a media
+    // distancia): así la cámara y la sombra descartan los cuadrantes que no ven y se ocultan los lejanos
+    c.quads = [];
+    const H = CELL / 2, x0 = c.cx - H, z0 = c.cz - H;
+    const qOf = (L, j) => (L[j] >= c.cx ? 1 : 0) + (L[j + 2] >= c.cz ? 2 : 0);
+    for (let qd = 0; qd < 4; qd++) {
+      let nC = 0, nF = 0;
+      for (let j = 0; j < A.coarse.length; j += 11) if (qOf(A.coarse, j) === qd) nC++;
+      for (let j = 0; j < A.fine.length; j += 11) if (qOf(A.fine, j) === qd) nF++;
+      if (!nC && !nF) continue;
+      const m = new THREE.InstancedMesh(gUnit, stone, nC + nF); let i = 0;
+      for (const L of [A.coarse, A.fine]) for (let j = 0; j < L.length; j += 11) {
+        if (qOf(L, j) !== qd) continue;
         q.setFromAxisAngle(up, L[j + 3]); if (L[j + 4]) q.multiply(qt.setFromAxisAngle(ax, L[j + 4]));
         m4.compose(v3.set(L[j], L[j + 1], L[j + 2]), q, sc.set(L[j + 5], L[j + 6], L[j + 7])); m.setMatrixAt(i, m4);
         m.setColorAt(i, col.setRGB(L[j + 8], L[j + 9], L[j + 10]));
+        i++;
         if ((i & 255) === 255 && slice()) yield;
       }
+      m.castShadow = m.receiveShadow = true; m.computeBoundingSphere(); g2.add(m); c.tris += (nC + nF) * 12;
+      c.quads.push({ m, nC, nAll: nC + nF, cx: x0 + (qd & 1 ? H * 1.5 : H * 0.5), cz: z0 + (qd & 2 ? H * 1.5 : H * 0.5) });
       yield;
-      m.castShadow = m.receiveShadow = true; c.boxes = m; c.nCoarse = A.coarse.length / 11; c.nAll = nb; g2.add(m); c.tris += nb * 12;
-      m.computeBoundingSphere();
     }
     const ni = A.iron.length / 10;
     if (ni) {
       const m = new THREE.InstancedMesh(gPanel, iron, ni);
-      for (let i = 0, j = 0; i < ni; i++, j += 10) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], A.iron[j + 6])); m.setMatrixAt(i, m4); m.setColorAt(i, col.setRGB(A.iron[j + 7], A.iron[j + 8], A.iron[j + 9])); }
+      for (let i = 0, j = 0; i < ni; i++, j += 10) { q.setFromAxisAngle(up, A.iron[j + 3]); m4.compose(v3.set(A.iron[j], A.iron[j + 1], A.iron[j + 2]), q, sc.set(A.iron[j + 4], A.iron[j + 5], A.iron[j + 6])); m.setMatrixAt(i, m4); m.setColorAt(i, col.setRGB(A.iron[j + 7], A.iron[j + 8], A.iron[j + 9])); if ((i & 255) === 255 && slice()) yield; }
       m.castShadow = true; m.receiveShadow = true; g2.add(m); c.tris += ni * 2; m.computeBoundingSphere();
     }
     yield;
-    if (A.tiles.idx.length) { c.tileMesh = merged(A.tiles, tileMat); c.tileMesh.castShadow = false; g2.add(c.tileMesh); c.tris += A.tiles.idx.length / 3; }
+    if (A.tiles.idx.length) { yield; c.tileMesh = merged(A.tiles, tileMat); c.tileMesh.castShadow = false; g2.add(c.tileMesh); c.tris += A.tiles.idx.length / 3; }
     for (const r of A.reqs) {
       const uv = r.cross ? crossUv : rows.get(r.s.poi.n + '|' + r.s.poi.k + '|' + r.w.toFixed(1)); if (!uv) continue;
       const SG = A.signs, o = SG.pos.length / 3;
       for (const qq of r.quad) SG.pos.push(qq[0], qq[1], qq[2]);
       SG.uv.push(...uv); SG.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
     }
+    yield;
     if (A.signs.idx.length) { const m = merged(A.signs, signMat, true); m.castShadow = false; g2.add(m); c.tris += A.signs.idx.length / 3; }
     freeAfterUpload(g2);
     c.group = g2; near.add(g2); tris += c.tris; builtNear.add(c);
   }
   const builtNear = new Set(), builtFar = new Set();     // solo se recorren las celdas construidas en cada fotograma
-  function dropNear(c) { if (c.group) { disposeTree(c.group); tris -= c.tris; } c.group = null; c.boxes = c.tileMesh = null; builtNear.delete(c); }
+  function dropNear(c) { if (c.group) { disposeTree(c.group); tris -= c.tris; } c.group = null; c.quads = c.tileMesh = null; builtNear.delete(c); }
   function dropFar(T) { if (T.mesh) { disposeTree(T.mesh); farTris -= T.tris; } T.mesh = null; builtFar.delete(T); }
   const cam = ctx.camera, stream = ctx.stream;
   // sin gestor de carga (o con ?relieve=todo): todo de golpe, como antes
   const all = !stream || ctx.query.get('relieve') === 'todo';
   if (all) { for (const T of far.values()) { const it = bakeFar(T); while (!it.next().done); } for (const c of cells.values()) { const it = bakeNear(c); while (!it.next().done); } }
   let lx = 1e9, lz = 1e9;
+  // distancias de src/lod.js (por calidad): la distancia es al borde de la celda, no a su centro
+  const rd = (c, S, x, z) => Math.hypot(Math.max(Math.abs(x - c.cx) - S / 2, 0), Math.max(Math.abs(z - c.cz) - S / 2, 0));
+  let farCast = null;
   function plan(x, z) {          // pide/descarta celdas según la distancia
+    const NEAR_BUILD = LOD.facadeNear + 60, NEAR_DROP = LOD.facadeNear + 160, FAR_BUILD = LOD.facadeFar + 120, FAR_DROP = LOD.facadeFar + 300;
     for (const T of far.values()) {
-      const d = Math.hypot(x - T.cx, z - T.cz), key = 'ff' + T.k;
+      const d = rd(T, FAR_CELL, x, z), key = 'ff' + T.k;
       if (d < FAR_BUILD) { if (T.mesh == null) stream.request(key, d + 150, () => bakeFar(T)); }
       else if (d > FAR_DROP) { stream.cancel(key); dropFar(T); }
     }
     for (const c of cells.values()) {
-      const d = Math.hypot(x - c.cx, z - c.cz), key = 'fn' + c.k;
+      const d = rd(c, CELL, x, z), key = 'fn' + c.k;
       if (d < NEAR_BUILD) { if (!c.group) stream.request(key, d, () => bakeNear(c)); }
       else if (d > NEAR_DROP) { stream.cancel(key); dropNear(c); }
     }
@@ -1089,16 +1105,20 @@ export function init(ctx) {
     stats: { cells: cells.size, farCells: far.size, get tris() { return tris; }, get farTris() { return farTris; }, get boxes() { return nBoxes; }, signs: nSigns, pois: poiFace.size, signPos,
       get built() { let n = 0, f = 0; for (const c of cells.values()) if (c.group) n++; for (const T of far.values()) if (T.mesh) f++; return { near: n, far: f }; } },
     plan,
-    update() {      // relieve cerca; piezas finas a media distancia; coronación hasta FAR_VIS
+    update() {      // relieve cerca; piezas finas a media distancia; coronación hasta LOD.facadeFar
       night(signMat);
       const px = cam.position.x, pz = cam.position.z;
       if (!all && (px - lx) ** 2 + (pz - lz) ** 2 > 100) { lx = px; lz = pz; plan(px, pz); }
-      for (const T of builtFar) T.mesh.visible = Math.hypot(px - T.cx, pz - T.cz) < FAR_VIS + FAR_CELL * 0.71;
+      const cast = LOD.facadeFarCast;
+      for (const T of builtFar) { const d = rd(T, FAR_CELL, px, pz); T.mesh.visible = d < LOD.facadeFar; T.mesh.castShadow = cast || d < 1; }
       for (const c of builtNear) {
-        const d = Math.hypot(px - c.cx, pz - c.cz), nearC = d < NEAR + CELL * 0.71;
+        const d = rd(c, CELL, px, pz), nearC = d < LOD.facadeNear;
         c.group.visible = nearC;
-        if (nearC && c.boxes) c.boxes.count = d < FINE + CELL * 0.71 ? c.nAll : c.nCoarse;
-        if (c.tileMesh) c.tileMesh.visible = d < TILES + CELL * 0.71;
+        if (nearC && c.quads) for (const Q of c.quads) {
+          const dq = rd(Q, CELL / 2, px, pz);
+          Q.m.visible = dq < LOD.facadeNear; Q.m.count = dq < LOD.facadeFine ? Q.nAll : Q.nC; Q.m.castShadow = dq < LOD.facadeCast;
+        }
+        if (c.tileMesh) c.tileMesh.visible = d < LOD.facadeTiles;
       }
     },
   };

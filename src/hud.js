@@ -262,6 +262,9 @@ function prepare(town) {
   for (const p of town.pois || []) {
     const st = POI_STYLE[p.k];
     if (!p.n || !p.p) continue;
+    // el icono «Policía Local» es el de la Jefatura (sale del censo de fachadas); el cuartel de la Guardia Civil
+    // de OSM (fuera del término) no es la Policía Local
+    if (p.k === 'police' && !/polic[ií]a local/i.test(p.n)) continue;
     const key = p.k + '|' + p.n;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -1063,7 +1066,8 @@ export function createHud(town) {
           const n = titleCase(name);
           const prev = seen.get(n.toLowerCase());
           if (prev && Math.hypot(prev.x - c[0], prev.z - c[1]) < 80) continue;
-          const kind = SHOP_KIND[f.shopKind] || 'shop';
+          // la Jefatura de la Policía Local (censo de fachadas): icono de Policía Local (base de las patrullas)
+          const kind = /polic[ií]a local/i.test(name) ? 'police' : SHOP_KIND[f.shopKind] || 'shop';
           const p2 = { k: kind, n, x: c[0], z: c[1], st: POI_STYLE[kind] || POI_STYLE.shop };
           seen.set(n.toLowerCase(), p2);
           out.push(p2);
@@ -2237,5 +2241,6 @@ export function createHud(town) {
     setPaused,
     closeStart() { if (start) start.close(); },
     stats: () => ({ minimapMs: +perf.mm.toFixed(2), bigMs: +perf.big.toFixed(2), tiles: tiles.stats(), markers: markers.length }),
+    get pois() { return D.pois; },
   };
 }

@@ -4,6 +4,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildStreet, setStreetGlow, vegZoneAt } from './props-street.js';
+import { LOD } from './lod.js';
+import { slice } from './stream.js';
 
 // ---------------------------------------------------------------- utilidades
 function rng(seed) {
@@ -143,8 +145,11 @@ function box(w, h, d, color, o = {}) {
 
 // copa low-poly: icosaedro deformado con degradado vertical (oscuro abajo, claro arriba)
 let LEAF_CARDS = true;      // false → geometría ligera para árboles lejanos
-const treeLOD = [];         // {cx, cz, near: Mesh, far: Mesh, su}
-const treeSuper = [];       // bloques de 400 m para lo muy lejano
+// árboles por celdas de T_CELL m (cerca / lejos / genérico) y bloques de T_BLK m (genérico, muy lejos)
+const T_CELL = 100, T_BLK = 200;
+const treeCells = [];       // {x0, z0, blk, near: [L], far: [L], U, lv}
+const treeBlocks = [];      // {x0, z0, on, U}
+let treeMatRef = null;
 const treeTime = { value: 0 };
 // UV de las partes macizas (tronco, masa interior): texel opaco de la textura de hojas
 const SOLID_UV = [0.03, 0.5];
@@ -679,36 +684,41 @@ export function buildProps(town, groundHeight, opt = {}) {
 
   const treeMat = makeTreeMat();
   const treeGeo = { naranjo: geoNaranjo, naranjojardin: () => geoNaranjo(false), morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera, jacaranda: geoJacaranda, ficus: geoFicus, cipres: geoCipres };
-  treeLOD.length = treeSuper.length = 0; treeStream = opt.stream || null;
+  treeCells.length = treeBlocks.length = 0; treeStream = opt.stream || null;
+  const cellMap = new Map(), blkMap = new Map();
+  const cellOf = (x, z) => {
+    const i = Math.floor(x / T_CELL), j = Math.floor(z / T_CELL), k = i * 4099 + j; let c = cellMap.get(k);
+    if (!c) {
+      const bi = Math.floor(x / T_BLK), bj = Math.floor(z / T_BLK), bk = bi * 4099 + bj; let b = blkMap.get(bk);
+      if (!b) { blkMap.set(bk, b = { x0: bi * T_BLK, z0: bj * T_BLK, on: false, U: { key: 'tb' + bk, parts: [], trunk: false, mesh: null, group } }); treeBlocks.push(b); }
+      cellMap.set(k, c = { k, x0: i * T_CELL, z0: j * T_CELL, blk: b, near: [], far: [], U: { key: 'tu' + k, parts: [], trunk: true, mesh: null, group }, lv: 3 });
+      treeCells.push(c);
+    }
+    return c;
+  };
   for (const type of TYPES) {
     counts[type] = trees[type].length;
     if (!trees[type].length) continue;
-    // dos niveles de detalle por celdas de 100 m: completo cerca, masa simple lejos
+    // niveles de detalle: hojas en tarjetas (cerca), copa simple (lejos) y una copa genérica de pocos
+    // triángulos para lo muy lejano (todas las especies en la misma malla: una llamada por celda o bloque)
     LEAF_CARDS = true; const gNear = treeGeo[type]();
     LEAF_CARDS = false; const gFar = treeGeo[type](); LEAF_CARDS = true;
     gNear.userData.shared = gFar.userData.shared = true;
+    ultraSpecies(type, gFar);
     // registro de TODOS los árboles de la especie (nunca se dibuja ni se sube a la GPU): es la fuente de las
     // matrices de las mallas por celdas, y lo leen fisica.js (troncos) y landmarks.js (árboles que ocultar)
     const reg = instanced('trees-' + type, gFar, treeMat, trees[type], { cast: false }); reg.visible = false; group.add(reg);
-    const byCell = new Map(), bySuper = new Map();
-    trees[type].forEach((t, i) => {
-      const k = Math.floor(t.x / 100) * 4099 + Math.floor(t.z / 100); let a = byCell.get(k); if (!a) byCell.set(k, a = { t, ids: [] }); a.ids.push(i);
-      const k2 = Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400); let b = bySuper.get(k2); if (!b) bySuper.set(k2, b = { t, ids: [] }); b.ids.push(i);
-    });
-    // tercer nivel: lo muy lejano se dibuja en bloques de 400 m (una llamada por especie y bloque)
-    const supers = new Map();
-    for (const [k2, { t, ids }] of bySuper) {
-      const su = { key: 'ts' + type + k2, reg, ids: Uint32Array.from(ids), geo: gFar, name: 'trees-' + type + '-bloque', cast: false, x0: Math.floor(t.x / 400) * 400, z0: Math.floor(t.z / 400) * 400, mesh: null, on: false, group };
-      supers.set(k2, su); treeSuper.push(su);
-    }
-    for (const [k, { t, ids }] of byCell) {
-      const cx = (Math.floor(t.x / 100) + 0.5) * 100, cz = (Math.floor(t.z / 100) + 0.5) * 100, I = Uint32Array.from(ids);
-      treeLOD.push({ cx, cz, group, su: supers.get(Math.floor(t.x / 400) * 4099 + Math.floor(t.z / 400)),
-        near: { key: 'tn' + type + k, reg, ids: I, geo: gNear, name: 'trees-' + type + '-cerca', cast: true, mesh: null, group },
-        far: { key: 'tf' + type + k, reg, ids: I, geo: gFar, name: 'trees-' + type + '-lejos', cast: true, mesh: null, group } });
+    const byCell = new Map();
+    trees[type].forEach((t, i) => { const c = cellOf(t.x, t.z); let a = byCell.get(c); if (!a) byCell.set(c, a = []); a.push(i); });
+    for (const [c, ids] of byCell) {
+      const I = Uint32Array.from(ids);
+      c.near.push({ key: 'tn' + type + c.k, reg, ids: I, geo: gNear, name: 'trees-' + type + '-cerca', cast: true, mesh: null, group });
+      c.far.push({ key: 'tf' + type + c.k, reg, ids: I, geo: gFar, name: 'trees-' + type + '-lejos', cast: 'far', mesh: null, group });
+      c.U.parts.push({ type, reg, ids: I }); c.blk.U.parts.push({ type, reg, ids: I });
     }
   }
-  if (!treeStream) { for (const c of treeLOD) { buildTreeMesh(c.near); buildTreeMesh(c.far); } for (const su of treeSuper) buildTreeMesh(su); }
+  treeMatRef = treeMat;
+  if (!treeStream) for (const c of treeCells) { for (const L of c.near) buildTreeMesh(L); for (const L of c.far) buildTreeMesh(L); }
 
 
   group.add(street.group);
@@ -750,41 +760,123 @@ function buildTreeMesh(L) {
   const dm = mesh.instanceMatrix.array, dc = C ? new Float32Array(n * 3) : null;
   for (let i = 0; i < n; i++) { const id = L.ids[i]; dm.set(M.subarray(id * 16, id * 16 + 16), i * 16); if (dc) { dc[i * 3] = C[id * 3]; dc[i * 3 + 1] = C[id * 3 + 1]; dc[i * 3 + 2] = C[id * 3 + 2]; } }
   if (dc) mesh.instanceColor = new THREE.InstancedBufferAttribute(dc, 3);
-  mesh.castShadow = L.cast; mesh.receiveShadow = false; mesh.visible = false;
+  mesh.castShadow = L.cast === 'far' ? LOD.treeFarCast : L.cast; mesh.receiveShadow = false; mesh.visible = false;
   mesh.computeBoundingSphere();
   L.mesh = mesh; L.group.add(mesh);
 }
-function dropTreeMesh(L) { treeStream?.cancel(L.key); if (!L.mesh) return; L.mesh.removeFromParent(); L.mesh.dispose(); L.mesh = null; }
-function want(L, pri) { if (!L.mesh) treeStream.request(L.key, pri, function* () { buildTreeMesh(L); }); }
-const rectDist = (x0, z0, S, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S));
+function dropTreeMesh(L) { treeStream?.cancel(L.key); if (!L.mesh) return; L.mesh.removeFromParent(); L.mesh.dispose?.(); if (L.mesh.isGroup) L.mesh.traverse(o => o.isInstancedMesh && o.dispose()); L.mesh = null; }
+function want(L, pri, gen) { if (!L.mesh && treeStream) treeStream.request(L.key, pri, gen || function* () { buildTreeMesh(L); }); }
+
+// ---- árbol genérico muy lejano: copa de 20 triángulos (icosaedro) y tronco de 6, con el color medio de la
+// copa simple de cada especie. Mismo material que el resto (sin programa nuevo): sus UV caen en el texel opaco.
+const U_SPEC = {};
+const _um = new THREE.Matrix4(), _us = new THREE.Matrix4(), _ut = new THREE.Matrix4();
+let U_CROWN = null, U_TRUNK = null;
+function ultraGeos() {
+  if (U_CROWN) return;
+  const ico = new THREE.IcosahedronGeometry(1, 0), P = ico.attributes.position, n = P.count;
+  const nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
+  for (let i = 0; i < n; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), l = Math.hypot(x, y, z) || 1;
+    nor[i * 3] = x / l; nor[i * 3 + 1] = y / l; nor[i * 3 + 2] = z / l;
+    const v = 0.72 + 0.4 * (y * 0.5 + 0.5); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
+  }
+  ico.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); ico.setAttribute('color', new THREE.BufferAttribute(col, 3));
+  ico.deleteAttribute('uv'); U_CROWN = withSolidUv(ico); U_CROWN.userData.shared = true;
+  const cyl = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, 0.5, 0); cyl.deleteAttribute('uv');
+  const c2 = new Float32Array(cyl.attributes.position.count * 3).fill(1); cyl.setAttribute('color', new THREE.BufferAttribute(c2, 3));
+  U_TRUNK = withSolidUv(cyl); U_TRUNK.userData.shared = true;
+}
+// medidas y colores de la copa genérica de una especie, sacados de su geometría lejana
+const U_SHAPE = { naranjo: [0.58, 0.4], naranjojardin: [0.58, 0.4], morera: [0.62, 0.36], olivo: [0.56, 0.4], pino: [0.84, 0.15], palmera: [0.88, 0.12], jacaranda: [0.62, 0.36], ficus: [0.64, 0.34], cipres: [0.52, 0.48] };
+function ultraSpecies(type, g) {
+  ultraGeos();
+  g.computeBoundingBox(); const bb = g.boundingBox, H = bb.max.y, R = Math.max(bb.max.x, -bb.min.x, bb.max.z, -bb.min.z);
+  const [cy, chh] = U_SHAPE[type] || [0.6, 0.38], tTop = (cy - chh * 0.7) * H;
+  const P = g.attributes.position, C = g.attributes.color, cr = [0, 0, 0, 0], tr = [0, 0, 0, 0];
+  if (C) for (let i = 0; i < P.count; i++) { const a = P.getY(i) > tTop ? cr : tr; a[0] += C.getX(i); a[1] += C.getY(i); a[2] += C.getZ(i); a[3]++; }
+  const avg = (a, d) => a[3] ? new THREE.Color(a[0] / a[3], a[1] / a[3], a[2] / a[3]) : new THREE.Color(d);
+  U_SPEC[type] = { cy: cy * H, chh: chh * H, cr: R * (type === 'palmera' ? 0.8 : 0.92), th: Math.max(0.5, tTop + chh * H * 0.3), tr: Math.max(0.12, H * 0.028), crown: avg(cr, 0x3d5a2c).multiplyScalar(0.92), trunk: avg(tr, 0x6b5a48) };
+}
+// construye la malla genérica de un conjunto de árboles (todas las especies): copas y, si se pide, troncos
+function* buildUltra(U) {
+  if (U.mesh) return;
+  const keep = LOD.treeKeep, grow = Math.pow(1 / Math.max(keep, 0.2), 0.3);
+  let n = 0; for (const p of U.parts) n += p.ids.length;
+  const crown = new THREE.InstancedMesh(U_CROWN, treeMatRef, Math.max(1, Math.ceil(n * Math.min(1, keep + 0.1))));
+  const trunk = U.trunk ? new THREE.InstancedMesh(U_TRUNK, treeMatRef, crown.instanceMatrix.count) : null;
+  const cc = new Float32Array(crown.instanceMatrix.count * 3), tc = trunk ? new Float32Array(cc.length) : null;
+  let k = 0;
+  for (const p of U.parts) {
+    const S = U_SPEC[p.type], M = p.reg.instanceMatrix.array, C = p.reg.instanceColor?.array;
+    for (const id of p.ids) {
+      if (k >= crown.instanceMatrix.count) break;
+      const o = id * 16, x = M[o + 12], z = M[o + 14];
+      if (keep < 1 && h2(x, z, 31) > keep) continue;
+      if (M[o] === 0 && M[o + 1] === 0 && M[o + 2] === 0) continue;          // árbol oculto (escala 0)
+      _um.fromArray(M, o);
+      _us.makeScale(S.cr * grow, S.chh * grow, S.cr * grow).setPosition(0, S.cy, 0);
+      crown.setMatrixAt(k, _ut.multiplyMatrices(_um, _us));
+      if (trunk) { _us.makeScale(S.tr, S.th, S.tr); trunk.setMatrixAt(k, _ut.multiplyMatrices(_um, _us)); }
+      const r = C ? C[id * 3] : 1, gg = C ? C[id * 3 + 1] : 1, b = C ? C[id * 3 + 2] : 1;
+      cc[k * 3] = S.crown.r * r; cc[k * 3 + 1] = S.crown.g * gg; cc[k * 3 + 2] = S.crown.b * b;
+      if (tc) { tc[k * 3] = S.trunk.r; tc[k * 3 + 1] = S.trunk.g; tc[k * 3 + 2] = S.trunk.b; }
+      k++;
+    }
+    if (slice()) yield;
+  }
+  const g = new THREE.Group(); g.visible = false;
+  crown.count = k; crown.instanceColor = new THREE.InstancedBufferAttribute(cc, 3); crown.name = 'trees-ultra'; crown.castShadow = false; crown.computeBoundingSphere(); g.add(crown);
+  if (trunk) { trunk.count = k; trunk.instanceColor = new THREE.InstancedBufferAttribute(tc, 3); trunk.name = 'trees-ultra-tronco'; trunk.castShadow = false; trunk.computeBoundingSphere(); g.add(trunk); }
+  U.mesh = g; U.group.add(g);
+}
+const rectD = (x0, z0, S, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S));
+const allBuilt = Ls => { for (const L of Ls) if (!L.mesh) return false; return true; };
+let lodQ = null;
 /** Pide/libera las mallas de árboles según la posición de la cámara (lo llama main.js con el gestor de carga). */
 export function planProps(x, z) {
   if (!treeStream) return;
-  for (const su of treeSuper) {
-    const d = rectDist(su.x0, su.z0, 400, x, z);
-    if (d > 360 && d < 1320) want(su, 300 + d); else if (d < 250 || d > 1500) dropTreeMesh(su);
+  if (lodQ !== LOD.calidad) {          // cambio de calidad: densidad lejana y sombras nuevas
+    if (lodQ) { for (const b of treeBlocks) dropTreeMesh(b.U); for (const c of treeCells) { dropTreeMesh(c.U); for (const L of c.far) if (L.mesh) L.mesh.castShadow = LOD.treeFarCast; } }
+    lodQ = LOD.calidad;
   }
-  for (const c of treeLOD) {
-    const d = Math.hypot(x - c.cx, z - c.cz);
-    if (d < 260) want(c.near, d); else if (d > 340) dropTreeMesh(c.near);
-    if (d > 120 && d < 620) want(c.far, d + 60); else if (d < 60 || d > 760) dropTreeMesh(c.far);
+  const NEAR = LOD.treeNear, FAR = LOD.treeFar, FROM = LOD.treeBlockFrom, MAX = LOD.treeMax;
+  for (const b of treeBlocks) {
+    const d = rectD(b.x0, b.z0, T_BLK, x, z);
+    if (d > FROM - 30 && d < MAX + 60) want(b.U, 300 + d, () => buildUltra(b.U)); else if (d < FROM - 90 || d > MAX + 250) dropTreeMesh(b.U);
+  }
+  for (const c of treeCells) {
+    const d = rectD(c.x0, c.z0, T_CELL, x, z), bd = rectD(c.blk.x0, c.blk.z0, T_BLK, x, z);
+    if (bd > FROM + 60) { for (const L of c.near) dropTreeMesh(L); for (const L of c.far) dropTreeMesh(L); dropTreeMesh(c.U); continue; }
+    if (d < NEAR + 25) for (const L of c.near) want(L, d); else if (d > NEAR + 70) for (const L of c.near) dropTreeMesh(L);
+    if (d < FAR + 30 && d > NEAR - 40) for (const L of c.far) want(L, d + 60); else if (d > FAR + 90 || d < NEAR - 70) for (const L of c.far) dropTreeMesh(L);
+    if (d > FAR - 30) want(c.U, d + 150, () => buildUltra(c.U)); else if (d < FAR - 80) dropTreeMesh(c.U);
   }
 }
+const vis = (Ls, v) => { for (const L of Ls) if (L.mesh) L.mesh.visible = v; };
 
 /** Actualización por fotograma: niveles de detalle de los árboles (con lo que ya esté construido). */
 export function updateProps(dt, camera) {
   treeTime.value += dt;
-  const x = camera.position.x, z = camera.position.z;
-  for (const su of treeSuper) {
-    const d = rectDist(su.x0, su.z0, 400, x, z);
-    su.on = d > 430 && !!su.mesh; if (su.mesh) su.mesh.visible = su.on && d < 1250;      // más allá de 1,25 km los árboles no se dibujan
+  const x = camera.position.x, z = camera.position.z, NEAR = LOD.treeNear, FAR = LOD.treeFar, FROM = LOD.treeBlockFrom, MAX = LOD.treeMax;
+  for (const b of treeBlocks) {
+    const d = rectD(b.x0, b.z0, T_BLK, x, z);
+    b.on = !!b.U.mesh && (b.on ? d > FROM - 10 : d > FROM + 10);
+    if (b.U.mesh) b.U.mesh.visible = b.on && d < MAX;          // más allá, los árboles no se dibujan
   }
-  for (const c of treeLOD) {
-    const N = c.near.mesh, F = c.far.mesh;
-    if (c.su.on) { if (N) N.visible = false; if (F) F.visible = false; continue; }
-    const n = Math.hypot(x - c.cx, z - c.cz) < 190;
-    if (N) N.visible = n || !F;
-    if (F) F.visible = !(n && N);
+  for (const c of treeCells) {
+    if (c.blk.on) { vis(c.near, false); vis(c.far, false); if (c.U.mesh) c.U.mesh.visible = false; c.lv = 3; continue; }
+    const d = rectD(c.x0, c.z0, T_CELL, x, z), p = c.lv;
+    // nivel deseado con histéresis (0 cerca, 1 lejos, 2 genérico)
+    let want = d < NEAR ? 0 : d < FAR ? 1 : 2;
+    if (p === 0 && want === 1 && d < NEAR + 8) want = 0; else if (p === 1 && want === 0 && d > NEAR - 8) want = 1;
+    if (p === 1 && want === 2 && d < FAR + 10) want = 1; else if (p === 2 && want === 1 && d > FAR - 10) want = 2;
+    // con lo que haya construido: el deseado o el más parecido
+    const okN = c.near.length && allBuilt(c.near), okF = allBuilt(c.far), okU = !!c.U.mesh;
+    let lv = want === 0 ? (okN ? 0 : okF ? 1 : okU ? 2 : -1) : want === 1 ? (okF ? 1 : okU ? 2 : okN ? 0 : -1) : (okU ? 2 : okF ? 1 : -1);
+    vis(c.near, lv === 0); vis(c.far, lv === 1); if (c.U.mesh) c.U.mesh.visible = lv === 2;
+    if (lv === 1) { const cs = LOD.treeFarCast && d < LOD.shadowFar; for (const L of c.far) if (L.mesh) L.mesh.castShadow = cs; }
+    c.lv = lv;
   }
   // el mobiliario se actualiza con la cámara de dibujo (onBeforeRender en props-street.js)
 }

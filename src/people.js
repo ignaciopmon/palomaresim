@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LOD } from './lod.js';
 export { THREE };
 
 // Personas procedurales: malla orgánica con esqueleto (18 huesos) y skinning en el shader.
@@ -546,6 +547,8 @@ const DET = [
   { full: false, tA: 8, neckA: 5, limbA: 5, legA: 6, handA: 4, shoeA: 4, headLon: 8, headLat: 6, hairLon: 7, hairLat: 4 },
   { full: true, tA: 12, neckA: 7, limbA: 7, legA: 8, handA: 5, shoeA: 6, headLon: 14, headLat: 11, hairLon: 14, hairLat: 8 },
   { full: true, tA: 22, neckA: 12, limbA: 12, legA: 13, handA: 9, shoeA: 11, headLon: 22, headLat: 16, hairLon: 22, hairLat: 14 },
+  // 3: muy lejos (multitud a más de LOD.peopleShadow m): pocas caras, sin sombra
+  { full: false, tA: 5, neckA: 3, limbA: 4, legA: 4, handA: 3, shoeA: 3, headLon: 6, headLat: 4, hairLon: 5, hairLat: 3 },
 ];
 const GEO = {};
 export function geometries(detail = 1) {
@@ -554,13 +557,14 @@ export function geometries(detail = 1) {
   addTorso(gb, D); addNeck(gb, D); addHead(gb, D);
   for (const s of [-1, 1]) { addArm(gb, D, s); addHand(gb, D, s); addLeg(gb, D, s); addShoe(gb, D, s); }
   if (D.full) addCollar(gb, D);
-  const gx = detail === 0 ? gb : new GB();
+  const lo = !D.full;                 // detalle 0 y 3: complementos y pelo en la misma malla del cuerpo
+  const gx = detail === 0 ? gb : new GB();             // detalle 3 (muy lejos): sin complementos
   addSkirt(gx, D); addApron(gx, D); addBag(gx, D); addBackpack(gx, D); addCart(gx, D); addCane(gx, D); addBread(gx, D);
   addShopBag(gx, D); addWalker(gx, D); addPhone(gx, D);
   const tops = [];
-  if (detail === 0) for (let st = 0; st < NTOP; st++) addTop(gb, D, st, HB + st);
+  if (lo) for (let st = 0; st < NTOP; st++) addTop(gb, D, st, HB + st);
   else for (let st = 0; st < NTOP; st++) { const g = new GB(); addTop(g, D, st, 0); tops.push(g.geo()); }
-  return (GEO[detail] = { body: gb.geo(), extras: detail === 0 ? null : gx.geo(), tops });
+  return (GEO[detail] = { body: gb.geo(), extras: lo ? null : gx.geo(), tops });
 }
 
 // ======================================================================= caras (atlas en canvas)
@@ -1430,14 +1434,16 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
   const tex = new THREE.DataTexture(data, TEXW, max, THREE.RGBAFormat, THREE.FloatType);
   tex.magFilter = tex.minFilter = THREE.NearestFilter; tex.needsUpdate = true;
   const { mat, depth } = makeMaterials(tex);
-  const G0 = geometries(1), G1 = geometries(0);
+  const G0 = geometries(1), G1 = geometries(0), G3 = geometries(3);
   const mk = (geo, name, shadow) => {
     const m = new THREE.Mesh(instGeo(geo, max), mat); m.name = name; m.customDepthMaterial = depth;
     m.frustumCulled = false; m.castShadow = shadow; m.receiveShadow = true; m.visible = false; scene.add(m); return m;
   };
   const body0 = mk(G0.body, 'people-body0', true), body1 = mk(G1.body, 'people-body1', true), extra = mk(G0.extras, 'people-extra0', true);
   const tops = G0.tops.map((g, i) => mk(g, 'people-top' + i, false));
-  const meshes = [body0, body1, extra, ...tops], cnt = new Int32Array(meshes.length);
+  const body2 = mk(G3.body, 'people-body2', false);
+  const B2 = 3 + tops.length;
+  const meshes = [body0, body1, extra, ...tops, body2], cnt = new Int32Array(meshes.length);
   const XM = XMASK;                 // falda, delantal, bolso, mochila, carrito, bastón, pan, bolsa, andador (+ móvil según la pose)
   const R = new Float32Array(9);
   const lod2 = lodDist * lodDist;
@@ -1447,10 +1453,15 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
     begin() { cnt.fill(0); },
     // pose: Float32Array POSE_N; root: posición, yaw/pitch/roll (YXZ); d2: distancia² a la cámara
     add(row, look, pose, x, y, z, pitch, yaw, roll, d2, propMode = 0, groundY = y, sit = 0) {
+      if (d2 >= LOD.peopleFar * LOD.peopleFar) return;             // no se dibuja: ni huesos que escribir
       rootYXZ(R, pitch, yaw, roll);
       writeBones(data, row, R, x, y, z, pose, look, propMode, groundY, sit);
       const put = mi => { meshes[mi].geometry.attributes.aRow.array[cnt[mi]++] = row; };
-      if (d2 < lod2) { put(0); if ((look.mask & XM) || pose[PHONE_I] > 0.5) put(2); if (look.top >= 0) put(3 + look.top); } else put(1);
+      // distancias por calidad (src/lod.js): detallado, simple con sombra, muy simple sin sombra, nada
+      const nr = Math.min(lod2, LOD.peopleNear * LOD.peopleNear);
+      if (d2 < nr) { put(0); if ((look.mask & XM) || pose[PHONE_I] > 0.5) put(2); if (look.top >= 0) put(3 + look.top); }
+      else if (d2 < LOD.peopleShadow * LOD.peopleShadow) put(1);
+      else put(B2);
     },
     end() {
       meshes.forEach((m, i) => { const g = m.geometry; g.instanceCount = cnt[i]; m.visible = cnt[i] > 0; if (cnt[i]) { const a = g.attributes.aRow; a.clearUpdateRanges(); a.addUpdateRange(0, cnt[i]); a.needsUpdate = true; } });
