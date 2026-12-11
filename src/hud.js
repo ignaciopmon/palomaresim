@@ -1857,8 +1857,23 @@ export function createHud(town) {
     mute.type = 'button';
     mute.addEventListener('click', (e) => { e.stopPropagation(); const a = audioApi(); if (a) a.toggleMute(); refresh(); });
     mRow.append(mute, el('span', 'hud-opt-hint', 'tecla N'));
-    box.append(qRow, vRow, mRow);
+    // sensibilidad del ratón (player.js la lee de 'palomaresim.sensibilidad' en cada movimiento): 0,3×–3×
+    const sRow = el('label', 'hud-opt');
+    sRow.append(el('span', 'hud-opt-lbl', 'Sensibilidad del ratón'));
+    const sens = el('input', 'hud-range');
+    sens.type = 'range'; sens.min = '30'; sens.max = '300'; sens.step = '10';
+    const sensTxt = el('span', 'hud-opt-val');
+    const curSens = () => { const v = parseFloat(lsGet('palomaresim.sensibilidad')); return Number.isFinite(v) ? clamp(v, 0.3, 3) : 1; };
+    sens.addEventListener('input', () => {
+      lsSet('palomaresim.sensibilidad', String(+sens.value / 100));
+      window.dispatchEvent(new CustomEvent('palomaresim:sensibilidad', { detail: { value: +sens.value / 100 } }));
+      sensTxt.textContent = (+sens.value / 100).toFixed(1) + '×';
+    });
+    sens.addEventListener('keydown', (e) => e.stopPropagation());
+    sRow.append(sens, sensTxt);
+    box.append(qRow, vRow, mRow, sRow);
     function refresh() {
+      sens.value = String(Math.round(curSens() * 100)); sensTxt.textContent = curSens().toFixed(1) + '×';
       const q = curQuality();
       for (const [k, b] of qBtns) b.classList.toggle('is-on', k === q);
       vol.value = String(Math.round(curVolume() * 100));

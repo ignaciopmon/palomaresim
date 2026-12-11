@@ -197,11 +197,32 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
   addEventListener('keyup', e => keys.delete(e.code));
   addEventListener('blur', () => keys.clear());
   dom.addEventListener('click', () => { if (document.pointerLockElement !== dom) dom.requestPointerLock?.(); });
+  // Cámara con el ratón: movementX/Y se ACUMULAN entre fotogramas y se aplican enteros una vez por fotograma
+  // (el ángulo girado no depende de los fps ni hay suavizado que meta retardo). Se descartan los saltos
+  // espurios del navegador justo al capturar/soltar el puntero (primer evento con un movementX enorme).
+  // Sensibilidad: localStorage 'palomaresim.sensibilidad' (multiplicador 0,3–3; 1 = 0,0026 rad por píxel).
+  const MOUSE_K = 0.0026, MOUSE_KY = 0.0022;
+  let sens = 1, lockT = -1e9, mdx = 0, mdy = 0;
+  const readSens = () => { try { const v = parseFloat(localStorage.getItem('palomaresim.sensibilidad')); sens = Number.isFinite(v) ? clamp(v, 0.3, 3) : 1; } catch (_) { sens = 1; } };
+  readSens();
+  addEventListener('palomaresim:sensibilidad', readSens);
+  addEventListener('storage', e => { if (e.key === 'palomaresim.sensibilidad') readSens(); });
+  document.addEventListener('pointerlockchange', () => { lockT = performance.now(); mdx = mdy = 0; });
+  function mouseLook(dx, dy) {
+    if (!Number.isFinite(dx) || !Number.isFinite(dy)) return;
+    if (Math.abs(dx) > 400 || Math.abs(dy) > 400) return;           // salto espurio (cambio de captura, alt-tab)
+    mdx += dx; mdy += dy; lastMouse = now;
+  }
+  function applyMouse() {
+    if (!mdx && !mdy) return;
+    st.camYaw += mdx * MOUSE_K * sens;
+    st.camPitch = clamp(st.camPitch + mdy * MOUSE_KY * sens, -0.15, 1.35);
+    mdx = mdy = 0;
+  }
   addEventListener('mousemove', e => {
     if (document.pointerLockElement !== dom) return;
-    st.camYaw += e.movementX * 0.0026;
-    st.camPitch = clamp(st.camPitch + e.movementY * 0.0022, -0.15, 1.35);
-    lastMouse = now;
+    if (performance.now() - lockT < 60) return;                       // primer evento tras capturar: suele venir corrupto
+    mouseLook(e.movementX, e.movementY);
   });
   addEventListener('wheel', e => { st.camDist = clamp(st.camDist * (e.deltaY > 0 ? 1.1 : 0.9), 2.5, 40); }, { passive: true });
   const gctx = () => globalThis.__game?.ctx;
@@ -634,7 +655,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     api.onExit?.(c);
     return true;
   }
-  api.exitCar = exitCar;
+  api.exitCar = exitCar; api.mouseLook = mouseLook; api.carTop = (x, z, r = 0) => { refreshEnts(x, z); const t = carTop(x, z, r); return { top: t.top, k: t.e?.k || null }; }; Object.defineProperty(api, "sensibilidad", { get: () => sens });
   function toggleCar() {
     if (st.rag || st.ko > 0) return;
     if (st.mode === 'pie') {
@@ -976,12 +997,13 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
 
     // ---- cámara en tercera persona con órbita
     const inCar = st.mode === 'coche';
+    applyMouse();
     if (inCar && now - lastMouse > 1.2) {
       // detrás del coche, girando hacia la dirección de la marcha (no al dar marcha atrás)
       const v = c.speed;
-      if (v > 1.0) st.camYaw += wrap(c.heading + Math.atan2(c.vl, Math.max(v, 4)) * 0.5 - st.camYaw) * Math.min(1, dt * (1.5 + v * 0.06));
+      if (v > 1.0) st.camYaw += wrap(c.heading + Math.atan2(c.vl, Math.max(v, 4)) * 0.5 - st.camYaw) * (1 - Math.exp(-dt * (1.5 + v * 0.06)));
     } else if (!inCar && !st.rag && now - lastMouse > 2.5 && st.speed > 0.5 && !(fwd < 0 && !side)) {
-      st.camYaw += wrap(st.heading - st.camYaw) * Math.min(1, dt * 0.6);
+      st.camYaw += wrap(st.heading - st.camYaw) * (1 - Math.exp(-dt * 0.6));
     }
     st.lookBack = keys.has('KeyC');
     const yaw = st.camYaw + (st.lookBack ? Math.PI : 0);
@@ -996,7 +1018,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       if (py > terrain.height(px, pz) + 0.4) break; d *= 0.8;
     }
     d = camClear(tx, ty, tz, tx + dirX * d, ty + sp2 * d, tz + dirZ * d, d);
-    camD = d < camD ? d : camD + (d - camD) * Math.min(1, dt * 2.5);   // acercar al instante, alejar suave
+    camD = d < camD ? d : camD + (d - camD) * (1 - Math.exp(-dt * 2.5));   // acercar al instante, alejar suave
     if (camD > d) camD = d;
     const px = tx + dirX * camD, pz = tz + dirZ * camD;
     // sacudida en impactos (determinista: suma de senos)
@@ -1007,14 +1029,14 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     camera.lookAt(tx + sx * 0.5, ty + (inCar ? 0.2 : 0) + sy * 0.5, tz + sz * 0.5);
     // campo de visión: se abre con la velocidad
     const fovT = baseFov + (inCar ? clamp((Math.abs(c.speed) - 8) / 22, 0, 1) * 11 : 0);
-    const nf = camera.fov + (fovT - camera.fov) * Math.min(1, dt * 2.5);
+    const nf = camera.fov + (fovT - camera.fov) * (1 - Math.exp(-dt * 2.5));
     if (Math.abs(nf - camera.fov) > 0.01) { camera.fov = nf; camera.updateProjectionMatrix(); }
     if (!inCar) person.visible = camD > 0.75;          // cámara pegada a la cabeza: ocultar el cuerpo
   }
   const baseFov = camera.fov;
 
   // ------------------------------------------------------------ a pie
-  const pp = { x: 0, z: 0, y: 0 }, walkOpt = { mask: 1, footY: 0, groundY: 0 }, supBuf = [];
+  const pp = { x: 0, z: 0, y: 0 }, walkOpt = { mask: 1, footY: 0, groundY: 0, skipCars: true }, supBuf = [];
   // altura de apoyo bajo (x,z): terreno o la parte de arriba de un obstáculo bajo que quede bajo los pies
   function support(x, z, y) {
     let g = terrain.height(x, z);
@@ -1023,12 +1045,97 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
       const top = terrain.height(ci.x, ci.z) + ci.h;
       if (top <= y + WALK.step && top > g && (ci.x - x) ** 2 + (ci.z - z) ** 2 < ci.r * ci.r) g = top;
     }
-    // techo de un coche suelto
-    for (const c of cars) {
-      const fx = Math.sin(c.heading), fz = -Math.cos(c.heading), dx = x - c.x, dz = z - c.z;
-      if (Math.abs(dx * fx + dz * fz) < c.K.HL - 0.3 && Math.abs(dx * -fz + dz * fx) < c.K.HWD - 0.15) { const top = c.y + (c.K.kind === 'furgoneta' ? 1.85 : c.K.kind === 'furgon' ? 2.5 : 1.5); if (top <= y + WALK.step) g = Math.max(g, top); }
-    }
+    // capó, techo o maletero de un coche (aparcado, suelto o del tráfico)
+    const ct = carTop(x, z, 0, y + WALK.step);
+    if (ct.top > g) { g = ct.top; supEnt = ct.e; } else supEnt = null;
     return g;
+  }
+  // ---- coches pisables: lista de coches cercanos (cada 0,25 s) y altura de la chapa en un punto
+  // e = { ref, k: 'aparcado'|'suelto'|'trafico'|'patrulla', P: perfil, x, z, h, y, vx, vz }
+  let entT = 0, parkedData = null; const ents = [], entPool = [];
+  function entPose(e) {
+    const r = e.ref;
+    if (e.k === 'suelto') { e.x = r.x; e.z = r.z; e.h = r.heading; e.y = r.y; return !r.removed; }
+    if (e.k === 'aparcado') { if (r.promoted || r.removed) return false; e.x = r.x; e.z = r.z; e.h = r.h; e.y = e.y0 + (r.x !== e.bx || r.z !== e.bz ? terrain.height(r.x, r.z) - terrain.height(e.bx, e.bz) : 0); return true; }
+    if (!r.active) return false;
+    e.x = r.x; e.z = r.z; e.h = r.h; e.y = terrain.height(r.x, r.z); return true;
+  }
+  function refreshEnts(x, z) {
+    for (const e of ents) entPool.push(e); ents.length = 0;
+    const R2 = 12 * 12, mk = (ref, k, kind, extra) => { const e = entPool.pop() || {}; e.ref = ref; e.k = k; e.P = carTopProfile(kind); e.solidTop = extra || 0; e.px = e.pz = e.ph = null; ents.push(e); return e; };
+    for (const c of cars) if ((c.x - x) ** 2 + (c.z - z) ** 2 < R2) mk(c, 'suelto', c.K.kind);
+    if (!parkedData) { const g = scene.getObjectByName?.('parked-cars'); parkedData = g?.userData?.cars || []; }
+    for (const b of collider.bodies || []) {
+      if (b.promoted || b.removed || b.free || b.solid || (b.x - x) ** 2 + (b.z - z) ** 2 > R2 || !/^parked/.test(b.tag)) continue;
+      const pc = parkedData[+b.tag.slice(6)]; const e = mk(b, 'aparcado', pc?.kind || 'compacto');
+      e.y0 = pc?.y ?? terrain.height(b.x, b.z); e.bx = pc?.x ?? b.x; e.bz = pc?.z ?? b.z;
+    }
+    const gc = gctx();
+    for (const v of gc?.npc?.vehicles || []) {
+      if (!v.active || v.tp?.moto || (v.x - x) ** 2 + (v.z - z) ** 2 > R2) continue;
+      if (v.tp?.bus || v.tp?.tractor) { const e = mk(v, 'trafico', 'furgon', 3.1); e.HL = v.halfL; e.HW = v.halfW; continue; }
+      const kd = v.color?.kind && CAR_KINDS[v.color.kind] ? v.color.kind : v.type === 'van' ? 'furgoneta' : 'compacto';
+      mk(v, 'trafico', kd);
+    }
+    for (const v of gc?.policia?.patrullas || []) if (v.active && (v.x - x) ** 2 + (v.z - z) ** 2 < R2) mk(v, 'patrulla', 'compacto');
+    for (const v of gc?.policia?.controles || []) if (v.active && (v.x - x) ** 2 + (v.z - z) ** 2 < R2) mk(v, 'patrulla', 'compacto');
+  }
+  // la chapa más alta que toca un círculo de radio r en (x,z) (absoluta); con maxY, solo las que quedan por
+  // debajo (para apoyarse). Devuelve CT = { top, e }
+  const CT = { top: -1e9, e: null };
+  function carTop(x, z, r, maxY = Infinity) {
+    CT.top = -1e9; CT.e = null;
+    for (const e of ents) {
+      if (!entPose(e)) continue;
+      const P = e.P, HL = e.HL || P.HL, HW = e.HW || P.HW;
+      const fx = Math.sin(e.h), fz = -Math.cos(e.h), dx = x - e.x, dz = z - e.z;
+      const s = dx * fx + dz * fz, l = dx * -fz + dz * fx;
+      if (Math.abs(s) > HL + r || Math.abs(l) > HW + r) continue;
+      // esquinas redondeadas: fuera del círculo de la esquina no toca
+      const es = Math.abs(s) - HL, el = Math.abs(l) - HW; if (es > 0 && el > 0 && es * es + el * el > r * r) continue;
+      let t;
+      if (e.solidTop) t = e.solidTop;
+      else { const s0 = clamp(s - r, -HL, HL), s1 = clamp(s + r, -HL, HL); t = Math.max(P.h(s0), P.h(s1), P.h(clamp(s, -HL, HL))); }
+      const top = e.y + t;
+      if (top > maxY) continue;
+      if (top > CT.top) { CT.top = top; CT.e = e; }
+    }
+    return CT;
+  }
+  let supEnt = null, platE = null;
+  const plat = { lo: 0, la: 0, dh: 0, h: 0, x: 0, z: 0 };
+  // de pie sobre un coche: se mueve con él (y si arranca o frena fuerte, te tira)
+  function platformCarry(dt) {
+    if (!platE || st.air || !entPose(platE)) { platE = null; return; }
+    const e = platE, fx = Math.sin(e.h), fz = -Math.cos(e.h);
+    const nx = e.x + fx * plat.lo - fz * plat.la, nz = e.z + fz * plat.lo + fx * plat.la;
+    const vx = (e.x - plat.x) / Math.max(dt, 1e-3), vz = (e.z - plat.z) / Math.max(dt, 1e-3);
+    const acc = Math.hypot(vx - (plat.vx || 0), vz - (plat.vz || 0)) / Math.max(dt, 1e-3);
+    if (Math.hypot(nx - st.x, nz - st.z) < 3) {
+      st.x = nx; st.z = nz; st.wpx = st.x; st.wpz = st.z; st.heading += wrap(e.h - plat.h);
+      if (st.mode === 'pie') st.camYaw += wrap(e.h - plat.h);
+    }
+    plat.vx = vx; plat.vz = vz;
+    if (Math.hypot(vx, vz) > 9 || (acc > 6 && plat.n > 3)) {          // te caes
+      st.air = true; st.vy = 1.2; st.vx = vx * 0.7 + (Math.random() - 0.5) * 2; st.vz = vz * 0.7 + (Math.random() - 0.5) * 2; st.stun = Math.max(st.stun, 0.8); st.shake = Math.min(1, st.shake + 0.3);
+      platE = null; emit({ type: 'caidaCoche', x: st.x, z: st.z });
+    }
+  }
+  function platformGrab() {
+    if (st.air || !supEnt) { platE = null; return; }
+    const e = supEnt; if (platE !== e) { plat.n = 0; plat.vx = plat.vz = 0; }
+    platE = e; plat.n = (plat.n || 0) + 1;
+    const fx = Math.sin(e.h), fz = -Math.cos(e.h), dx = st.x - e.x, dz = st.z - e.z;
+    plat.lo = dx * fx + dz * fz; plat.la = dx * -fz + dz * fx; plat.h = e.h; plat.x = e.x; plat.z = e.z;
+  }
+  // bloquear el paso contra una chapa más alta que un escalón (deslizando por los lados)
+  function carBlock(p) {
+    const lim = st.y + WALK.step + 0.02, r = WALK.r * 0.9;
+    if (carTop(p.x, p.z, r).top <= lim) return false;
+    if (carTop(st.x, st.z, r).top > lim) return false;      // ya metido (te ha arrollado un coche, apareces encima…): que salga
+    if (carTop(p.x, st.z, r).top <= lim) { p.z = st.z; st.vz = 0; return true; }
+    if (carTop(st.x, p.z, r).top <= lim) { p.x = st.x; st.vx = 0; return true; }
+    p.x = st.x; p.z = st.z; st.vx = st.vz = 0; return true;
   }
   // choque a pie con los vecinos: contacto de verdad (se frena uno, se tambalea el otro), no empujones
   const PED_R = 0.66;
@@ -1089,11 +1196,14 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     }
     // recolocado desde fuera (scripts, misiones): pegar al suelo
     if (Math.abs(st.x - (st.wpx ?? st.x)) + Math.abs(st.z - (st.wpz ?? st.z)) > 6 || st.y < terrain.height(st.x, st.z) - 0.3) { st.y = terrain.height(st.x, st.z); st.vy = 0; st.air = false; }
+    // coches cercanos (pisables por zonas) y, si vas encima de uno, te lleva
+    entT -= dt; if (entT <= 0) { entT = 0.25; refreshEnts(st.x, st.z); }
+    platformCarry(dt);
     // horizontal con colisiones (muros, mobiliario; los obstáculos bajos se saltan)
     const gHere = terrain.height(st.x, st.z);
     pp.x = st.x + st.vx * dt; pp.z = st.z + st.vz * dt; pp.y = st.y;
     walkOpt.footY = st.y + 0.06; walkOpt.groundY = gHere;
-    collider.resolve(pp, WALK.r, walkOpt); pushOutOfCars(pp, WALK.r); pedContacts(dt); collider.resolve(pp, WALK.r, walkOpt);
+    collider.resolve(pp, WALK.r, walkOpt); pedContacts(dt); collider.resolve(pp, WALK.r, walkOpt); carBlock(pp);
     bound(pp); edgeWarn(pp.x, pp.z, pp.x - st.x, pp.z - st.z, dt);
     {
       const lv = muniLevel(pp.x, pp.z);
@@ -1124,6 +1234,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     } else if (g < st.y - WALK.step) {             // borde: a caer
       st.air = true; st.vy = 0;
     } else st.y = g;                                // sigue el suelo (y sube escalones bajos)
+    platformGrab();
     const hs = Math.hypot(st.vx, st.vz);
     st.walkT += dt * hs * 2.2;
     st.speed = hs < 0.05 ? 0 : hs;
