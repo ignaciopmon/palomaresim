@@ -3,10 +3,11 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import net from 'node:net';
 import { spawn, spawnSync } from 'node:child_process';
 
-export const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', '..');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const VITE = path.join(ROOT, 'node_modules', 'vite', 'bin', 'vite.js');
 
 function dirSize(d) {
@@ -25,7 +26,7 @@ export function makeSnapshot(log) {
   fs.mkdirSync(snap);
   for (const f of ['index.html', 'vite.config.js', 'package.json']) if (fs.existsSync(path.join(ROOT, f))) fs.copyFileSync(path.join(ROOT, f), path.join(snap, f));
   for (const d of ['src', 'public']) if (fs.existsSync(path.join(ROOT, d))) fs.cpSync(path.join(ROOT, d), path.join(snap, d), { recursive: true });
-  fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(snap, 'node_modules'));
+  fs.symlinkSync(path.join(ROOT, 'node_modules'), path.join(snap, 'node_modules'), process.platform === 'win32' ? 'junction' : 'dir');
   const head = spawnSync('git', ['-C', ROOT, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf8' }).stdout.trim();
   const dirty = spawnSync('git', ['-C', ROOT, 'status', '--porcelain', '--', 'src', 'public', 'index.html', 'vite.config.js'], { encoding: 'utf8' }).stdout.trim().split('\n').filter(Boolean).length;
   log?.(`instantánea en ${snap} (git ${head}, ${dirty} ficheros modificados sin commit)`);

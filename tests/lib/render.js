@@ -11,6 +11,14 @@ export const STRUCT_CAMS = {
 export const SHOT_CAMS = {
   ...STRUCT_CAMS,
   'plaza-peaton': '25.7,1.7,36.2,53.2,1.5,24.3',   // a pie junto a la plaza
+  'moreras-juegos': '27,2,76,45,1.4,84',
+  'gines-juegos': '-353,4,678,-388,1.3,692',
+  'rosado-pista': '-478,2,-425,-450,1,-425',
+  'aljarafe-paso': '-1231,2.3,327,-1282,1.8,306',
+  'polideportivo-campo': '-943,51,1251,-876,0,1298',
+  'santiponce-jardines': '-1134,2.4,527,-1085,1.4,556',
+  'lirios-patios': '-952,12,1133,-879,1,1108',
+  'loma-verdejana': '209,1.85,260,218,1.5,200',
   'casco-aereo': '-120,220,320,30,0,20',
   'lomas-aereo': '-600,200,750,-820,0,440',
 };

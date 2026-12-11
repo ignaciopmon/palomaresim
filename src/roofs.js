@@ -1,13 +1,5 @@
-// Cubiertas procedurales: tejados de teja árabe (a dos y cuatro aguas, a un agua, combinados en L/T) y
-// azoteas (solería, impermeabilización, chapa) con sus petos, albardillas y los trastos de azotea.
-//
-// Todo se escribe en búferes planos por tesela (buildings.js los fusiona en una malla por material) y los
-// elementos repetidos (castilletes, depósitos, aires, antenas, tendederos, chimeneas, placas) se
-// devuelven como listas de instancias. Las decisiones son deterministas: dependen del id de Catastro
-// (manzana = 5 primeros caracteres → misma promoción, mismo estilo) y del color real de la cubierta en la
-// ortofoto (roofs.json), que solo se usa para teñir.
+// Tejados y azoteas por parte catastral. Detalle de superficie del vuelo PNOA, remates en 3D.
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { pointInPoly } from './collide.js';
 
 // ---------------------------------------------------------------- utilidades
@@ -201,10 +193,59 @@ export function roofMaterials() {
   };
   for (const k in flat) flat[k].name = 'azotea-' + k;
   const cap = std({ roughness: 0.85 }); cap.name = 'albardilla';
-  const prop = std({ roughness: 0.75, side: THREE.DoubleSide }); prop.name = 'azotea-trastos';
-  MATS = { teja, flat, cap, prop };
+
+  MATS = { teja, flat, cap };
   return MATS;
 }
+// Un material por acabado y tesela, con la misma textura que usa el terreno.
+// Las coordenadas de las mallas ya están en metros del mundo. Solo los faldones
+// reciben la proyección cenital. Se mantienen juntas y relieve a escala cercana.
+const projected = new WeakMap();
+export function surveyedRoof(base, tile) {
+  if (!tile.has) return base;
+  let variants = projected.get(tile);
+  if (!variants) projected.set(tile, variants = new Map());
+  if (variants.has(base)) return variants.get(base);
+  const mat = base.clone();
+  if (base.name === 'teja') mat.defines = { ...mat.defines, SURVEY_TILES: 1 };
+  mat.onBeforeCompile = shader => {
+    Object.assign(shader.uniforms, { roofPhoto: tile.roofPhoto, roofReady: tile.roofReady, roofBounds: tile.uni.uTile });
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', `
+#include <common>
+uniform vec3 roofBounds;
+varying vec3 vSurvey;`).replace('#include <begin_vertex>', `
+#include <begin_vertex>
+vSurvey = vec3((position.xz - roofBounds.xy) / roofBounds.z, normal.y);
+vSurvey.y = 1. - vSurvey.y;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `
+#include <common>
+uniform sampler2D roofPhoto;
+uniform float roofReady;
+varying vec3 vSurvey;`).replace('#include <color_fragment>', `
+#include <color_fragment>
+vec2 border = min(vSurvey.xy, 1. - vSurvey.xy);
+float weight = roofReady * smoothstep(0., .0025, min(border.x,border.y)) * smoothstep(.5,.85,vSurvey.z);
+vec3 observed = texture2D(roofPhoto, vSurvey.xy).rgb;
+// Descartar copas de árboles y reflejos turquesas contiguos al alero.
+weight *= 1. - smoothstep(.014,.062,observed.g - max(observed.r,observed.b));
+weight *= 1. - smoothstep(.04,.18,min(observed.g,observed.b) - observed.r);
+// Atenuar sombras ya impresas en el vuelo. La luz y los normales son dinámicos.
+vec3 measured = observed * .92 + vec3(.022);
+#ifdef SURVEY_TILES
+// El vuelo no resuelve los canales de una teja (25 cm por píxel). Conservar
+// el contraste de las juntas y limitar el blanco de paredes abatidas en el alero.
+float channel = clamp(diffuseColor.r * 3.2, .28, 1.24);
+measured = min(measured, vec3(.54,.39,.33)) * channel;
+float cool = smoothstep(.01,.06,observed.b-observed.r);
+diffuseColor.rgb = mix(diffuseColor.rgb, measured, (.53+.38*cool) * weight);
+#else
+diffuseColor.rgb = mix(diffuseColor.rgb, measured, .76 * weight);
+#endif`);
+  };
+  variants.set(base, mat);
+  return mat;
+}
+
 // color medio de la ortofoto por acabado (para teñir de forma relativa)
 const REF = { teja: [142, 114, 104], baldosin: [158, 132, 120], blanco: [178, 172, 166], gris: [128, 122, 116], chapa: [150, 146, 142] };
 const BASE = { teja: [1, 1, 1], baldosin: [1, 1, 1], blanco: [1, 1, 1], gris: [1, 1, 1], chapa: [1, 1, 1] };
@@ -224,7 +265,7 @@ export function flatFinish(b, part, col, ar) {
   const red = col[0] - col[2], lum = (col[0] + col[1] + col[2]) / 3;
   if (red >= 24 && col[0] > col[1] * 1.05) return 'baldosin';
   if (lum >= 158) return 'blanco';
-  return lum >= 132 && h01(b.id, 5) < 0.35 ? 'blanco' : 'gris';
+  return 'gris';
 }
 
 // ---------------------------------------------------------------- escritura en búferes
@@ -505,14 +546,6 @@ function gridRoof(R, holes, top, ctx, out, opt, ob, sMax, hMax) {
   return { s, parts: [], ob, grid: true, H: (x, z) => top + s * H(x, z) };
 }
 function segDistRing(x, z, R) { let m = Infinity; for (let i = 0; i < R.length; i++) m = Math.min(m, segDist(x, z, R[i], R[(i + 1) % R.length])); return m; }
-// altura de la cubierta en (x, z) (para posar chimeneas)
-export function roofHeightAt(info, top, x, z) {
-  if (!info) return top;
-  if (info.H) return info.H(x, z);
-  let best = -Infinity;
-  for (const p of info.parts) { let m = Infinity; for (const pl of p.planes) m = Math.min(m, dPl(pl, x, z)); if (m < Infinity) best = Math.max(best, top + p.s * m); }
-  return best > -Infinity ? best : top;
-}
 
 // ---------------------------------------------------------------- azoteas
 // Superficie de la azotea (o de la cubierta de chapa de una nave a dos aguas muy tendida)
@@ -547,71 +580,4 @@ export function naveRoof(ob, top, tone, out) {
     }
   }
   return true;
-}
-
-// ---------------------------------------------------------------- trastos de azotea (instanciados)
-let PROPS = null;
-function colorize(g, c) { const n = g.attributes.position.count, a = new Float32Array(n * 3); for (let i = 0; i < n; i++) { a[i * 3] = c[0]; a[i * 3 + 1] = c[1]; a[i * 3 + 2] = c[2]; } g.setAttribute('color', new THREE.BufferAttribute(a, 3)); if (g.index) return g.toNonIndexed(); return g; }
-function piece(geo, c, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) { geo.rotateX(rx); geo.rotateY(ry); geo.rotateZ(rz); geo.translate(x, y, z); if (geo.attributes.uv) geo.deleteAttribute('uv'); return colorize(geo, c); }
-export function propGeometries() {
-  if (PROPS) return PROPS;
-  const W = [0.93, 0.92, 0.88], G = [0.62, 0.63, 0.64], D = [0.2, 0.2, 0.22], M = [0.72, 0.73, 0.74];
-  const mk = list => { const g = mergeGeometries(list); g.computeBoundingSphere(); g.userData.shared = true; return g; };
-  const P = (w, h) => new THREE.PlaneGeometry(w, h);
-  PROPS = {
-    // castillete de escalera: caja encalada con losa volada, puerta y ventanuco (origen: centro de la base)
-    castillete: mk([piece(new THREE.BoxGeometry(2.6, 2.3, 2.2), W, 0, 1.15, 0), piece(new THREE.BoxGeometry(2.85, 0.14, 2.45), [0.86, 0.85, 0.82], 0, 2.36, 0),
-      piece(P(0.85, 1.95), [0.36, 0.26, 0.18], 0.55, 0.98, 1.105), piece(P(0.5, 0.35), [0.3, 0.32, 0.34], -0.6, 1.7, 1.105)]),
-    deposito: mk([piece(new THREE.CylinderGeometry(0.52, 0.55, 1.1, 8), [0.95, 0.95, 0.93], 0, 0.6, 0)]),
-    aire: mk([piece(new THREE.BoxGeometry(0.85, 0.6, 0.32), [0.9, 0.9, 0.88], 0, 0.42, 0), piece(P(0.42, 0.42), D, 0.12, 0.42, 0.165)]),
-    antena: mk([piece(new THREE.CylinderGeometry(0.025, 0.03, 3.2, 4, 1, true), M, 0, 1.6, 0), piece(P(1.2, 0.03), M, 0, 2.6, 0), piece(P(0.9, 0.03), M, 0, 2.85, 0), piece(P(0.6, 0.03), M, 0, 3.05, 0)]),
-    parabolica: mk([piece(new THREE.CylinderGeometry(0.4, 0.05, 0.18, 10, 1, true), [0.9, 0.9, 0.9], 0, 1.3, 0, Math.PI / 2 - 0.5), piece(new THREE.CylinderGeometry(0.025, 0.025, 1.3, 4, 1, true), M, 0, 0.65, -0.1)]),
-    tendedero: mk([piece(new THREE.BoxGeometry(0.05, 1.7, 0.05), M, -1.1, 0.85, 0), piece(new THREE.BoxGeometry(0.05, 1.7, 0.05), M, 1.1, 0.85, 0), piece(P(0.05, 1.0), M, -1.1, 1.69, 0, -Math.PI / 2), piece(P(0.05, 1.0), M, 1.1, 1.69, 0, -Math.PI / 2),
-      ...[-0.42, -0.14, 0.14, 0.42].map(z => piece(P(2.2, 0.015), [0.85, 0.85, 0.85], 0, 1.68, z, -Math.PI / 2)),
-      piece(P(0.5, 0.6), [0.82, 0.4, 0.36], -0.4, 1.36, -0.14), piece(P(0.4, 0.5), [0.35, 0.45, 0.7], 0.3, 1.41, 0.14), piece(P(0.7, 0.4), [0.95, 0.95, 0.92], 0.1, 1.46, 0.42)]),
-    chimenea: mk([piece(new THREE.BoxGeometry(0.5, 1.4, 0.5), W, 0, 0.7, 0), piece(new THREE.BoxGeometry(0.68, 0.08, 0.68), [0.72, 0.42, 0.3], 0, 1.5, 0)]),
-    // termosifón solar: captador inclinado mirando al sur (+z) y depósito horizontal
-    solar: mk([piece(new THREE.BoxGeometry(1.0, 0.06, 2.0), [0.12, 0.15, 0.24], 0, 0.95, 0, 0.62), piece(new THREE.CylinderGeometry(0.24, 0.24, 1.3, 8), [0.92, 0.92, 0.9], 0, 1.75, -0.85, 0, 0, Math.PI / 2),
-      piece(P(0.04, 1.6), M, -0.45, 0.8, -0.8), piece(P(0.04, 1.6), M, 0.45, 0.8, -0.8)]),
-  };
-  return PROPS;
-}
-
-// Elige los trastos de una azotea. put(tipo, x, y, z, rotY, escala, color)
-export function flatProps(b, pi, ring, top, ob, ar, floors, put, finish) {
-  if (!ob || ar < 18 || finish === 'chapa') return;
-  const id = b.id + ':' + pi, r = k => h01(id, 100 + k), man = b.id.slice(0, 5);
-  const ins = (x, z, m) => { if (!pointInPoly(x, z, ring)) return false; for (let i = 0; i < ring.length; i++) if (segDist(x, z, ring[i], ring[(i + 1) % ring.length]) < m) return false; return true; };
-  const W = (u, v) => [ob.c[0] + ob.u[0] * u + ob.v[0] * v, ob.c[1] + ob.u[1] * u + ob.v[1] * v];
-  const rot = Math.atan2(-ob.u[1], ob.u[0]);       // giro Y que lleva el eje x local a ob.u
-  const used = [];
-  const free = (x, z, rad) => { for (const q of used) if (Math.hypot(q[0] - x, q[1] - z) < q[2] + rad) return false; used.push([x, z, rad]); return true; };
-  const tryPut = (type, u, v, rad, rt, sc, col, y = top) => { const [x, z] = W(u, v); if (!ins(x, z, rad * 0.75) || !free(x, z, rad)) return false; put(type, x, y, z, rot + rt, sc, col); return true; };
-  // castillete de escalera (viviendas de dos o más plantas con azotea transitable)
-  let cast = null;
-  if (floors >= 2 && ar >= 40 && ob.hu >= 2.6 && ob.hv >= 2.0 && r(0) < 0.8) {
-    for (const sg of (r(1) < 0.5 ? [1, -1] : [-1, 1])) {
-      const u = sg * (ob.hu - 1.75), v = (r(2) - 0.5) * Math.max(0, ob.hv * 2 - 3.2) * 0.8;
-      const cs = W(u, v), corners = [[-1.35, -1.15], [1.35, -1.15], [1.35, 1.15], [-1.35, 1.15]].map(([a, c]) => W(u + a, v + c));
-      if (corners.every(q => ins(q[0], q[1], 0.15)) && free(cs[0], cs[1], 1.8)) { put('castillete', cs[0], top, cs[1], rot + (sg > 0 ? Math.PI : 0), 1, [1, 1, 1]); cast = { u, v, sg }; break; }
-    }
-  }
-  // depósitos de agua: sobre el castillete (lo típico) o junto al pretil
-  const nDep = r(3) < 0.45 ? 1 + (r(4) < 0.3 ? 1 : 0) : 0;
-  for (let k = 0; k < nDep; k++) {
-    if (cast) { const [x, z] = W(cast.u + (k ? -0.6 : 0.5) * cast.sg, cast.v); put('deposito', x, top + 2.43, z, 0, 1, r(5 + k) < 0.75 ? [1, 1, 1] : [0.74, 0.76, 0.78]); }
-    else tryPut('deposito', (r(6 + k) - 0.5) * ob.hu * 1.4, (ob.hv - 0.8) * (k ? -1 : 1), 0.65, 0, 1, [1, 1, 0.97]);
-  }
-  // antena de televisión (y alguna parabólica)
-  if (r(8) < 0.55) { if (cast) { const [x, z] = W(cast.u - 0.9 * cast.sg, cast.v + 0.7); put('antena', x, top + 2.43, z, rot + r(9) * 3, 1, [1, 1, 1]); } else tryPut('antena', (r(9) - 0.5) * ob.hu, (ob.hv - 0.4), 0.3, r(10) * 3, 1, [1, 1, 1]); }
-  if (r(11) < 0.22) tryPut('parabolica', (r(12) - 0.5) * ob.hu * 1.6, -(ob.hv - 0.45), 0.5, Math.PI, 1, [1, 1, 1]);
-  // aparatos de aire acondicionado, pegados al pretil
-  const nAC = r(13) < 0.6 ? 1 + ((r(14) * 3) | 0) : 0;
-  for (let k = 0; k < nAC; k++) { const sg = r(15 + k) < 0.5 ? 1 : -1; tryPut('aire', (r(20 + k) - 0.5) * ob.hu * 1.7, sg * (ob.hv - 0.45), 0.5, sg > 0 ? Math.PI : 0, 1, [1, 1, 1]); }
-  // tendedero
-  if (r(25) < (ob.hv > 2.2 ? 0.45 : 0.15)) tryPut('tendedero', (cast ? -cast.sg : 1) * (r(26) * 0.4) * ob.hu, (r(27) - 0.5) * Math.max(0, ob.hv - 1.4), 1.25, 0, 1, [1, 1, 1]);
-  // termosifón solar (mirando al sur)
-  if (r(28) < (h01(man, 7) < 0.5 ? 0.28 : 0.1)) { const [x, z] = W((r(29) - 0.5) * ob.hu, (r(30) - 0.5) * ob.hv); if (ins(x, z, 1.1) && free(x, z, 1.3)) put('solar', x, top, z, 0, 1, [1, 1, 1]); }
-  // chimenea
-  if (r(31) < 0.2) tryPut('chimenea', (r(32) - 0.5) * ob.hu * 1.8, (r(33) < 0.5 ? 1 : -1) * (ob.hv - 0.5), 0.4, 0, 0.75, r(34) < 0.7 ? [1, 1, 1] : [0.8, 0.5, 0.4]);
 }

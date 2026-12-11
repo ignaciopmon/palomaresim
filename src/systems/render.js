@@ -178,8 +178,8 @@ export function init(ctx) {
     fc.lerp(fogNoon, 0.35 * noonK);
     fc.lerp(fogWarm, 0.5 * lowK * toSun * toSun);
     fc.lerp(fogCool, 0.25 * lowK * away);
-    let near = 350, far = 2600;
-    near -= 200 * lowK * morning + 60 * noonK; far -= 1100 * lowK * morning + 350 * noonK;   // amanecer brumoso, calima
+    let near = 85, far = 1650;
+    near -= 60 * lowK * morning + 25 * noonK; far -= 640 * lowK * morning + 250 * noonK;   // amanecer brumoso, calima
     if (dayK < 0.5) { near = 220; far = 2200; }
     if (FOG0) { if (level === 'baja') { near = Math.min(near, 250); far = Math.min(far, 1700); } scene.fog.near = near; scene.fog.far = far; }
   }

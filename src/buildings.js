@@ -2,14 +2,12 @@ import * as THREE from 'three';
 import { LOD } from './lod.js';
 import { pointInPoly } from './collide.js';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
-import { area, obb, decodeRoof, h01, roofMaterials, propGeometries, pitchedRoof, roofHeightAt, flatRoof, naveRoof, flatFinish, flatProps, tintFor } from './roofs.js';
+import { area, obb, decodeRoof, h01, roofMaterials, surveyedRoof, pitchedRoof, flatRoof, naveRoof, flatFinish, tintFor } from './roofs.js';
 
 export const FLOOR_H = 3.1;
 
 // Edificios del Catastro: cada "parte" se levanta según su nº de plantas (o su altura LiDAR).
-// Cubiertas procedurales (roofs.js): teja árabe a dos/cuatro aguas con aleros y remates, azoteas con
-// solería o impermeabilización, petos con albardilla y trastos de azotea instanciados. La ortofoto solo
-// aporta el tipo (teja / azotea) y el tono de cada cubierta (roofs.json), nunca la imagen.
+// Geometría de tejas y azoteas por parte. El material proyecta el vuelo PNOA de la misma tesela.
 const PRETIL = 0.8;   // peto de las azoteas
 const PRETIL_T = 0.22; // grueso del peto
 // Construcción por teselas (las mismas de 400 m del terreno):
@@ -17,11 +15,11 @@ const PRETIL_T = 0.22; // grueso del peto
 //    — solo números —, más un volumen lejano barato por tesela (muros con color de cal y cubiertas
 //    simplificadas con color por vértice: faldones sin remates, azoteas planas) en una sola malla;
 //  · la geometría detallada (muros con textura de fachada, medianeras, petos con albardilla, tejados con
-//    aleros, cumbreras y limatesas, azoteas con solería y sus trastos) solo en las teselas a menos de NEAR m
+//    aleros, cumbreras y limatesas, azoteas con solería) solo en las teselas a menos de NEAR m
 //    de la cámara, construida a trozos con el presupuesto por fotograma de `stream` y liberada al alejarse.
 // Sin `opt.stream` se construye todo el detalle de golpe (comportamiento anterior).
 export const BLD_NEAR = 520, BLD_FAR_KEEP = 220;
-const DETAIL = 150, SUB = 150;   // remates, albardillas y trastos: celdas de SUB m a menos de DETAIL m de la cámara
+const DETAIL = 150, SUB = 150;   // remates y albardillas: celdas de SUB m a menos de DETAIL m de la cámara
 // color medio (lineal) de cada textura de cubierta: para el volumen lejano sin textura
 const FAR_COL = { teja: [0.2, 0.073, 0.034], baldosin: [0.43, 0.163, 0.1], blanco: [0.684, 0.661, 0.616], gris: [0.24, 0.229, 0.21], chapa: [0.361, 0.371, 0.366] };
 // muestra del manzanero / promoción: los 5 primeros caracteres de la referencia catastral; los edificios
@@ -77,16 +75,6 @@ function orthoLik(edge, k0, col) {
   if (col) { const rb = col[0] - col[2], lum = (col[0] + col[1] + col[2]) / 3; lr = rb >= 16 && lum < 160 ? 3 : rb <= 8 || lum >= 164 ? 0.3 : 1; }
   return (1 - P1) * (edge === 'alero_teja' ? lr : 1);
 }
-// ¿el perfil es de azoteas con peto? (≥ 70 % con n ≥ 6, o uniforme y mayoritariamente peto)
-// En esas vías la ortofoto tampoco manda cuando ve la azotea «parda» (gris sucio con algo de rojo): son azoteas
-function petoZone(r) {
-  const L = r.roofEdgeD; if (!L) return false;
-  let t = 0, p = 0; for (const e of L) if (Array.isArray(e)) { t += +e[1] || 0; if (e[0] === 'peto') p += +e[1] || 0; }
-  // (≥ 85 % con n ≥ 3: subperfiles de una vía, p. ej. «haciendas/Calle Hacienda de Regla», de cubos blancos con azotea)
-  return t > 0 && ((p / t >= 0.7 && r.n >= 6) || (p / t >= 0.85 && r.n >= 3) || (r.uniform && p / t > 0.5));
-}
-// color de ortofoto claramente de teja roja saturada (no la confunde con solería ni con tela)
-const tejaRoja = col => !!col && col[0] - col[2] >= 48 && col[0] >= col[1] * 1.22;
 const probOf = v => {                                  // probabilidad de un perfil: número o [[true, w], [false, w]]
   if (typeof v === 'number') return v;
   if (!Array.isArray(v)) return 0;
@@ -232,17 +220,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (r && o.main) {
         let edge;
         if (r.ficha) { if (r.conf >= 2 || k0 === undefined) edge = r.roofEdge; }
-        else if (r.roofEdgeD) {
-          // perfil: se sortea por id (o por hilera si es uniforme). La ortofoto, cuando la hay, manda salvo en un
-          // caso: «azotea» de color pardo-rojizo, que según las fichas es casi siempre teja oscura o sucia (contrastado
-          // con Street View: los cambios de tipo contra la ortofoto fuera de ese caso salían mal 3 de cada 4)
-          if (k0 === undefined) edge = r.edgeSynth || pickD(r.roofEdgeD, h01(r.key, 54));
-          // caso inverso: vía o zona de azoteas con peto (≥ 70 %, n ≥ 6, o hilera uniforme de peto) → azotea aunque la
-          // ortofoto diga teja, salvo teja rojiza saturada
-          else if (k0 === 1 && petoZone(r) && !tejaRoja(o.col)) edge = 'peto';
-          else if (k0 === 0 && petoZone(r)) edge = 'peto';
-          else if (k0 === 0 && orthoLik('alero_teja', 0, o.col) > 1) edge = pickD(r.roofEdgeD.map(e => [e[0], (+e[1] || 0) * orthoLik(e[0], k0, o.col) * (e[0] === r.edgeSynth ? 3 : 1)]), h01(r.key, 54));
-        }
+        else if (k0 === undefined && r.roofEdgeD) edge = r.edgeSynth || pickD(r.roofEdgeD, h01(r.key, 54));
         // alero de teja sobre una cubierta que la ortofoto ve clara (cal, solería, tela): azotea con tejaroz a la
         // calle, lo típico del casco; si la ortofoto la ve parda, tejado de teja entero
         if (edge === 'alero_teja' && k0 === 0 && orthoLik('alero_teja', 0, o.col) < 1) o.tejaroz = true;
@@ -251,7 +229,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
         else if (edge === 'cornisa') { o.cornice = true; if (o.kind === undefined) o.kind = 0; }
         if (o.kind !== k0) { o.col = null; changed = true; }
         if (o.cornice) corn = true;
-        if (r.roof && (o.kind === 1 || o.tejaroz)) o.tone = roofToneOf(r.roof);
+        if (r.roof && (r.ficha || !o.col) && (o.kind === 1 || o.tejaroz)) o.tone = roofToneOf(r.roof);
       }
       A.push(o);
     }
@@ -306,6 +284,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   };
   const group = new THREE.Group(); group.name = 'edificios';
   const segs = [];                  // segmentos de colisión [x1,z1,x2,z2]
+  const faceByVertex = new WeakMap();
   const faces = [];                 // fachadas a calle visibles: para añadirles relieve 3D (balcones, rejas, cornisas)
   const fallback = new THREE.MeshStandardMaterial({ color: 0xf3f0e8, roughness: .9 });
   const blank = new THREE.MeshStandardMaterial({ color: 0xefece4, roughness: .95 });   // medianeras: muro ciego
@@ -342,7 +321,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       return inner >= 2 ? 'inner' : party >= 2 ? 'party' : 'free';
     },
   });
-  const tejaTone = (b, pi, col) => { const m = manzana(b); return tintFor('teja', col, (h01(m, 6) - 0.5) * 0.14 + (h01(b.id, pi + 7) - 0.5) * 0.06); };
+  const tejaTone = (b, pi, col) => { const m = manzana(b); return tintFor('teja', col, col ? 0 : (h01(m, 6) - 0.5) * 0.14 + (h01(b.id, pi + 7) - 0.5) * 0.06); };
 
   // ---- porches de entrada (ficha `porch` o perfil con probabilidad alta): tejadillo de teja a un agua sobre
   // dos pilares, en la fachada del cuerpo principal que mira a la calle, dentro de la parcela (sin pisar acera
@@ -497,7 +476,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   function walk(b, out, geo) {
     const skip = skipIds?.has(b.id);          // hito modelado a mano: solo lo dibuja (y lo choca) el propio hito
     if (skip) return;
-    if (geo) geo.D = geo.cellOf(b);           // celda de detalle cercano (remates, albardillas, trastos)
+    if (geo) geo.D = geo.cellOf(b);           // celda de detalle cercano (remates y albardillas)
     const WF = geo && geo.getW((wallMaterial && wallMaterial(b)) || fallback), WB = geo?.WB, CAP = geo?.D.CAP;
     const base = b.g1, bottom = b.g0 - 1.5, man = geo && manzana(b);
     // albardilla: blanca, de ladrillo o de piedra artificial gris según la promoción
@@ -527,7 +506,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           if (hid === 3) continue;                       // tapado por completo por el vecino
           // los módulos de fachada (3,6 m) se centran en cada paño: ninguna ventana queda cortada en la esquina
           const nMod = Math.floor(len / 3.6), c0 = (i * 7 + pi * 3 + b.id.charCodeAt(b.id.length - 1)) % 4;
-          const uF = nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2;
+          const uF = faceByVertex.get(a)?.u0 ?? (nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2);
           // cada fachada arranca en la cota real de SU calle (en cuesta, la puerta queda a pie de acera)
           const fb = Math.min(base, (terrain.height(a[0], a[1]) + terrain.height(c[0], c[1])) / 2 + 0.04);
           const fS = Math.min(1.3, Math.max(0.62, (fl * FLOOR_H + 0.25) / (top - fb)));
@@ -585,7 +564,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   }
   // cubierta de un cuerpo (detallada, o simplificada para el volumen lejano con lod = true)
   // tono de la teja: color del censo (ficha o perfil) si lo hay, si no el de la ortofoto
-  const roofTone = (b, pi) => { const o = info(b)[pi]; return o.tone ? o.tone.map(v => v * (1 + (h01(b.id, pi + 7) - 0.5) * 0.06)) : tejaTone(b, pi, o.col); };
+  const roofTone = (b, pi) => { const o = info(b)[pi]; return o.tone || tejaTone(b, pi, o.col); };
   function roofOf(b, pi, part, top, geo, lod) {
     const o = info(b)[pi], kind = o.kind, col = o.col, seed = b.id + ':' + pi;
     if (kind === undefined) { flatRoof(part.p, part.h, top, 'gris', lod ? FAR_COL.gris : [1, 1, 1], lod ? { FL: () => geo.W } : geo, seed, null); return; }
@@ -594,23 +573,16 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (o.cornice) st.ov = 0.16;                     // cornisa: vuelo corto
       const info = pitchedRoof(part.p, part.h, top, sideCtx(part.p, top), lod ? { TJ: geo.W, WB: geo.W, wallCol: geo.wallCol } : { TJ: geo.TJ, TJd: geo.D.TJd, WB: geo.HS, wallCol: wallCol(b) },
         { style: st, tone: lod ? tone.map((v, i) => v * FAR_COL.teja[i]) : tone, seed, lod });
-      if (info) {
-        // chimenea sobre el faldón, cerca de la cumbrera
-        if (!lod && info.ob && h01(seed, 60) < 0.38 && info.ob.hu > 2.5) {
-          const ob = info.ob, su = h01(seed, 61) < 0.5 ? 1 : -1, x = ob.c[0] + ob.u[0] * su * ob.hu * 0.4 + ob.v[0] * ob.hv * 0.18, z = ob.c[1] + ob.u[1] * su * ob.hu * 0.4 + ob.v[1] * ob.hv * 0.18;
-          if (pointInPoly(x, z, part.p)) geo.D.put('chimenea', x, roofHeightAt(info, top, x, z) - 0.45, z, Math.atan2(-ob.u[1], ob.u[0]), 1, h01(seed, 62) < 0.75 ? [1, 1, 1] : [0.78, 0.5, 0.4]);
-        }
-        return;
-      }
+      if (info) return;
       if (lod) { flatRoof(part.p, part.h, top + 0.9, 'teja', tone.map((v, i) => v * FAR_COL.teja[i]), { FL: () => geo.W }, seed, null); return; }
     }
     // azotea
     const ob = obb(part.p), ar = Math.abs(area(part.p)), fin = flatFinish(b, part, col, ar);
-    const tone = tintFor(fin, col, (h01(b.id, pi + 21) - 0.5) * 0.08);
+    const tone = tintFor(fin, col, col ? 0 : (h01(b.id, pi + 21) - 0.5) * 0.08);
     if (lod) { flatRoof(part.p, part.h, top + pretilOf(b, pi), fin, tone.map((v, i) => v * FAR_COL[fin][i]), { FL: () => geo.W }, seed, ob); return; }
     if (fin === 'chapa' && ob && !part.h && ar / ob.A > 0.9 && naveRoof(ob, top, tone, { FL: geo.FL, CAP: geo.D.CAP })) return;
     flatRoof(part.p, part.h, top, fin, tone, geo, seed, ob);
-    if (kind === 0) flatProps(b, pi, part.p, top, ob, ar, o.floors, geo.D.put, fin);
+
   }
 
   // ---- teselas: edificios agrupados por la tesela de su primer vértice
@@ -622,6 +594,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   }
   const out = { segs, faces };
   for (const b of town.buildings) walk(b, out, null);
+  // El relieve ajusta los módulos al conocer las tapias. Al cargar y recargar
+  // la celda, la textura debe usar el mismo origen que la puerta en 3D.
+  for (const face of faces) faceByVertex.set(face.a, face);
 
   const f32 = (a, n) => a instanceof Float32Array ? new THREE.BufferAttribute(a, n) : new THREE.Float32BufferAttribute(a, n);
   const mk = (pos, nor, uv, col, idx, mat, normals) => {
@@ -635,11 +610,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     return new THREE.Mesh(g, mat);
   };
   const buf = () => ({ pos: [], nor: [], uv: [], col: [], idx: [] });
-  const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _s = new THREE.Vector3(), _y = new THREE.Vector3(0, 1, 0), _c = new THREE.Color();
-  // geometría detallada de una tesela, a trozos. Los remates de teja, las albardillas y los trastos de
-  // azotea van aparte, por celdas de SUB m, y solo se ven en las celdas a menos de DETAIL m de la cámara
+  // Remates y albardillas se agrupan en celdas que se activan al acercarse.
   function* nearGen(T) {
-    const mats = roofMaterials(), PG = propGeometries();
+    const mats = roofMaterials();
     const walls = new Map(), flats = new Map(), cells = new Map();
     const getW = m => { let w = walls.get(m); if (!w) walls.set(m, w = { mat: m, pos: [], uv: [], nor: [], idx: [] }); return w; };
     const geo = {
@@ -648,9 +621,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       cellOf: b => {
         const p = b.parts[0].p[0], i = Math.floor(p[0] / SUB), j = Math.floor(p[1] / SUB), k = i * 7919 + j; let D = cells.get(k);
         if (!D) {
-          const props = new Map();
-          cells.set(k, D = { cx: (i + 0.5) * SUB, cz: (j + 0.5) * SUB, TJd: buf(), CAP: { pos: [], nor: [], col: [], idx: [] }, props,
-            put: (type, x, y, z, ry, sc, col) => { let L = props.get(type); if (!L) props.set(type, L = []); L.push(x, y, z, ry, sc, col[0], col[1], col[2]); } });
+          cells.set(k, D = { cx: (i + 0.5) * SUB, cz: (j + 0.5) * SUB, TJd: buf(), CAP: { pos: [], nor: [], col: [], idx: [] } });
         }
         return D;
       },
@@ -668,32 +639,19 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     yield;
     if (geo.HS.idx.length) { const m = mk(geo.HS.pos, geo.HS.nor, null, geo.HS.col, geo.HS.idx, gableMat); m.castShadow = m.receiveShadow = true; m.name = 'hastiales'; g.add(m); }
     const TJ = geo.TJ;
-    if (TJ.idx.length) { const m = mk(TJ.pos, TJ.nor, TJ.uv, TJ.col, TJ.idx, mats.teja); m.castShadow = m.receiveShadow = true; m.name = 'tejados'; g.add(m); }
-    for (const [f, B] of flats) { if (!B.idx.length) continue; yield; const m = mk(B.pos, B.nor, B.uv, B.col, B.idx, mats.flat[f]); m.castShadow = f === 'chapa'; m.receiveShadow = true; m.name = 'azoteas-' + f; g.add(m); }
+    if (TJ.idx.length) { const m = mk(TJ.pos, TJ.nor, TJ.uv, TJ.col, TJ.idx, surveyedRoof(mats.teja, T.t)); m.castShadow = m.receiveShadow = true; m.name = 'tejados'; g.add(m); }
+    for (const [f, B] of flats) { if (!B.idx.length) continue; yield; const m = mk(B.pos, B.nor, B.uv, B.col, B.idx, surveyedRoof(mats.flat[f], T.t)); m.castShadow = f === 'chapa'; m.receiveShadow = true; m.name = 'azoteas-' + f; g.add(m); }
     T.dets = [];
     for (const D of cells.values()) {
       yield;
       const det = new THREE.Group(); det.name = 'detalle';
       if (D.TJd.idx.length) { const m = mk(D.TJd.pos, D.TJd.nor, D.TJd.uv, D.TJd.col, D.TJd.idx, mats.teja); m.receiveShadow = true; m.name = 'remates'; det.add(m); }
       if (D.CAP.idx.length) { const m = mk(D.CAP.pos, D.CAP.nor, null, D.CAP.col, D.CAP.idx, mats.cap); m.receiveShadow = true; m.name = 'albardillas'; det.add(m); }
-      // todos los trastos de la celda en una sola llamada de dibujo (BatchedMesh: varias geometrías instanciadas)
-      let ni = 0, nv = 0; for (const [type, L] of D.props) { ni += L.length / 8; nv += PG[type].attributes.position.count; }
-      if (ni) {
-        const bm = new THREE.BatchedMesh(ni, nv, 0, mats.prop); bm.name = 'trastos'; bm.castShadow = true; bm.receiveShadow = true;
-        for (const [type, L] of D.props) {
-          const gid = bm.addGeometry(PG[type]);
-          for (let k = 0; k < L.length; k += 8) {
-            const id = bm.addInstance(gid); _p.set(L[k], L[k + 1], L[k + 2]); _q.setFromAxisAngle(_y, L[k + 3]); _s.setScalar(L[k + 4]);
-            bm.setMatrixAt(id, _m.compose(_p, _q, _s)); bm.setColorAt(id, _c.setRGB(L[k + 5], L[k + 6], L[k + 7]));
-          }
-        }
-        bm.computeBoundingSphere(); bm.computeBoundingBox();
-        det.add(bm);
-      }
       if (!det.children.length) continue;
       g.add(det); T.dets.push({ g: det, cx: D.cx, cz: D.cz });
     }
     freeAfterUpload(g);
+    g.traverse(o => { o.matrixAutoUpdate = false; });
     T.near = g; group.add(g); setVis(T);
   }
 
@@ -729,21 +687,38 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     const g = new THREE.Group(); g.name = 'edificios-lejos-' + T.k;
     if (W.idx.length) g.add(mk(W.pos, W.nor, null, W.col, W.idx, farWallMat));
     freeAfterUpload(g);
+    g.traverse(o => { o.matrixAutoUpdate = false; });
     T.far = g; group.add(g); setVis(T);
+  }
+  // Los bloques de 400 m son muy planos. La esfera envolvente dibujaba
+  // manzanas enteras a espaldas de la cámara. Las cajas ya están en el mundo.
+  group.matrixAutoUpdate = false;
+  function cull(frustum,light) {
+    for (const T of tiles.values()) {
+      if (T.near && T.nearV) {
+        for (const m of T.near.children) {
+          if (!m.isMesh) continue;
+          const box = m.geometry.boundingBox;
+          m.visible = frustum.intersectsBox(box) || (m.castShadow && !!light && light.intersectsBox(box));
+        }
+      } else if (T.far) {
+        const mesh = T.far.children[0];
+        T.far.visible = !!mesh && frustum.intersectsBox(mesh.geometry.boundingBox);
+      }
+    }
   }
   function setVis(T) {
     if (T.far) T.far.visible = !(T.near && T.nearV); if (T.near) T.near.visible = T.nearV;
     if (T.dets) for (const d of T.dets) d.g.visible = allDet || Math.hypot(Math.max(Math.abs(camX - d.cx) - SUB / 2, 0), Math.max(Math.abs(camZ - d.cz) - SUB / 2, 0)) < DETAIL;
   }
   let camX = 0, camZ = 0, allDet = false;
-  // BatchedMesh guarda matrices y colores en texturas propias que disposeTree no suelta
-  const dispose = g => { g.traverse(o => { if (o.isBatchedMesh) { o._matricesTexture?.dispose(); o._indirectTexture?.dispose(); o._colorsTexture?.dispose(); } }); disposeTree(g); };
+
 
   const stream = opt.stream;
   if (!stream) {                                  // sin streaming: todo el detalle de una vez
     allDet = true;
     for (const T of tiles.values()) { T.nearV = true; const it = nearGen(T); while (!it.next().done); }
-    return { group, segs, faces, update() {}, tiles, survey: SV };
+    return { group, segs, faces, update() {}, cull, tiles, survey: SV };
   }
   // las texturas de fachada (facades.js) se pintan la primera vez que se piden: se precalientan todas en la
   // carga para que entrar en una zona con un estilo nuevo no dé un tirón
@@ -761,10 +736,10 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
         T.nearV = d < VIS;
       } else {
         T.nearV = false;
-        if (d > NEAR + BLD_FAR_KEEP) { stream.cancel(kN); if (T.near) { dispose(T.near); T.near = null; T.dets = null; } }
+        if (d > NEAR + BLD_FAR_KEEP) { stream.cancel(kN); if (T.near) { disposeTree(T.near); T.near = null; T.dets = null; } }
       }
       setVis(T);
     }
   }
-  return { group, segs, faces, update, tiles, survey: SV, stats: () => ({ survey: SV, near: [...tiles.values()].filter(T => T.near).length, far: [...tiles.values()].filter(T => T.far).length, tiles: tiles.size }) };
+  return { group, segs, faces, update, cull, tiles, survey: SV, stats: () => ({ survey: SV, near: [...tiles.values()].filter(T => T.near).length, far: [...tiles.values()].filter(T => T.far).length, tiles: tiles.size }) };
 }

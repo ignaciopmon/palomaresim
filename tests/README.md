@@ -6,11 +6,13 @@ en un puerto libre (5230+) y lo prueba con Chromium por software (un navegador a
 del repositorio ni lee el árbol vivo después de copiarlo. Al acabar mata solo el `vite preview` que arrancó y
 borra la copia (`--keep` la conserva).
 
+Instala las dependencias con `npm ci` y el navegador de pruebas con `npx playwright install chromium --only-shell`.
+
 | Comando | Grupos | Tiempo aprox. |
 |---|---|---|
 | `npm run test:quick` | build, arranque, geometria, simulacion | 1–2 min |
 | `npm run test:full` | quick + trafico, autobus, juego | ver last.json |
-| `npm run test:render` | build, render (renderer.info en 3 cámaras, media y baja), capturas (6 PNG) | lento: dibuja |
+| `npm run test:render` | build, render (renderer.info en 3 cámaras, media y baja), capturas (9 PNG) | lento: dibuja |
 
 Opciones: `node tests/run.js --suite quick|full|render [--render] [--shots] [--only trafico,juego]
 [--update-baseline] [--keep] [--trafico-secs 180] [--bus-secs 360]`.
@@ -44,7 +46,7 @@ fuera del término, NaN) son de cero absoluto.
    heap JS (+15 %), edificios/vías/parcelas (±15 %: detecta que el recorte al término deje de aplicarse),
    nº de sistemas.
 3. **simulacion**: 900 pasos de 1/30 s (`step(dt,false)`) sin excepción, sin NaN en jugador/vehículos/peatones/
-   patrullas, sin sistemas con error en `update`.
+   patrullas, sin sistemas con error en `update`. Comprueba las instancias de ruedas de los vehículos activos.
 4. **trafico**: casco y Las Lomas, 3 min simulados cada una: vehículos en edificios, solapes, fuera del término
    (vías `k:'fuera'`), NaN, fracción parado, salidas de calzada, atascos > 30 s.
 5. **autobus**: las líneas existen; cada bus, 6 min simulados con el jugador a bordo: paradas visitadas en orden,
@@ -62,11 +64,30 @@ fuera del término, NaN) son de cero absoluto.
    (mismo giro a 60/25/12 fps, sin saltos, sensibilidad).
 7. **geometria**: `counts.malColocados` de props-street, coches aparcados en edificios, `terrain.height` finito
    en ≥ 200 puntos del término, hitos con > 100 mallas, puntos de carril dentro de edificios o fuera del término.
+   También comprueba los accesos a los parques, los cierres vecinos, el minimapa girado, los troncos y
+   las tapias en calzada, las zonas deportivas, las piscinas y el paso de la avenida del Aljarafe.
+   Ejecuta `node --test tests/street-space.test.js` para comprobar los cruces con y sin isleta de forma aislada.
 8. **render** (`--render`): draw calls, triángulos (total y del pase de sombras, y su fracción sobre el pase
    principal), geometrías, texturas y programas en 3 cámaras fijas (+15 %), en calidad media (claves
    `render.<cámara>.*`) y baja (`render.baja.<cámara>.*`; otra lista con `--calidades baja,alta`).
-9. **capturas** (`--shots`): 6 PNG en `tests/out/shots/` para mirarlas; no se comparan píxeles.
+9. **capturas** (`--shots`) guarda 14 PNG en `tests/out/shots/`. Incluye los parques, el campo municipal,
+   el paso de la avenida del Aljarafe, los jardines de Santiponce, los patios de Lirios y la malla de Loma Verdejana.
 
 Ficheros: `run.js` (orquestador), `lib/snapshot.js` (copia, build, preview), `lib/browser.js` (Chromium, caídas),
 `lib/report.js` (umbrales y tabla), `lib/groups.js` (pruebas 2–7), `lib/harness.page.js` (medidores que se
 inyectan en la página), `lib/render.js` (8–9).
+
+### Fidelidad y fluidez al recorrer el pueblo
+
+- `node --test tests/fidelidad.test.js tests/street-space.test.js` comprueba la posición de las entradas,
+  los cruces, las texturas compartidas y la recuperación de los índices del terreno al girar.
+- `node tests/recorrido.js prueba` compila una instantánea y ejecuta tres trayectos con aceleración de
+  hardware a 1280 × 720, calidad media y hora inicial 13. Rechaza SwiftShader y llvmpipe. No ejecutes
+  otras pruebas gráficas al mismo tiempo. Con `--solo-rutas` omite las capturas finales.
+- Cada ruta usa 16 fotogramas de calentamiento y 150 muestras del intervalo entre frames del navegador.
+  `tests/out/prueba.json` guarda las muestras, el tiempo medio, el percentil 95, los intervalos mayores
+  de 50 ms y la GPU utilizada. El contador de la interfaz sigue el paso fijo de simulación. Las llamadas
+  y triángulos se leen después del render principal, cuando Three ya ha reiniciado el contador tras las sombras.
+- Para actualizar el perfil de las copas después de regenerar la altura con `tools/lidar.py`, ejecuta
+  `python tools/canopy.py` desde la raíz con NumPy y Pillow. El quinto valor opcional de `trees.json`
+  codifica luminosidad, tono y ejes de la vegetación del PNOA. Se conservan las cuatro columnas originales.

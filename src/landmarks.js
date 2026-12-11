@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { buildAfueras } from './landmarks-afueras.js';
 import { TERRACES } from './terrain.js';
+import { cableMaterial } from './cables.js';
 import { registerNightMaterial } from './facades.js';
 
 // focos de noche: iglesia y Ayuntamiento iluminados desde abajo (emisivo falso, sin luces reales).
@@ -754,7 +755,7 @@ function buildChurch(ms, town, gh) {
 }
 
 // ───────────────────────── 2. AYUNTAMIENTO ─────────────────────────
-function buildTownHall(ms, town, gh) {
+function buildTownHall(ms, town, gh, clock) {
   const poi = findPoi(town, 'townhall', null);
   if (!poi) return null;
   const b = findBuilding(town, poi.p[0], poi.p[1], null, 15);
@@ -871,8 +872,13 @@ function buildTownHall(ms, town, gh) {
   const cy = Hc - 1.25;
   ms.geo('pintura', new THREE.CylinderGeometry(0.62, 0.62, 0.08, 24), mul(T, tr(0, cy, fz + 0.04), rotX(Math.PI / 2)), [0.97, 0.97, 0.95]);
   ms.geo('hierro', ringGeo(0.58, 0.64, 0.1, 24), mul(T, tr(0, cy, fz + 0.01)));
-  ms.geo('hierro', boxGeo(0.05, 0.42, 0.02), mul(T, tr(0, cy, fz + 0.1), rotZ(-0.5), tr(0, 0.2, 0)));
-  ms.geo('hierro', boxGeo(0.06, 0.3, 0.02), mul(T, tr(0, cy, fz + 0.1), rotZ(2.1), tr(0, 0.14, 0)));
+  clock.applyMatrix4(mul(T, tr(0, cy, fz + 0.11)));
+  for (let i=0; i<12; i++) {
+    const mark = boxGeo(i%3 ? .022 : .04, i%3 ? .065 : .105, .02);
+    ms.geo('hierro', mark, mul(clock.matrix, rotZ(i*Math.PI/6), tr(0,.5,-.016)));
+  }
+  ms.geo('bronce', new THREE.SphereGeometry(.055,8,6), mul(clock.matrix,tr(0,0,.035)));
+  clock.name = 'reloj-ayuntamiento';
   // cornisa volada con balcón perimetral
   box(ms, 'albero', T, 0, Hc + 0.15, 0, TW + 1.1, 0.3, TW + 1.1);
   box(ms, 'albero', T, 0, Hc - 0.1, 0, TW + 0.5, 0.2, TW + 0.5);
@@ -983,6 +989,23 @@ function buildPlazaAndalucia(ms, town, gh, used, segs = []) {
 function segM(x, y, z, u) {
   return new THREE.Matrix4().makeBasis(new THREE.Vector3(u[0], 0, u[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-u[1], 0, u[0])).setPosition(x, y, z);
 }
+// Hojas a varias escalas, de las ramas en sombra a las puntas al sol.
+function hedgeTexture() {
+  return canvasTex(256,256, g => {
+    g.fillStyle = '#294024'; g.fillRect(0,0,256,256);
+    for (let i=0; i<680; i++) {
+      const x = rnd()*256, y = rnd()*256, lum = rnd();
+      for (let j=0; j<9; j++) {
+        const a = 2.4*j, k = lum*.7 + rnd()*.3;
+        g.fillStyle = 'rgb('+(43+100*k)+','+(69+106*k)+','+(29+45*k)+')';
+        g.beginPath();
+        g.ellipse((256+x+j*1.6*Math.cos(a))%256,(256+y+j*1.6*Math.sin(a))%256,4+rnd()*3,2+rnd(),a,0,Math.PI*2);
+        g.fill();
+      }
+    }
+  },1.65);
+}
+
 // murete, peldaños y zancas de una terraza: aristas [índice, seto]; las del norte (0, 1) quedan abiertas
 function plazaMurete(ms, gh, T, segs) {
   const W = 0.34, y = T.y;
@@ -1000,8 +1023,13 @@ function plazaMurete(ms, gh, T, segs) {
       box(ms, 'ladrillo', M, 0, (top + bot) / 2, 0, w, top - bot, W);
       box(ms, 'albardilla', M, 0, top + 0.035, 0, w + 0.01, 0.07, 0.44);
       if (seto) {
-        const hs = 1.25 + 0.5 * Math.abs(Math.sin(sA * 2.3)), ws = 0.8 + 0.25 * Math.abs(Math.sin(sA * 1.7));
-        box(ms, 'seto', M, 0, top + hs / 2 - 0.05, sgn * (W / 2 + ws / 2 - 0.1), w + 0.15, hs, ws);
+        const hs = 1.32 + .1*Math.sin(sA*.9), ws = .86 + .07*Math.sin(sA*1.7);
+        const off = sgn * (W / 2 + ws / 2 - 0.1);
+        box(ms, 'seto', M, 0, top + hs / 2 - 0.05, off, w + 0.06, hs, ws);
+        for (let j=0; j<3; j++) {
+          const cap = new THREE.IcosahedronGeometry(.46,0).scale(.95,.62,1.12);
+          ms.geo('seto', cap, mul(M,tr(w*(j-1)/3,top+hs-.12+.08*Math.sin(j+sA),off),rotY(j)));
+        }
         if (Math.round(sA / 1.2) % 3 === 0) box(ms, 'ladrillo', M, -w / 2 + 0.2, (top + 2.1 + bot) / 2, 0, 0.42, top + 2.1 - bot, 0.42);   // pilares
       }
       seg(at(sA, -W / 2), at(sB, -W / 2), (seto ? top + 1.2 : top) - go);
@@ -1771,42 +1799,41 @@ function addAfueras(group, afu, mats) {
   const lod = [];
   for (const n of afu.nears) {
     const g = n.ms.build(mats); g.name = 'landmarks-afueras-detalle'; g.visible = false;
-    for (const m of g.children) m.castShadow = false;
+    for (const m of g.children) m.castShadow = !!n.ms.cast;
     group.add(g); lod.push([g, n.x, n.z, n.r * n.r]);
   }
   if (afu.lines.length) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(afu.lines, 3)); lg.computeBoundingSphere();
-    const ls = new THREE.LineSegments(lg, new THREE.LineBasicMaterial({ color: 0x2e3032 })); ls.name = 'landmarks-cables'; group.add(ls);
+    const ls = new THREE.LineSegments(lg, cableMaterial(0x2e3032)); ls.name = 'landmarks-cables'; group.add(ls);
   }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-  const probe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  probe.frustumCulled = false; probe.name = 'landmark-afueras-lod';
-  let hidden = !afu.hide.length; const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
-  probe.onBeforeRender = (renderer, scene, camera) => {
+  const hide = afu.hide;
+  let hidden = !hide.length;
+  group.userData.updateLOD = (scene, camera) => {
     for (const [o, x, z, r2] of lod) { const dx = camera.position.x - x, dz = camera.position.z - z; o.visible = dx * dx + dz * dz < r2; }
     if (hidden) return; hidden = true;
+    const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
     scene.traverse(o => {
       if (!o.isInstancedMesh || !/^trees-/.test(o.name)) return;
       let ch = false;
       for (let i = 0; i < o.count; i++) {
         o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
-        for (const [x, z, r] of afu.hide) if (Math.abs(P.x - x) < r && Math.abs(P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; break; }
+        for (const [x, z, r] of hide) if (Math.abs(P.x - x) < r && Math.abs(P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; break; }
       }
       if (ch) o.instanceMatrix.needsUpdate = true;
     });
   };
-  group.add(probe);
 }
 
 // ───────────────────────── API ─────────────────────────
-export function buildLandmarks(town, groundHeight) {
+export function buildLandmarks(town, groundHeight, surfaceHeight = groundHeight) {
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
   FLOOD.length = 0;
   const ms = new Mesher();
   const used = new Set();
   const safe = (name, fn) => { try { const id = fn(); for (const i of [].concat(id || [])) used.add(i); } catch (e) { console.warn('landmarks:', name, e); } };
   safe('iglesia', () => buildChurch(ms, town, gh));
-  safe('ayuntamiento', () => buildTownHall(ms, town, gh));
+  const clock = new THREE.Group();
+  safe('ayuntamiento', () => buildTownHall(ms, town, gh, clock));
   const plazaSegs = [];
   safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used, plazaSegs));
   safe('hacienda Ulloa', () => buildHaciendaUlloa(ms, town, gh));
@@ -1818,7 +1845,7 @@ export function buildLandmarks(town, groundHeight) {
   safe('Casa de las Luces y teatro', () => buildCasaLuces(ms, town, gh));
   // lugares reconocibles fuera del centro (módulo aparte; comparte utilidades y materiales)
   let afu = null;
-  const H = { Mesher, box, boxGeo, tr, rotX, rotY, rotZ, mul, lathe, ringGeo, pyramidGeo, beam, flatBlock, frameOf, outN, cleanRing };
+  const H = { Mesher, box, boxGeo, tr, rotX, rotY, rotZ, mul, lathe, ringGeo, pyramidGeo, beam, flatBlock, frameOf, outN, cleanRing, surfaceHeight };
   safe('afueras', () => { afu = buildAfueras(town, gh, H); return afu.ids; });
   LANDMARK_IDS.clear(); for (const id of used) LANDMARK_IDS.add(id);
 
@@ -1867,7 +1894,7 @@ export function buildLandmarks(town, groundHeight) {
     gris: std(0xb8b3a8, { roughness: 0.95 }),
     pizarra: std(0x8a8a86, { roughness: 0.7 }),
     ceramica: std(0x3f8a5a, { roughness: 0.35, vertexColors: false }),
-    seto: std(0x3f5f2a, { roughness: 1 }),
+    seto: std(0xffffff, { map: hedgeTexture(), roughness: 1 }),
     cesped: std(0x4c8a3c, { roughness: 1 }),
     fundicion: std(0x2c2f2e, { roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }),
     corteza: std(0x7b6d5c, { roughness: 1, flatShading: true }),
@@ -1881,6 +1908,15 @@ export function buildLandmarks(town, groundHeight) {
   for (const k of ['cal', 'albero', 'almagra', 'ocre', 'ladrilloR', 'ladrillo', 'piedra', 'piedraF', 'azulejo', 'granito']) { floodPatch(mats[k]); registerNightMaterial(mats[k], 0, 0.45); }
   const group = ms.build(mats);
   group.name = 'landmarks';
+  if (clock.name) {
+    const hand = (w,h,d) => new THREE.Mesh(new THREE.BoxGeometry(w,h,.016).translate(0,h/2-.04,d), mats.hierro);
+    const short = hand(.052,.34,0), long = hand(.032,.475,.02);
+    clock.add(short, long); group.add(clock);
+    group.userData.setHour = hour => {
+      short.rotation.z = -hour * Math.PI / 6;
+      long.rotation.z = -hour * Math.PI * 2;
+    };
+  }
   if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);
   if (afu) addAfueras(group, afu, mats);
   // segmentos de colisión de las huellas sustituidas (por si se filtran de buildBuildings)

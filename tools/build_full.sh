@@ -9,4 +9,5 @@ python3 tools/clean_ortho.py
 python3 tools/detect_trees.py
 python3 tools/classify_roofs.py
 python3 tools/lidar.py
+python3 tools/canopy.py
 python3 tools/build_far.py

@@ -62,7 +62,7 @@ export function freeAfterUpload(obj) {
     if (!g.boundingSphere) g.computeBoundingSphere();
     if (!g.boundingBox) g.computeBoundingBox();
     for (const a of Object.values(g.attributes)) if (a.isBufferAttribute && !a.isInterleavedBufferAttribute && a.usage !== 35048) a.onUpload(dropArray);
-    if (g.index) g.index.onUpload(dropArray);
+    if (g.index && g.index.usage !== 35048) g.index.onUpload(dropArray);
   };
   if (obj.isBufferGeometry) one(obj); else obj.traverse?.(o => { if (o.isMesh || o.isLine || o.isPoints) { if (o.isInstancedMesh) { o.computeBoundingSphere(); } one(o.geometry); } });
 }

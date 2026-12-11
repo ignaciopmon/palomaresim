@@ -1,11 +1,41 @@
 import * as THREE from 'three';
+import { parkSurfaces } from './park-surfaces.js';
 import { LOD } from './lod.js';
 import { freeAfterUpload } from './stream.js';
 const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
 
 import { loadGround } from './ground-mat.js';
 import { parseWalk, buildWalk } from './ground-walk.js';
+
+// Una celda de 2 m guarda el centro y el semieje del paso más próximo.
+// Las franjas se resuelven en metros en el shader, incluso en los bordes de tesela.
+function crossingMap(tile, size, crossings) {
+  const n = Math.ceil(size / 2), step = size / n;
+  let pixels, best;
+  for (const {px,pz,dx,dz,half} of crossings) {
+    const x = px-tile.x0, z = pz-tile.zN, r = half+7;
+    if (x < -r || x > size+r || z < -r || z > size+r) continue;
+    if (!pixels) {
+      pixels = new Float32Array(n*n*4);
+      best = new Float32Array(n*n).fill(Infinity);
+    }
+    for (let j=Math.max(0, Math.floor((z-r)/step)); j<n && j*step<=z+r; j++)
+      for (let i=Math.max(0, Math.floor((x-r)/step)); i<n && i*step<=x+r; i++) {
+        const a = (i+.5)*step-x, b = (j+.5)*step-z;
+        const u = Math.abs(a*dx+b*dz), v = Math.max(0, Math.abs(b*dx-a*dz)-half);
+        const k = j*n+i, dist = u*u+v*v;
+        if (dist > 49 || dist >= best[k]) continue;
+        best[k] = dist;
+        pixels.set([x,z,dx*half,dz*half],4*k);
+      }
+  }
+  if (!pixels) return null;
+  const tex = new THREE.DataTexture(pixels,n,n,THREE.RGBAFormat,THREE.FloatType);
+  tex.needsUpdate = true;
+  return tex;
+}
 import { streetSpecs, streetsReady } from './props-street.js';
+import { terrainCuller } from './terrain-cull.js';
 
 // Terreno real: MDT05 del IGN remuestreado a malla de 4 m. De lejos, ortofoto PNOA; de cerca, suelo «modelado»:
 // materiales procedurales por clase (calzada, adoquín, acera, losas, albero, césped, tierra…) con relieve,
@@ -398,6 +428,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   const overview = stream ? prep(await loader.loadAsync(DATA + "/overview.jpg")) : null;
   const blank = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1); blank.needsUpdate = true;
   const tiles = [], timeU = { value: 0 };
+  const surfaceAt = GR && parkSurfaces(town);
   const avail = meta.avail ? new Set(meta.avail.map(t => t[0] + '_' + t[1])) : null;
   const groundMat = (tile, map, raised) => {
     const m = new THREE.MeshStandardMaterial({ map, roughness: 1, metalness: 0 });
@@ -420,9 +451,15 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const tile = { i, j, has, x0, zN, cx: x0 + S / 2, cz: zN + S / 2, state: 0, low, tex: null, gtex: null, gLo: g, gHi: null, hiJob: false,
       gstate: 0, cls: null, tint: null, walk: null, walkGrp: null,
       uni: { uCls: { value: blank }, uTint: { value: blank }, uHi: { value: 0 }, uClsN: { value: 1600 }, uTime: timeU, uTile: { value: new THREE.Vector3(x0, zN, S) } } };
+    const park = surfaceAt?.(x0, zN, S);
+    tile.uni.uPark = { value: park?.texture || blank };
+    tile.uni.uCross = { value: blank };
+    tile.uni.uParkRect = { value: park?.rect || new THREE.Vector4(0,0,0,0) };
     tile.mat = groundMat(tile, low, false);
-    tile.roofMat = new THREE.MeshStandardMaterial({ map: low, roughness: .95 });
+    tile.roofPhoto = { value: blank }; tile.roofReady = { value: 0 };
     const m = tile.mesh = new THREE.Mesh(g, tile.mat);
+    // Ejecutar el sombreado caro del suelo después de los edificios opacos.
+    m.renderOrder = 2; m.matrixAutoUpdate = false;
     m.receiveShadow = true;
     group.add(m); tiles.push(tile);
     for (const Tr of TER) {
@@ -443,6 +480,7 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const P = new Float32Array(nv * 3), N = new Float32Array(nv * 3), U = new Float32Array(nv * 2), src = new Uint32Array(ni);
     tiles.forEach((t, k) => {
       const g = parts[k], v0 = t.fv;
+      t.farBox = g.boundingBox;
       P.set(g.attributes.position.array, v0 * 3); N.set(g.attributes.normal.array, v0 * 3);
       const uv = g.attributes.uv.array; for (let i = 0; i < uv.length; i += 2) { U[v0 * 2 + i] = (uv[i] + t.i) / T; U[v0 * 2 + i + 1] = (uv[i + 1] + t.j) / T; }
       const id = g.index.array; for (let i = 0; i < id.length; i++) src[t.fi + i] = id[i] + v0;
@@ -454,24 +492,42 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     fg.computeBoundingSphere(); fg.computeBoundingBox(); fg.setDrawRange(0, 0);
     const fm = new THREE.Mesh(fg, new THREE.MeshStandardMaterial({ map: overview, roughness: 1, metalness: 0 }));
     fm.name = 'terreno-lejano'; fm.receiveShadow = true; group.add(fm);
-    far = { mesh: fm, src, ix, key: '' };
+    far = { mesh: fm, src, ix, dirty: true };
   }
   // qué teselas van aparte (las demás, en la malla fusionada)
   function farSync() {
     if (!far) return;
-    let key = '';
-    for (const t of tiles) { const ind = !!(t.gHi || t.state || t.gstate === 1 || t.gstate === 2 || t.walkGrp || t.ind); t.mesh.visible = ind; key += ind ? '1' : '0'; }
-    if (key === far.key) return; far.key = key;
+    for (const t of tiles) t.individual = !!(t.gHi || t.state || t.gstate === 1 || t.gstate === 2 || t.walkGrp || t.ind);
+  }
+  // La malla fusionada conserva una sola llamada, pero solo sube índices de las
+  // teselas visibles. No se toca el búfer si la lista sigue siendo la misma.
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
+  function cull(camera) {
+    frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    if (!far) return frustum;
+    for (const t of tiles) {
+      // El terreno solo recibe sombra. Ocultarlo no elimina sombras de otros objetos.
+      t.mesh.visible = t.individual && frustum.intersectsBox(t.mesh.geometry.boundingBox);
+      if (t.mesh.visible && t.cullHi) t.cullHi(frustum);
+      if (t.walkGrp) for (const m of t.walkGrp.children) {
+        if (!m.castShadow) m.visible = m.userData.near && frustum.intersectsBox(m.geometry.boundingBox);
+      }
+      const visible = !t.individual && frustum.intersectsBox(t.farBox);
+      if (visible !== t.inFar) { t.inFar = visible; far.dirty = true; }
+    }
+    if (!far.dirty) return frustum;
+    far.dirty = false;
     const a = far.ix.array; let n = 0;
-    for (const t of tiles) if (!t.mesh.visible) { a.set(far.src.subarray(t.fi, t.fi + t.fn), n); n += t.fn; }
+    for (const t of tiles) if (t.inFar) { a.set(far.src.subarray(t.fi, t.fi + t.fn), n); n += t.fn; }
     far.mesh.geometry.setDrawRange(0, n); far.ix.clearUpdateRanges(); far.ix.addUpdateRange(0, n); far.ix.needsUpdate = true;
     far.mesh.visible = n > 0;
+    return frustum;
   }
   function ensure(t) {
     if (t.state || !t.has) return; t.state = 1;
     const done = g => {
       if (t.state !== 1) { g.dispose(); return; }
-      t.gtex = t.tex = g; t.mat.map = g; t.roofMat.map = g; if (t.walkMat) t.walkMat.map = g;
+      t.gtex = t.tex = g; t.mat.map = g; t.roofPhoto.value = g; t.roofReady.value = 1; if (t.walkMat) t.walkMat.map = g;
       t.state = 2;
     };
     // ortofoto real sin vehículos (tools/clean_ortho.py); si no existe, la original
@@ -479,8 +535,41 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   }
   function release(t) {
     if (t.state !== 2) return;
-    t.mat.map = t.low; t.roofMat.map = t.low; if (t.walkMat) t.walkMat.map = t.low;
+    t.mat.map = t.low; t.roofPhoto.value = blank; t.roofReady.value = 0; if (t.walkMat) t.walkMat.map = t.low;
     t.gtex?.dispose(); t.gtex = t.tex = null; t.state = 0;
+  }
+  // Sombra de contacto de fachadas y tapias. Solo se traza al cargar la tesela
+  // cercana y ocupa el canal alfa libre del tinte. Los 2 m de margen evitan
+  // costuras. Se indexa antes de añadir coches y otros objetos móviles.
+  function indexWalls(segs) {
+    if (!GR) return;
+    const bin = x => Math.max(0, Math.min(T-1, Math.floor((x+half)/S)));
+    for (const s of segs) {
+      if (s.h < .4 || s.tipo === 'valla_parque' || s.tipo === 'equipamiento') continue;
+      const [x,z,bx,bz] = s;
+      const i1 = bin(Math.max(x,bx)+2), j1 = bin(-Math.min(z,bz)+2);
+      for (let i=bin(Math.min(x,bx)-2); i<=i1; i++)
+        for (let j=bin(-Math.max(z,bz)-2); j<=j1; j++) {
+          const t = tiles[i*T+j];
+          if (t.has) (t.walls ||= []).push(s);
+        }
+    }
+  }
+  function contactShade(t, tint) {
+    if (!t.walls) return;
+    const c = document.createElement('canvas'), size = tint.image.width, scale = size/S;
+    c.width = c.height = size;
+    const ctx = c.getContext('2d');
+    ctx.drawImage(tint.image,0,0);
+    ctx.setTransform(scale,0,0,scale,-t.x0*scale,-t.zN*scale);
+    ctx.lineCap = 'round';
+    ctx.globalCompositeOperation = 'destination-out';
+    ctx.beginPath();
+    for (const s of t.walls) { ctx.moveTo(s[0],s[1]); ctx.lineTo(s[2],s[3]); }
+    ctx.lineWidth = 2.4; ctx.globalAlpha = .11; ctx.stroke();
+    ctx.lineWidth = .82; ctx.globalAlpha = .36; ctx.stroke();
+    tint.image = c;
+    tint.needsUpdate = true;
   }
   // suelo modelado de la tesela: clases + pintura + bordillo exacto (gcls), tinte (gtint) y aceras (gwalk)
   function ensureGround(t) {
@@ -492,6 +581,8 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
       fetch(`${DATA}/gwalk_${id}.bin`).then(r => r.ok ? r.arrayBuffer() : null).catch(() => null),
     ]).then(([cls, tint, wb]) => {
       if (t.gstate !== 1) { cls.dispose(); tint.dispose(); return; }
+      contactShade(t, tint);
+      t.uni.uCross.value = crossingMap(t, S, town?.crossings || []) || blank;
       t.cls = cls; t.tint = tint; t.walk = wb && wb.byteLength > 16 ? parseWalk(wb, t.x0, t.zN, S) : null;
       t.uni.uCls.value = cls; t.uni.uTint.value = tint; t.uni.uClsN.value = cls.image.width; t.uni.uHi.value = 1;
       t.gstate = 2; wantWalk(t);
@@ -500,6 +591,8 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   function releaseGround(t) {
     if (t.gstate !== 2) { if (t.gstate === 1) t.gstate = 0; return; }
     dropWalk(t);
+    if (t.uni.uCross.value !== blank) t.uni.uCross.value.dispose();
+    t.uni.uCross.value = blank;
     t.uni.uHi.value = 0; t.uni.uCls.value = blank; t.uni.uTint.value = blank;
     t.cls?.dispose(); t.tint?.dispose(); t.cls = t.tint = t.walk = null; t.gstate = 0;
   }
@@ -524,14 +617,19 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   const job = opt.stream;
   function wantHi(t, d) {
     if (t.gHi || !t.has) return;
-    const out = {}, gen = function* () { yield* tileGeometry(t.x0, t.zN, S, seg, drawHeight, cell, out, cobFor(t.x0, t.zN, S)); t.gHi = out.g; freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t); };
+    const out = {}, gen = function* () {
+      yield* tileGeometry(t.x0, t.zN, S, seg, drawHeight, cell, out, cobFor(t.x0, t.zN, S));
+      t.gHi = out.g;
+      if (stream && far) t.cullHi = terrainCuller(t.gHi,seg);
+      freeAfterUpload(t.gHi); t.mesh.geometry = t.gHi; wantWalk(t);
+    };
     if (job) job.request('ter' + t.i + '_' + t.j, d * 0.5, gen); else runGen(gen());
   }
   function dropHi(t) {
     job?.cancel('ter' + t.i + '_' + t.j);
     if (!t.gHi) return;
     dropWalk(t);
-    t.mesh.geometry = t.gLo; t.gHi.dispose(); t.gHi = null;
+    t.mesh.geometry = t.gLo; t.gHi.dispose(); t.gHi = null; t.cullHi = null;
   }
   let acc = 1;
   function update(x, z, dt = 1) {
@@ -541,7 +639,8 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     for (const t of tiles) if (t.walkGrp) for (const m of t.walkGrp.children) {
       const c = m.userData.c; if (!c) continue;
       const d = Math.hypot(Math.max(c[0] - x, 0, x - c[0] - c[2]), Math.max(c[1] - z, 0, z - c[1] - c[2]));
-      m.visible = d < LOD.walk; if (m.castShadow !== undefined && m.name === 'bordillo') m.castShadow = d < LOD.shadowFar;
+      m.visible = m.userData.near = d < LOD.walk;
+      if (m.name === 'bordillo') m.castShadow = d < LOD.shadowFar;
     }
     if ((acc += dt) < 0.4) return; acc = 0;
     plan(x, z);
@@ -592,5 +691,5 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
     const j = Math.min(T - 1, Math.max(0, Math.floor((half - z) / S)));
     return tiles[i * T + j];
   }
-  return { group, height, rawHeight, terraces: TER, swAt, tileAt, S, update, plan, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length, suelo: tiles.filter(t => t.gstate === 2).length, aceras: tiles.filter(t => t.walkGrp).length }) };
+  return { group, height, rawHeight, hTri, indexWalls, terraces: TER, swAt, tileAt, S, update, plan, cull, tiles, stats: () => ({ hi: tiles.filter(t => t.gHi).length, tex: tiles.filter(t => t.state === 2).length, suelo: tiles.filter(t => t.gstate === 2).length, aceras: tiles.filter(t => t.walkGrp).length }) };
 }

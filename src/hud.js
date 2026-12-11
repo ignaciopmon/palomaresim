@@ -228,7 +228,8 @@ function prepare(town) {
   const lim = half + 80;
   const near = (p) => p[0] > -lim && p[0] < lim && p[1] > -lim && p[1] < lim;
 
-  const areas = (town.areas || [])
+  // El plano y la escena usan los mismos vasos, patios interiores y cruces.
+  const areas = [...(town.areas || []), ...(town.pools || []).map(p => ({...p,k:'swimming_pool'}))]
     .filter((a) => a.p && a.p.length >= 3)
     .map((a) => ({ k: a.k, n: a.n || '', p: a.p, area: polyArea(a.p), c: polyCentroid(a.p), bb: bbox(a.p) }))
     .sort((a, b) => b.area - a.area);
@@ -239,7 +240,12 @@ function prepare(town) {
     .sort((a, b) => a.st.z - b.st.z);
 
   const buildings = [];
-  for (const b of town.buildings || []) for (const part of b.parts || []) if (part.p && part.p.length >= 3) buildings.push({ p: part.p, bb: bbox(part.p) });
+  for (const b of town.buildings || []) {
+    if (b.surveyMissing) continue;
+    for (const part of b.parts || []) {
+      if (part.f > 0 && part.p?.length >= 3) buildings.push({ p:part.p, holes:part.h, bb:bbox(part.p) });
+    }
+  }
 
   // Rejilla espacial de geometría (índices ordenados como en las listas: así se respeta el orden de pintado).
   const buckets = new Map();
@@ -331,7 +337,7 @@ function prepare(town) {
   // término municipal (town.muni, ver termino.js): el mapa solo pinta lo de dentro
   const muni = town.muni && Array.isArray(town.muni.p) && town.muni.p.length >= 3 ? town.muni.p : null;
   const mbb = muni ? bbox(muni) : [-half, -half, half, half];
-  return { half, muni, mbb, areas, roads, buildings, buckets, pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
+  return { half, muni, mbb, areas, roads, buildings, buckets, crossings:town.crossings || [], pois, grid, names, chains, namedAreas: areas.filter((a) => a.n) };
 }
 
 // Selección de geometría que toca un rectángulo, en orden de pintado.
@@ -350,7 +356,8 @@ function makeGatherer(D) {
       for (const k of b.b) if (sb[k] !== stamp) { sb[k] = stamp; B.push(k); }
     }
     A.sort((a, b) => a - b); R.sort((a, b) => a - b);
-    return { areas: A.map((k) => D.areas[k]), roads: R.map((k) => D.roads[k]), buildings: B.map((k) => D.buildings[k].p) };
+    const crossings = D.crossings.filter(({px,pz,half}) => px+half>=x0 && px-half<=x1 && pz+half>=z0 && pz-half<=z1);
+    return { areas: A.map((k) => D.areas[k]), roads: R.map((k) => D.roads[k]), buildings: B.map((k) => D.buildings[k]), crossings };
   };
 }
 
@@ -415,13 +422,39 @@ function drawBase(ctx, D, S, s) {
     }
   }
 
+  // Marcas a escala de calle, horneadas en la tesela de mapa.
+  if (s >= 1.15 && S.crossings.length) {
+    ctx.beginPath();
+    for (const {px:x,pz:z,dx,dz,half} of S.crossings) {
+      const count = Math.max(2,Math.round(half*1.65));
+      for (let i=0; i<count; i++) {
+        const d = (2*(i+.5)/count-1)*half;
+        const cx = x-dz*d, cz = z+dx*d;
+        ctx.moveTo(cx-1.45*dx,cz-1.45*dz);
+        ctx.lineTo(cx+1.45*dx,cz+1.45*dz);
+      }
+    }
+    ctx.lineCap = 'butt';
+    ctx.lineWidth = Math.max(.56,px(.85));
+    ctx.strokeStyle = '#9daab0';
+    ctx.stroke();
+  }
   ctx.fillStyle = COL.building;
   ctx.strokeStyle = COL.buildingEdge;
   ctx.lineWidth = Math.min(Math.max(0.3, px(0.8)), px(1.6));
   ctx.beginPath();
-  for (const p of S.buildings) { tracePoly(ctx, p); ctx.closePath(); }
+  for (const {p,holes} of S.buildings) {
+    if (holes?.length) continue;
+    tracePoly(ctx, p); ctx.closePath();
+  }
   ctx.fill();
   if (s >= 0.9) ctx.stroke();
+  for (const {p,holes} of S.buildings) if (holes?.length) {
+    ctx.beginPath(); tracePoly(ctx,p); ctx.closePath();
+    for (const ring of holes) { tracePoly(ctx,ring); ctx.closePath(); }
+    ctx.fill('evenodd');
+    if (s >= .9) ctx.stroke();
+  }
   ctx.restore();
 
   // linde del término: filete crema + trazo cobalto discontinuo (como el marco de un azulejo)
@@ -681,7 +714,9 @@ function createTileCache(D) {
     list.sort((a, b) => a[2] - b[2]);
     let missing = 0;
     ctx.imageSmoothingEnabled = true;
-    ctx.imageSmoothingQuality = 'high';
+    // Filtrado bilineal. La ruta de alta calidad de Chromium puede borrar
+    // teselas al girar y recortar el lienzo circular, incluso estando en caché.
+    ctx.imageSmoothingQuality = 'low';
     for (const [tx, tz] of list) {
       const t = get(li, tx, tz, deadline);
       if (t) { blit(ctx, t); continue; }
@@ -711,12 +746,20 @@ function createTileCache(D) {
       const n = countOf(li);
       for (let tx = 0; tx < n; tx++) for (let tz = 0; tz < n; tz++) if (useful(li, tx, tz)) list.push([li, tx, tz]);
     }
-    const idle = window.requestIdleCallback ? (f) => window.requestIdleCallback(f, { timeout: 400 }) : (f) => setTimeout(f, 30);
-    const step = () => {
+    // No forzar otra tesela de zoom si el hilo está ocupado dibujando.
+    // El mapa base tiene prioridad y las vistas abiertas se pintan bajo demanda.
+    const idle = window.requestIdleCallback
+      ? f => window.requestIdleCallback(f, list[0]?.[0] === 0 ? {timeout: 800} : {})
+      : f => setTimeout(f, 70);
+    const step = deadline => {
+      if (deadline && !deadline.didTimeout && deadline.timeRemaining() < 5) {
+        requestAnimationFrame(() => idle(step));
+        return;
+      }
       const t = list.shift();
       if (!t) return;
       get(t[0], t[1], t[2], Infinity);
-      idle(step);
+      if (list.length) idle(step);
     };
     idle(step);
   }
@@ -1157,8 +1200,13 @@ export function createHud(town) {
   }
 
   /* --------------------------------------------------------------- minimapa */
-  function drawMinimap() {
+  let lastMini = null;
+  function drawMinimap(force = false) {
     const t0 = performance.now();
+    // En reposo basta con refrescar los destellos y el GPS a 12 Hz. En marcha,
+    // al girar o mientras llegan teselas se actualiza en cada fotograma.
+    if (!force && lastMini && t0-lastMini.t < 80 && lastMini.x === st.x && lastMini.z === st.z &&
+      lastMini.heading === st.heading && Math.abs(lastMini.zoom-mmScale) < .001 && lastMini.d === mmD) return;
     const c = mmCtx;
     const C = MM_SIZE / 2;
     c.setTransform(mmD, 0, 0, mmD, 0, 0);
@@ -1190,6 +1238,7 @@ export function createHud(town) {
     const li = tiles.levelFor(MM_SCALE_FOOT * mmD * 1.15);
     // presupuesto: hasta 2,5 ms por frame para pintar teselas nuevas (normalmente 0)
     const missing = tiles.draw(c, li, st.x - r, st.z - r, st.x + r, st.z + r, t0 + 2.5);
+    lastMini = missing ? null : { t:t0, x:st.x, z:st.z, heading:st.heading, zoom:mmScale, d:mmD };
     // precarga del anillo de alrededor si sobra tiempo y no falta nada en pantalla
     if (!missing) tiles.draw(prefetchCtx, li, st.x - r - 90, st.z - r - 90, st.x + r + 90, st.z + r + 90, t0 + 1.5);
     c.restore();
@@ -2108,7 +2157,7 @@ export function createHud(town) {
   }
   function onResize() {
     const d = dprNow();
-    dpr = d; sizeMinimap(); drawMinimap();
+    dpr = d; sizeMinimap(); drawMinimap(true);
     if (mapOpen) { sizeBig(); invalidate(true); labT = 0; }
   }
   window.addEventListener('keydown', onKeyCapture, true);

@@ -6,6 +6,8 @@ import { makeCollider, pointInPoly } from './collide.js';
 import { createPlayer } from './player.js';
 import { makeStream } from './stream.js';
 import { LOD, setLodQuality } from './lod.js';
+import { completeParks } from './parks.js';
+import { streetIndex, streetCrossings } from './street-space.js';
 
 // módulos opcionales (se cargan si existen)
 const opt = import.meta.glob('./{props,hud,landmarks,tapias}.js');
@@ -45,11 +47,16 @@ renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadow
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.62;
 
 const scene = new THREE.Scene();
+// El origen del pueblo es fijo. Cada objeto móvil sigue actualizando su matriz.
+scene.matrixAutoUpdate = false;
 const camera = new THREE.PerspectiveCamera(60, 1, 0.3, 4000);
 scene.fog = new THREE.Fog(0xcfe0ee, 350, 2600);
 
 // cielo y sol de Andalucía
 const sky = new Sky(); sky.scale.setScalar(8000); scene.add(sky);
+// Sky escribe en el plano lejano sin modificar la profundidad. Al dibujarlo
+// tras los opacos se evita calcular la atmósfera detrás de cada pared.
+sky.renderOrder = 100;
 const sunDir = new THREE.Vector3().setFromSphericalCoords(1, THREE.MathUtils.degToRad(42), THREE.MathUtils.degToRad(-140));
 Object.assign(sky.material.uniforms, {});
 sky.material.uniforms.sunPosition.value.copy(sunDir);
@@ -64,8 +71,8 @@ scene.add(sun, sun.target);
 // perfil de arranque: tiempo y heap por fase (window.__phases); ?prof=1 fuerza GC entre fases (Chromium con --js-flags=--expose-gc)
 const PH = window.__phases = []; let phT = performance.now(); const T0 = performance.now();
 const loadEl = document.getElementById('load'), barEl = document.getElementById('load-bar'), msgEl = document.getElementById('load-msg');
-const STEPS = ['datos', 'modulos', 'terreno', 'edificios', 'props', 'hitos', 'tapias', 'aparcados', 'colision', 'jugador', 'hud', 'sistemas', 'entorno'];
-const WEIGHT = [5, 3, 4, 2, 25, 9, 8, 3, 1, 2, 2, 26, 10];     // reparto aproximado del tiempo de carga (%)
+const STEPS = ['datos', 'modulos', 'terreno', 'edificios', 'tapias', 'props', 'hitos', 'aparcados', 'colision', 'jugador', 'hud', 'sistemas', 'entorno'];
+const WEIGHT = [5, 3, 4, 2, 8, 25, 9, 3, 1, 2, 2, 26, 10];     // reparto aproximado del tiempo de carga (%)
 const ACC = WEIGHT.map((w, i) => WEIGHT.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const LABEL = { datos: 'Datos del pueblo', modulos: 'Código', terreno: 'Terreno y ortofoto', edificios: 'Edificios', props: 'Árboles y mobiliario', hitos: 'Monumentos', tapias: 'Tapias y azulejos', aparcados: 'Coches aparcados', colision: 'Colisiones', jugador: 'Jugador', hud: 'Mapa', sistemas: 'Vecinos, tráfico y misiones', entorno: 'Calles cercanas' };
 const tick = () => new Promise(r => setTimeout(r, 0));          // deja pintar la pantalla de carga entre fases
@@ -107,26 +114,57 @@ async function start() {
   if (realTrees) town.realTrees = realTrees;
   // solo Palomares: lo que cae fuera del término municipal no se construye ni sale en el mapa (?todo=1 lo deja)
   if (!Q.has('todo')) { try { const muni = await json('muni.json', 1); if (muni) (await import('./termino.js')).soloTermino(town, muni); } catch (e) { console.warn('término municipal:', e); } }
+  completeParks(town);
+  const streets = streetIndex(town);
+  town.crossings = streetCrossings(town, streets);
   await phase('datos');
   const [facades, props, hudMod, lm] = await Promise.all([load('facades'), load('props'), load('hud'), load('landmarks')]);
   const [tapiasMod, trafficMod] = await Promise.all([load('tapias'), load('traffic')]);
   await phase('modulos');
   const terrain = await loadTerrain(town.meta, renderer, town, { stream });
   scene.add(terrain.group);
+  // Three ya ha actualizado las matrices, pero todavía no ha creado la lista
+  // de dibujo. También cubre cambios bruscos de cámara y el primer fotograma.
+  let street, landmarks, blds;
+  scene.onBeforeRender = (_renderer, _scene, cam) => {
+    if (cam !== camera) return;
+    const frustum = terrain.cull(cam);
+    // Los edificios a espaldas de la cámara todavía pueden dar sombra.
+    // Conservarlos en esos fotogramas si los alcanza el encuadre del sol.
+    const shadow = renderer.shadowMap;
+    let light = null;
+    if (shadow.enabled && (shadow.autoUpdate || shadow.needsUpdate) && sun.castShadow) {
+      sun.shadow.updateMatrices(sun);
+      light = sun.shadow.getFrustum();
+    }
+    blds?.cull(frustum,light);
+    street?.updateStreet?.(cam.position.x, cam.position.z);
+    landmarks?.updateLOD?.(scene, cam);
+  };
   await phase('terreno');
-  const blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, { stream });
+  blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, { stream });
   scene.add(blds.group);
   await phase('edificios');
-  if (props?.buildProps) { try { scene.add(props.buildProps(town, terrain.height, { stream })); } catch (e) { console.warn(e); } }
-  await phase('props');
-  let lmSegs = [];
-  if (lm?.buildLandmarks) { try { const g = lm.buildLandmarks(town, terrain.height); scene.add(g); lmSegs = g.userData.segs || []; } catch (e) { console.warn(e); } }
-  await phase('hitos');
-  const segs = blds.segs.concat(lmSegs);
-  let tapiasUpd = null, parkedUpd = null;
-  if (tapiasMod?.buildTapias) { try { const t = tapiasMod.buildTapias(town, terrain.height, { stream, lod: LOD }); tapiasUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  // Conocer la altura y el retranqueo reales de los cerramientos al podar copas.
+  let fences, parkedUpd = null;
+  try { fences = tapiasMod?.buildTapias?.(town, terrain.height, { stream, lod: LOD, streets, msaa:renderer.getContext().getContextAttributes()?.antialias }); }
+  catch (e) { console.warn(e); }
+  const tapiasUpd = fences?.update;
   await phase('tapias');
-  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }, { lod: LOD }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (props?.buildProps) { try {
+    const g = props.buildProps(town, terrain.height, { stream, streets, walls:fences?.segs });
+    scene.add(g); street = g.userData;
+  } catch (e) { console.warn(e); } }
+  await phase('props');
+  if (lm?.buildLandmarks) { try {
+    const g = lm.buildLandmarks(town, terrain.height, terrain.hTri);
+    scene.add(g); landmarks = g.userData;
+  } catch (e) { console.warn(e); } }
+  await phase('hitos');
+  const segs = blds.segs.concat(landmarks?.segs || [],fences?.segs || []);
+  if (fences) scene.add(fences.group);
+  terrain.indexWalls(segs);
+  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }, { lod: LOD, gates: fences?.segs }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('aparcados');
   const collider = makeCollider(segs);
   await phase('colision');
@@ -156,7 +194,7 @@ async function start() {
   addEventListener('resize', resize); resize();
   // sistemas de juego enchufables: cada src/systems/*.js exporta init(ctx) → { update(dt)? }
   // ctx.lod: distancias de detalle de la calidad ACTUAL (cambian con la tecla G o el autoajuste); ctx.calidad igual
-  const ctx = { quality: QUALITY, get calidad() { return LOD.calidad; }, lod: LOD, stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
+  const ctx = { streets, numberPlates: fences?.numberPlates, gateAddresses: fences?.gateAddresses, quality: QUALITY, get calidad() { return LOD.calidad; }, lod: LOD, stream, blds, THREE, scene, camera, renderer, canvas, town, terrain, player, collider, hud, sun, hemi, sky, sunDir, props, query: Q };
   const systems = [];
   const sysList = Object.entries(systemMods);
   for (const [si, [path, imp]] of sysList.entries()) {
@@ -185,7 +223,9 @@ async function start() {
   // primer fotograma: lo cercano (≲ 250 m) se construye ya; lo demás llega en segundo plano
   player.update(0); if (freeCam) placeFreeCam();
   plan(camera.position.x, camera.position.z, true); parkedUpd?.(camera.position.x, camera.position.z);
-  stream.flush(+(Q.get('flushms') ?? 6000), 250);
+  // Cargar primero el entorno inmediato. El resto de celdas ya está en la
+  // cola por distancia y se termina durante el juego con el presupuesto de pump.
+  stream.flush(+(Q.get('flushms') ?? (QUALITY === 'alta' ? 4800 : 3400)), 250);
   // precalentado de shaders: se compilan ya los programas de todo lo que hay en la escena (también lo que aún
   // está oculto por distancia), para que acercarse a algo nuevo no dé un tirón de compilación en pleno juego
   // (en navegadores automatizados solo con ?precompilar=1: con WebGL por software tarda ~10 s y las pruebas miden la carga)
@@ -230,6 +270,7 @@ async function start() {
     let t = performance.now();
     guard('props', () => props?.updateProps?.(dt, camera)); t = perf.sys('props', t);
     for (const sys of systems) { try { sys.update?.(dt); } catch (e) { if (!sys._err) { sys._err = 1; console.warn('sistema con error (sigue el juego):', sys._name, e); } } t = perf.sys(sys._name, t); }
+    landmarks?.setHour?.(ctx.ambience?.hour ?? 12);
     guard('hud', () => hud?.update({ x: s.x, z: s.z, heading: s.camYaw, speed: s.speed, mode: s.mode, fps })); t = perf.sys('hud', t);
     if (!draw) { perf.frame(performance.now() - t0f); return; }
     if (ctx.renderFrame) { if (!guard('render', () => ctx.renderFrame(dt))) renderer.render(scene, camera); }   // un sistema puede sustituir el render (postprocesado)

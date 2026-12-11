@@ -1,8 +1,7 @@
 // Grupos de pruebas. Cada uno recibe (G, R): G = página del juego (browser.js), R = Report.
 import fs from 'node:fs';
-import path from 'node:path';
 
-const HARNESS = fs.readFileSync(path.join(path.dirname(new URL(import.meta.url).pathname), 'harness.page.js'), 'utf8');
+const HARNESS = fs.readFileSync(new URL('./harness.page.js', import.meta.url), 'utf8');
 export async function inject(G) { if (!G.harness) { await G.page.addScriptTag({ content: HARNESS }); G.harness = true; } }
 
 const sysErrors = ws => ws.filter(w => /^(sistema |módulo |error en )/.test(w));
@@ -43,6 +42,53 @@ export async function geometria(G, R) {
     let st = null; g.scene.traverse(o => { if (!st && o.userData?.stats && 'malColocados' in o.userData.stats) st = o.userData.stats; });
     if (!st) { const p = g.scene.children.find(o => o.userData?.counts && 'malColocados' in o.userData.counts); if (p) st = p.userData.counts; }
     out.mob = st ? { n: st.malColocados, tipos: st.malColocadosPorTipo || null } : { na: 'userData.stats.malColocados (props-street)' };
+    // Atravesar los accesos desde la acera, con el mismo colisionador del jugador.
+    // Al lado debe seguir habiendo malla, y el patio junto a El Caballo sigue cerrado.
+    const crosses = (...p) => g.ctx.collider.crosses(...p);
+    out.blocked = [
+      [-378,663,-381,670], [-346,678,-350,684],    // Gines
+      [-474,-523,-469,-515], [-416,-452,-409,-455], // Rosado
+      [-1512,482,-1508,490], [-1842,651,-1838,660], // San Antonio
+      [-819,398,-814,400],                         // Gelves
+    ].filter(([x,z,bx,bz]) => {
+      if (crosses(x,z,bx,bz)) return true;
+      // WALK.r de player.js. Un hueco puede dejar pasar un rayo, pero rozar
+      // al jugador con un poste, una papelera o un árbol.
+      for (let i=0; i<=50; i++) {
+        const p = { x:x+(bx-x)*i/50, z:z+(bz-z)*i/50 };
+        if (g.ctx.collider.resolve(p,.32,{ mask:1, skipCars:true })) return true;
+      }
+      return false;
+    });
+    out.missing = [
+      [-395,654,-395,661], [-495,-514,-495,-502], [-996,-57,-1003,-50],
+    ].filter(p => !crosses(...p));
+    out.games = g.town.areas.filter(a => a.k === 'playground' && a.p.some(([x,z]) => x > -395 && x < -350 && z > 680 && z < 712)).length;
+    // Medir los troncos con colisión después de aplicar las fichas y los hitos.
+    const { inRoadway, rwEdges } = g.ctx.streets;
+    const trees = g.ctx.collider.circles.filter(c => c.ref?.kind === 'arbol');
+    const reserved = [...g.town.pools, ...g.town.areas.filter(a => /^(pitch|swimming_pool|fountain|playground)$/.test(a.k))];
+    out.trees = trees.length;
+    out.roadTrees = trees.filter(c => inRoadway(c.x,c.z)).length;
+    out.fieldTrees = trees.filter(c => reserved.some(a => T.pip(c.x,c.z,a.p) && !a.h?.some(h => T.pip(c.x,c.z,h)))).length;
+    out.roadWalls = 0;
+    for (const s of g.ctx.collider.segs) {
+      if (!s.tipo || s.tipo === 'equipamiento') continue;
+      for (const t of [0,.25,.5,.75,1]) {
+        const x = s[0]+(s[2]-s[0])*t, z = s[1]+(s[3]-s[1])*t;
+        if (inRoadway(x,z) && rwEdges.dist(x,z,.2) > .15) { out.roadWalls++; break; }
+      }
+    }
+    out.aljarafe = g.town.crossings.filter(q => Math.hypot(q.px+1243,q.pz-326) < 6);
+    out.trunks = 0;
+    g.scene.traverse(o => {
+      if (!o.isInstancedMesh || !/^trees-[a-z]+$/.test(o.name)) return;
+      const m = o.instanceMatrix.array;
+      for (let i=0; i<o.count; i++) {
+        const x = m[i*16+12], z = m[i*16+14];
+        if ((x > -379 && x < -364 && z > 692 && z < 702) || (x > 31 && x < 52 && z > 80 && z < 88)) out.trunks++;
+      }
+    });
     // coches aparcados
     const pk = g.scene.getObjectByName('parked-cars');
     if (!pk?.userData?.cars) out.pk = { na: "scene 'parked-cars'.userData.cars" };
@@ -77,8 +123,30 @@ export async function geometria(G, R) {
     else { let n = 0; lm.traverse(o => { if (o.isMesh) n++; }); out.lm = { n }; }
     // carriles del tráfico: puntos dentro de edificios / fuera del término
     out.lanes = T.trafficNA ? { na: T.trafficNA } : T.laneStats();
+    // Comprobar el mapa después de girar y reutilizar las teselas de la caché.
+    // En Chromium podían quedar solo el aro, la flecha y un cuadrante del mapa.
+    const mini = document.querySelector('.hud-minimap canvas');
+    out.holes = 0;
+    for (const heading of [0,1.9,-.6]) {
+      g.ctx.hud.update({x:27, z:76, heading, mode:'pie', speed:0});
+      const n = Math.floor(mini.width/2);
+      const pixels = mini.getContext('2d').getImageData(n>>1,n>>1,n,n).data;
+      for (let i=3; i<pixels.length; i+=4) if (pixels[i]<250) out.holes++;
+    }
+    const player = g.player.state;
+    g.ctx.hud.update({ x:player.x, z:player.z, heading:player.camYaw, mode:player.mode, speed:player.speed });
     return out;
   });
+  R.check('geometria.minimapa', { group: gr, label: 'píxeles transparentes en el centro del minimapa', value: o.holes, eq: 0 });
+  R.check('geometria.pasosParques', { group: gr, label: 'accesos a parques bloqueados', value: o.blocked.length, eq: 0, detail: JSON.stringify(o.blocked) });
+  R.check('geometria.cierres', { group: gr, label: 'cierres laterales perdidos', value: o.missing.length, eq: 0, detail: JSON.stringify(o.missing) });
+  R.check('geometria.juegosGines', { group: gr, label: 'zona de juegos de Gines en el mapa', value: o.games, eq: 1 });
+  R.check('geometria.arbolesJuegos', { group: gr, label: 'árboles sobre el caucho de Gines y Las Moreras', value: o.trunks, eq: 0 });
+  R.check('geometria.troncos', { group: gr, label: 'troncos con colisión examinados', value: o.trees, min: 10000 });
+  R.check('geometria.arbolesCalzada', { group: gr, label: 'troncos dentro del asfalto', value: o.roadTrees, eq: 0 });
+  R.check('geometria.arbolesPistas', { group: gr, label: 'troncos dentro de pistas, piscinas, fuentes o juegos', value: o.fieldTrees, eq: 0 });
+  R.check('geometria.tapiasCalzada', { group: gr, label: 'tramos de cerramiento a más de 15 cm dentro del asfalto', value: o.roadWalls, eq: 0 });
+  R.check('geometria.pasoAljarafe', { group: gr, label: 'un solo paso para los dos sentidos del Aljarafe', value: o.aljarafe.length === 1 && o.aljarafe[0].paired ? 1 : 0, eq: 1 });
   if (o.mob.na) R.na('geometria.mobiliarioMalColocado', gr, '', o.mob.na);
   else R.check('geometria.mobiliarioMalColocado', { group: gr, label: 'mobiliario en edificio/calzada/isleta/parcela', value: o.mob.n ?? 0, max: 0, detail: o.mob.tipos ? JSON.stringify(o.mob.tipos) : '' });
   if (o.pk.na) R.na('geometria.aparcadosEnEdificio', gr, '', o.pk.na);
@@ -116,6 +184,13 @@ export async function simulacion(G, R) {
   }
   R.check('simulacion.pasos', { group: gr, label: 'pasos de 1/30 s sin excepción', value: steps, eq: 900, detail: err || '' });
   R.check('simulacion.nan', { group: gr, label: 'posiciones NaN (jugador, vehículos, peatones)', value: nan ? nan.nBad : 0, eq: 0, detail: nan ? nan.bad.join(',') : '' });
+  const wrongWheels = await G.ev(() => {
+    const g = window.__game, cars = g.ctx.npc.vehicles.filter(v => v.active);
+    const count = cars.reduce((n,v) => n+v.tp.wheels.length,0);
+    const wheels = g.scene.children.filter(m => m.name === 'npc-wheels');
+    return wheels.length === 2 && wheels.every(m => m.count === count) ? 0 : 1;
+  });
+  R.check('simulacion.ruedas', { group: gr, label: 'neumáticos y llantas de vehículos activos', value: wrongWheels, eq: 0 });
   const ent = await G.ev(() => window.__T.nanScan());
   R.check('simulacion.vehiculosActivos', { group: gr, label: 'vehículos activos tras 30 s', value: ent.nv, min: 1 });
   R.check('simulacion.peatonesActivos', { group: gr, label: 'peatones activos tras 30 s', value: ent.np, min: 1 });

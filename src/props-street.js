@@ -9,9 +9,11 @@
 // instancias a menos de R metros de la cámara (un draw call por tipo, triángulos acotados).
 import * as THREE from 'three';
 import { LOD } from './lod.js';
+import { cableMaterial } from './cables.js';
+import { GINES, parkEquipment } from './parks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './props-models.js';
-import { inPolygon } from './collide.js';
+import { bbox, polyIndex, edgeIndex, streetIndex } from './street-space.js';
 
 // ───────────────────────── utilidades ─────────────────────────
 function h2(x, z, k = 0) {
@@ -26,80 +28,11 @@ function pip(x, z, p) {
   }
   return c;
 }
-function bbox(p) { let x0 = 1e9, z0 = 1e9, x1 = -1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; } return [x0, z0, x1, z1]; }
+
 function centroid(p) { let x = 0, z = 0; for (const q of p) { x += q[0]; z += q[1]; } return [x / p.length, z / p.length]; }
 function areaOf(p) { let a = 0; for (let i = 0; i < p.length; i++) { const q = p[(i + 1) % p.length]; a += p[i][0] * q[1] - q[0] * p[i][1]; } return Math.abs(a / 2); }
 const key = (i, j) => i * 100003 + j;
 
-// índice de polígonos (con huecos) por celdas
-function polyIndex(polys, cell) {
-  const grid = new Map();
-  polys.forEach(pl => {
-    const b = pl.bb || bbox(pl.p);
-    for (let i = Math.floor(b[0] / cell); i <= Math.floor(b[2] / cell); i++) for (let j = Math.floor(b[1] / cell); j <= Math.floor(b[3] / cell); j++) {
-      const k = key(i, j); let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(pl);
-    }
-  });
-  return (x, z) => {
-    const L = grid.get(key(Math.floor(x / cell), Math.floor(z / cell)));
-    if (!L) return null;
-    for (const pl of L) if (inPolygon(pl, x, z)) return pl;   // franjas de aristas: los polígonos de calzada tienen miles de vértices
-    return null;
-  };
-}
-
-// índice de aristas: rayos y distancia mínima
-function edgeIndex(rings, cell) {
-  const grid = new Map(), E = [];
-  for (const ring of rings) {
-    for (let i = 0, n = ring.length; i < n; i++) {
-      const a = ring[i], b = ring[(i + 1) % n], id = E.length; E.push([a[0], a[1], b[0], b[1]]);
-      for (let gi = Math.floor(Math.min(a[0], b[0]) / cell); gi <= Math.floor(Math.max(a[0], b[0]) / cell); gi++)
-        for (let gj = Math.floor(Math.min(a[1], b[1]) / cell); gj <= Math.floor(Math.max(a[1], b[1]) / cell); gj++) {
-          const k = key(gi, gj); let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(id);
-        }
-    }
-  }
-  let stamp = 1; const seen = new Uint32Array(E.length);
-  function ray(x, z, dx, dz, maxT) {
-    let best = maxT; stamp++;
-    // recorre las celdas a lo largo del rayo (DDA simple con paso de media celda)
-    const n = Math.ceil(maxT / (cell * 0.5)) + 1;
-    let lastK = null;
-    for (let s = 0; s <= n; s++) {
-      const t = Math.min(maxT, s * cell * 0.5);
-      if (t > best + cell) break;
-      const cx = Math.floor((x + dx * t) / cell), cz = Math.floor((z + dz * t) / cell);
-      for (let oi = -1; oi <= 1; oi++) for (let oj = -1; oj <= 1; oj++) {
-        if ((oi || oj) && s > 0) continue;
-        const k = key(cx + oi, cz + oj); if (k === lastK) continue;
-        const L = grid.get(k); if (!L) continue;
-        for (const id of L) {
-          if (seen[id] === stamp) continue; seen[id] = stamp;
-          const e = E[id], ex = e[2] - e[0], ez = e[3] - e[1], den = dx * ez - dz * ex;
-          if (Math.abs(den) < 1e-9) continue;
-          const wx = e[0] - x, wz = e[1] - z, tt = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
-          if (tt >= 0 && tt < best && u >= 0 && u <= 1) best = tt;
-        }
-      }
-      lastK = key(cx, cz);
-    }
-    return best;
-  }
-  function dist(x, z, r) {
-    let best = r;
-    for (let gi = Math.floor((x - r) / cell); gi <= Math.floor((x + r) / cell); gi++) for (let gj = Math.floor((z - r) / cell); gj <= Math.floor((z + r) / cell); gj++) {
-      const L = grid.get(key(gi, gj)); if (!L) continue;
-      for (const id of L) {
-        const e = E[id], ex = e[2] - e[0], ez = e[3] - e[1], l2 = ex * ex + ez * ez || 1e-9;
-        let t = ((x - e[0]) * ex + (z - e[1]) * ez) / l2; t = t < 0 ? 0 : t > 1 ? 1 : t;
-        const d = Math.hypot(e[0] + ex * t - x, e[1] + ez * t - z); if (d < best) best = d;
-      }
-    }
-    return best;
-  }
-  return { ray, dist };
-}
 
 // ocupación: círculos ya colocados
 class Occ {
@@ -166,7 +99,8 @@ class CellSet {
       const a = this.cells.get(key(i, j)); if (!a) continue;
       for (const id of a) {
         const d2 = (this.pos[id * 2] - cx) ** 2 + (this.pos[id * 2 + 1] - cz) ** 2;
-        if (d2 > R1 * R1 || d2 < R0 * R0) continue;
+        const from = this.from?.[id] != null ? this.from[id] * k : R0;
+        if (d2 > R1 * R1 || d2 < from * from) continue;
         im.set(this.M.subarray(id * 16, id * 16 + 16), n * 16);
         if (ic) { ic[n * 3] = this.C[id * 3]; ic[n * 3 + 1] = this.C[id * 3 + 1]; ic[n * 3 + 2] = this.C[id * 3 + 2]; }
         n++;
@@ -472,12 +406,12 @@ export function buildStreet(o) {
   const core = (x, z) => Math.hypot(x - CORE[0], z - CORE[1]) < CORE_R;
 
   // ── índices ──
-  const roadway = (town.roadway || []).map(r => ({ ...r, bb: bbox(r.p) }));
-  const inRoadway = polyIndex(roadway, 25);
-  const rwEdges = edgeIndex(roadway.flatMap(r => [r.p, ...(r.h || [])]), 8);
+  const { roadway, inRoadway, rwEdges } = o.streets || streetIndex(town);
   const parcels = (town.parcels || []).filter(q => q.p && q.p.length > 2).map(q => ({ p: q.p, bb: bbox(q.p) }));
-  const inParcel = polyIndex(parcels, 20);
-  const pEdges = edgeIndex(parcels.map(q => q.p), 8);
+  const parcelAt = polyIndex(parcels, 20);
+  const publicSpace = polyIndex((town.areas || []).filter(a => /^(park|playground)$/.test(a.k)).map(a => ({ p: a.p, bb: bbox(a.p) })), 25);
+  const inParcel = (x, z) => parcelAt(x,z) && !publicSpace(x,z);
+  const pEdges = o.pEdges || edgeIndex(parcels.map(q => q.p), 8);
   const parts = [];
   for (const b of town.buildings || []) for (const pa of b.parts || []) if (pa.f > 0 && pa.p?.length > 2) parts.push({ p: pa.p, bb: bbox(pa.p), top: (b.g1 ?? 0) + pa.f * 3.1, g1: b.g1 ?? 0, f: pa.f });
   const partAt = polyIndex(parts, 16);
@@ -546,7 +480,7 @@ export function buildStreet(o) {
   // punto libre sobre acera/plaza: fuera de calzada (con margen), de isletas, edificios y parcelas, y separado
   // edgeM de los linderos (donde van las tapias) y de las tapias/setos de OSM
   const okSpot = (x, z, r, roadM = 0.25, bldM = 0.3, edgeM = Math.min(0.12 + r * 0.45, 0.6)) => inBounds(x, z, 1) && !inRoadway(x, z) && rwEdges.dist(x, z, roadM + 0.01) > roadM
-    && !islandAt(x, z) && !inBuilding(x, z, bldM) && !inParcel(x, z) && occ.free(x, z, r)
+    && !islandAt(x, z) && !inBuilding(x, z, bldM) && !inParcel(x, z) && !parkEquipment(x,z) && occ.free(x, z, r)
     && (edgeM <= 0 || (pEdges.dist(x, z, edgeM + 0.01) > edgeM && wallEdges.dist(x, z, edgeM + 0.01) > edgeM));
 
   // nodos de cruce
@@ -605,7 +539,7 @@ export function buildStreet(o) {
   const matFlat = M.streetMaterial({ roughness: 0.9, metalness: 0, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
   const fern = M.geoFernandina(), bac = M.geoBaculo(9), wall = M.geoFarolPared();
   const sets = {
-    fernandina: new CellSet('fernandina', fern.geo, matMetal, { r1: 150 }),
+    fernandina: new CellSet('fernandina', fern.geo, matMetal, { r1: 84 }),
     baculo: new CellSet('baculo', bac.geo, matMetal, { r1: 170 }),
     farolPared: new CellSet('farol-pared', wall.geo, matMetal, { r1: 110 }),
     farolLejos: new CellSet('farol-lejos', M.geoFarolLejos(), matMetal, { r0: 150, r1: 520, cast: false }),
@@ -680,7 +614,7 @@ export function buildStreet(o) {
     let to = null;
     for (let d = 0.8; d <= 5 && !to; d += 0.6) for (let a = 0; a < 12; a++) {
       const x = t.x + Math.cos(a * Math.PI / 6) * d, z = t.z + Math.sin(a * Math.PI / 6) * d;
-      if (inParcel(x, z) && !inBuilding(x, z, 0.5) && pEdges.dist(x, z, 0.7) > 0.6) { to = [x, z]; break; }
+      if (inParcel(x, z) && o.validTree(x, z) && !inBuilding(x, z, 0.5) && pEdges.dist(x, z, 0.7) > 0.6) { to = [x, z]; break; }
     }
     if (to) { t.x = to[0]; t.z = to[1]; t.y = gh(to[0], to[1]) - 0.06; tGrid.addPoint(to[0], to[1]); cnt('arbolesAlJardin'); }
     else { t.drop = true; cnt('arbolesQuitados'); }
@@ -720,7 +654,8 @@ export function buildStreet(o) {
           if (P.S.curb == null || P.w < 1.7 || jOcc.near(smp.x, smp.z, 6) || crossOcc.near(P.x, P.z, 3)) continue;
           if (tGrid.near(P.x, P.z, sp.treeSpacing * 0.6)) { next[k] = smp.s + sp.treeSpacing * 0.5; continue; }
           if (!okSpot(P.x, P.z, 0.5, 0.3, 0.6)) continue;
-          o.addTree(pickSp(sp, P.x, P.z), P.x, P.z, 0, sp.young); cnt('arbolesRelleno');
+          if (!o.addTree(pickSp(sp, P.x, P.z), P.x, P.z, 0, sp.young)) continue;
+          cnt('arbolesRelleno');
           next[k] = smp.s + sp.treeSpacing;
         }
       }
@@ -731,6 +666,7 @@ export function buildStreet(o) {
   for (const t of treePts) occ.add(t[0], t[1], 0.45);
 
   // poste de señal a la derecha del sentido de marcha (dx,dz), en (x,z) del eje; la placa mira a los que llegan
+  const ringSigns = [];
   const placeSign = (geo, x, z, dx, dz, kind) => {
     const rx = -dz, rz = dx;   // derecha
     const onRw = !!inRoadway(x, z);
@@ -740,25 +676,16 @@ export function buildStreet(o) {
         const c = curb != null && curb < 14 ? curb : 3;
         const px = x + rx * (c + off) + dx * along, pz = z + rz * (c + off) + dz * along;
         if (!okSpot(px, pz, 0.25, 0.2, 0.25)) continue;
+        // El poste de glorieta ya incluye el triángulo de ceda el paso.
+        if ((kind === 'cedaPaso' || kind === 'entradaGlorieta') &&
+            ringSigns.some(q => q.dx*dx+q.dz*dz > .65 && (q.x-px)**2+(q.z-pz)**2 < 6.5**2)) return false;
+        if (kind === 'entradaGlorieta') ringSigns.push({x:px,z:pz,dx,dz});
         solid.put(geo, px, gh(px, pz) - 0.05, pz, Math.atan2(-dx, -dz));
         occ.add(px, pz, 0.3); inc(kind); return true;
       }
     }
     return false;
   };
-  for (const poi of town.pois || []) {
-    if (poi.k !== 'stop' && poi.k !== 'give_way') continue;
-    const [x, z] = poi.p; if (!inBounds(x, z, 2)) continue;
-    const n = nearestRoad(x, z, 8); if (!n) continue;
-    const r = roads[n.ri];
-    // sentido de marcha: hacia el cruce más próximo de la vía (el nodo stop/ceda está justo antes)
-    let bestJ = null;
-    r.p.forEach((q, vi) => { const s = nodeRoads.get(nk(q)); if (s && s.size > 1) { const d = Math.hypot(q[0] - x, q[1] - z); if (!bestJ || d < bestJ.d) bestJ = { d, vi }; } });
-    let dx = n.dx, dz = n.dz;
-    if (bestJ && bestJ.vi <= n.i) { dx = -dx; dz = -dz; }
-    if (bestJ && bestJ.d > 0.5) { const q = r.p[bestJ.vi]; const l = Math.hypot(q[0] - x, q[1] - z); dx = (q[0] - x) / l; dz = (q[1] - z) / l; }
-    placeSign(poi.k === 'stop' ? G.stop : G.ceda, n.px - dx * 1.5, n.pz - dz * 1.5, dx, dz, poi.k === 'stop' ? 'stop' : 'cedaPaso');
-  }
   // entradas de glorieta: R-402 + R-1 a la derecha, unos 9 m antes del anillo (no en las salidas de sentido único)
   for (const [cx, cz, R] of rbouts) {
     if (R < 4 || !inBounds(cx, cz, 2)) continue;
@@ -781,16 +708,26 @@ export function buildStreet(o) {
       }
     });
   }
-  // pasos de peatones: S-13 a cada lado (60 %) y pilonas flanqueando el rebaje
-  const crossings = [];
   for (const poi of town.pois || []) {
-    if (poi.k !== 'crossing') continue;
+    if (poi.k !== 'stop' && poi.k !== 'give_way') continue;
     const [x, z] = poi.p; if (!inBounds(x, z, 2)) continue;
-    const n = nearestRoad(x, z, 6); if (!n) continue;
-    crossings.push(n);
-    if (h2(x, z, 301) < 0.6) {
-      placeSign(G.peatones, n.px - n.dx * 1.0, n.pz - n.dz * 1.0, n.dx, n.dz, 'pasoPeatones');
-      placeSign(G.peatones, n.px + n.dx * 1.0, n.pz + n.dz * 1.0, -n.dx, -n.dz, 'pasoPeatones');
+    const n = nearestRoad(x, z, 8); if (!n) continue;
+    const r = roads[n.ri];
+    // sentido de marcha: hacia el cruce más próximo de la vía (el nodo stop/ceda está justo antes)
+    let bestJ = null;
+    r.p.forEach((q, vi) => { const s = nodeRoads.get(nk(q)); if (s && s.size > 1) { const d = Math.hypot(q[0] - x, q[1] - z); if (!bestJ || d < bestJ.d) bestJ = { d, vi }; } });
+    let dx = n.dx, dz = n.dz;
+    if (bestJ && bestJ.vi <= n.i) { dx = -dx; dz = -dz; }
+    if (bestJ && bestJ.d > 0.5) { const q = r.p[bestJ.vi]; const l = Math.hypot(q[0] - x, q[1] - z); dx = (q[0] - x) / l; dz = (q[1] - z) / l; }
+    placeSign(poi.k === 'stop' ? G.stop : G.ceda, n.px - dx * 1.5, n.pz - dz * 1.5, dx, dz, poi.k === 'stop' ? 'stop' : 'cedaPaso');
+  }
+  // pasos de peatones: S-13 a cada lado (60 %) y pilonas flanqueando el rebaje
+  const crossings = town.crossings || [];
+  for (const n of crossings) {
+    if (h2(n.px,n.pz,301) < .6) {
+      for (const s of [-1,1]) {
+        placeSign(G.peatones, n.px-s*n.dx*2.35, n.pz-s*n.dz*2.35, s*n.dx, s*n.dz, 'pasoPeatones');
+      }
     }
   }
   // dirección prohibida al final de cada vía de sentido único que desemboca en otra calle
@@ -880,7 +817,13 @@ export function buildStreet(o) {
       occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'villa' ? 'farolesVilla' : kind === 'columna' ? 'columnas' : 'postesFarola');
       return;
     }
-    else { sets.fernandina.add(x, y, z, yaw); addLampLights(fern.lights, x, y, z, yaw); sets.farolLejos.add(x, y, z, yaw, 1, 4.5, '#1a1b1d'); }
+    else {
+      sets.fernandina.add(x, y, z, yaw); addLampLights(fern.lights, x, y, z, yaw);
+      // La columna de fundición completa tiene más de 2000 triángulos.
+      // Conservar el registro de la física al cambiar al modelo lejano.
+      (sets.farolLejos.from ||= [])[sets.farolLejos.count] = sets.fernandina.r1;
+      sets.farolLejos.add(x, y, z, yaw, 1, 4.5, '#1a1b1d');
+    }
     occ.add(x, z, 0.3); lampOcc.add(x, z, 0); inc(kind === 'baculo' ? 'baculos' : 'fernandinas');
   };
   // farola de pie en la acera del lado sd; true si cabe
@@ -1052,9 +995,14 @@ export function buildStreet(o) {
     if (!okSpot(x, z, 1.0, 0.8, 0.9) || tGrid.near(x, z, 1.4)) return false;
     sets.banco.add(x, gh(x, z), z, yaw); occ.add(x, z, 1.0); benches.push([x, z, yaw]); inc('bancos'); return true;
   };
+  // Bancos orientados hacia los juegos y los paseos, fuera de la zona de caída.
+  for (const [x,z,yaw] of [[35,73,0],[44,73,0],[26,84,1.57],[55,85,-1.57],
+    [6,78,1.57],[36,56,1.57],[50,68,Math.PI],[-388,705,1.1],[-359,688,-2.5],
+    [-378,712,Math.PI],[-384,671,-1],[-468,-431,0.86],[-450,-416,-2.3]]) addBench(x,z,yaw);
   for (const a of areas) {
     if (!inBounds(...centroid(a.p))) continue;
-    if ((a.k === 'plaza' && /andaluc/i.test(a.n || ''))) continue;   // sus bancos de fundición van en landmarks.js
+    if (a.k === 'plaza' && /andaluc/i.test(a.n || '')) continue;   // sus bancos de fundición van en landmarks.js
+    if (/morera/i.test(a.n || '') || a.parcel === GINES || (a.k === 'playground' && parkEquipment(...centroid(a.p)))) continue;
     if (a.k === 'plaza' || a.k === 'playground') {
       const [cx, cz] = centroid(a.p), step = a.k === 'plaza' ? 9 : 8;
       let next = step * 0.5, acc = 0;
@@ -1260,7 +1208,7 @@ export function buildStreet(o) {
     for (const sd of [1, -1]) {
       const rx = -n.dz * sd, rz = n.dx * sd;
       const curb = inRoadway(n.px, n.pz) ? rwEdges.ray(n.px, n.pz, rx, rz, 14) : null; if (curb == null || curb > 13) continue;
-      for (const al of [-1.7, 1.7]) {
+      for (const al of [-2.25, 2.25]) {
         const x = n.px + rx * (curb + 0.3) + n.dx * al, z = n.pz + rz * (curb + 0.3) + n.dz * al;
         if (okSpot(x, z, 0.15, 0.1, 0.3)) { sets.pilona.add(x, gh(x, z) - 0.02, z, 0); occ.add(x, z, 0.2); inc('pilonas'); }
       }
@@ -1420,7 +1368,7 @@ export function buildStreet(o) {
   counts.triFijos = Math.round(solid.tris || 0); counts.triSuelo = Math.round(flat.tris || 0);
   if (wires.length) {
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(wires, 3));
-    const lines = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x1c1c1e }));
+    const lines = new THREE.LineSegments(g, cableMaterial(0x1c1c1e));
     lines.name = 'street-cables'; lines.frustumCulled = true; g.computeBoundingSphere();
     group.add(lines); counts.cableSegs = wires.length / 6;
   }
@@ -1428,23 +1376,17 @@ export function buildStreet(o) {
 
   // el actualizador se crea fuera de esta función: así su cierre no retiene los índices y muestras de la
   // construcción (cientos de MB en el término completo)
-  const update = makeUpdater(group, sets, solid, flat, matMetal);
+  const update = makeUpdater(sets, solid, flat);
   group.userData.sets = sets; group.userData.debug = debug;
   return { group, lampPositions, counts, update };
 }
-function makeUpdater(group, sets, solid, flat, matMetal) {
-  let lx = 1e9, lz = 1e9, lfx = 1e9, lfz = 1e9;
+function makeUpdater(sets, solid, flat) {
+  let lx = 1e9, lz = 1e9, lfx = 1e9, lfz = 1e9, quality;
   const update = (x, z, force = false) => {
+    if (quality !== LOD.calidad) { quality = LOD.calidad; force = true; }
     if (force || (x - lx) ** 2 + (z - lz) ** 2 > 36) { lx = x; lz = z; for (const s of Object.values(sets)) s.update(x, z); }
     if (force || (x - lfx) ** 2 + (z - lfz) ** 2 > 400) { lfx = x; lfz = z; solid.update(x, z); flat.update(x, z); }
   };
-  // la cámara que de verdad se usa para dibujar (cámara libre, cinemáticas…) manda: un objeto sin
-  // geometría que no se recorta nunca recibe onBeforeRender en cada fotograma sin coste de dibujo
-  const hook = new THREE.Mesh(new THREE.BufferGeometry(), matMetal);
-  hook.geometry.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-  hook.geometry.setDrawRange(0, 0); hook.frustumCulled = false; hook.name = 'street-camara';
-  hook.onBeforeRender = (r, sc, cam) => { if (cam.isPerspectiveCamera) update(cam.position.x, cam.position.z); };
-  group.add(hook);
   return update;
 }
 // prototipos que dependen del atlas (se crean al importar el módulo, son baratos)

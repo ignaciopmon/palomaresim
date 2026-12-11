@@ -1794,18 +1794,18 @@ export async function init(ctx) {
   const tires = new THREE.InstancedMesh(VT.tireG, VT.tireM, NW), rims = new THREE.InstancedMesh(VT.rimG, VT.rimM, NW);
   for (const m of [tires, rims]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.visible = false; m.castShadow = true; for (let i = 0; i < NW; i++) m.setMatrixAt(i, ZERO); scene.add(m); m.name = 'npc-wheels'; }
   {
-    let wi = 0; const cnt = {};
+    const cnt = {};
     fleet.forEach((type, id) => {
       const tp = VT.T[type], mk = type;
       const v = {
-        id, type: mk.startsWith('car_') ? 'car' : mk, mk, tp, slot: (cnt[mk] = (cnt[mk] ?? -1) + 1), wheel0: wi, x: 0, z: 0, y: 0, h: 0, v: 0, yawRate: 0, steer: 0, spin: 0, pitch: 0, roll: 0,
+        id, type: mk.startsWith('car_') ? 'car' : mk, mk, tp, slot: (cnt[mk] = (cnt[mk] ?? -1) + 1), wheel0: 0, x: 0, z: 0, y: 0, h: 0, v: 0, yawRate: 0, steer: 0, spin: 0, pitch: 0, roll: 0,
         P: [], k: 0, s: 0, J: [], CR: [], lane: null, last: null, active: false, braking: false, blink: 0, mode: 'drive', modeT: 0,
         drv: lerp(0.9, 1.08, rand()), T: lerp(1.0, 1.5, rand()), color: tp.kind && Models.kindColor ? Models.kindColor(pick(tp.colors), tp.kind) : pick(tp.colors), halfL: tp.halfL, halfW: tp.halfW, limit: '',
         off: 0, offT: 0, passS: 0, waitT: 0, faceT: 0, holdT: 0, revS: 0, revBlk: 0, backReq: 0, stall: 0, stun: 0, vetoT: 0,
         honked: false, honkCD: 0, crashCD: 0, sirenT: 0, plan: null, nextPark: 60 + rand() * 200, route: null, avoid: null, yieldC: null,
         bus: tp.bus ? { queue: [], at: null, doors: 0, req: false, hold: 0, vb: null } : null, cors: new Set(), wf: null, wk: '', ovrT: 0, unstickT: 0, npcV: true, line: null, liApp: 0, lsegs: [], retryT: 0, sol: null, rerouteT: 0, stuckLong: 0, cantBack: -1e9, stillWait: 0, passFailT: 0, revWhy: "",
       };
-      wi += tp.wheels.length;
+
       vMeshes[mk].forEach(m => { if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(+v.color)); });
       vehicles.push(v);
     });
@@ -3409,7 +3409,7 @@ export async function init(ctx) {
 
   function renderVehicle(v, dt) {
     const tp = v.tp, ms = vMeshes[v.mk || v.type];
-    if (!v.active) { for (const m of ms) m.setMatrixAt(v.slot, ZERO); for (let w = 0; w < tp.wheels.length; w++) { tires.setMatrixAt(v.wheel0 + w, ZERO); rims.setMatrixAt(v.wheel0 + w, ZERO); } return; }
+    if (!v.active) return;
     const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = tp.halfL * 0.65, hw = tp.moto ? 0 : tp.halfW * 0.8;
     const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);
     const hR = hw ? terrain.height(v.x + rx * hw, v.z + rz * hw) : 0, hL = hw ? terrain.height(v.x - rx * hw, v.z - rz * hw) : 0;
@@ -3425,7 +3425,8 @@ export async function init(ctx) {
     const onL = blinkOn && (v.blink === -1 || v.blink === 2), onR = blinkOn && (v.blink === 1 || v.blink === 2);
     for (const m of ms) {
       m.setMatrixAt(v.slot, mR);
-      if (m.material === VT.tail) m.setColorAt(v.slot, col.setHex(v.braking && !parked ? 0xff2a18 : parked ? 0x3a0806 : night > 0.3 ? 0xa0140c : 0x6a0c0a));
+      if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(+v.color));
+      else if (m.material === VT.tail) m.setColorAt(v.slot, col.setHex(v.braking && !parked ? 0xff2a18 : parked ? 0x3a0806 : night > 0.3 ? 0xa0140c : 0x6a0c0a));
       else if (m.material === VT.indL) m.setColorAt(v.slot, col.setHex(onL ? 0xffa81a : 0x3b2a0e));
       else if (m.material === VT.indR) m.setColorAt(v.slot, col.setHex(onR ? 0xffa81a : 0x3b2a0e));
     }
@@ -4120,7 +4121,17 @@ export async function init(ctx) {
     }
     cycT -= dt; if (cycT <= 0) { cycT = 0.25; breakCycles(); }
     const tD = performance.now();
-    for (const v of vehicles) renderVehicle(v, dt);
+    // Dibujar un prefijo compacto. El id del vehículo no cambia. Los daños
+    // leen v.slot después del render y necesitan la posición de este fotograma.
+    let wheelCount = 0;
+    for (const k in vBox) vBox[k].used = 0;
+    for (const v of vehicles) {
+      if (!v.active) continue;
+      v.slot = vBox[v.mk || v.type].used++;
+      v.wheel0 = wheelCount;
+      wheelCount += v.tp.wheels.length;
+      renderVehicle(v, dt);
+    }
     // luces: faros encendidos al anochecer y charcos de luz en el suelo
     VT.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
     beamMat.opacity = 0.55 * clamp((night - 0.3) / 0.4, 0, 1);
@@ -4150,13 +4161,14 @@ export async function init(ctx) {
       for (const m of vMeshes[k]) {
         m.visible = vis;
         if (!vis) continue;
-        m.instanceMatrix.needsUpdate = true; if (m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true;
+        m.count = b.n;
+        m.instanceMatrix.needsUpdate = true; if (m.material === VT.paint || m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true;
         const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
         sp.center.set((b.x0 + b.x1) / 2, b.y / b.n + 1.5, (b.z0 + b.z1) / 2); sp.radius = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4;
       }
     }
     for (const m of [tires, rims]) {
-      m.visible = wAny; if (!wAny) continue;
+      m.count = wheelCount; m.visible = wAny; if (!wAny) continue;
       const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
       sp.center.set((wBox.x0 + wBox.x1) / 2, wBox.y, (wBox.z0 + wBox.z1) / 2); sp.radius = Math.hypot(wBox.x1 - wBox.x0, wBox.z1 - wBox.z0) / 2 + 8;
       m.instanceMatrix.needsUpdate = true;

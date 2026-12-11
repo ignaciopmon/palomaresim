@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAMPO, GINES } from './parks.js';
 import { buildAfueras2 } from './landmarks-afueras2.js';
 import { buildAfueras3 } from './landmarks-afueras3.js';
 
@@ -247,6 +248,13 @@ export const P = { blanco: C(0xf2f2ee), rojo: C(0xc0262e), amarillo: C(0xf0c020)
 
 // segmentos de colisión [x1,z1,x2,z2] de los muros y volúmenes de este módulo (se rellenan al construir)
 export const SEGS = [];
+// Solo la huella de las piezas sólidas, sin encerrar las áreas de juego.
+export function support(F, u0, v0, u1, v1, height) {
+  const seg = [...F.w(u0,v0), ...F.w(u1,v1)];
+  seg.h = seg.hTotal = height;
+  seg.tipo = 'equipamiento';
+  SEGS.push(seg);
+}
 // rectángulo de colisión (centro, ejes del marco F, medias dimensiones)
 export function segRect(F, u, v, hu, hv) {
   const c = [F.w(u - hu, v - hv), F.w(u + hu, v - hv), F.w(u + hu, v + hv), F.w(u - hu, v + hv)];
@@ -417,7 +425,7 @@ export function fenceRing(ms, H, gh, ring, h, opts = {}) {
     const n = Math.max(1, Math.round(L / 2.5)), dx = (c[0] - a[0]) / L, dz = (c[1] - a[1]) / L;
     for (let k = 0; k <= n; k++) {
       const x = a[0] + dx * L * k / n, z = a[1] + dz * L * k / n, y = gh(x, z);
-      if (k < n || opts.open) ms.geo(opts.post || 'pintura', new THREE.CylinderGeometry(0.035, 0.035, h + 0.3, 6).translate(0, (h - 0.3) / 2, 0), tr0(x, y, z), opts.postCol || C(0x3f6a4a));
+      if (k < n || (opts.open && i === ring.length-2)) ms.geo(opts.post || 'pintura', new THREE.CylinderGeometry(0.035, 0.035, h + 0.3, 6).translate(0, (h - 0.3) / 2, 0), tr0(x, y, z), opts.postCol || C(0x3f6a4a));
       if (k < n) {
         const x2 = a[0] + dx * L * (k + 1) / n, z2 = a[1] + dz * L * (k + 1) / n, y2 = gh(x2, z2), l = L / n;
         ms.quad(opts.mesh || 'malla', [x, y, z], [x2, y2, z2], [x2, y2 + h, z2], [x, y + h, z], [[0, 0], [l * 6, 0], [l * 6, h * 6], [0, h * 6]]);
@@ -437,10 +445,12 @@ function buildPitches(H, far, near, town, gh) {
     const ms = near(c[0], c[1], 260);
     const y = gh(c[0], c[1]);
     if (sport === 'soccer' || L > 70) {
-      // campo de fútbol: porterías de 7.32 × 2.44 m
+      // Las porterías deben caer sobre la línea de fondo, no en el contorno del andén.
+      const municipal = Math.hypot(c[0]-CAMPO.x,c[1]-CAMPO.z) < 10;
+      const frame = municipal ? frameAt(CAMPO.x,CAMPO.z,CAMPO.ang) : F;
       for (const s of [-1, 1]) {
-        const [ex, ez] = F.w(s < 0 ? F.u0 + 1 : F.u1 - 1, vm);
-        const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(s * F.e2[0], 0, s * F.e2[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * F.e1[0], 0, -s * F.e1[1])).setPosition(ex, gh(ex, ez), ez);
+        const [ex, ez] = municipal ? frame.w(s*CAMPO.L/2,0) : F.w(s < 0 ? F.u0 + 1 : F.u1 - 1, vm);
+        const M = new THREE.Matrix4().makeBasis(new THREE.Vector3(s * frame.e2[0], 0, s * frame.e2[1]), new THREE.Vector3(0, 1, 0), new THREE.Vector3(-s * frame.e1[0], 0, -s * frame.e1[1])).setPosition(ex, gh(ex, ez), ez);
         goalAt(ms, H, M, false, 7.32, 2.44);
       }
     } else if (sport === 'tennis') {
@@ -717,33 +727,42 @@ function buildSkate(H, far, near, town, gh) {
 // ═════════════════════════ 8. PARQUES INFANTILES ═════════════════════════
 // Posición y tamaño de las áreas de juego de OSM (leisure=playground: parque el Caballo y dos áreas sin
 // nombre fuera del centro); los juegos (columpio, tobogán con torre, balancín de muelle) son genéricos.
-function playKit(H, ms, gh, x, z, ang, small) {
+function playKit(H, ms, gh, x, z, ang, small, painted) {
   const F = frameAt(x, z, ang), y = gh(x, z);
   const M = fm(F, 0, y, 0);
   // suelo de caucho
-  H.box(ms, 'caucho', M, 0, 0.0, 0, small ? 7 : 11, 0.06, small ? 6 : 7);
+  if (!painted) H.box(ms, 'caucho', M, 0, 0.0, 0, small ? 7 : 11, 0.06, small ? 6 : 7);
   // tobogán con torre y tejadillo
-  const Mt = H.mul(M, H.tr(small ? 1.5 : 2.5, 0, 0));
+  const place = (u,v) => fm(F,u,gh(...F.w(u,v)),v);
+  const tower = small ? 1.5 : painted ? 4 : 2.5, Mt = place(tower, 0);
+  for (const s of [-1,1]) {
+    support(F,tower-.6,s*.6,tower+.6,s*.6,2.5);
+    support(F,tower+s*.6,-.6,tower+s*.6,.6,2.5);
+  }
+  support(F,tower+.6,0,tower+2.9,0,1.1);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) H.box(ms, 'pintura', Mt, sx * 0.6, 1.25, sz * 0.6, 0.1, 2.5, 0.1, P.azul);
   H.box(ms, 'pintura', Mt, 0, 1.2, 0, 1.3, 0.08, 1.3, P.amarillo);
   for (const sz of [-1, 1]) H.box(ms, 'pintura', Mt, 0, 1.6, sz * 0.62, 1.2, 0.7, 0.04, P.verde);
   ms.geo('pintura', H.pyramidGeo(4, 1.0, 0.7, Math.PI / 4), H.mul(Mt, H.tr(0, 2.5, 0)), P.rojo);
-  const sl = new THREE.Shape(); sl.moveTo(0, 0); sl.lineTo(0.55, 0); sl.lineTo(0.55, 0.12); sl.lineTo(0.05, 0.12); sl.lineTo(0.05, 0.3); sl.lineTo(0, 0.3);
-  const chute = new THREE.ExtrudeGeometry(sl, { depth: 2.6, bevelEnabled: false });
-  ms.geo('pintura', chute, H.mul(Mt, H.tr(0.65, 1.2, -0.27), H.rotY(Math.PI / 2), H.rotX(0.42)), P.amarillo);
-  for (let i = 0; i < 5; i++) H.box(ms, 'pintura', Mt, -0.95 + 0.0, 0.2 + i * 0.24, 0, 0.05, 0.05, 0.6, P.gris);
+  // Tobogán con dos laterales, salida horizontal y peldaños apoyados en la escalera.
+  const ramp = H.mul(Mt,H.tr(1.76,.736,0),H.rotZ(-.405));
+  H.box(ms,'pintura',ramp,0,0,0,2.52,.07,.61,P.amarillo);
+  for (const s of [-1,1]) H.box(ms,'pintura',ramp,0,.09,s*.31,2.52,.19,.05,P.rojo);
+  H.box(ms,'pintura',Mt,3.19,.24,0,.6,.07,.62,P.amarillo);
+  for (let i = 1; i <= 5; i++) H.box(ms, 'pintura', Mt, -1.3 + .113*i, i*.2, 0, .15,.05,.6,P.gris);
   for (const s of [-1, 1]) H.beam(ms, 'pintura', new THREE.Vector3(-1.3, 0, s * 0.3).applyMatrix4(Mt).toArray(), new THREE.Vector3(-0.62, 1.2, s * 0.3).applyMatrix4(Mt).toArray(), 0.06, 0.06);
   // columpio de dos asientos
-  const Ms = H.mul(M, H.tr(small ? -1.6 : -2.6, 0, 0));
+  const swing = small ? -1.6 : painted ? -5 : -2.6, Ms = place(swing, 0);
+  for (const s of [-1,1]) support(F,swing+s*1.55,-.9,swing+s*1.55,.9,2.3);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) H.beam(ms, 'pintura', new THREE.Vector3(sx * 1.6, 0, sz * 0.9).applyMatrix4(Ms).toArray(), new THREE.Vector3(sx * 1.5, 2.3, 0).applyMatrix4(Ms).toArray(), 0.1, 0.1);
   H.box(ms, 'pintura', Ms, 0, 2.3, 0, 3.3, 0.1, 0.1, P.rojo);
   for (const sx of [-0.7, 0.7]) {
-    for (const d of [-0.2, 0.2]) H.box(ms, 'hierro', Ms, sx + d, 1.62, 0, 0.02, 1.36, 0.02);
+    for (const d of [-0.2, 0.2]) H.box(ms, 'hierro', Ms, sx + d, 1.375, 0, 0.024, 1.85, 0.024);
     H.box(ms, 'caucho', Ms, sx, 0.45, 0, 0.45, 0.05, 0.2);
   }
   // balancín de muelle
   if (!small) {
-    const Mr = H.mul(M, H.tr(0, 0, 2.6));
+    const Mr = place(0, 2.6);
     ms.geo('acero', new THREE.CylinderGeometry(0.12, 0.12, 0.45, 8).translate(0, 0.22, 0), Mr);
     H.box(ms, 'pintura', Mr, 0, 0.6, 0, 0.9, 0.35, 0.25, P.verde);
     H.box(ms, 'pintura', Mr, 0.35, 0.85, 0, 0.2, 0.35, 0.2, P.verde);
@@ -755,13 +774,33 @@ function buildPlaygrounds(H, far, near, town, gh) {
   for (const a of town.areas || []) {
     if (a.k !== 'playground') continue;
     const c = a.p.reduce((s, q) => [s[0] + q[0] / a.p.length, s[1] + q[1] / a.p.length], [0, 0]);
-    if (Math.hypot(c[0] - 40, c[1] - 60) < 150) continue;   // los del centro los lleva landmarks.js
+    if (Math.hypot(c[0]-41,c[1]-85)<10) { spots.push([41,83,-.04,false,true]); continue; }
+    if (a.parcel === GINES) {
+      spots.push([-368,696,.55,false,true]);
+      // Pista rectangular junto a los juegos de Gines, barandas en los fondos.
+      const F = frameAt(-392.3,676,1.01), ms = near(-392,676,200);
+      for (const s of [-1,1]) {
+        const u = s*7.5;
+        support(F,u,-4,u,4,.9);
+        const at = v => { const [x,z] = F.w(u,v); return [x,gh(x,z)+.89,z]; };
+        for (const v of [-4,-2,0,2,4]) {
+          const [x,y,z] = at(v);
+          H.box(ms,'pintura',tr0(x,y,z),0,-.45,0,.065,.96,.065,P.azul);
+          if (v<4) H.beam(ms,'hierro',at(v),at(v+2),.07,.07);
+        }
+      }
+      continue;
+    }
     const F = H.frameOf([a.p]);
     spots.push([c[0], c[1], Math.atan2(F.e1[1], F.e1[0]), Math.min(F.u1 - F.u0, F.v1 - F.v0) < 15]);
   }
   const cab = (town.pois || []).find(p => p.k === 'playground' && /caballo/i.test(p.n || ''));
   if (cab) spots.push([cab.p[0], cab.p[1], 0, false]);
-  for (const [x, z, ang, small] of spots) playKit(H, near(x, z, 200), gh, x, z, ang, small);
+  for (const [x,z,ang,small,painted] of spots) {
+    const ms = near(x,z,200);
+    ms.cast = true;
+    playKit(H,ms,H.surfaceHeight || gh,x,z,ang,small,painted);
+  }
 }
 
 // ═════════════════════════ 9. LÍNEAS DE ALTA TENSIÓN Y SUBESTACIONES ═════════════════════════

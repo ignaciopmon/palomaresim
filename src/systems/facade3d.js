@@ -4,7 +4,7 @@
 //    tirador, portones de cochera con lamas, cajones de persiana, contraventanas, umbrales
 //  · balcones con losa y baranda de forja, rejas voladas, macetas, aparatos de aire
 //  · coronación: cornisas, aleros con tejas en volumen, canalones y bajantes, albardillas y remates
-//    cerámicos de pretil, chimeneas, antenas, depósitos y placas solares en las azoteas
+//    cerámicos de pretil
 //  · zócalo pintado en relieve con color propio de cada casa
 //  · comercios: rótulos con el nombre real del POI más cercano, cruz de farmacia, toldos y terrazas
 // Los huecos que quedan cortados por una esquina o por la coronación se tapan con un parche de muro.
@@ -13,15 +13,16 @@
 // .count a media distancia) + 1 de forja + 1 de tejas + 1 de rótulos (si hay); la coronación lejana
 // va fusionada en celdas de 400 m (1 llamada cada una).
 import * as THREE from 'three';
-import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H, setWindowGlow, setShopGlow, nightCurves } from '../facades.js';
+import { facadeStyle, facadeGroup, moduleHoles, prepareFacades, surveyOf, MODULE_W, FLOOR_H, FACADE_COLS as COLS, setWindowGlow, setShopGlow, nightCurves } from '../facades.js';
 import { pointInPoly, inPolygon } from '../collide.js';
 import { freeAfterUpload, disposeTree, slice } from '../stream.js';
 import { LOD } from '../lod.js';
+import { matchEntrances } from '../entrances.js';
 
 // distancias (relieve cercano, piezas finas, tejas, coronación lejana): LOD.facade* en src/lod.js, por calidad.
 // Construcción perezosa: las celdas se hornean un poco antes de verse y se liberan bastante después.
 const CELL = 100, FAR_CELL = 200;
-const COLS = 4;
+
 
 function ironTexture() {            // forja sobre fondo transparente: mitad alta = reja de forja, mitad baja = pletina lisa
   const W = 256, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
@@ -171,6 +172,85 @@ function nightDriver(ctx) {
   };
 }
 
+// Comprueba el ancho del umbral en dos secciones paralelas a la fachada.
+// sightBlocked solo considera obra fija, incluso si hay un coche aparcado delante.
+function cutsEntrance(f, t, hole, collider) {
+  if (!/^(door|bigdoor|garage|porch|portal|shutter)$/.test(hole.k)) return false;
+  const dx = (f.c[0]-f.a[0])/f.len, dz = (f.c[1]-f.a[1])/f.len;
+  const w = hole.d.w*.5, cx = f.a[0]+dx*t, cz = f.a[1]+dz*t;
+  for (const offset of [.12,.45]) {
+    const x = cx+offset*f.nx, z = cz+offset*f.nz;
+    if (collider.sightBlocked(x-w*dx,z-w*dz,x+w*dx,z+w*dz,.35)) return true;
+  }
+  return false;
+}
+
+function alignEntrances(faces,collider,addresses,numberPlates) {
+  const targets = matchEntrances(faces,addresses);
+  let adjusted = 0, surveyed = 0;
+  for (const f of faces) {
+    const S = facadeStyle(f.b);
+    if (!S.ground || S.kind === 'ind' || S.kind === 'obra') continue;
+    const count = offset => {
+      let open = 0, cut = 0, clipped = 0;
+      for (let k=Math.floor(offset/MODULE_W); k*MODULE_W < offset+f.len; k++) {
+        const col = ((k%COLS)+COLS)%COLS, left = k*MODULE_W-offset;
+        for (const h of moduleHoles(S,S.ground[col],true)) {
+          if (left+h.ext.x0 < 0 || left+h.ext.x1 > f.len) { clipped++; continue; }
+          if (cutsEntrance(f,left+h.cx,h,collider)) cut++;
+          else if (h.d.y < .1 && h.k !== 'clad') open++;
+        }
+      }
+      return { open, cut, clipped };
+    };
+    const target = targets.get(f);
+    if (target) {
+      // Fase común de la textura y del relieve, incluida la recarga de la celda.
+      // El hueco, su marco y el umbral deben caber por completo en la pared.
+      const {t,d,a} = target;
+      let chosen;
+      for (let col=0; col<COLS; col++) for (const h of moduleHoles(S,S.ground[col],true)) {
+        if (!/^(door|bigdoor|portal|porch)$/.test(h.k)) continue;
+        const left = t - h.cx, x0 = left+h.ext.x0, x1 = left+h.ext.x1;
+        if (x0 < 0 || x1 > f.len || f.base+h.ext.y1/f.vS > f.top-.12 || cutsEntrance(f,t,h,collider)) continue;
+        const period = COLS * MODULE_W, u = ((col*MODULE_W-left)%period+period)%period;
+        const {cut,clipped} = count(u);
+        if (!chosen || cut < chosen.cut || (cut === chosen.cut && clipped < chosen.clipped)) chosen = {u,cut,clipped,x0,x1};
+      }
+      if (chosen) {
+        f.u0 = chosen.u;
+        f.obstructed = chosen.cut > 0;
+        f.entrance = { t, d };
+        surveyed++;
+        const plate = numberPlates?.get(a);
+        if (plate && plate.nx*f.nx+plate.nz*f.nz > .999) {
+          // Mantener el azulejo sobre el revoco, a un lado del marco.
+          const p = chosen.x1+.16 < f.len-.13 ? chosen.x1+.16 : chosen.x0-.16;
+          if (p > .13) {
+            plate.move(f.a[0]+(f.c[0]-f.a[0])*p/f.len, f.a[1]+(f.c[1]-f.a[1])*p/f.len);
+          }
+        }
+        continue;
+      }
+    }
+    const original = count(f.u0);
+    if (!original.cut) continue;
+    // Rotar módulos del MISMO estilo. Priorizar conservar el acceso en el paño.
+    let best = original, start = f.u0;
+    for (let i=1; i<COLS; i++) {
+      const offset = f.u0+i*MODULE_W, alt = count(offset);
+      if (alt.cut >= original.cut || alt.open < original.open || alt.open === 0) continue;
+      if (alt.cut < best.cut || (alt.cut === best.cut && alt.open < best.open)) {
+        best = alt;
+        start = offset;
+      }
+    }
+    if (start !== f.u0) { f.u0 = start; adjusted++; }
+    if (best.cut) f.obstructed = true;
+  }
+  return { adjusted, surveyed };
+}
+
 export function init(ctx) {
   const night = nightDriver(ctx);
   const faces = ctx.blds?.faces; if (!faces?.length || ctx.query.get('relieve') === '0') return { update() { night(null); } };
@@ -183,6 +263,9 @@ export function init(ctx) {
     const flat = new Map(); for (const [id, L] of tot) flat.set(id, (fl.get(id) || 0) / L);
     prepareFacades(town, { flat });
   }
+
+  const { adjusted, surveyed } = alignEntrances(faces,ctx.collider,
+    town.addresses?.filter(a => !ctx.gateAddresses?.has(a)),ctx.numberPlates);
 
   // ---------------- materiales
   const iron = new THREE.MeshStandardMaterial({ map: ironTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.55, metalness: 0.5, color: 0xffffff });
@@ -371,9 +454,6 @@ export function init(ctx) {
     }
   }
 
-  // ---------------- cubiertas: un juego de remates por edificio, en su fachada más larga
-  const roofFace = new Map();
-  for (const f of faces) { const o = roofFace.get(f.b.id); if (!o || f.len > o.len) roofFace.set(f.b.id, f); }
 
   for (const f of faces) { const mx = (f.a[0] + f.c[0]) / 2, mz = (f.a[1] + f.c[1]) / 2; cellOf(mx, mz).faces.push(f); farOf(mx, mz).faces.push(f); }
   // relieve de una fachada: cell recibe lo cercano (cajas, forja, tejas, rótulos), T la coronación lejana;
@@ -458,47 +538,6 @@ export function init(ctx) {
       }
     }
 
-    // ===== cubierta: chimeneas, antenas, depósitos y placas (un juego por edificio)
-    if (cell && roofFace.get(f.b.id) === f && f.len > 3) {
-      const R = rnd(strHash(f.b.id) ^ 0x9e37);
-      const inside = (t, inw, r) => [[0, 0], [r, r], [-r, r], [r, -r], [-r, -r]].every(([a, c]) => { const [x, z] = W(t + a, -inw + c); return inOwn(f.b, x, z); });
-      const old = !S.modern && !f.b.lidar && f.b.src !== 'ign';
-      if (R() < (old ? 0.55 : 0.3)) {                      // chimenea encalada con sombrerete
-        const t = f.len * (0.2 + R() * 0.6), inw = f.flat ? 1.0 + R() * 1.5 : 0.9, hC = f.flat ? 1.5 + R() * 0.6 : 1.7 + R() * 0.5;
-        if (inside(t, inw, 0.4)) {
-          box(t, -inw, y1 + hC / 2, 0.5, hC, 0.5, Cm(Pl.wall, 0.95));
-          box(t, -inw, y1 + hC + 0.04, 0.68, 0.08, 0.68, C(old ? '#a8603f' : '#9a9a96'));
-          box(t, -inw, y1 + hC + 0.2, 0.3, 0.24, 0.3, C(old ? '#a8603f' : '#9a9a96'), true);
-        }
-      }
-      if (R() < (old ? 0.45 : 0.3)) {                      // antena de televisión
-        const t = f.len * (0.2 + R() * 0.6), inw = 1.2 + R(), yb = y1 + (f.flat ? 0 : 0.5);
-        if (inside(t, inw, 0.2)) {
-          const ic = C('#8d9093');
-          box(t, -inw, yb + 1.3, 0.04, 2.6, 0.04, ic);
-          box(t, -inw, yb + 2.3, 1.0, 0.03, 0.03, ic, true); box(t, -inw, yb + 2.0, 0.8, 0.03, 0.03, ic, true); box(t, -inw, yb + 1.7, 0.6, 0.03, 0.03, ic, true);
-        }
-      }
-      if (f.flat) {
-        if (R() < 0.3) {                                   // depósito de agua
-          const t = f.len * (0.25 + R() * 0.5), inw = 2 + R() * 1.5;
-          if (inside(t, inw, 0.8)) { const tc = C(R() < 0.6 ? '#e8e6df' : '#3b3d3f'); box(t, -inw, y1 + 0.6, 1.0, 1.2, 1.0, tc); box(t, -inw, y1 + 1.25, 0.5, 0.1, 0.5, tc.map(v => v * 0.85)); }
-        }
-        if (R() < ((f.b.year | 0) >= 2000 || f.b.lidar || f.b.src === 'ign' ? 0.4 : 0.2)) {   // placas solares orientadas al sur
-          const t = f.len * (0.3 + R() * 0.4), inw = 2.5 + R() * 2, n = 2 + Math.floor(R() * 3);
-          for (let i = 0; i < n; i++) {
-            const tt = t + (i - (n - 1) / 2) * 1.08;
-            if (!inside(tt, inw, 0.9)) continue;
-            box(tt, -inw, y1 + 0.55, 1.0, 0.04, 1.65, C('#1d2a44'), false, 0.55, 0);
-            box(tt, -inw - 0.5, y1 + 0.3, 0.05, 0.6, 0.05, C('#9a9c9e'), true, 0, 0);
-          }
-        }
-        if (R() < 0.35) {                                  // condensadora de aire en la azotea
-          const t = f.len * (0.2 + R() * 0.6), inw = 1.2;
-          if (inside(t, inw, 0.5)) box(t, -inw, y1 + 0.35, 0.85, 0.65, 0.35, C('#e6e6e2'));
-        }
-      }
-    }
 
     // ===== huecos: módulo a módulo (incluidos los cortados por las esquinas, que se parchean)
     const k0 = Math.floor(f.u0 / MODULE_W), k1 = Math.floor((f.u0 + f.len) / MODULE_W - 1e-6);
@@ -551,7 +590,7 @@ export function init(ctx) {
         for (const H of holes) {
           const ext = H.ext, X0 = m0 + ext.x0, X1 = m0 + ext.x1, Y0 = rowY(fl, ext.y0), Y1 = rowY(fl, ext.y1);
           const full = !shortFace && X0 >= -1e-3 && X1 <= f.len + 1e-3 && Y1 <= f.top - 0.12;
-          if (!full) { patch(X0, X1, Math.max(Y0, f.base - 0.3), Y1, fl); continue; }
+          if (!full || (ground && f.obstructed && cutsEntrance(f,m0+H.cx,H,ctx.collider))) { patch(X0, X1, Math.max(Y0, f.base - 0.3), Y1, fl); continue; }
           if (S.kind === 'ind') { indGate(H.k, m0 + H.cx, fl); continue; }
           hole(H, ground, m0 + H.cx, fl, k, holes.length);
         }
@@ -1102,7 +1141,7 @@ export function init(ctx) {
     }
   }
   return {
-    stats: { cells: cells.size, farCells: far.size, get tris() { return tris; }, get farTris() { return farTris; }, get boxes() { return nBoxes; }, signs: nSigns, pois: poiFace.size, signPos,
+    stats: { adjusted, surveyed, cells: cells.size, farCells: far.size, get tris() { return tris; }, get farTris() { return farTris; }, get boxes() { return nBoxes; }, signs: nSigns, pois: poiFace.size, signPos,
       get built() { let n = 0, f = 0; for (const c of cells.values()) if (c.group) n++; for (const T of far.values()) if (T.mesh) f++; return { near: n, far: f }; } },
     plan,
     update() {      // relieve cerca; piezas finas a media distancia; coronación hasta LOD.facadeFar

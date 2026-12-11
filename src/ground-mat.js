@@ -1,6 +1,6 @@
 // Suelo «modelado»: materiales procedurales (texture arrays generados por tools/ground_materials.py) elegidos
 // por la clasificación de cada tesela (tools/ground_classes.py: gcls_i_j.png) y teñidos con el color real del
-// sitio a baja frecuencia (gtint_i_j.jpg, σ ≈ 3 m). La ortofoto solo se ve de lejos (mezcla 70–190 m).
+// sitio a baja frecuencia (gtint_i_j.jpg, σ ≈ 3 m). En espacios abiertos se retiene la textura del vuelo.
 import * as THREE from 'three';
 
 // orden = clases de tools/ground_classes.py = capas de tools/ground_materials.py
@@ -86,7 +86,10 @@ vec3 gMat(int c, vec2 w, vec2 dx, vec2 dy, float mac, out vec2 nrm, out float ca
   vec3 U = vec3(0.); ${unitCode}
   if (U.x > 0.) {                    // tono propio de cada pieza (baldosa, adoquín, losa)
     float row = floor(w.y / U.y); float col = floor((w.x + mod(row, 2.) * U.z) / U.x);
-    a.rgb *= .88 + .24 * gHash(vec2(col, row) + L * 17.31);
+    float variation = gHash(vec2(col,row)+L*17.31)-.5;
+    a.rgb *= 1. + variation * (rc ? vec3(.38,.31,.23) : vec3(.24));
+    // Juntas de piedra gastadas y con arena, sin retícula negra a distancia.
+    if (rc) a.rgb = mix(a.rgb,vec3(.42,.37,.31),.21);
   }
   if (rc) nn = vec2(gCob.x * nn.x + gCob.y * nn.y, -gCob.y * nn.x + gCob.x * nn.y);
   nrm = nn * G_NST[c]; cav = n.b;
@@ -103,6 +106,16 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
   float pf = max(length(dwx), length(dwy));
   float camD = length(cameraPosition - vGWp);
   float fFar = smoothstep(uGQ.x, uGQ.y, camD); gCamD = camD;
+  vec2 local = w - uParkRect.xy;
+  bool parkTile = all(greaterThanEqual(local, vec2(0.))) && all(lessThan(local, uParkRect.zw));
+  // En un campo de 105 m se veía el césped cerca y la ortofoto a media pista.
+  // Fundir solo el área pintada, a partir de la longitud de una diagonal.
+  vec4 paint = vec4(0.);
+  if (parkTile && camD < 200.) {
+    vec2 scale = 1. / uParkRect.zw;
+    paint = textureGrad(uPark, local * scale, dwx * scale, dwy * scale);
+    fFar = mix(fFar, smoothstep(128.,200.,camD),paint.a);
+  }
   if (uHi > .5 && fFar < .999) {
     { float l = length(vCob); if (l > .01) gCob = vCob / l; }
     float N = uClsN;
@@ -154,30 +167,50 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
     }
     #endif
     // tinte de baja frecuencia: el color real del sitio (asfalto viejo/nuevo, albero rojizo, césped seco…)
-    vec3 tr = pow(clamp(textureGrad(uTint, (w - uTile.xy) / uTile.z, dwx / uTile.z, dwy / uTile.z).rgb * 2., .3, 2.), vec3(2.2));
+    vec4 tint = textureGrad(uTint, (w - uTile.xy) / uTile.z, dwx / uTile.z, dwy / uTile.z);
+    vec3 tr = pow(clamp(tint.rgb * 2., .3, 2.), vec3(2.2));
     aA *= mix(vec3(1.), tr, G_TS[cA]); aB *= mix(vec3(1.), tr, G_TS[cB]);
-    // bacheo: parches rectangulares de asfalto más nuevo o más viejo
-    if (cA == 1 || cB == 1) {
-      vec2 cell = floor(w / 6.); float h = gHash(cell + 3.1);
-      if (h < .25) {
-        vec2 cc = (cell + .5) * 6. + (vec2(gHash(cell + 1.7), gHash(cell + 5.3)) - .5) * 2.;
-        vec2 hs = vec2(.7 + 1.7 * gHash(cell + 9.1), .45 + 1.2 * gHash(cell + 2.9));
-        vec2 d = abs(w - cc) - hs; float sd = max(d.x, d.y);
-        float m = 1. - smoothstep(-aa, aa, sd), seam = 1. - smoothstep(.0, .03 + aa, abs(sd));
-        float tone = mix(1., h < .12 ? .86 : 1.12, m) * (1. - .18 * seam);
-        if (cA == 1) { aA *= tone; rA -= .08 * m; } if (cB == 1) { aB *= tone; }
-      }
-    }
     vec3 alb = mix(aB, aA, al);
+    // Conservar los límites de siembras, solados de patio, pistas y jardines del
+    // PNOA. La muestra ya se leyó en map_fragment. Evitar duplicar coches en la vía.
+    if (cA >= 4 && cA < 15 && cA != 12) {
+      float cover = cA == 11 ? .78 : (cA == 8 || cA == 9) ? .56 : cA == 13 ? .39 : .27;
+      vec3 site = max(diffuseColor.rgb, .32 * alb);
+      alb = mix(alb, site, cover * al);
+    }
     vec2 nrm = mix(nB, nA, al); float rough = mix(rB, rA, al), cav = mix(kB, kA, al);
     // rigola y sombra de contacto junto al bordillo
-    if (sdf < 0. && sdf > -.5) { float ao = mix(.72, 1., smoothstep(0., .4, -sdf)); alb *= ao; }
+    if (sdf < 0. && sdf > -.9 && camD < 70.) {
+      float edge = -sdf, dust = gNoise(w*3.2);
+      float channel = 1.-smoothstep(.18-aa,.22+aa,edge);
+      float joint = 1.-smoothstep(.005,.019+aa,abs(edge-.21));
+      float border = 1.-smoothstep(.0,.6+.23*dust,edge);
+      alb = mix(alb,vec3(.25,.22,.185),(.09+.26*dust)*border);
+      alb *= (1.-.39*(1.-smoothstep(.0,.22,edge))+.09*channel-.22*joint);
+    }
     // pintura vial: blanca o amarilla, mate, con desgaste
     float psd = (cs.g * 255. - 128.) / 254.;          // distancia con signo al borde de la marca (m)
+    // Un mismo paso de acera a acera, recortado al asfalto. La fase de las
+    // barras sale del centro y no depende del píxel de la ortofoto ni del sentido.
+    bool zebra = false;
+    if (sdf < 0. && (cA == 1 || cA == 2 || cB == 1 || cB == 2)) {
+      vec4 crossInfo = textureLod(uCross,uvc,0.);
+      float halfRoad = length(crossInfo.zw);
+      if (halfRoad > 1.) {
+        vec2 d = w-uTile.xy-crossInfo.xy, axis = crossInfo.zw/halfRoad;
+        float u = abs(dot(d,axis)), v = abs(dot(d,vec2(-axis.y,axis.x)));
+        if (u < 5.85 && v < halfRoad+1.65) {
+          float period = (halfRoad-.18)/max(1.,floor(halfRoad));
+          float bar = (abs(fract(v/period)-.5)-.25)*period;
+          psd = max(max(bar, u-1.92), max(v-halfRoad+.18, sdf+.15));
+          zebra = true;
+        }
+      }
+    }
     if (psd < aa + .01) {
       vec2 pn = pc + .5; ivec2 ni = clamp(ivec2(floor(pn)), ivec2(0), mx);
       float raw = texelFetch(uCls, ni, 0).r * 255.;
-      bool yel = mod(floor(raw + .5), 16.) >= 7.5;
+      bool yel = !zebra && mod(floor(raw + .5), 16.) >= 7.5;
       float pa = 1. - smoothstep(-aa, aa, psd + .004);
       pa *= .8 + .2 * smoothstep(.15, .75, gNoise(w * 2.3) * .6 + gNoise(w * 9.1) * .4 + (1. - cav) * .3);
       vec3 pc3 = yel ? vec3(.72, .46, .06) : vec3(.70, .70, .68);
@@ -187,14 +220,23 @@ bool gRoadSide(int c) { return c == 1 || c == 2 || c == 15; }
     // piscinas y fuentes: agua con ondas y cáusticas
     float fw = (cA == 12 ? al : 0.) + (cB == 12 ? 1. - al : 0.);
     if (fw > .01) {
-      vec2 q = w * 1.6;
+      vec2 q = w * 5.4;
       float c1 = sin(q.x * 1.7 + uTime * 1.3 + sin(q.y * 1.1 + uTime * .7) * 1.4);
       float c2 = sin(q.y * 2.1 - uTime * 1.1 + sin(q.x * .9 - uTime * .5) * 1.6);
-      float ca = pow(max(0., 1. - abs(c1 + c2) * .55), 3.);
-      vec3 water = mix(vec3(.02, .16, .30), vec3(.05, .34, .46), .5 + .5 * sin(q.x * .35 + q.y * .27 + uTime * .4)) + ca * vec3(.25, .32, .32);
-      alb = mix(alb, water, fw); rough = mix(rough, .06, fw); nrm *= 1. - fw;
+      float ca = pow(max(0., 1. - abs(c1 + c2) * .86), 4.) * (1.-smoothstep(12.,52.,camD));
+      float depth = smoothstep(.35,1.,fw);
+      vec3 water = mix(vec3(.09,.31,.32),vec3(.017,.20,.25),depth*(.4+.6*mac));
+      water = mix(water, diffuseColor.rgb, .58 * smoothstep(.02,.12,diffuseColor.b - diffuseColor.r));
+      water += ca*vec3(.075,.12,.12)+.026*sin(q.x*.6+q.y*.3+uTime);
+      alb = mix(alb, water, fw); rough = mix(rough, .17, fw); nrm = mix(nrm,vec2(c1,c2)*.076,fw);
     }
-    diffuseColor.rgb = mix(alb, diffuseColor.rgb, fFar);
+    if (paint.a > .0) {
+      float grain = .76 + .25 * mac + .16 * cav + .12 * gNoise(w * 24.);
+      alb = mix(alb, paint.rgb * grain, paint.a);
+      rough = mix(rough, .87, paint.a);
+      nrm *= 1. - .55 * paint.a;
+    }
+    diffuseColor.rgb = mix(alb * tint.a, diffuseColor.rgb, fFar);
     gPert = vec3(nrm.x, 0., nrm.y) * (1. - fFar);
     gRough = mix(rough + cav * .06, 1., fFar);
   }
@@ -224,6 +266,8 @@ vRaise = aRaise; vSw = aSw;
     sh.fragmentShader = sh.fragmentShader
       .replace('#include <common>', `#include <common>
 uniform sampler2D uCls, uTint; uniform vec3 uTile; uniform float uHi, uTime, uClsN; varying vec3 vGWp; varying vec2 vCob;
+uniform sampler2D uPark; uniform vec4 uParkRect;
+uniform highp sampler2D uCross;
 #ifdef RAISED
 varying float vRaise; varying vec2 vSw;
 #endif

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeCar, carMaterials, CAR_COLORS, CAR_DIMS, CAR_KINDS, carKindFor, kindColor } from './models.js';
-import { inPolygon } from './collide.js';
+import { streetIndex, polyIndex } from './street-space.js';
+import { drivewayIndex } from './entrances.js';
 import { streetSpecs } from './props-street.js';
 
 // Coches aparcados en línea junto al bordillo de las calles residenciales (y en batería donde la ficha de la
@@ -11,50 +12,18 @@ import { streetSpecs } from './props-street.js';
 //   cars: [{x,z,heading}]
 const hash = (x, z, k = 0) => { let h = Math.sin(x * 12.9898 + z * 78.233 + k * 37.719) * 43758.5453; return h - Math.floor(h); };
 
-function edgeGrid(polys, cell) {
-  const grid = new Map(), edges = [];
-  for (const pl of polys || []) for (const ring of [pl.p, ...(pl.h || [])]) {
-    for (let i = 0, n = ring.length; i < n; i++) {
-      const a = ring[i], b = ring[(i + 1) % n], id = edges.length; edges.push([a[0], a[1], b[0], b[1]]);
-      for (let gi = Math.floor(Math.min(a[0], b[0]) / cell); gi <= Math.floor(Math.max(a[0], b[0]) / cell); gi++)
-        for (let gj = Math.floor(Math.min(a[1], b[1]) / cell); gj <= Math.floor(Math.max(a[1], b[1]) / cell); gj++) {
-          const k = gi * 100003 + gj; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(id);
-        }
-    }
+// Las consultas de aparcamiento y reaparición se hacen contra los mismos
+// contornos. El pueblo ya está recortado al término al construir el índice.
+const buildingCache = new WeakMap();
+function parkingIndex(town) {
+  const { inRoadway: inRoad, rwEdges: roadEdges } = streetIndex(town);
+  if (!buildingCache.has(town)) {
+    const solid = [];
+    for (const b of town.buildings) for (const p of b.parts)
+      if (p.f > 0 && p.p.length > 2) solid.push({p:p.p});
+    buildingCache.set(town,polyIndex(solid,20));
   }
-  // distancia a lo largo del rayo (x,z)+t(dx,dz) hasta el primer borde (o maxT)
-  function ray(x, z, dx, dz, maxT) {
-    let best = maxT; const seen = new Set();
-    const x1 = x + dx * maxT, z1 = z + dz * maxT;
-    for (let gi = Math.floor(Math.min(x, x1) / cell); gi <= Math.floor(Math.max(x, x1) / cell); gi++)
-      for (let gj = Math.floor(Math.min(z, z1) / cell); gj <= Math.floor(Math.max(z, z1) / cell); gj++) {
-        const L = grid.get(gi * 100003 + gj); if (!L) continue;
-        for (const id of L) {
-          if (seen.has(id)) continue; seen.add(id);
-          const e = edges[id], ex = e[2] - e[0], ez = e[3] - e[1], den = dx * ez - dz * ex;
-          if (Math.abs(den) < 1e-9) continue;
-          const wx = e[0] - x, wz = e[1] - z, t = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
-          if (t >= 0 && t < best && u >= 0 && u <= 1) best = t;
-        }
-      }
-    return best;
-  }
-  return { ray };
-}
-
-function polyIndex(polys, cell) {
-  const grid = new Map();
-  polys.forEach(pl => {
-    let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
-    for (const q of pl.p) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); z0 = Math.min(z0, q[1]); z1 = Math.max(z1, q[1]); }
-    for (let i = Math.floor(x0 / cell); i <= Math.floor(x1 / cell); i++) for (let j = Math.floor(z0 / cell); j <= Math.floor(z1 / cell); j++) {
-      const k = i * 100003 + j; let L = grid.get(k); if (!L) grid.set(k, L = []); L.push(pl);
-    }
-  });
-  return (x, z) => {
-    const L = grid.get(Math.floor(x / cell) * 100003 + Math.floor(z / cell));
-    return !!L && L.some(pl => inPolygon(pl, x, z));
-  };
+  return { inRoad, roadEdges, inBuilding:buildingCache.get(town) };
 }
 
 // Plantillas por tipología y nivel de detalle, fusionadas en pocas mallas: pintura (color por instancia), lunas
@@ -94,9 +63,7 @@ function carTemplate(kind, det) {
 // Hueco junto al bordillo más cercano a (x,z) para dejar un coche (p. ej. el del jugador).
 // Devuelve {x,z,heading} o null.
 export function curbSpot(town, x, z, collider, maxDist = 60) {
-  const roadEdges = edgeGrid(town.roadway, 10), inRoad = polyIndex(town.roadway || [], 25);
-  const solid = []; for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) solid.push({ p: p.p });
-  const inBuilding = polyIndex(solid, 20);
+  const { inRoad,roadEdges,inBuilding } = parkingIndex(town);
   const cand = [];
   for (const r of town.roads) {
     if (!['residential', 'tertiary', 'secondary', 'living_street', 'unclassified'].includes(r.k) || !r.p) continue;
@@ -145,11 +112,7 @@ const ZONE_PARK = {
 };
 export function buildParked(town, groundHeight, collider, avoid, opt = {}) {
   const group = new THREE.Group(); group.name = 'parked-cars';
-  const roadEdges = edgeGrid(town.roadway, 10);
-  const inRoad = polyIndex(town.roadway || [], 25);
-  const solid = [];
-  for (const b of town.buildings) for (const p of b.parts) if (p.f > 0 && p.p.length > 2) solid.push({ p: p.p });
-  const inBuilding = polyIndex(solid, 20);
+  const { inRoad,roadEdges,inBuilding } = parkingIndex(town);
   // nodos de cruce: vértices compartidos por dos o más vías rodadas + pasos de peatones
   const DRIVE = new Set(['residential', 'tertiary', 'secondary', 'primary', 'service', 'unclassified', 'living_street', 'track']);
   const roads = town.roads.filter(r => DRIVE.has(r.k) && r.p?.length > 1);
@@ -178,7 +141,18 @@ export function buildParked(town, groundHeight, collider, avoid, opt = {}) {
   let L = CAR_DIMS.length + 0.1, HW = CAR_DIMS.width / 2, DEPTH = L + 0.3;
   const setKind = (x, z) => { const k = carKindFor(hash(x, z, 9)), d = CAR_KINDS[k].dims; L = d.length + 0.1; HW = d.width / 2; DEPTH = L + 0.3; return k; };
   const probe = { x: 0, z: 0 };
-  const addCar = c => { placed.push(c); const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC); let Lp = pGrid.get(k); if (!Lp) pGrid.set(k, Lp = []); Lp.push(c); };
+  const blocksGate = drivewayIndex(opt.gates);
+  group.userData.reserved = 0;
+  const addCar = c => {
+    const {length,width} = CAR_KINDS[c.kind].dims;
+    if (blocksGate(c,length,width)) { group.userData.reserved++; return false; }
+    placed.push(c);
+    const k = Math.floor(c.x / PC) * 100003 + Math.floor(c.z / PC);
+    let Lp = pGrid.get(k);
+    if (!Lp) pGrid.set(k, Lp = []);
+    Lp.push(c);
+    return true;
+  };
   // Aparcamiento en batería (ficha de la calle: parking = batería): coches perpendiculares al bordillo, de
   // frente, en plazas de ~2,5 m. Solo donde la calzada tiene fondo para el coche (≈ 4,5 m) y aún queda al lado
   // un carril libre de ≥ 3,2 m; en calles muy anchas, a los dos lados.
@@ -220,7 +194,7 @@ export function buildParked(town, groundHeight, collider, avoid, opt = {}) {
             const heading = Math.atan2(fx, -fz) + (hash(x, z, 9) - 0.5) * 0.08 + (hash(x, z, 10) < 0.25 ? Math.PI : 0);
             const c = { x, z, heading, kind, color: kindColor(CAR_COLORS[Math.floor(hash(x, z, 7) * CAR_COLORS.length)], kind), bat: true };
             if (avoid && (c.x - avoid.x) ** 2 + (c.z - avoid.z) ** 2 < avoid.r * avoid.r) continue;
-            addCar(c); break;
+            if (addCar(c)) break;
           }
           continue;
         }

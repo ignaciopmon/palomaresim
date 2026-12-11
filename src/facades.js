@@ -848,11 +848,17 @@ function vlines(G, color, x, y, w, h, step, lw) {
 // ---------------------------------------------------------------- materiales pintados
 // ladrillo (a soga) dentro de un rectángulo: piezas de bw×bh con llaga
 function bricks(G, R, base, x, y, w, h, bw = 0.24, bh = 0.07, joint = '#d8ccb8', k = 0.18) {
-  fill(G, joint, x, y, w, h);
+  fill(G, shade(joint,-.13), x, y, w, h);
   for (let r = 0, yy = y; yy < y + h - 1e-3; r++, yy += bh) {
     for (let xx = x - ((r % 2) * bw) / 2; xx < x + w; xx += bw) {
-      G.c.fillStyle = shade(base, (R() - 0.5) * k);
-      G.c.fillRect(Math.max(x, xx + 0.008), yy + 0.008, Math.min(bw - 0.016, x + w - xx - 0.008), Math.min(bh - 0.016, y + h - yy - 0.008));
+      G.c.fillStyle = shade(base, (R() - 0.5) * k * 1.45);
+      const left = Math.max(x,xx+.005), right = Math.min(x+w,xx+bw-.005), height = Math.min(bh-.009,y+h-yy-.005);
+      if (right <= left || height <= 0) continue;
+      G.c.fillRect(left,yy+.005,right-left,height);
+      G.c.fillStyle = 'rgba(45,28,12,.18)';
+      G.c.fillRect(left,yy+.005,right-left,.007);
+      G.c.fillStyle = 'rgba(255,235,204,.18)';
+      G.c.fillRect(left,yy+height,right-left,.005);
     }
   }
 }
@@ -1751,6 +1757,29 @@ const SHADER_MAP = /* glsl */ `
 				sampledDiffuseColor.rgb = o;
 			}
 		}
+	}
+	#endif
+	// Variación del enlucido a escala de calle, sin modificar la paleta de la ficha.
+	// Las marcas de lluvia se anclan en el mundo y el reflejo del cielo sigue al observador.
+	#ifdef USE_ROUGHNESSMAP
+	vec3 toEye = cameraPosition - vFacW;
+	float facDist = length(toEye);
+	if (facDist < 95.) {
+		float closeK = 1. - smoothstep(48.,95.,facDist);
+		float enamel = 1. - smoothstep(.16,.29,facMk.g);
+		float roughWall = smoothstep(.4,.8,facMk.g);
+		float h = max(0.,facFloor*3.1);
+		float runoff = facHash(vec4(floor(vFacW.xz*4.),1.,4.));
+		float pores = facHash(vec4(floor(vFacW.xyz*36.),3.));
+		float fine = 1. - smoothstep(6.,22.,facDist);
+		float damp = (1.-smoothstep(.0,.68+.28*runoff,h))*(.21+.11*runoff);
+		float baseAO = .28*(1.-smoothstep(.0,.16,h));
+		float tone = (.055*(runoff-.5)+.16*fine*(pores-.5))*roughWall;
+		sampledDiffuseColor.rgb *= 1. + closeK*(tone-damp-baseAO);
+		vec3 view = toEye/max(.01,facDist);
+		float fresnel = pow(1.-clamp(abs(dot(view,vFacN)),0.,1.),3.);
+		float sky = smoothstep(-.18,.34,-view.y+.13*(facRow-.5));
+		sampledDiffuseColor.rgb += closeK*enamel*(.16+.84*sky)*(.055+.14*fresnel)*vec3(.62,.81,1.);
 	}
 	#endif
 	diffuseColor *= sampledDiffuseColor;

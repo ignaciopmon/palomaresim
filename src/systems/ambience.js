@@ -282,14 +282,14 @@ export function init(ctx) {
     mix3(hemi.color, col.hSkyNight, col.hSkyDusk, col.hSkyDay, sstep(-8, 0, e), sstep(2, 14, e));
     mix3(hemi.groundColor, col.hGndNight, col.hGndDusk, col.hGndDay, sstep(-8, 0, e), sstep(2, 14, e));
     // relleno del cielo + rebote del suelo: menos que el sol para que la sombra se lea (≈ 1:4 a mediodía)
-    hemi.intensity = lerp(0.6, 0.62, dayK) + 0.25 * duskK + 0.18 * dayK * (1 - sstep(8, 30, e));
+    hemi.intensity = lerp(0.6, 0.84, dayK) + 0.25 * duskK + 0.1 * dayK * (1 - sstep(8, 30, e));
 
     // cielo físico
     const u = sky.material.uniforms;
     u.sunPosition.value.copy(sunV);
     const low = 1 - sstep(3, 25, e);
-    u.turbidity.value = lerp(3, 7, low);
-    u.rayleigh.value = lerp(1.1, 2.4, low);
+    u.turbidity.value = lerp(2.2, 7, low);
+    u.rayleigh.value = lerp(1.55, 2.4, low);
     u.mieCoefficient.value = lerp(0.004, 0.009, low);
     u.mieDirectionalG.value = lerp(0.8, 0.88, low);
 

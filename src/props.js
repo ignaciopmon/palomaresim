@@ -2,6 +2,8 @@
 // farolas, señales, bancos, papeleras, contenedores, marquesinas, cableado…).
 // Todo va en InstancedMesh / mallas fusionadas (un draw call por tipo de objeto).
 import * as THREE from 'three';
+import { streetIndex, polyIndex, edgeIndex } from './street-space.js';
+import { parkEquipment, pathClearance } from './parks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildStreet, setStreetGlow, vegZoneAt } from './props-street.js';
 import { LOD } from './lod.js';
@@ -163,9 +165,11 @@ function withSolidUv(g) {
 }
 const mergeTree = parts => mergeGeometries(parts.map(withSolidUv));
 
-// textura de ramilletes de hojas (alpha-test); la franja izquierda es opaca para las partes macizas
+// Atlas compartido por todas las especies y niveles. La mitad izquierda
+// conserva los ramilletes recortados y una banda de blanco para la fruta.
 function leafTexture() {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d');
+  const S = 256, c = document.createElement('canvas'); c.width = 1024; c.height = 512; const g = c.getContext('2d');
+  g.save(); g.scale(2,2);
   g.clearRect(0, 0, S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, S * 0.22, S);
   const R = rng(4242);
   for (let i = 0; i < 70; i++) {
@@ -174,6 +178,38 @@ function leafTexture() {
     const yl = R() * 22 | 0; g.fillStyle = `rgb(${v - 18 + yl},${v},${v - 30})`; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-l / 2, 0); g.lineTo(l / 2, 0); g.stroke(); g.restore();
   }
+  g.restore();
+  // Corteza: surcos que se ramifican y se estrechan en vertical.
+  g.fillStyle = '#e5e2dc'; g.fillRect(48,0,64,512);
+  for (let i=0; i<600; i++) {
+    const x = 52+R()*54, y = R()*570-40, l = 4+R()*54;
+    g.strokeStyle = R()<.5 ? 'rgba(57,42,37,.32)' : 'rgba(255,255,255,.55)';
+    g.lineWidth = .4+R()*1.6;
+    g.beginPath(); g.moveTo(x,y); g.lineTo(x+2*R()-1,y+l*.55); g.lineTo(x-3+R()*6,y+l); g.stroke();
+  }
+  // Palma: raquis continuo y foliolos a ambos lados. Comparte el recorte
+  // alfa de los demás árboles, también al proyectar la sombra.
+  g.fillStyle = '#ded7ac'; g.fillRect(573,20,6,492);
+  for (let i=0; i<45; i++) for (const side of [-1,1]) {
+    const t = i/45, y = 486-454*t, l = (35+R()*21)*Math.sin(.2+t*2.9)**.52;
+    const x = 576+side*l, v = 165+R()*90|0;
+    g.fillStyle = 'rgb('+v+','+v+','+(v-25)+')';
+    g.beginPath(); g.moveTo(576,y+6); g.quadraticCurveTo(x,y-4,x,y-l*.8);
+    g.quadraticCurveTo(x-side*7,y-14,576,y-8); g.fill();
+  }
+  // Interior de la copa: racimos de hojas con huecos de sombra, sin caras lisas.
+  // Claros entre racimos. La misma cobertura de hojas se usa en los tres niveles.
+  g.fillStyle = 'rgba(125,132,111,.26)'; g.fillRect(640,0,384,512);
+  g.save(); g.beginPath(); g.rect(640,0,384,512); g.clip();
+  for (let i=0; i<825; i++) {
+    const x = 640+R()*384, y = R()*512, a = R()*6.28, lum = 110+R()*145;
+    for (let j=0; j<9; j++) {
+      const b = a + j*2.4, d = j*1.9, v = Math.min(255,lum+R()*70-14)|0;
+      g.fillStyle = 'rgb('+v+','+v+','+(v-15)+')';
+      g.beginPath(); g.ellipse(x+d*Math.cos(b),y+d*Math.sin(b),4+R()*6,1.5+R()*2.4,b,0,Math.PI*2); g.fill();
+    }
+  }
+  g.restore();
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -188,7 +224,8 @@ function taper(g, y0, y1, k) {
 }
 // masa de follaje: núcleo irregular de sombreado suave + ramilletes de hojas que rompen la silueta
 function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
-  const g0 = new THREE.IcosahedronGeometry(1, detail);
+  // A distancia, los lóbulos secundarios solo ocupan unos píxeles.
+  const g0 = new THREE.IcosahedronGeometry(1, !LEAF_CARDS && radius <= 1.7 && squash < 2 ? 0 : detail);
   const pos = g0.attributes.position;
   const leafy = !(detail === 0 && radius < 0.7);
   const core = leafy && LEAF_CARDS ? 0.86 : 1;
@@ -204,17 +241,25 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
     const k = THREE.MathUtils.clamp(y / (radius * squash) * 0.5 + 0.5 + (h2(x * 9, z * 9, seed + 5) - 0.5) * 0.25 + k0, 0, 1);
     return tmp.copy(cd).lerp(cl, k);
   };
-  const g = paint(g0, null, (x, y, z) => shadeAt(x, y, z, leafy ? -0.25 : 0));
+  const uv = g0.attributes.uv;
+  const g = paint(g0, null, (x, y, z) => shadeAt(x, y, z, leafy ? -.07 : 0));
+  if (leafy) {
+    // IcosahedronGeometry prolonga U más allá de 1 en la costura.
+    for (let i=0; i<uv.count; i++) uv.setXY(i,.63+.36*Math.min(1,uv.getX(i)),.01+.98*uv.getY(i));
+    g.setAttribute('uv',uv);
+    g.attributes.color.array.forEach((v,i,a) => { a[i] = v*1.46; });
+  }
   // normales esféricas: luz suave, sin facetas
   const P = g.attributes.position, Nn = g.attributes.normal, v = new THREE.Vector3();
-  for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i) / squash, P.getZ(i)).normalize(); Nn.setXYZ(i, v.x, v.y, v.z); }
+  for (let i = 0; i < P.count; i++) { v.set(P.getX(i), P.getY(i) / squash + .34*radius, P.getZ(i)).normalize(); Nn.setXYZ(i, v.x, v.y, v.z); }
   withSolidUv(g);
   if (!leafy || !LEAF_CARDS) return g;
   const R = rng(seed * 131 + 7), n = Math.max(14, Math.min(64, Math.round(radius * radius * 15)));
   const sz = 0.5 + radius * 0.3, ps = [], ns = [], cs = [], us = [];
   const d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
-    d.set(R() * 2 - 1, R() * 2 - 0.75, R() * 2 - 1).normalize();
+    const dy = 1 - 2*(i+.5)/n, radial = Math.sqrt(1-dy*dy), angle = i*2.39996 + seed;
+    d.set(radial*Math.cos(angle),dy,radial*Math.sin(angle));
     const rr = radius * (0.84 + R() * 0.2);
     c.set(d.x * rr, d.y * rr * squash, d.z * rr);
     t1.crossVectors(Math.abs(d.y) > 0.95 ? ax.set(1, 0, 0) : up, d).normalize(); t2.crossVectors(d, t1);
@@ -225,7 +270,7 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
     for (const k of [0, 1, 2, 0, 2, 3]) {
       const [sx, sy, u, vv] = q[k];
       ps.push(c.x + e1.x * sx * h + e2.x * sy * h, c.y + e1.y * sx * h + e2.y * sy * h, c.z + e1.z * sx * h + e2.z * sy * h);
-      ns.push(d.x, d.y, d.z); cs.push(col.r, col.g, col.b); us.push(u, vv);
+      ns.push(d.x, d.y+.28, d.z); cs.push(col.r, col.g, col.b); us.push(u*.5, vv);
     }
   }
   const cards = new THREE.BufferGeometry();
@@ -237,9 +282,15 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
 }
 
 function trunk(r0, r1, h, color, sides = 6) {
-  const g = new THREE.CylinderGeometry(r1, r0, h, sides, 1, true);
+  const g = new THREE.CylinderGeometry(r1, r0, h, sides, 1, true).toNonIndexed();
   g.translate(0, h / 2, 0);
-  return paint(g, color);
+  const uv = g.attributes.uv;
+  paint(g, color);
+  if (LEAF_CARDS) {
+    for (let i=0; i<uv.count; i++) uv.setX(i,.053+.05*uv.getX(i));
+    g.setAttribute('uv',uv);
+  }
+  return g;
 }
 
 // naranja en el árbol de noviembre a abril (la época real de la fruta en las calles de Sevilla)
@@ -249,7 +300,7 @@ const ORANGE_SEASON = (() => { const m = new Date().getMonth(); return m >= 10 |
 // (el encalado es cosa del arbolado público: el naranjo de un jardín privado lleva el tronco al natural)
 function geoNaranjo(encalado = true) {
   const parts = [trunk(0.12, 0.085, 2.25, '#6a5e52')];
-  if (encalado) parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7));     // encalado
+  if (encalado) parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7).deleteAttribute('uv'));
   // copa recortada: bola algo aplanada por abajo, con un lóbulo que rompe la silueta
   const canopy = blob(1.22, 1, 11, '#35552a', '#7c9f48', 0.85, 0.15);
   canopy.translate(0, 3.1, 0);
@@ -257,13 +308,15 @@ function geoNaranjo(encalado = true) {
   const l1 = blob(0.7, 1, 12, '#37572b', '#82a54b', 0.8, 0.16); l1.translate(0.6, 3.65, 0.25); parts.push(l1);
   // naranjas
   const R = rng(77);
-  for (let i = 0; i < (LEAF_CARDS ? (ORANGE_SEASON ? 22 : 3) : 0); i++) {
+  for (let i = 0; i < (LEAF_CARDS ? (ORANGE_SEASON ? 12 : 3) : 0); i++) {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
     const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.2;
-    const o = new THREE.IcosahedronGeometry(0.065, 0);
+    const o = new THREE.IcosahedronGeometry(0.063, 0);
+    paint(o, ORANGE_SEASON ? '#e8841e' : '#6f8a3a');
+    o.setAttribute('normal', o.attributes.position.clone().applyNormalMatrix(new THREE.Matrix3()));
     o.translate(Math.cos(th) * rr, 3.05 + y * 0.8, Math.sin(th) * rr);
-    parts.push(paint(o, ORANGE_SEASON ? '#e8841e' : '#6f8a3a'));
+    parts.push(o);
   }
   return mergeTree(parts);
 }
@@ -352,20 +405,29 @@ function geoPalmera() {
     for (let i = 0; i < count; i++) {
       const a = (i / count) * Math.PI * 2 + R() * 0.5;
       const t = tilt + (R() - 0.5) * 0.25;
-      // dos tramos para que la hoja se arquee
-      // hoja arqueada: tres tramos planos que se doblan hacia abajo (raquis + foliolos como lámina)
-      const segs = [], L = [len * 0.4, len * 0.35, len * 0.3], W = [0.5, 0.42, 0.22];
+      // Tres tramos con bordes compartidos para que la hoja se arquee y afile.
+      const segs = [], L = [len * 0.4, len * 0.35, len * 0.25], V = [0,.4,.75,1];
+      const W = LEAF_CARDS ? [.43,.57,.45,.28] : [.08,.44,.28,.015];
       let y = 0, z = 0, ang = 0;
       for (let k = 0; k < 3; k++) {
-        const g = new THREE.PlaneGeometry(W[k] * 2, L[k], 1, 1);
-        g.translate(0, L[k] / 2, 0); g.deleteAttribute('uv');
+        const g = new THREE.PlaneGeometry(2, L[k], 1, 1);
+        const { position, uv } = g.attributes;
+        for (let j=0; j<4; j++) {
+          const end = k + uv.getY(j);
+          position.setX(j, position.getX(j) * W[end]);
+          uv.setXY(j,(518 + 116*uv.getX(j))/1024, V[end]);
+        }
+        g.translate(0, L[k] / 2, 0);
         xform(g, { t: [0, y, z], r: [ang, 0, 0] });
         y += Math.cos(ang) * L[k]; z += Math.sin(ang) * L[k]; ang += 0.42 + (k === 2 ? 0.3 : 0);
         segs.push(g.toNonIndexed());
       }
       const frond = mergeGeometries(segs);
       xform(frond, { t: [0, H + 0.2, 0], r: [t, a, 0] });
-      parts.push(paint(frond, col));
+      const uv = frond.attributes.uv;
+      paint(frond, col);
+      frond.setAttribute('uv', uv);
+      parts.push(frond);
     }
   }
   return mergeTree(parts);
@@ -401,8 +463,8 @@ function geoFicus() {
 // ciprés (Cupressus sempervirens): huso estrecho y alto, más ancho en el tercio inferior y en punta de llama,
 // verde muy oscuro; es también el seto alto típico tras las tapias
 function geoCipres() {
-  const parts = [trunk(0.12, 0.08, 0.6, '#4f4236', 5)];
-  const b = blob(1, 1, 180, '#16231a', '#3e5236', 3.9, 0.09); b.translate(0, 4.2, 0);
+  const parts = [trunk(0.12, 0.08, 1.65, '#4f4236', 5)];
+  const b = blob(1, 1, 180, '#253721', '#5a7246', 3.9, 0.09); b.translate(0, 4.2, 0);
   taper(b, 2.2, 8.1, 0.18); b.scale(0.95, 1, 0.95); parts.push(b);
   const b2 = blob(0.55, 1, 181, '#18261b', '#41563a', 2.2, 0.12); b2.translate(0.25, 3.0, 0.15); parts.push(b2);
   return mergeTree(parts);
@@ -483,19 +545,40 @@ export function buildProps(town, groundHeight, opt = {}) {
     return false;
   };
 
-  const segs = [];
+  const streets = opt.streets || streetIndex(town);
+  const { roadway, inRoadway, rwEdges } = streets;
+  const pEdges = edgeIndex((town.parcels || []).map(p => p.p),8);
+  const onPath = pathClearance(town.roads);
+  const reserved = [...(town.pools || []), ...(town.areas || []).filter(a => /^(swimming_pool|pitch|playground|fountain)$/.test(a.k))];
+  const inUse = polyIndex(reserved, 20), rim = edgeIndex(reserved.map(p => p.p), 12);
+  const ramps = new Grid(12);
+  for (const c of town.crossings || []) {
+    const r = c.half + 4;
+    ramps.insertBox(c.px-r, c.pz-r, c.px+r, c.pz+r, c);
+  }
+  const onRamp = (x,z) => {
+    const list = ramps.at(x,z);
+    if (!list) return false;
+    for (const c of list) {
+      const a = x-c.px, b = z-c.pz;
+      if (Math.abs(a*c.dx+b*c.dz) < 2.3 && Math.abs(b*c.dx-a*c.dz) < c.half+1.6) return true;
+    }
+    return false;
+  };
+  const occupied = (x,z) => parkEquipment(x,z) || !!inUse(x,z) || rim.dist(x,z,.35) < .33;
   const sGrid = new Grid(24);
-  (town.roads || []).forEach((r, ri) => {
+  if (!roadway.length) (town.roads || []).forEach((r, ri) => {
     const hw = roadHalfWidth(r);
     for (let i = 0; i + 1 < r.p.length; i++) {
       const s = { ax: r.p[i][0], az: r.p[i][1], bx: r.p[i + 1][0], bz: r.p[i + 1][1], hw, ri };
-      segs.push(s);
+
       const m = hw + 6;
       sGrid.insertBox(Math.min(s.ax, s.bx) - m, Math.min(s.az, s.bz) - m, Math.max(s.ax, s.bx) + m, Math.max(s.az, s.bz) + m, s);
     }
   });
   // ¿está el punto a menos de `margin` del borde de alguna calzada? (margin <= 6)
   const onRoad = (x, z, margin = 0, skipRoad = -1) => {
+    if (roadway.length) return !!inRoadway(x,z) || rwEdges.dist(x,z,margin) < margin;
     const cands = sGrid.at(x, z);
     if (!cands) return false;
     for (const s of cands) {
@@ -510,12 +593,27 @@ export function buildProps(town, groundHeight, opt = {}) {
   const trees = Object.fromEntries(TYPES.map(t => [t, []]));
   const allTrees = [];         // registros {type, x, z, r, hgt, ...}: las fichas de calle (props-street.js) pueden cambiar la especie
   const tGrid = new Grid(8);
+  const validTree = (x,z) => !tGrid.near(x,z,.85) && !occupied(x,z) && !onPath(x,z) && !onRamp(x,z) && !onRoad(x,z,.25);
   const tint = (x, z) => {
     // cada ejemplar con su tono: más o menos luz y un sesgo amarillento (seco) o azulado (umbría)
     const v = 0.8 + h2(x, z, 3) * 0.34, w = h2(x, z, 4) - 0.5;
     return new THREE.Color(v * (1 + w * 0.22), v * (1 + w * 0.06), v * (0.94 - w * 0.12 + h2(x, z, 5) * 0.08));
   };
-  // árboles reales detectados en la ortofoto (tools/detect_trees.py): [x, z, radio de copa, altura LiDAR]
+  // tools/detect_trees.py + lidar.py + canopy.py: [x,z,radio,altura,perfil?].
+  // El perfil se decodifica al cargar, sin lecturas del vuelo durante el juego.
+  function applyCanopy(tree,code) {
+    const light = .72 + (code & 7) * .065;
+    const warmth = ((code >> 3 & 7) - 3.5) * .047;
+    tree.tint.setRGB(light*(1+warmth), light, light*(.97-warmth));
+    const skew = code >> 6 & 3;
+    if (skew) {
+      // Z crece al sur y el giro de Three sobre Y positivo lleva X hacia -Z.
+      tree.yaw = -(code >> 8) * Math.PI / 16;
+      tree.ax = Math.sqrt(1 + .44*skew/3);
+      tree.az = 1 / tree.ax;
+    } else tree.ax = tree.az = 1;
+    tree.measured = true;
+  }
   const BASE_H = { naranjo: 4.2, naranjojardin: 4.2, morera: 6.0, olivo: 4.6, pino: 9.0, palmera: 8.5, jacaranda: 6.5, ficus: 6.0, cipres: 8.0 };
   const BASE_R = { naranjo: 1.4, naranjojardin: 1.4, morera: 2.4, olivo: 2.0, pino: 3.2, palmera: 2.2, jacaranda: 2.6, ficus: 2.2, cipres: 1.0 };
   // escala de la instancia: de la copa y altura medidas (si las hay) o al azar
@@ -537,6 +635,7 @@ export function buildProps(town, groundHeight, opt = {}) {
     return t;
   };
   const addTree = (type, x, z, r = 0, hgt = 0, src = 'osm', young = false) => {
+    if (!validTree(x,z)) return;
     const t = sizeTree({ type, x, z, r, hgt, src, young, ax: 0.86 + h2(x, z, 11) * 0.28, az: 0.86 + h2(x, z, 12) * 0.28, y: gh(x, z) - 0.06, yaw: h2(x, z, 1) * Math.PI * 2, tiltX: (h2(x, z, 7) - 0.5) * 0.06, tiltZ: (h2(x, z, 8) - 0.5) * 0.06, tint: tint(x, z) });
     allTrees.push(t); tGrid.addPoint(x, z);
     return t;
@@ -583,17 +682,18 @@ export function buildProps(town, groundHeight, opt = {}) {
   const inAnd = (x, z) => !!pAnd && pointInPoly(x, z, pAnd.p);
   for (const t of real) {
     let [x, z, r, hgt] = t;
-    if (!inBounds(x, z) || inBuilding(x, z, 0.3) || inAnd(x, z)) continue;
-    if (onRoad(x, z, 0.4)) {            // la copa vuela sobre la calzada: el tronco va en la acera más cercana
+    if (!inBounds(x, z) || inBuilding(x, z, 0.3) || inAnd(x, z) || occupied(x,z)) continue;
+    if (onRoad(x, z, 0.4) || onPath(x,z) || onRamp(x,z)) {            // la copa vuela sobre la calzada: el tronco va en la acera más cercana
       let found = null;
       for (let d = 1; d <= r + 2.5 && !found; d += 0.75) for (let a = 0; a < 12; a++) {
         const nx = x + Math.cos(a * Math.PI / 6) * d, nz = z + Math.sin(a * Math.PI / 6) * d;
-        if (!onRoad(nx, nz, 0.4) && !inBuilding(nx, nz, 0.4)) { found = [nx, nz]; break; }
+        if (validTree(nx,nz) && !inBuilding(nx, nz, 0.4) && pEdges.dist(nx,nz,.4) > .3) { found = [nx, nz]; break; }
       }
       if (!found) continue;
       [x, z] = found;
     }
-    addTree(classify(x, z, r, hgt), x, z, r, hgt, 'real');
+    const tree = addTree(classify(x, z, r, hgt), x, z, r, hgt, 'real');
+    if (tree && t[4] != null) applyCanopy(tree,t[4]);
   }
   // árboles cartografiados (alcorques de calle y plaza): sobre todo naranjos
   for (const t of town.trees || []) {
@@ -637,15 +737,14 @@ export function buildProps(town, groundHeight, opt = {}) {
   // --- mobiliario urbano, señales, farolas y cableado (props-street.js). Va antes de levantar las mallas
   // de árboles: las fichas de calle fijan la especie del arbolado de alineación y rellenan los huecos.
   const street = buildStreet({
-    town, gh, half, inBuilding, tGrid, roadHalfWidth,
+    town, gh, half, inBuilding, tGrid, roadHalfWidth, streets, pEdges, validTree,
     trees: allTrees.map(q => [q.x, q.z]),
     treeRecs: allTrees,
     retype: (t, type, young) => { if (!trees[type]) return; if (young || (t.hgt > 0 && t.hgt < 3)) t.young = young = true; if (t.type === type && !young) return; t.type = type; sizeTree(t); },
     addTree: (type, x, z, r, young) => addTree(trees[type] ? type : 'naranjo', x, z, r || 0, 0, 'calle', !!young),
   });
-  // copas que se meten en un edificio: el árbol se aparta un poco de la fachada y, si no cabe, se queda en
-  // arbolito (en la realidad, junto a la fachada solo hay arbolitos jóvenes o copas podadas). Las copas que pasan
-  // por encima del tejado (pinos, palmeras sobre casas de una planta) se dejan.
+  // Tras colocar alcorques y farolas, podar solo en horizontal. No desplazar la raíz
+  // a otro jardín, una piscina o un paso peatonal. Respetar copas por encima del tejado.
   const CROWN_LOW = { naranjo: 0.3, naranjojardin: 0.3, morera: 0.4, olivo: 0.3, pino: 0.55, palmera: 0.8, jacaranda: 0.4, ficus: 0.45, cipres: 0.08 };
   const nearB = (x, z, R) => {
     let best = null; const seen = new Set();
@@ -660,18 +759,34 @@ export function buildProps(town, groundHeight, opt = {}) {
     }
     return best;
   };
+  const wallGrid = new Grid(9);
+  for (const s of opt.walls || []) {
+    wallGrid.insertBox(Math.min(s[0],s[2])-4,Math.min(s[1],s[3])-4,Math.max(s[0],s[2])+4,Math.max(s[1],s[3])+4,s);
+  }
   let clipped = 0;
   for (const t of allTrees) {
     if (t.drop) continue;
     const R = BASE_R[t.type] * t.s * Math.max(t.ax, t.az) * 0.85, H = BASE_H[t.type] * t.s * t.sy;
-    let b = nearB(t.x, t.z, R);
-    if (!b || b[0] >= R || H * CROWN_LOW[t.type] > b[3] + 0.6) continue;
-    const dx = t.x - b[1], dz = t.z - b[2], dl = Math.hypot(dx, dz) || 1, mv = Math.min(1.6, R - b[0]);
-    const nx = t.x + dx / dl * mv, nz = t.z + dz / dl * mv;
-    if (!inBuilding(nx, nz, 0.3) && !onRoad(nx, nz, 0.3)) { t.x = nx; t.z = nz; t.y = gh(nx, nz) - 0.06; b = nearB(nx, nz, R); }
-    if (b && b[0] < R) { const k = Math.max(0.45, (b[0] + 0.35) / R); t.s *= k; t.sy = Math.min(1.9, t.sy / Math.sqrt(k)); clipped++; }
+    const b = nearB(t.x, t.z, R);
+    const low = H * CROWN_LOW[t.type];
+    const facade = b && low < b[3]+.6 ? b[0]+.18 : R;
+    let edge = Infinity;
+    if (low < 3.2) for (const s of wallGrid.at(t.x,t.z) || []) {
+      if ((s.hTotal ?? s.h) < low-.2) continue;
+      const d = segDist(t.x,t.z,s[0],s[1],s[2],s[3])[0];
+      if (d < edge) edge = d;
+    }
+    // Un objeto muy bajo pegado al lindero suele ser un seto detectado
+    // como segundo árbol. La tapia y el seto ya los genera el catastro.
+    if (t.src === 'real' && t.hgt > 0 && t.hgt < 3.1 && edge < .54 && !inOrchard(t.x,t.z)) {
+      t.drop = true;
+      continue;
+    }
+    const wall = edge < R ? (edge-.15)*.78 : R;
+    const k = Math.max(.28, Math.min(1, Math.min(facade,wall)/R));
+    if (k < 1) { t.ax *= k; t.az *= k; clipped++; }
   }
-  const counts = { copasRecortadas: clipped };
+  const counts = { copasRecortadas: clipped, copasPNOA: 0, ejesPNOA: 0, alturasLidar: 0 };
   // naranjos dentro de una parcela catastral (jardín, patio) que no es parque ni plaza: tronco sin encalar
   const pGrid = new Grid(32), pubGrid = new Grid(32);
   for (const pa of town.parcels || []) if (pa.p?.length >= 3) { const bb = bbox(pa.p); pGrid.insertBox(bb[0], bb[1], bb[2], bb[3], { p: pa.p, bb }); }
@@ -680,7 +795,10 @@ export function buildProps(town, groundHeight, opt = {}) {
   let jard = 0;
   for (const t of allTrees) if (!t.drop && t.type === 'naranjo' && t.src === 'real' && inG(pGrid, t.x, t.z) && !inG(pubGrid, t.x, t.z)) { t.type = 'naranjojardin'; jard++; }
   counts.naranjosJardin = jard;
-  for (const t of allTrees) if (!t.drop) trees[t.type].push(t);
+  for (const t of allTrees) if (!t.drop) {
+    if (t.measured) { counts.copasPNOA++; if (t.ax !== t.az) counts.ejesPNOA++; }
+    trees[t.type].push(t);
+  }
 
   const treeMat = makeTreeMat();
   const treeGeo = { naranjo: geoNaranjo, naranjojardin: () => geoNaranjo(false), morera: geoMorera, olivo: geoOlivo, pino: geoPino, palmera: geoPalmera, jacaranda: geoJacaranda, ficus: geoFicus, cipres: geoCipres };
@@ -690,8 +808,8 @@ export function buildProps(town, groundHeight, opt = {}) {
     const i = Math.floor(x / T_CELL), j = Math.floor(z / T_CELL), k = i * 4099 + j; let c = cellMap.get(k);
     if (!c) {
       const bi = Math.floor(x / T_BLK), bj = Math.floor(z / T_BLK), bk = bi * 4099 + bj; let b = blkMap.get(bk);
-      if (!b) { blkMap.set(bk, b = { x0: bi * T_BLK, z0: bj * T_BLK, on: false, U: { key: 'tb' + bk, parts: [], trunk: false, mesh: null, group } }); treeBlocks.push(b); }
-      cellMap.set(k, c = { k, x0: i * T_CELL, z0: j * T_CELL, blk: b, near: [], far: [], U: { key: 'tu' + k, parts: [], trunk: true, mesh: null, group }, lv: 3 });
+      if (!b) { blkMap.set(bk, b = { x0: bi * T_BLK, z0: bj * T_BLK, on: false, U: { key: 'tb' + bk, parts: [], mesh: null, group } }); treeBlocks.push(b); }
+      cellMap.set(k, c = { k, x0: i * T_CELL, z0: j * T_CELL, blk: b, near: [], far: [], U: { key: 'tu' + k, parts: [], mesh: null, group }, lv: 3 });
       treeCells.push(c);
     }
     return c;
@@ -700,11 +818,23 @@ export function buildProps(town, groundHeight, opt = {}) {
     counts[type] = trees[type].length;
     if (!trees[type].length) continue;
     // niveles de detalle: hojas en tarjetas (cerca), copa simple (lejos) y una copa genérica de pocos
-    // triángulos para lo muy lejano (todas las especies en la misma malla: una llamada por celda o bloque)
+    // triángulos para lo muy lejano (una sola malla por celda o bloque)
     LEAF_CARDS = true; const gNear = treeGeo[type]();
     LEAF_CARDS = false; const gFar = treeGeo[type](); LEAF_CARDS = true;
     gNear.userData.shared = gFar.userData.shared = true;
     ultraSpecies(type, gFar);
+    // Altura física de las dos mallas. Corregir el salto entre niveles sin
+    // estirar copas en las que el máximo LiDAR pertenece a un árbol contiguo.
+    const height = U_SPEC[type].height;
+    gNear.computeBoundingBox();
+    gNear.scale(1,height / gNear.boundingBox.max.y,1);
+    for (const t of trees[type]) {
+      if (!t.hgt || t.young || t.src !== 'real') continue;
+      const ratio = t.hgt / (height * t.s * t.sy);
+      if (ratio < .76 || ratio > 1.24) continue;
+      t.sy *= ratio;
+      counts.alturasLidar++;
+    }
     // registro de TODOS los árboles de la especie (nunca se dibuja ni se sube a la GPU): es la fuente de las
     // matrices de las mallas por celdas, y lo leen fisica.js (troncos) y landmarks.js (árboles que ocultar)
     const reg = instanced('trees-' + type, gFar, treeMat, trees[type], { cast: false }); reg.visible = false; group.add(reg);
@@ -717,11 +847,12 @@ export function buildProps(town, groundHeight, opt = {}) {
       c.U.parts.push({ type, reg, ids: I }); c.blk.U.parts.push({ type, reg, ids: I });
     }
   }
-  treeMatRef = treeMat;
+  treeMatRef = makeDistantMat(treeMat.map);
   if (!treeStream) for (const c of treeCells) { for (const L of c.near) buildTreeMesh(L); for (const L of c.far) buildTreeMesh(L); }
 
 
   group.add(street.group);
+  group.userData.updateStreet = street.update;
   Object.assign(counts, street.counts);
   counts.farolas = street.lampPositions.length;
   group.userData.lampPositions = street.lampPositions;
@@ -764,16 +895,42 @@ function buildTreeMesh(L) {
   mesh.computeBoundingSphere();
   L.mesh = mesh; L.group.add(mesh);
 }
-function dropTreeMesh(L) { treeStream?.cancel(L.key); if (!L.mesh) return; L.mesh.removeFromParent(); L.mesh.dispose?.(); if (L.mesh.isGroup) L.mesh.traverse(o => o.isInstancedMesh && o.dispose()); L.mesh = null; }
+function dropTreeMesh(L) {
+  treeStream?.cancel(L.key);
+  if (!L.mesh) return;
+  L.mesh.removeFromParent();
+  if (L.parts) L.mesh.geometry.dispose(); // perfil por celda, no compartido
+  L.mesh.dispose();
+  L.mesh = null;
+}
 function want(L, pri, gen) { if (!L.mesh && treeStream) treeStream.request(L.key, pri, gen || function* () { buildTreeMesh(L); }); }
 
 // ---- árbol genérico muy lejano: copa de 20 triángulos (icosaedro) y tronco de 6, con el color medio de la
-// copa simple de cada especie. Mismo material que el resto (sin programa nuevo): sus UV caen en el texel opaco.
+// copa simple de cada especie y la zona de follaje del mismo atlas que las copas cercanas.
 const U_SPEC = {};
-const _um = new THREE.Matrix4(), _us = new THREE.Matrix4(), _ut = new THREE.Matrix4();
-let U_CROWN = null, U_TRUNK = null;
+const _um = new THREE.Matrix4(), _us = new THREE.Matrix4();
+function makeDistantMat(map) {
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9, map, side:THREE.DoubleSide });
+  // Las dos partes viajan en la misma instancia. Guardar proporciones de copa
+  // y tronco, y dejar que Three calcule los límites con la altura completa.
+  mat.onBeforeCompile = shader => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute vec4 profile;\nattribute vec3 bark;')
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        if (uv.x > .5) objectNormal.y /= profile.y;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        if (uv.x < .5) {
+          transformed *= vec3(profile.z,profile.w,profile.z);
+          vColor.rgb = bark;
+        } else {
+          transformed.y = position.y * profile.y + profile.x;
+        }`);
+  };
+  return mat;
+}
+let U_TREE = null;
 function ultraGeos() {
-  if (U_CROWN) return;
+  if (U_TREE) return;
   const ico = new THREE.IcosahedronGeometry(1, 0), P = ico.attributes.position, n = P.count;
   const nor = new Float32Array(n * 3), col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) {
@@ -782,10 +939,12 @@ function ultraGeos() {
     const v = 0.72 + 0.4 * (y * 0.5 + 0.5); col[i * 3] = col[i * 3 + 1] = col[i * 3 + 2] = v;
   }
   ico.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); ico.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  ico.deleteAttribute('uv'); U_CROWN = withSolidUv(ico); U_CROWN.userData.shared = true;
+  const uv = ico.attributes.uv;
+  for (let i=0; i<n; i++) uv.setXY(i,.63+.36*Math.min(1,uv.getX(i)),.01+.98*uv.getY(i));
+
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, 0.5, 0); cyl.deleteAttribute('uv');
   const c2 = new Float32Array(cyl.attributes.position.count * 3).fill(1); cyl.setAttribute('color', new THREE.BufferAttribute(c2, 3));
-  U_TRUNK = withSolidUv(cyl); U_TRUNK.userData.shared = true;
+  U_TREE = mergeGeometries([ico,withSolidUv(cyl).toNonIndexed()]);
 }
 // medidas y colores de la copa genérica de una especie, sacados de su geometría lejana
 const U_SHAPE = { naranjo: [0.58, 0.4], naranjojardin: [0.58, 0.4], morera: [0.62, 0.36], olivo: [0.56, 0.4], pino: [0.84, 0.15], palmera: [0.88, 0.12], jacaranda: [0.62, 0.36], ficus: [0.64, 0.34], cipres: [0.52, 0.48] };
@@ -796,39 +955,47 @@ function ultraSpecies(type, g) {
   const P = g.attributes.position, C = g.attributes.color, cr = [0, 0, 0, 0], tr = [0, 0, 0, 0];
   if (C) for (let i = 0; i < P.count; i++) { const a = P.getY(i) > tTop ? cr : tr; a[0] += C.getX(i); a[1] += C.getY(i); a[2] += C.getZ(i); a[3]++; }
   const avg = (a, d) => a[3] ? new THREE.Color(a[0] / a[3], a[1] / a[3], a[2] / a[3]) : new THREE.Color(d);
-  U_SPEC[type] = { cy: cy * H, chh: chh * H, cr: R * (type === 'palmera' ? 0.8 : 0.92), th: Math.max(0.5, tTop + chh * H * 0.3), tr: Math.max(0.12, H * 0.028), crown: avg(cr, 0x3d5a2c).multiplyScalar(0.92), trunk: avg(tr, 0x6b5a48) };
+  U_SPEC[type] = { height:H, cy, chh, cr: R * (type === 'palmera' ? 0.8 : 0.92), th: Math.max(0.5, tTop + chh * H * 0.3), tr: Math.max(0.12, H * 0.028), crown: avg(cr, 0x3d5a2c).multiplyScalar(0.92), trunk: avg(tr, 0x6b5a48) };
 }
-// construye la malla genérica de un conjunto de árboles (todas las especies): copas y, si se pide, troncos
+// construye la malla genérica de un conjunto de árboles (todas las especies): copas y troncos
 function* buildUltra(U) {
   if (U.mesh) return;
   const keep = LOD.treeKeep, grow = Math.pow(1 / Math.max(keep, 0.2), 0.3);
   let n = 0; for (const p of U.parts) n += p.ids.length;
-  const crown = new THREE.InstancedMesh(U_CROWN, treeMatRef, Math.max(1, Math.ceil(n * Math.min(1, keep + 0.1))));
-  const trunk = U.trunk ? new THREE.InstancedMesh(U_TRUNK, treeMatRef, crown.instanceMatrix.count) : null;
-  const cc = new Float32Array(crown.instanceMatrix.count * 3), tc = trunk ? new Float32Array(cc.length) : null;
+  const cap = Math.max(1, Math.ceil(n * Math.min(1, keep + .1)));
+  const geo = U_TREE.clone();
+  const mesh = new THREE.InstancedMesh(geo, treeMatRef, cap);
+  const cc = new Float32Array(cap*3), tc = new Float32Array(cc.length), profile = new Float32Array(cap*4);
   let k = 0;
   for (const p of U.parts) {
     const S = U_SPEC[p.type], M = p.reg.instanceMatrix.array, C = p.reg.instanceColor?.array;
     for (const id of p.ids) {
-      if (k >= crown.instanceMatrix.count) break;
+      if (k >= cap) break;
       const o = id * 16, x = M[o + 12], z = M[o + 14];
       if (keep < 1 && h2(x, z, 31) > keep) continue;
       if (M[o] === 0 && M[o + 1] === 0 && M[o + 2] === 0) continue;          // árbol oculto (escala 0)
-      _um.fromArray(M, o);
-      _us.makeScale(S.cr * grow, S.chh * grow, S.cr * grow).setPosition(0, S.cy, 0);
-      crown.setMatrixAt(k, _ut.multiplyMatrices(_um, _us));
-      if (trunk) { _us.makeScale(S.tr, S.th, S.tr); trunk.setMatrixAt(k, _ut.multiplyMatrices(_um, _us)); }
+      _um.fromArray(M,o);
+      const radius = S.cr*grow;
+      _us.makeScale(radius,S.height,radius);
+      mesh.setMatrixAt(k,_um.multiply(_us));
+      profile[k*4] = S.cy; profile[k*4+1] = S.chh;
+      profile[k*4+2] = S.tr/radius; profile[k*4+3] = S.th/S.height;
       const r = C ? C[id * 3] : 1, gg = C ? C[id * 3 + 1] : 1, b = C ? C[id * 3 + 2] : 1;
       cc[k * 3] = S.crown.r * r; cc[k * 3 + 1] = S.crown.g * gg; cc[k * 3 + 2] = S.crown.b * b;
-      if (tc) { tc[k * 3] = S.trunk.r; tc[k * 3 + 1] = S.trunk.g; tc[k * 3 + 2] = S.trunk.b; }
+      tc[k * 3] = S.trunk.r; tc[k * 3 + 1] = S.trunk.g; tc[k * 3 + 2] = S.trunk.b;
       k++;
     }
     if (slice()) yield;
   }
-  const g = new THREE.Group(); g.visible = false;
-  crown.count = k; crown.instanceColor = new THREE.InstancedBufferAttribute(cc, 3); crown.name = 'trees-ultra'; crown.castShadow = false; crown.computeBoundingSphere(); g.add(crown);
-  if (trunk) { trunk.count = k; trunk.instanceColor = new THREE.InstancedBufferAttribute(tc, 3); trunk.name = 'trees-ultra-tronco'; trunk.castShadow = false; trunk.computeBoundingSphere(); g.add(trunk); }
-  U.mesh = g; U.group.add(g);
+  geo.setAttribute('profile', new THREE.InstancedBufferAttribute(profile,4));
+  geo.setAttribute('bark', new THREE.InstancedBufferAttribute(tc,3));
+  mesh.count = k;
+  mesh.instanceColor = new THREE.InstancedBufferAttribute(cc,3);
+  mesh.name = 'trees-ultra';
+  mesh.visible = false;
+  mesh.computeBoundingSphere();
+  U.mesh = mesh;
+  U.group.add(mesh);
 }
 const rectD = (x0, z0, S, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S));
 const allBuilt = Ls => { for (const L of Ls) if (!L.mesh) return false; return true; };
@@ -878,5 +1045,4 @@ export function updateProps(dt, camera) {
     if (lv === 1) { const cs = LOD.treeFarCast && d < LOD.shadowFar; for (const L of c.far) if (L.mesh) L.mesh.castShadow = cs; }
     c.lv = lv;
   }
-  // el mobiliario se actualiza con la cámara de dibujo (onBeforeRender en props-street.js)
 }

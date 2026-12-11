@@ -365,13 +365,32 @@ export function init(ctx) {
     scene.add(g); return g;
   }
   const smooth = (a, b, v) => { const t = clamp((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
-  function animMarker(g, t, dim = 1) {
+  function animMarker(g, t, dim = 1, passive = false) {
     const u = g.userData, p = t + u.phase, cp = camera.position;
     const dx = cp.x - g.position.x, dz = cp.z - g.position.z, dCam = Math.hypot(dx, dz, cp.y - g.position.y);
     // rendimiento: una baliza a más de 420 m no se dibuja (eran ~65 órdenes de dibujo permanentes)
-    const lejos = dCam > 420;
-    if (lejos !== u.lejos) { u.lejos = lejos; for (const k of ['beam', 'disc', 'ring', 'ring2', 'sp']) if (u[k]) u[k].visible = !lejos; }
+    // Los encargos sin seleccionar siguen en el mapa. En la calle basta el
+    // distintivo y un aro fino de cerca. Reservar el haz y las ondas al GPS.
+    const lejos = dCam > (passive ? 145 : 420);
+    if (lejos !== u.lejos || passive !== u.passive) {
+      u.lejos = lejos; u.passive = passive;
+      u.beam.visible = u.disc.visible = u.ring2.visible = !lejos && !passive;
+      u.ring.visible = !lejos;
+      if (u.sp) u.sp.visible = !lejos;
+    }
     if (lejos) return;
+    if (passive) {
+      u.ring.visible = dCam < 38;
+      u.ring.scale.setScalar(u.ringR);
+      u.ring.material.opacity = dim * (.13 + .42*smooth(3,10,dCam)) * (1-smooth(24,38,dCam));
+      if (u.sp) {
+        const s = u.iconSize * clamp(.027*dCam,.2,2.4);
+        u.sp.scale.setScalar(s);
+        u.sp.position.y = u.iconY + .35*s + .06*Math.sin(p*2);
+        u.sp.material.opacity = dim * smooth(3,8,dCam) * (1-smooth(95,145,dCam));
+      }
+      return;
+    }
     u.ring.scale.setScalar(u.ringR * (1 + 0.03 * Math.sin(p * 3)));
     const k = (p * 0.55) % 1;
     u.ring2.scale.setScalar(u.ringR * (0.25 + 0.75 * k)); u.ring2.material.opacity = (1 - k) * 0.5 * dim;
@@ -1345,7 +1364,7 @@ export function init(ctx) {
     T.value += dt;
     hookNpc();
     if (active) updateActive(dt); else updateStarts();
-    for (const d of defs) if (d.marker.visible) animMarker(d.marker, T.value, gpsDef && gpsDef !== d ? 0.55 : 1);
+    for (const d of defs) if (d.marker.visible) animMarker(d.marker, T.value, gpsDef && gpsDef !== d ? 0.55 : 1, gpsDef !== d);
     if (active) for (const m of active.markers) animMarker(m, T.value);
     updateTiles(dt);
     updateGuide(dt);

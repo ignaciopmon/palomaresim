@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { CAMPO } from './parks.js';
 import { C, tex, frameAt, fm, tr0, wallRun, SEGS, segRect } from './landmarks-afueras.js';
 
 // Segunda tanda de lugares reconocibles FUERA del centro (llamada desde landmarks-afueras.js).
@@ -112,7 +113,7 @@ function buildRotondas(far, gh) {
 // (≈ 25 m, frente a los vestuarios). LiDAR: tres torres de iluminación de 22–24 m en (−901, 1259),
 // (−830.5, 1286) y (−854, 1348); la cuarta no aparece en el LiDAR y no se modela. Las porterías las pone
 // el módulo de pistas (pitch de OSM).
-const CAMPO = { x: -875.4, z: 1298.0, ang: Math.atan2(0.946, -0.324), L: 105.2, W: 62.8 };
+
 const FOCOS = [[-901.0, 1259.0, 24], [-830.5, 1286.0, 22], [-854.1, 1347.7, 22]];
 function buildPolideportivo(H, far, near, gh, hide) {
   const F = frameAt(CAMPO.x, CAMPO.z, CAMPO.ang);

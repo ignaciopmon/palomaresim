@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { C, tex, frameAt, fm, tr0, SEGS, segRect, olive, mulberry, pip, fenceRing, P } from './landmarks-afueras.js';
+import { C, tex, frameAt, fm, tr0, SEGS, segRect, support, olive, mulberry, pip, fenceRing, P } from './landmarks-afueras.js';
+import { GINES, GELVES, COURT, onCourt, pathClearance } from './parks.js';
 import { LANDMARK_IDS } from './landmarks.js';
 
 // Huellas provisionales (Overture) que dibujan a mano este módulo y landmarks-afueras2.js. main.js llama a
@@ -78,8 +79,8 @@ function impresoTex() {
     for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(120,110,95,${R() * 0.18})`; g.fillRect(R() * w, R() * h, 2, 2); }
   }, 1 / 2.4, 1 / 2.4);
 }
-// pista deportiva de resina roja con líneas
-const resinaTex = () => noiseTex(65, '#a4463a', [[1500, v => `rgba(${150 + v * 40 | 0},${60 + v * 20 | 0},${50},0.35)`, 1, 3]], 1 / 4);
+
+
 
 // ───────────────────────── utilidades geométricas ─────────────────────────
 // sector de corona circular que sigue el terreno (normales arriba, UV en metros)
@@ -450,84 +451,134 @@ function buildMedianas(H, far, near, town, gh) {
 // Parque de San Antonio (OSM, dos tramos a lo largo de la Ctra. de Almensilla / Avda. del Aljarafe): Street
 // View (sept. 2026, desde (−1560, 540)): solar arbolado con olivos y caminos de tierra, cercado con malla de
 // simple torsión verde de ~1.8 m sobre postes verdes. Se cerca el linde de OSM salvo los tramos que caen
-// en calzada, con una entrada de 3 m cada ~70 m.
+// en calzada, dejando libres cruces y accesos.
 // Parque Jesús Rosado Jiménez (OSM; Street View sept. 2026 desde C/ Joaquín Rodrigo y C/ Jesús Guridi):
 // murete de hormigón de 0.7 m con malla al norte, malla sobre bordillo en el resto, piedras sueltas por el
 // parque y, en el centro (ortofoto), una pista de resina roja de 33 × 13 m y un estanque seco de lámina azul.
-function parkFence(H, ms, gh, ring, inRW, h, wall, open = false) {
+function parkFence(H, ms, gh, ring, blocked, h, wall, open = false) {
+  // Cada vano decide a la vez la malla, el zócalo y la colisión. También en los
+  // extremos de una entrada: antes quedaban bloques de hormigón en el hueco.
   for (let i = 0; i < ring.length - (open ? 1 : 0); i++) {
-    const a = ring[i], c = ring[(i + 1) % ring.length], L = Math.hypot(c[0] - a[0], c[1] - a[1]); if (L < 1) continue;
-    const n = Math.max(1, Math.round(L / 2.5)), gaps = L > 50 ? Math.floor(L / 70) : 0;
+    const a = ring[i], c = ring[(i+1) % ring.length], L = Math.hypot(c[0]-a[0], c[1]-a[1]);
+    if (L < 0.3) continue;
+    const n = Math.max(1, Math.ceil(L / 2.5));
+    const at = k => [a[0]+(c[0]-a[0])*k/n, a[1]+(c[1]-a[1])*k/n];
     let run = [];
-    const flush = () => { if (run.length > 1) fenceRing(ms, H, gh, run, h, { open: true, postCol: C(0x3f6a4a) }); if (run.length > 1) for (let k = 0; k + 1 < run.length; k++) SEGS.push([...run[k], ...run[k + 1]]); run = []; };
-    for (let k = 0; k <= n; k++) {
-      const s = L * k / n, x = a[0] + (c[0] - a[0]) * k / n, z = a[1] + (c[1] - a[1]) * k / n;
-      const gap = gaps && [...Array(gaps)].some((_, j) => Math.abs(s - L * (j + 1) / (gaps + 1)) < 1.6);
-      if (inRW(x, z) || gap) { flush(); continue; }
-      run.push([x, z]);
-      if (wall && k < n) {
-        const x2 = a[0] + (c[0] - a[0]) * (k + 1) / n, z2 = a[1] + (c[1] - a[1]) * (k + 1) / n;
-        if (!inRW(x2, z2)) { const y = gh(x, z), M = new THREE.Matrix4().makeRotationY(-Math.atan2(z2 - z, x2 - x)).setPosition((x + x2) / 2, y, (z + z2) / 2); H.box(ms, 'hormigon', M, 0, 0.2, 0, L / n + 0.02, 1.0, 0.25); }
-      }
+    const flush = () => {
+      if (run.length) fenceRing(ms,H,gh,run,h,{ open:true, postCol:C(0x38694f) });
+      run = [];
+    };
+    for (let j = 0; j < n; j++) {
+      const p = at(j), q = at(j+1);
+      if (blocked(...p) || blocked(...q) || blocked(...at(j+.5))) { flush(); continue; }
+      if (!run.length) run.push(p);
+      run.push(q);
+      const seg = [...p,...q];
+      seg.h = wall ? .7 : 0; seg.hTotal = h; seg.tipo = 'valla_parque';
+      SEGS.push(seg);
+      if (wall) H.beam(ms,'hormigon',[p[0],gh(...p)+.2,p[1]],[q[0],gh(...q)+.2,q[1]],.23,1);
     }
     flush();
   }
 }
+
 function buildParques(H, far, near, town, gh) {
   const m1 = rwMask(town, -2160, 280, -1270, 880, 0.5), m2 = rwMask(town, -600, -570, -340, -310, 0.5);
   const m0 = (x, z) => m1(x, z) || m2(x, z);
-  const inRW = (x, z) => [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]].some(([ox, oz]) => m0(x + ox, z + oz));
+  const inRW = (x, z) => m0(x,z) || m0(x+.6,z) || m0(x-.6,z) || m0(x,z+.6) || m0(x,z-.6);
+  const onPath = pathClearance(town.roads);
+  // Pasos aproximados sobre los paseos, cruces y bocacalles visibles en PNOA.
+  const accesses = [[-543,-486],[-471,-520],[-451,-529],[-413,-453],[-398,-411],[-391,-347],[-493,-416],[-538,-447],
+    [-2100,788],[-1974,723],[-1840,655],[-1680,574],[-1646,592],[-1635,551],[-1510,485],[-1410,425],[-1320,315],[-1375,440],[-1595,581]];
+  const blocked = (x,z) => inRW(x,z) || onPath(x,z) || accesses.some(([ax,az]) => (x-ax)**2 + (z-az)**2 < 3.5**2);
+  // Gelves y Gines: malla verde observada solo en los frentes a la calle.
+  // Los tramos separados dejan libres los accesos, sin cerrar los linderos laterales.
+  for (const a of town.areas || []) {
+    if (a.parcel === GELVES) {
+      const ms = near(-800,325,310);
+      const gaps = (x,z) => onPath(x,z) || Math.hypot(x+817,z-399)<3 || Math.hypot(x+815,z-300)<3;
+      parkFence(H,ms,gh,[[-810,448],[-783,460],[-760,470]],gaps,1.6,false,true);
+      parkFence(H,ms,gh,[[-829,424],[-818,398],[-812,370],[-810,342],[-812,317],[-830,204]],gaps,1.6,false,true);
+    }
+    if (a.parcel === GINES && a.k === 'park') {
+      const ms = near(-375,684,220);
+      for (const line of [[[-406,653],[-383,664]],[[-376,667],[-351,679]],[[-345,682],[-334,687]]])
+        parkFence(H,ms,gh,line,onPath,1.5,false,true);
+    }
+  }
   for (const a of town.areas || []) {
     if (a.k !== 'park' || !/San Antonio/.test(a.n || '')) continue;
     const c = a.p.reduce((s, q) => [s[0] + q[0] / a.p.length, s[1] + q[1] / a.p.length], [0, 0]);
-    parkFence(H, near(c[0], c[1], 420), gh, a.p, inRW, 1.8, false);
+    parkFence(H, near(c[0], c[1], 420), gh, a.p, blocked, 1.8, false);
   }
   const ros = (town.areas || []).find(a => a.k === 'park' && /Rosado/.test(a.n || ''));
   if (ros) {
     const ms = near(-450, -440, 360), Rr = mulberry(67);
     // linde: el tramo norte (C/ Joaquín Rodrigo) lleva murete
     const N = ros.p.slice(0, 5), rest = ros.p.slice(4).concat([ros.p[0]]);
-    parkFence(H, ms, gh, N, inRW, 1.5, true, true);
-    parkFence(H, ms, gh, rest, inRW, 1.5, false, true);
+    parkFence(H, ms, gh, N, blocked, 1.5, true, true);
+    parkFence(H, ms, gh, rest, blocked, 1.5, false, true);
     // pista de resina roja con líneas, porterías y canastas
-    const A = [-471.7, -411.7], B = [-450.0, -436.7], ang = Math.atan2(B[1] - A[1], B[0] - A[0]), L = 32, W = 15;
-    const F = frameAt((A[0] + B[0]) / 2 + 2.6 * Math.cos(ang + Math.PI / 2), (A[1] + B[1]) / 2 + 2.6 * Math.sin(ang + Math.PI / 2), ang);
-    const [cx, cz] = F.w(0, 0), yc = gh(cx, cz);
-    const rect = [F.w(-L / 2, -W / 2), F.w(L / 2, -W / 2), F.w(L / 2, W / 2), F.w(-L / 2, W / 2)];
-    for (let u = -L / 2; u < L / 2; u += 2) for (let v = -W / 2; v < W / 2; v += 2.5) {
-      const Q = [[u, v], [u + 2, v], [u + 2, v + 2.5], [u, v + 2.5]].map(([a, b]) => { const [x, z] = F.w(a, b); return [x, Math.max(yc, gh(x, z)) + 0.06, z]; });
-      far.quad('resina', ...Q, Q.map(q => [q[0], q[2]]), [0, 1, 0]);
+    const F = frameAt(COURT.x,COURT.z,COURT.angle), ground = H.surfaceHeight || gh;
+    const l2 = 15, w2 = 6.5;
+    // La pintura sigue los triángulos del MDT, incluidos los cambios de rasante.
+    const line = (u0,v0,u1,v1) => {
+      const n = Math.ceil(Math.hypot(u1-u0,v1-v0)/.9);
+      const at = k => {
+        const [x,z] = F.w(u0 + (u1-u0)*k/n,v0 + (v1-v0)*k/n);
+        return [x,ground(x,z)+.024,z];
+      };
+      for (let j=0; j<n; j++) H.beam(ms,'pintura',at(j),at(j+1),.093,.012);
+    };
+    line(0,-w2,0,w2);
+    for (const s of [-1,1]) {
+      line(-l2,s*w2,l2,s*w2);
+      line(s*l2,-w2,s*l2,w2);
+      for (const side of [-1,1]) line(s*l2,side*2.45,s*9.2,side*2.45);
+      line(s*9.2,-2.45,s*9.2,2.45);
+      for (let i=0; i<24; i++) {
+        const a = i*Math.PI/24, b = (i+1)*Math.PI/24;
+        line(s*(l2-6*Math.sin(a)),6*Math.cos(a),s*(l2-6*Math.sin(b)),6*Math.cos(b));
+        line(s*1.8*Math.sin(a),1.8*Math.cos(a),s*1.8*Math.sin(b),1.8*Math.cos(b));
+      }
     }
-    const line = (u0, v0, u1, v1) => { const P0 = F.w(u0, v0), P1 = F.w(u1, v1), l = Math.hypot(P1[0] - P0[0], P1[1] - P0[1]), mx = (P0[0] + P1[0]) / 2, mz = (P0[1] + P1[1]) / 2; H.box(ms, 'pintura', new THREE.Matrix4().makeRotationY(-Math.atan2(P1[1] - P0[1], P1[0] - P0[0])).setPosition(mx, Math.max(yc, gh(mx, mz)) + 0.075, mz), 0, 0, 0, l, 0.01, 0.08, P.blanco); };
-    const l2 = L / 2 - 1, w2 = W / 2 - 1;
-    line(-l2, -w2, l2, -w2); line(-l2, w2, l2, w2); line(-l2, -w2, -l2, w2); line(l2, -w2, l2, w2); line(0, -w2, 0, w2);
-    for (const s of [-1, 1]) for (let i = 0; i < 12; i++) { const a0 = -Math.PI / 2 + i / 12 * Math.PI, a1 = -Math.PI / 2 + (i + 1) / 12 * Math.PI; line(s * (l2 - 6 * Math.cos(a0)), 6 * Math.sin(a0), s * (l2 - 6 * Math.cos(a1)), 6 * Math.sin(a1)); }
     for (const s of [-1, 1]) {
-      const Mg = H.mul(fm(F, s * l2, yc + 0.06, 0), H.rotY(s > 0 ? -Math.PI / 2 : Math.PI / 2));
+      const Mg = H.mul(fm(F, s*l2, ground(...F.w(s*l2,0))+.02, 0), H.rotY(s > 0 ? -Math.PI / 2 : Math.PI / 2));
+      for (const e of [-1.5,1.5]) support(F,s*l2,e,s*(l2+.8),e,2);
+      support(F,s*(l2+.8),-1.5,s*(l2+.8),1.5,2);
+      support(F,s*(l2+1.5),-.07,s*(l2+1.5),.07,3.2);
       for (const e of [-1.5, 1.5]) H.box(ms, 'pintura', Mg, e, 1.0, 0, 0.08, 2.0, 0.08, P.blanco);
       H.box(ms, 'pintura', Mg, 0, 2.04, 0, 3.08, 0.08, 0.08, P.blanco);
+      for (const e of [-1.5, 1.5]) for (let j = 0; j < 5; j++)
+        H.box(ms, 'pintura', Mg, e, .2 + j*.4, 0, .084, .2, .084, P.rojo);
+      for (let j = -3; j <= 3; j++)
+        H.box(ms, 'pintura', Mg, j*.4, 2.04, 0, .2, .084, .084, P.rojo);
       for (const e of [-1.5, 1.5]) H.box(ms, 'hierro', Mg, e, 1.0, -0.8, 0.04, 2.0, 0.04);
       H.box(ms, 'hierro', Mg, 0, 2.0, -0.4, 3.0, 0.04, 0.8);
       ms.quad('malla', ...[[-1.5, 0, -0.8], [1.5, 0, -0.8], [1.5, 2, -0.8], [-1.5, 2, -0.8]].map(p => new THREE.Vector3(...p).applyMatrix4(Mg).toArray()), [[0, 0], [18, 0], [18, 12], [0, 12]]);
       // canasta detrás de la portería
       H.box(ms, 'pintura', Mg, 0, 1.6, -1.5, 0.14, 3.2, 0.14, P.azulOsc);
       H.box(ms, 'pintura', Mg, 0, 3.4, -0.4, 1.8, 1.05, 0.04, P.blanco);
+      for (const e of [-1,1]) {
+        H.box(ms,'pintura',Mg,e*.3,3.28,-.375,.04,.48,.012,P.rojo);
+        H.box(ms,'pintura',Mg,0,3.28+e*.22,-.375,.62,.04,.012,P.rojo);
+      }
       ms.geo('pintura', H.ringGeo(0.21, 0.235, 0.02, 16), H.mul(Mg, tr0(0, 3.05, -0.15), H.rotX(Math.PI / 2)), P.naranja);
       H.beam(ms, 'pintura', new THREE.Vector3(0, 3.1, -1.5).applyMatrix4(Mg).toArray(), new THREE.Vector3(0, 3.4, -0.45).applyMatrix4(Mg).toArray(), 0.1, 0.1);
     }
     // estanque seco: vaso de lámina azul con borde de piedra
     const ex = -450, ez = -487, rx = 9, rz = 5, ea = 0.4;
-    const yE = gh(ex, ez), ca = Math.cos(ea), sa = Math.sin(ea), pt = (t, k) => { const x = rx * k * Math.cos(t), z = rz * k * Math.sin(t) * (1 + 0.25 * Math.sin(2 * t)); return [ex + x * ca - z * sa, ez + x * sa + z * ca]; };
+    const ca = Math.cos(ea), sa = Math.sin(ea), pt = (t, k) => { const x = rx * k * Math.cos(t), z = rz * k * Math.sin(t) * (1 + 0.25 * Math.sin(2 * t)); return [ex + x * ca - z * sa, ez + x * sa + z * ca]; };
     for (let i = 0; i < 28; i++) {
       const t0 = i / 28 * 6.283, t1 = (i + 1) / 28 * 6.283, a0 = pt(t0, 1), a1 = pt(t1, 1), b0 = pt(t0, 1.15), b1 = pt(t1, 1.15);
-      far.tri('pintura', [ex, yE - 0.25, ez], [a1[0], yE + 0.02, a1[1]], [a0[0], yE + 0.02, a0[1]], [0, 0], [1, 0], [1, 1], C(0x3f8fb0), [0, 1, 0]);
-      far.quad('pintura', [a0[0], yE + 0.02, a0[1]], [a1[0], yE + 0.02, a1[1]], [b1[0], yE + 0.3, b1[1]], [b0[0], yE + 0.3, b0[1]], null, [0, 1, 0], C(0xb8b0a0));
-      if (i % 2 === 0) ms.geo('pintura', new THREE.DodecahedronGeometry(0.35 + Rr() * 0.25, 0), H.mul(tr0(b0[0], yE + 0.25, b0[1]), new THREE.Matrix4().makeScale(1, 0.6, 0.8), H.rotY(Rr() * 6)), C(0x6a6660));
+      const point = (p,dy) => [p[0],ground(...p)+dy,p[1]];
+      ms.quad('pintura',point(a0,.05),point(a1,.05),point(b1,.17),point(b0,.17),null,[0,1,0],C(0xb8b0a0));
+      if (i%2 === 0) ms.geo('pintura', new THREE.DodecahedronGeometry(.35 + Rr()*.25,0),H.mul(tr0(...point(b0,.12)),new THREE.Matrix4().makeScale(1,.6,.8),H.rotY(Rr()*6)),C(0x6a6660));
     }
     // piedras sueltas por el parque (Street View)
     for (let i = 0; i < 60; i++) {
       const x = -560 + Rr() * 190, z = -530 + Rr() * 190; if (!pip(x, z, ros.p) || inRW(x, z)) continue;
-      if (pip(x, z, rect) || Math.hypot(x - ex, z - ez) < 11) continue;
+      if (onCourt(x,z,1) || Math.hypot(x - ex, z - ez) < 11) continue;
       ms.geo('pintura', new THREE.DodecahedronGeometry(0.3 + Rr() * 0.35, 0), H.mul(tr0(x, gh(x, z) + 0.1, z), new THREE.Matrix4().makeScale(1, 0.55, 0.8), H.rotY(Rr() * 6)), C(0x5e5a54));
     }
   }
@@ -643,7 +694,7 @@ export function buildAfueras3(H, far, near, town, gh, mats, hide) {
     mantillo: std(0xffffff, { map: mantilloTex() }),
     tierra3: std(0xffffff, { map: tierraTex() }),
     impreso: std(0xffffff, { map: impresoTex(), roughness: 0.85 }),
-    resina: std(0xffffff, { map: resinaTex(), roughness: 0.8 }),
+
     palma: std(0xffffff, { vertexColors: true, side: THREE.DoubleSide, roughness: 0.8 }),
   });
   return ids;
