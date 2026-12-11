@@ -346,7 +346,7 @@ export async function informes(G, R) {
     Pol.limpiar(); Pol._debug.setLio(1.5); car.reconocido = false; car.avisoTestigo = false;
     P.exitCar(true); const ex = ps.x, ez = ps.z;
     for (const o of Pol.patrullas) Pol._debug.parkAtBase(o);
-    I.run(30, 1 / 30, () => { const a = ps.heading; });       // sin nadie viéndolo, 30 s
+    I.run(30, 1 / 30);       // sin patrullas viéndolo, 30 s
     // un agente/patrulla le cruza a pie a 15 m
     placeV(0); v.x = ps.x + 15; v.z = ps.z; v.h = 0;
     const seen0 = Pol._debug.seenT;
@@ -451,9 +451,10 @@ export async function informes(G, R) {
     const ok = Pol._debug.infraction('atropello', ps.x, ps.z);
     out.testigo = ok; out.radio = (Pol.stats.radioPie || 0) - r0; out.nivel = Pol.nivel; out.seenT = +Pol._debug.seenT.toFixed(2);
     // persecución: el jugador huye corriendo; el agente arranca fuerte y se cansa
-    const st = I.street(80, ps.x, ps.z);
+    const st = I.street(110, ps.x, ps.z);
     const dir = st ? st.a : ag.h + Math.PI;
     if (st) { I.place(st.x, st.z, dir); ag.x = st.x - st.fx * 4; ag.z = st.z - st.fz * 4; }
+    ps.cojera = 0; ps.stun = 0; ps.salud = 100; ps.rag = null;
     ag.mode = 'persigue'; ag.t = 0; ag.sta = 8; Pol._debug.setLio(Math.max(Pol.lio, 1.2));
     I.key('KeyW', 1); I.key('ShiftLeft', 1);
     const dists = []; let caught = false;

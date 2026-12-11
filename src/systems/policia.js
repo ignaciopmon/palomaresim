@@ -1222,7 +1222,8 @@ export function init(ctx) {
     seenT += dt;
     // vecinos chivatos: un peatón cercano que te ve da el aviso (cada 1,5 s)
     pedT -= dt;
-    if (hunting && pedT <= 0) {
+    // (solo si la descripción encaja: buscan un coche y vas a pie → el vecino no sabe que eres tú)
+    if (hunting && pedT <= 0 && (pp.car || !susp || susp.pie)) {
       pedT = 1.5;
       for (const p of npc.pedestrians) if (p.active && p.state !== 'down' && Math.hypot(p.x - pp.x, p.z - pp.z) < 22 && los(p.x, p.z, pp.x, pp.z, 2)) { lastKnown.x = pp.x; lastKnown.z = pp.z; lastKnown.vx = pp.vx; lastKnown.vz = pp.vz; lastKnown.t = now; break; }
     }
