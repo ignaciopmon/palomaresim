@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { LOD } from './lod.js';
 import { cableMaterial } from './cables.js';
 import { GINES, parkEquipment } from './parks.js';
+import { pasoPadel } from './padel.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as M from './props-models.js';
 import { bbox, polyIndex, edgeIndex, streetIndex } from './street-space.js';
@@ -480,7 +481,7 @@ export function buildStreet(o) {
   // punto libre sobre acera/plaza: fuera de calzada (con margen), de isletas, edificios y parcelas, y separado
   // edgeM de los linderos (donde van las tapias) y de las tapias/setos de OSM
   const okSpot = (x, z, r, roadM = 0.25, bldM = 0.3, edgeM = Math.min(0.12 + r * 0.45, 0.6)) => inBounds(x, z, 1) && !inRoadway(x, z) && rwEdges.dist(x, z, roadM + 0.01) > roadM
-    && !islandAt(x, z) && !inBuilding(x, z, bldM) && !inParcel(x, z) && !parkEquipment(x,z) && occ.free(x, z, r)
+    && !islandAt(x, z) && !inBuilding(x, z, bldM) && !inParcel(x, z) && !parkEquipment(x,z) && !pasoPadel(x,z,r) && occ.free(x, z, r)
     && (edgeM <= 0 || (pEdges.dist(x, z, edgeM + 0.01) > edgeM && wallEdges.dist(x, z, edgeM + 0.01) > edgeM));
 
   // nodos de cruce
@@ -623,6 +624,7 @@ export function buildStreet(o) {
   if (SPEC.count && recs.length && o.retype) {
     const oneSide = [];
     for (const t of recs) {
+      if (t.crop || t.src === 'moreras') continue;
       if (!inBounds(t.x, t.z, 1) || inParcel(t.x, t.z) || partAt(t.x, t.z)) continue;
       const ar = areaAt(t.x, t.z); if (ar && ar.k !== 'plaza') continue;       // parques y jardines: su propio arbolado
       if (ar && /andaluc/i.test(ar.n || '')) continue;                          // Plaza de Andalucía: naranjos (props.js)

@@ -1,5 +1,9 @@
 import * as THREE from 'three';
 import { LOD } from './lod.js';
+import { alzados, matchCasa, cubiertaCasa } from './casas.js';
+import { lateralEscalera } from './comercios.js';
+import { matchNave, naves, solarNave } from './naves.js';
+import { materialCasas } from './casas-material.js';
 import { pointInPoly } from './collide.js';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
 import { area, obb, decodeRoof, h01, roofMaterials, surveyedRoof, pitchedRoof, flatRoof, naveRoof, flatFinish, tintFor } from './roofs.js';
@@ -231,12 +235,20 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
         if (o.cornice) corn = true;
         if (r.roof && (r.ficha || !o.col) && (o.kind === 1 || o.tejaroz)) o.tone = roofToneOf(r.roof);
       }
+      const observed = cubiertaCasa(b.id,part.p);
+      if (observed) {
+        if (o.kind !== 0) o.col = null;
+        Object.assign(o, {kind:0, cornice:false, tejaroz:false, tone:null, cap:observed.cap});
+      }
       A.push(o);
     }
     // altura: plantas de la ficha (conf ≥ 2) si discrepan claramente de las del mapa / LiDAR
     for (let pi = 0; pi < b.parts.length; pi++) {
       const o = A[pi], part = b.parts[pi];
       o.top = topRaw(b, pi, o);
+      // La terraza baja de San Sebastián está enrasada con la planta alta
+      // retranqueada. Los retornos LiDAR aquí incluyen el peto y la planta trasera.
+      if (o.cap === 'terrace' || o.cap === 'porch') o.top = b.g1 + FLOOR_H + .1;
       if (r?.ruin) { o.ruin = true; o.kind = undefined; o.top = Math.min(o.top, b.g1 + 1.9); o.floors = 0; continue; }
       if (!(r?.ficha && r.conf >= 2 && r.floors > 0 && part.f > 0 && part.f === fmax && o.main)) continue;
       const est = (o.top - b.g1 - 0.25) / FLOOR_H, hasL = !!lidar?.[b.id]?.[pi];
@@ -246,6 +258,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       // altas no se pinta como un bloque de 3)
       else if (r.floors < part.f) o.floors = r.floors;
     }
+    // La balaustrada de Machado es continua a través de dos cuerpos de Catastro.
+    const rail = A.find(o=>o.cap==='turned');
+    if (rail) for (const o of A) if (o.cap==='turned') o.top = rail.top;
     if (A.some(o => o.ruin)) { SV.ruinas++; SVL.ruinas.push(b.id); }
     if (!r?.ficha && A.some(o => o.k0 === 1 && o.kind === 0)) { SV.aPeto++; SVL.aPeto.push(b.id); }
     if (changed) {
@@ -258,7 +273,10 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
     return A;
   };
   const kindOf = (b, pi) => info(b)[pi].kind;
-  const pretilOf = (b, pi) => (info(b)[pi].cornice ? 0.5 : PRETIL);
+  const pretilOf = (b, pi) => {
+    const o = info(b)[pi];
+    return o.cap ? .1 : o.cornice ? .5 : PRETIL;
+  };
   // altura de coronación del muro de cada cuerpo: LiDAR del PNOA si existe, si no plantas × 3.1 m
   function topRaw(b, pi, o) {
     const part = b.parts[pi], h = lidar?.[b.id]?.[pi], kind = o.kind;
@@ -486,7 +504,7 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       const part = b.parts[pi];
       if (part.f <= 0 || part.p.length < 3) continue;
       const top = partTop(b, pi), fl = I[pi].floors, corn = I[pi].cornice;
-      const flat = kindOf(b, pi) === 0, PR = corn ? 0.5 : PRETIL, ruin = I[pi].ruin;
+      const flat = kindOf(b, pi) === 0, PR = flat ? pretilOf(b,pi) : 0, ruin = I[pi].ruin;
       const rings = [part.p, ...(part.h || [])];
       rings.forEach((ring, ri) => {
         let ccw = area(ring) > 0; if (ri > 0) ccw = !ccw;
@@ -506,20 +524,30 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
           if (hid === 3) continue;                       // tapado por completo por el vecino
           // los módulos de fachada (3,6 m) se centran en cada paño: ninguna ventana queda cortada en la esquina
           const nMod = Math.floor(len / 3.6), c0 = (i * 7 + pi * 3 + b.id.charCodeAt(b.id.length - 1)) % 4;
-          const uF = faceByVertex.get(a)?.u0 ?? (nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2);
+          const face = faceByVertex.get(a);
+          const uF = face?.u0 ?? (nMod > 0 ? c0 * 3.6 - (len - nMod * 3.6) / 2 : c0 * 3.6 + (3.6 - len) / 2);
           // cada fachada arranca en la cota real de SU calle (en cuesta, la puerta queda a pie de acera)
           const fb = Math.min(base, (terrain.height(a[0], a[1]) + terrain.height(c[0], c[1])) / 2 + 0.04);
           const fS = Math.min(1.3, Math.max(0.62, (fl * FLOOR_H + 0.25) / (top - fb)));
-          if (out && adj < 2 && ri === 0 && len >= 2.5 && !ruin) out.faces.push({ a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: fl, flat, b });
+          const escalera=alzados[b.id] && lateralEscalera(b.id,a,c);
+          if (out && (adj < 2 || alzados[b.id]) && ri === 0 && !ruin && !escalera) {
+            const buscar=alzados[b.id] ? matchCasa : matchNave;
+            const casa=buscar(b.id,(a[0]+c[0])/2,(a[1]+c[1])/2,nx,nz,len);
+            if ((adj < 2 && (len >= 2.5 || casa)) || casa?.aboveTerrace) {
+              const F = { a, c, nx, nz, len, u0: uF, base: fb, top, vS: fS, floors: fl, flat, b };
+              if (casa) Object.assign(F,{casa,bottom:Math.max(bottom,fb-.16),parapet:flat ? PR : 0});
+              out.faces.push(F);
+            }
+          }
           if (!geo) continue;
           const wt = flat ? top + PR : top;              // las azoteas llevan pretil
-          if (ruin || (adj < 2 && len < 2.5)) {          // ruina o paño muy estrecho a la calle: liso, del color del muro
+          if (ruin || escalera || (adj < 2 && len < 2.5 && !face?.casaUV)) { // sin alzado documentado, los tramos estrechos son lisos
             const o = geo.HS.pos.length / 3;
             geo.HS.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
             for (let k = 0; k < 4; k++) { geo.HS.nor.push(nx, 0, nz); geo.HS.col.push(wc[0], wc[1], wc[2]); }
             if (ccw) geo.HS.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else geo.HS.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
           }
-          const W = ruin ? null : adj >= 2 ? WB : len < 2.5 ? null : WF;   // medianeras: muro ciego
+          const W = ruin ? null : face?.casaUV ? geo.getW(face.casa.nave?navesMat:casasMat) : adj >= 2 ? WB : len < 2.5 ? null : WF;
           if (flat && I[pi].tejaroz && adj < 2 && ri === 0 && len >= 2) tejaroz(b, pi, a, c, nx, nz, len, wt, geo);
           if (flat) {
             // peto con grueso: cara interior retranqueada y albardilla volada por encima
@@ -548,9 +576,21 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
             }
           }
           if (!W) continue;
+          // La franja bajo la calle conserva la profundidad original. Solo
+          // prolongar el último texel del zócalo para no gastar atlas bajo tierra.
+          const start=face?.casaUV ? face.bottom : bottom;
+          if(start>bottom){
+            const j=W.pos.length/3, [u,v,r]=face.casaUV;
+            W.pos.push(a[0],bottom,a[1],c[0],bottom,c[1],c[0],start,c[1],a[0],start,a[1]);
+            W.uv.push(u,v,r,v,r,v,u,v);
+            for(let k=0;k<4;k++)W.nor.push(nx,0,nz);
+            if(ccw)W.idx.push(j,j+2,j+1,j,j+3,j+2);
+            else W.idx.push(j,j+1,j+2,j,j+2,j+3);
+          }
           const o = W.pos.length / 3;
-          W.pos.push(a[0], bottom, a[1], c[0], bottom, c[1], c[0], wt, c[1], a[0], wt, a[1]);
-          W.uv.push(uF, (bottom - fb) * fS, uF + len, (bottom - fb) * fS, uF + len, (wt - fb) * fS, uF, (wt - fb) * fS);
+          W.pos.push(a[0], start, a[1], c[0], start, c[1], c[0], wt, c[1], a[0], wt, a[1]);
+          if (face?.casaUV) W.uv.push(...face.casaUV);
+          else W.uv.push(uF, (bottom - fb) * fS, uF + len, (bottom - fb) * fS, uF + len, (wt - fb) * fS, uF, (wt - fb) * fS);
           for (let k = 0; k < 4; k++) W.nor.push(nx, 0, nz);
           if (ccw) W.idx.push(o, o + 2, o + 1, o, o + 3, o + 2); else W.idx.push(o, o + 1, o + 2, o, o + 2, o + 3);
         }
@@ -577,7 +617,16 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
       if (lod) { flatRoof(part.p, part.h, top + 0.9, 'teja', tone.map((v, i) => v * FAR_COL.teja[i]), { FL: () => geo.W }, seed, null); return; }
     }
     // azotea
-    const ob = obb(part.p), ar = Math.abs(area(part.p)), fin = flatFinish(b, part, col, ar);
+    const ob = obb(part.p), nave=naves[b.id]?.[0];
+    if(nave){
+      // La ortofoto muestra dos faldones continuos a lo largo de la manzana.
+      // Evitar la cubierta transversal a dos aguas repetida en cada finca.
+      const y=top+pretilOf(b,pi)-(lod?0:.18);
+      flatRoof(part.p,part.h,y,'chapa',lod?[.53,.54,.54]:[1,1,1],lod?{FL:()=>geo.W}:geo,seed,ob);
+      solarNave(nave.numero,part.p,y,lod?geo.W:geo.HS,lod);
+      return;
+    }
+    const ar = Math.abs(area(part.p)), fin = flatFinish(b, part, col, ar);
     const tone = tintFor(fin, col, col ? 0 : (h01(b.id, pi + 21) - 0.5) * 0.08);
     if (lod) { flatRoof(part.p, part.h, top + pretilOf(b, pi), fin, tone.map((v, i) => v * FAR_COL[fin][i]), { FL: () => geo.W }, seed, ob); return; }
     if (fin === 'chapa' && ob && !part.h && ar / ob.A > 0.9 && naveRoof(ob, top, tone, { FL: geo.FL, CAP: geo.D.CAP })) return;
@@ -597,6 +646,9 @@ export function buildBuildings(town, terrain, wallMaterial, skipIds, roofKinds, 
   // El relieve ajusta los módulos al conocer las tapias. Al cargar y recargar
   // la celda, la textura debe usar el mismo origen que la puerta en 3D.
   for (const face of faces) faceByVertex.set(face.a, face);
+  const casasMat = materialCasas(faces);
+  const navesMat = materialCasas(faces,true);
+  SV.alzados = faces.filter(f => f.casaUV).length;
 
   const f32 = (a, n) => a instanceof Float32Array ? new THREE.BufferAttribute(a, n) : new THREE.Float32BufferAttribute(a, n);
   const mk = (pos, nor, uv, col, idx, mat, normals) => {

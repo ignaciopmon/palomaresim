@@ -13,6 +13,8 @@
 // Convención: x = Este, z = Sur, heading 0 = norte (-z), positivo hacia el este.
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import * as Models from '../models.js';
+import { rimUV, vehicleDetails } from '../vehicle-atlas.js';
+import { vehicleContact } from '../vehicle-contact.js';
 import * as People from '../people.js';
 import { pointInPoly } from '../collide.js';
 
@@ -45,31 +47,45 @@ function makeRaster(town) {
   layers.push((town.areas || []).filter(a => a.k === 'fountain' && a.p.length > 2).map(a => poly([a.p], 4)));
   { const L = []; for (const p of town.pools || []) { const r = p.p || p; if (Array.isArray(r) && r.length > 2 && Array.isArray(r[0])) L.push(poly([r], 4, true)); } layers.push(L); }
   for (const L of layers) L.sort((a, b) => a.j0 - b.j0);
-  const xs = [];
+  // Solo comprimir la parte de cada fila a la que llegó algún polígono.
+  // El borde sin calles del mapa cubre buena parte de la malla de terreno.
+  const minCol = new Int32Array(BAND), maxCol = new Int32Array(BAND);
+  const cortes = Array.from({length:BAND},()=>[]), activas = [];
+  function marcar(fila,desde,hasta) {
+    if (desde<minCol[fila]) minCol[fila]=desde;
+    if (hasta>maxCol[fila]) maxCol[fila]=hasta;
+  }
   function fill(P) {
-    const rows = new Map();
+    activas.length=0;
     for (const ring of P.rings) for (let i = 0, n = ring.length; i < n; i++) {
       const a = ring[i], b = ring[(i + 1) % n]; if (a[1] === b[1]) continue;
       const z0 = Math.min(a[1], b[1]), z1 = Math.max(a[1], b[1]);
       const j0 = Math.max(bj0, Math.ceil((z0 + H) / RES - 0.5)), j1 = Math.min(bj1, Math.ceil((z1 + H) / RES - 0.5) - 1);
       for (let j = j0; j <= j1; j++) {
         const zc = -H + (j + 0.5) * RES, x = a[0] + (b[0] - a[0]) * (zc - a[1]) / (b[1] - a[1]);
-        let L = rows.get(j); if (!L) rows.set(j, L = []); L.push(x);
+        const fila=j-bj0, L=cortes[fila];
+        if (!L.length) activas.push(fila);
+        L.push(x);
       }
     }
-    for (const [j, L] of rows) {
+    for (const fila of activas) {
+      const L=cortes[fila];
       L.sort((p, q) => p - q);
-      const o0 = (j - bj0) * N;
+      const o0 = fila*N;
       for (let k = 0; k + 1 < L.length; k += 2) {
         const i0 = Math.max(0, Math.ceil((L[k] + H) / RES - 0.5)), i1 = Math.min(N - 1, Math.ceil((L[k + 1] + H) / RES - 0.5) - 1);
+        if (i0>i1) continue;
+        marcar(fila,i0,i1);
         if (P.keepZero) { for (let i = i0; i <= i1; i++) if (band[o0 + i] === 0) band[o0 + i] = P.code; }
         else band.fill(P.code, o0 + i0, o0 + i1 + 1);
       }
+      L.length=0;
     }
   }
   const ptr = layers.map(() => 0);
   function fillBand(j0) {
     bj0 = j0; bj1 = Math.min(N - 1, j0 + BAND - 1); band.fill(0);
+    minCol.fill(N); maxCol.fill(-1);
     layers.forEach((L, li) => {
       while (ptr[li] < L.length && L[ptr[li]].j1 < bj0) ptr[li]++;      // (ordenados por j0: los ya pasados no vuelven)
       for (let k = ptr[li]; k < L.length && L[k].j0 <= bj1; k++) if (L[k].j1 >= bj0) fill(L[k]);
@@ -121,6 +137,7 @@ function makeRaster(town) {
     const i0 = Math.max(0, Math.floor((x0 + H) / RES)), i1 = Math.min(N - 1, Math.floor((x1 + H) / RES));
     const j0 = Math.max(bj0, Math.floor((z0 + H) / RES)), j1 = Math.min(bj1, Math.floor((z1 + H) / RES));
     const dx = b[0] - a[0], dz = b[1] - a[1], l2 = dx * dx + dz * dz || 1e-9;
+    for (let j=j0; j<=j1; j++) marcar(j-bj0,i0,i1);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
       const o = (j - bj0) * N + i; if (band[o] !== 0) continue;
       const x = -H + (i + 0.5) * RES, z = -H + (j + 0.5) * RES;
@@ -136,8 +153,15 @@ function makeRaster(town) {
     fillBand(j0);
     for (const s of strips) if (s.j1 >= bj0 && s.j0 <= bj1) strip(s[0], s[1], s[2], s[3]);
     for (let j = bj0; j <= bj1; j++) {
-      const o = (j - bj0) * N; let n = 0, prev = -1;
-      for (let i = 0; i < N; i++) { const c = band[o + i]; if (c !== prev) { tmp[n++] = (i << 3) | c; prev = c; } }
+      const fila=j-bj0, o=fila*N, a=minCol[fila], b=maxCol[fila];
+      if (b<a) { rows[j]=EMPTY; runs++; continue; }
+      let n=0, prev=-1;
+      if (a>0) { tmp[n++]=0; prev=0; }
+      for (let i=a; i<=b; i++) {
+        const c=band[o+i];
+        if (c!==prev) { tmp[n++]=(i<<3)|c; prev=c; }
+      }
+      if (b+1<N && prev!==0) tmp[n++]=(b+1)<<3;
       rows[j] = n === 1 && tmp[0] === 0 ? EMPTY : tmp.slice(0, n); runs += n;
     }
   }
@@ -408,12 +432,11 @@ function buildRoadGraph(town, R, collider, SX) {
   const NEED = 1.2, PR = 4, PS = 0.25, PN = Math.round(PR / PS) * 2 + 1, prof = new Uint8Array(PN);
   const isHard = c => c === 3 || c === 4;
   // rango [lo, hi] de desplazamientos laterales (+ = derecha) donde la huella cabe sin tocar nada duro
-  // distancia a la primera tapia/muro del colisionador en la dirección (dx,dz), hasta PR (bisección)
+  // El perfil se muestrea cada 25 cm. Un solo recorrido de los
+  // segmentos da el mismo escalón inferior que cuatro bisecciones.
   function wallDist(x, z, dx, dz) {
-    if (!collider.crosses(x, z, x + dx * PR, z + dz * PR)) return PR + 1;
-    let a = 0, b = PR;
-    for (let it = 0; it < 4; it++) { const m = (a + b) / 2; if (collider.crosses(x, z, x + dx * m, z + dz * m)) b = m; else a = m; }
-    return a;
+    const t=collider.intersection(x,z,x+dx*PR,z+dz*PR);
+    return t===1 ? PR+1 : Math.floor(t*PR/PS)*PS;
   }
   function lateralRange(x, z, nx, nz, out) {
     for (let k = 0; k < PN; k++) { const t = -PR + k * PS; prof[k] = R.at(x + nx * t, z + nz * t); }
@@ -760,7 +783,7 @@ const FOOT = [[1, 1], [1, -1], [-1, 1], [-1, -1], [1, 0], [-1, 0], [0, 1], [0, -
 // Índice exacto de lo que un vehículo nunca puede pisar: plantas de los edificios (partes con f > 0) y
 // fuentes, con sus polígonos reales (la rejilla de 0,5 m puede errar ±0,35 m en los bordes).
 // box(x,z,h,hl,hw) → nº de contactos: puntos de la huella dentro de un polígono + vértices dentro de la caja.
-function makeSolids(town) {
+export function makeSolids(town) {
   const C = 16, grid = new Map(), polys = [], key = (i, j) => i * 100003 + j;
   const add = p => {
     let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9; for (const q of p) { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < z0) z0 = q[1]; if (q[1] > z1) z1 = q[1]; }
@@ -775,15 +798,30 @@ function makeSolids(town) {
     for (const id of L) { const q = polys[id]; if (x >= q.x0 && x <= q.x1 && z >= q.z0 && z <= q.z1 && pointInPoly(x, z, q.p)) return true; }
     return false;
   }
+  // Consultar las celdas que toca el coche una sola vez. Una misma muestra puede caer en
+  // varios polígonos solapados: se cuenta una vez, igual que con las consultas puntuales pt.
   function box(x, z, h, hl, hw) {
-    const fx = Math.sin(h), fz = -Math.cos(h); let n = 0;
-    for (const [a, b] of FOOT) if (pt(x + fx * hl * a - fz * hw * b, z + fz * hl * a + fx * hw * b)) n++;
-    const r = Math.hypot(hl, hw); gen++;
-    for (let i = Math.floor((x - r) / C); i <= Math.floor((x + r) / C); i++) for (let j = Math.floor((z - r) / C); j <= Math.floor((z + r) / C); j++) {
+    const fx = Math.sin(h), fz = -Math.cos(h);
+    const rx = Math.abs(fx * hl) + Math.abs(fz * hw) + 1e-8;
+    const rz = Math.abs(fz * hl) + Math.abs(fx * hw) + 1e-8;
+    const x0 = x - rx, x1 = x + rx, z0 = z - rz, z1 = z + rz;
+    let n = 0, hits = 0;
+    gen++;
+    for (let i = Math.floor(x0 / C); i <= Math.floor(x1 / C); i++) for (let j = Math.floor(z0 / C); j <= Math.floor(z1 / C); j++) {
       const L = grid.get(key(i, j)); if (!L) continue;
       for (const id of L) {
         if (stamp[id] === gen) continue; stamp[id] = gen;
-        const q = polys[id]; if (q.x1 < x - r || q.x0 > x + r || q.z1 < z - r || q.z0 > z + r) continue;
+        const q = polys[id];
+        if (q.x1 < x0 || q.x0 > x1 || q.z1 < z0 || q.z0 > z1) continue;
+        for (let k = 0; k < FOOT.length; k++) {
+          const bit = 1 << k;
+          if (hits & bit) continue;
+          const a = FOOT[k][0], b = FOOT[k][1];
+          const px = x + fx * hl * a - fz * hw * b;
+          if (px < q.x0 || px > q.x1) continue;
+          const pz = z + fz * hl * a + fx * hw * b;
+          if (pz >= q.z0 && pz <= q.z1 && pointInPoly(px, pz, q.p)) { hits |= bit; n++; }
+        }
         for (const v of q.p) { const dx = v[0] - x, dz = v[1] - z; if (Math.abs(dx * fx + dz * fz) < hl && Math.abs(-dx * fz + dz * fx) < hw) n++; }
       }
     }
@@ -839,6 +877,9 @@ function vehicleTemplates(THREE) {
   const trim = new THREE.MeshStandardMaterial({ color: 0x1a1b1d, roughness: 0.75 });
   const head = new THREE.MeshStandardMaterial({ color: 0xf2f0e6, emissive: 0xfff4d0, emissiveIntensity: 0.3, roughness: 0.2 });   // se enciende de noche
   const tail = new THREE.MeshBasicMaterial({ color: 0xffffff });         // color por instancia (freno)
+  // Solo los turismos y furgonetas tienen las coordenadas del atlas óptico.
+  const carHead = head.clone(), carTail = tail.clone();
+  carHead.map = carTail.map = vehicleDetails().map;
   const indL = new THREE.MeshBasicMaterial({ color: 0xffffff });         // intermitentes: color por instancia
   const indR = new THREE.MeshBasicMaterial({ color: 0xffffff });
   const misc = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.7, vertexColors: true });
@@ -857,7 +898,7 @@ function vehicleTemplates(THREE) {
     const skip = new Set((car.userData.wheels || []).map(w => w.pivot));
     const parts = templateFromGroup(THREE, car, skip).map(p => {
       let mat = p.mat;
-      if (mat === mats.paint) mat = paint; else if (mat === mats.tail) mat = tail; else if (mat === mats.head) mat = head;
+      if (mat === mats.paint) mat = paint; else if (mat === mats.tail) mat = carTail; else if (mat === mats.head) mat = carHead;
       else if (mat === mats.glass) mat = glass; else if (mat === mats.trim || mat === mats.rev) mat = trim;
       return { mat, geo: p.geo };
     });
@@ -972,15 +1013,19 @@ function vehicleTemplates(THREE) {
       vf: 1, vcap: 6.4, tractor: true, colors: [0x2e7d32, 0xc62828, 0x1565c0, 0x2e7d32],
     };
   }
+  for (const tp of Object.values(T)) {
+    const first=tp.wheels[0], last=tp.wheels.at(-1);
+    tp.axles = { fz:-first[1], rz:-last[1], track:Math.abs(last[0]-first[0]) };
+  }
   // ruedas compartidas: neumático y llanta (eje x, radio 1, ancho 1)
   const tireG = new THREE.CylinderGeometry(1, 1, 1, 14, 1).rotateZ(Math.PI / 2);
-  const rimG = mergeGeometries([
-    new THREE.CylinderGeometry(0.62, 0.62, 1.03, 9, 1).rotateZ(Math.PI / 2).toNonIndexed(),
-    ...[0, 1, 2].map(k => new THREE.BoxGeometry(1.05, 1.1, 0.16).rotateX(k * Math.PI / 3).toNonIndexed()),
-  ]);
+  // El disco encaja sobre la tapa opaca del neumático. Los dos lados comparten
+  // el mismo dibujo y giran con la matriz de la rueda.
+  const disc = rimUV(new THREE.CircleGeometry(.65,14).rotateX(-Math.PI/2),.65);
+  const rimG = mergeGeometries([-1,1].map(s=>disc.clone().rotateZ(-s*Math.PI/2).translate(s*.512,0,0)));
   const tireM = new THREE.MeshStandardMaterial({ color: 0x161616, roughness: 0.95 });
-  const rimM = new THREE.MeshStandardMaterial({ color: 0xb9bdc2, roughness: 0.35, metalness: 0.7 });
-  return { T, tireG, rimG, tireM, rimM, tail, paint, head, indL, indR };
+  const rimM = vehicleDetails();
+  return { T, tireG, rimG, tireM, rimM, tail, paint, head, carHead, carTail, indL, indR };
 }
 
 // perro sencillo (instanciado), con color por instancia
@@ -1781,6 +1826,7 @@ export async function init(ctx) {
   for (const type of Object.keys(VT.T)) {
     const n = fleet.filter(f => f === type).length, tp = VT.T[type]; if (!n) continue;
     vMeshes[type] = tp.parts.map(p => {
+      if (p.mat === VT.rimM) p.geo.setAttribute('vehicleId',new THREE.InstancedBufferAttribute(new Float32Array(n),1));
       const m = new THREE.InstancedMesh(p.geo, p.mat, n); m.name = 'npc-veh-' + type;
       m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = true; m.castShadow = p.mat !== VT.indL && p.mat !== VT.indR; m.receiveShadow = p.mat === VT.paint;
       m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.visible = false;
@@ -1791,6 +1837,9 @@ export async function init(ctx) {
   const vBox = {}; for (const k of Object.keys(vMeshes)) vBox[k] = { n: 0, x0: 0, x1: 0, z0: 0, z1: 0, y: 0 };
   const wBox = { x0: 1e9, x1: -1e9, z0: 1e9, z1: -1e9, y: 0 };
   const NW = fleet.reduce((s, f) => s + VT.T[f].wheels.length, 0);
+  const wheelIds = new THREE.InstancedBufferAttribute(new Float32Array(NW),1).setUsage(THREE.DynamicDrawUsage);
+  let wheelIdsChanged = false;
+  VT.rimG.setAttribute('vehicleId',wheelIds);
   const tires = new THREE.InstancedMesh(VT.tireG, VT.tireM, NW), rims = new THREE.InstancedMesh(VT.rimG, VT.rimM, NW);
   for (const m of [tires, rims]) { m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); m.frustumCulled = true; m.boundingSphere = new THREE.Sphere(new THREE.Vector3(), 1); m.visible = false; m.castShadow = true; for (let i = 0; i < NW; i++) m.setMatrixAt(i, ZERO); scene.add(m); m.name = 'npc-wheels'; }
   {
@@ -3407,15 +3456,14 @@ export async function init(ctx) {
     }
   }
 
+  const trafficContact = {};
   function renderVehicle(v, dt) {
     const tp = v.tp, ms = vMeshes[v.mk || v.type];
     if (!v.active) return;
-    const fx = Math.sin(v.h), fz = -Math.cos(v.h), rx = -fz, rz = fx, hb = tp.halfL * 0.65, hw = tp.moto ? 0 : tp.halfW * 0.8;
-    const hF = terrain.height(v.x + fx * hb, v.z + fz * hb), hB = terrain.height(v.x - fx * hb, v.z - fz * hb);
-    const hR = hw ? terrain.height(v.x + rx * hw, v.z + rz * hw) : 0, hL = hw ? terrain.height(v.x - rx * hw, v.z - rz * hw) : 0;
-    const gy = hw ? (hF + hB + hR + hL) / 4 : (hF + hB) / 2;
+    const {y:gy,pitch,roll:bank} = vehicleContact(trafficContact,terrain.height,v.x,v.z,v.h,tp.axles);
     v.y += (gy - v.y) * Math.min(1, dt * 12); if (Math.abs(gy - v.y) > 0.5) v.y = gy;
-    const pitch = Math.atan2(hF - hB, 2 * hb), roll = tp.moto ? clamp(v.v * v.yawRate * 0.09, -0.4, 0.4) : (hw ? Math.atan2(hR - hL, 2 * hw) : 0) + clamp(v.v * v.yawRate, -6, 6) * 0.006;
+    // v.roll es el balanceo del chasis, se resta al componer la matriz.
+    const roll = tp.moto ? clamp(v.v * v.yawRate * 0.09, -0.4, 0.4) : -bank + clamp(v.v * v.yawRate, -6, 6) * 0.006;
     v.pitch += (pitch - v.pitch) * Math.min(1, dt * 10); v.roll += (roll - v.roll) * Math.min(1, dt * 6);
     _e.set(v.pitch, -v.h, -v.roll, 'YXZ'); _q.setFromEuler(_e);
     mR.compose(_p.set(v.x, v.y, v.z), _q, ONE);
@@ -3425,7 +3473,12 @@ export async function init(ctx) {
     const onL = blinkOn && (v.blink === -1 || v.blink === 2), onR = blinkOn && (v.blink === 1 || v.blink === 2);
     for (const m of ms) {
       m.setMatrixAt(v.slot, mR);
+      if (m.material===VT.rimM) {
+        const ids=m.geometry.attributes.vehicleId;
+        if(ids.array[v.slot]!==v.id) { ids.array[v.slot]=v.id; ids.needsUpdate=true; }
+      }
       if (m.material === VT.paint) m.setColorAt(v.slot, col.setHex(+v.color));
+      else if (m.material === VT.carTail) m.setColorAt(v.slot, col.setHex(v.braking && !parked ? 0xffffff : parked ? 0x7d7777 : night > 0.3 ? 0xdfbbbb : 0xb7b0b0));
       else if (m.material === VT.tail) m.setColorAt(v.slot, col.setHex(v.braking && !parked ? 0xff2a18 : parked ? 0x3a0806 : night > 0.3 ? 0xa0140c : 0x6a0c0a));
       else if (m.material === VT.indL) m.setColorAt(v.slot, col.setHex(onL ? 0xffa81a : 0x3b2a0e));
       else if (m.material === VT.indR) m.setColorAt(v.slot, col.setHex(onR ? 0xffa81a : 0x3b2a0e));
@@ -3439,6 +3492,10 @@ export async function init(ctx) {
       mJ.scale(_s.set(ww, wr, wr));
       tires.setMatrixAt(v.wheel0 + w, mJ);
       mJ.scale(_s.set(1, 0.98, 0.98));
+      if (wheelIds.array[v.wheel0+w]!==v.id) {
+        wheelIds.array[v.wheel0+w]=v.id;
+        wheelIdsChanged=true;
+      }
       rims.setMatrixAt(v.wheel0 + w, mJ);
     }
   }
@@ -4028,7 +4085,8 @@ export async function init(ctx) {
     }
     let activeWalk = 0; for (const p of walkers) if (p.active) activeWalk++;
     let na = 0;
-    crowd.begin();
+    // Como pasajero la cámara se actualiza al terminar el movimiento del bus.
+    crowd.begin(riding() ? null : camera);
     for (const p of peds) {
       const d2 = (p.x - px) ** 2 + (p.z - pz) ** 2;
       // de noche se recogen casi todos (desaparecen cuando nadie los ve)
@@ -4133,7 +4191,7 @@ export async function init(ctx) {
       renderVehicle(v, dt);
     }
     // luces: faros encendidos al anochecer y charcos de luz en el suelo
-    VT.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
+    VT.carHead.emissiveIntensity = VT.head.emissiveIntensity = 0.3 + 3.2 * clamp((night - 0.25) / 0.5, 0, 1);
     beamMat.opacity = 0.55 * clamp((night - 0.3) / 0.4, 0, 1);
     beams.visible = beamMat.opacity > 0.01;
     if (beams.visible) for (const v of vehicles) {
@@ -4162,11 +4220,13 @@ export async function init(ctx) {
         m.visible = vis;
         if (!vis) continue;
         m.count = b.n;
-        m.instanceMatrix.needsUpdate = true; if (m.material === VT.paint || m.material === VT.tail || m.material === VT.indL || m.material === VT.indR) m.instanceColor.needsUpdate = true;
+        m.instanceMatrix.needsUpdate = true;
+        if (m.instanceColor) m.instanceColor.needsUpdate = true;
         const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());
         sp.center.set((b.x0 + b.x1) / 2, b.y / b.n + 1.5, (b.z0 + b.z1) / 2); sp.radius = Math.hypot(b.x1 - b.x0, b.z1 - b.z0) / 2 + 4;
       }
     }
+    if (wheelIdsChanged) { wheelIds.needsUpdate=true; wheelIdsChanged=false; }
     for (const m of [tires, rims]) {
       m.count = wheelCount; m.visible = wAny; if (!wAny) continue;
       const sp = m.boundingSphere || (m.boundingSphere = new THREE.Sphere());

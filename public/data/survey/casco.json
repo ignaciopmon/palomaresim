@@ -1950,6 +1950,8 @@
    "balcony": "forja",
    "roofEdge": "cornisa",
    "shop": "+ Q Wapa",
+   "side": "Avenida de Coria",
+   "sign": "+Q WAP@",
    "shopKind": "otro",
    "conf": 3,
    "note": "línea almagra sobre el zócalo y cornisa almagra; rótulo negro con letras blancas sobre ventana con persiana y puerta (g24_0)",
@@ -3708,8 +3710,15 @@
    "balcony": "forja",
    "shop": "TURKEY KEBAB",
    "shopKind": "bar",
+   "shop2": {
+    "shop": "AUTOESCUELA DOBLE M",
+    "sameFace": true,
+    "shopKind": "otro",
+    "signBg": "#ffffff",
+    "signColor": "#c8262a"
+   },
    "conf": 3,
-   "note": "bajo blanco con locales; rótulo blanco con letras rojas; toldo rojo",
+   "note": "Arriaga 15. Dos locales en el mismo frente. Turkey Kebab con toldo rojo y Autoescuela Doble M. La posición relativa de los dos se estima.",
    "signBg": "#ffffff",
    "signColor": "#c8262a"
   },
@@ -3718,6 +3727,10 @@
    "trim": "#f4f2ec",
    "floors": 2,
    "balcony": "forja",
+   "shop": "Papelería Rayuela",
+   "signBg": "#faf6e9",
+   "signColor": "#284c7b",
+   "note": "Arriaga 17. El rótulo de la papelería y el toldo de rayas azules aparecen en el vano izquierdo de la foto catastral.",
    "shopKind": "tienda",
    "conf": 2
   },
@@ -4172,6 +4185,11 @@
   "0451411QB6305S": {
    "wall": "#e2cca4",
    "floors": 2,
+   "shop": "EXHALA",
+   "shopKind": "otro",
+   "note": "Arriaga 23 A según directorios. La foto catastral muestra una ocupación anterior.",
+   "signBg": "#f4f2ec",
+   "signColor": "#1f4f9a",
    "conf": 2
   },
   "0451412QB6305S": {
@@ -4185,11 +4203,14 @@
    "garageColor": "#9a9c9e",
    "balcony": "forja",
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
-   "shop": "EXHALA",
-   "shopKind": "otro",
-   "conf": 3,
-   "signBg": "#f4f2ec",
-   "signColor": "#1f4f9a"
+   "conf": 3
+  },
+  "0451413QB6305S": {
+   "wall": "#d68c61",
+   "floors": 2,
+   "balcony": "forja",
+   "note": "Arriaga 19. Dos bajos y tres huecos altos según foto del Catastro. Sin confirmar los nombres actuales.",
+   "conf": 2
   },
   "0451416QB6305S": {
    "wall": "#dc9a6e",
@@ -4202,13 +4223,7 @@
    "garageColor": "#9a9c9e",
    "balcony": "forja",
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
-   "shop": "Lorena",
-   "shopKind": "otro",
-   "conf": 2,
-   "sign": "Mercería Lorena",
-   "signBg": "#f2dede",
-   "signColor": "#b03030",
-   "awning": "rayas #2e7d57"
+   "conf": 2
   },
   "0451417QB6305S": {
    "wall": "#dc9a6e",
@@ -4221,11 +4236,22 @@
    "garageColor": "#9a9c9e",
    "balcony": "forja",
    "note": "bloque de locales de C. Juan Crisóstomo Arriaga: planta alta naranja, bajos blancos con persianas metálicas",
-   "shop": "AUTOESCUELA DOBLE M",
+   "shop": "Mercería Lorena",
    "shopKind": "otro",
    "conf": 3,
-   "signBg": "#ffffff",
-   "signColor": "#c8262a"
+   "sign": "Mercería Lorena",
+   "signBg": "#f2dede",
+   "signColor": "#b03030",
+   "awning": "rayas #2e7d57"
+  },
+  "0451418QB6305S": {
+   "wall": "#cc907c",
+   "floors": 2,
+   "balcony": "forja",
+   "shopKind": "bar",
+   "note": "El censo sitúa Adelino Tapas en Arriaga 9, pero la web del negocio indica el 4. Sin nombre ni marcador mientras no se confirme la dirección.",
+   "sign": "",
+   "conf": 2
   },
   "0451419QB6305S": {
    "wall": "#e8b0a0",

@@ -13,6 +13,8 @@
 // teselas de 256 px cacheadas con un LRU). El minimapa y el mapa grande comparten la caché; mientras
 // una tesela no está lista se dibuja la del nivel más grueso disponible, así nunca hay huecos.
 import './hud.css';
+import { ubicacionLocal } from './comercios.js';
+import { clubPadel } from './padel.js';
 
 /* ------------------------------------------------------------------ estilo */
 
@@ -36,6 +38,8 @@ const AREA_STYLE = {
   park: '#bcd6a2',
   playground: '#cfe0a8',
   pitch: '#a9cf9b',
+  club_padel: '#c4d6bb',
+  padel: '#8faacc',
   grass: '#cfe1b4',
   wood: '#a9c794',
   scrub: '#cdd6ae',
@@ -229,9 +233,10 @@ function prepare(town) {
   const near = (p) => p[0] > -lim && p[0] < lim && p[1] > -lim && p[1] < lim;
 
   // El plano y la escena usan los mismos vasos, patios interiores y cruces.
-  const areas = [...(town.areas || []), ...(town.pools || []).map(p => ({...p,k:'swimming_pool'}))]
+  const sports = town.areas?.some(a=>a.padel) ? [clubPadel] : [];
+  const areas = [...(town.areas || []), ...sports, ...(town.pools || []).map(p => ({...p,k:'swimming_pool'}))]
     .filter((a) => a.p && a.p.length >= 3)
-    .map((a) => ({ k: a.k, n: a.n || '', p: a.p, area: polyArea(a.p), c: polyCentroid(a.p), bb: bbox(a.p) }))
+    .map((a) => ({ k: a.padel?'padel':a.k, n: a.n || '', p: a.p, area: polyArea(a.p), c: polyCentroid(a.p), bb: bbox(a.p) }))
     .sort((a, b) => b.area - a.area);
 
   const roads = (town.roads || [])
@@ -388,7 +393,7 @@ function drawBase(ctx, D, S, s) {
     ctx.closePath();
     ctx.fillStyle = c;
     ctx.fill();
-    if (a.k === 'plaza' || a.k === 'fountain' || a.k === 'pitch') {
+    if (a.k === 'plaza' || a.k === 'fountain' || a.k === 'pitch' || a.k === 'padel') {
       ctx.lineWidth = px(1);
       ctx.strokeStyle = 'rgba(90,80,60,0.35)';
       ctx.stroke();
@@ -1099,16 +1104,20 @@ export function createHud(town) {
       const out = [];
       for (const j of L) {
         if (!j || !j.buildings) continue;
-        for (const [id, f] of Object.entries(j.buildings)) {
+        for (const [id, ficha] of Object.entries(j.buildings)) {
+          addLocal(id,ficha,1);
+          if (ficha?.shop2) addLocal(id,ficha.shop2,2);
+        }
+        function addLocal(id,f,slot){
           const name = f && typeof f.shop === 'string' ? f.shop.trim() : '';
-          if (name.length < 3 || /^(repost|otro|local|\?)/i.test(name) || /…$/.test(name)) continue;
+          if (name.length < 3 || /^(repost|otro|local|\?)/i.test(name) || /…$/.test(name)) return;
           const poly = cen.get(id);
-          if (!poly) continue;
-          const c = polyCentroid(poly);
-          if (!muniIn(c[0], c[1])) continue;
+          if (!poly) return;
+          const c = ubicacionLocal(id,slot) || polyCentroid(poly);
+          if (!muniIn(c[0], c[1])) return;
           const n = titleCase(name);
           const prev = seen.get(n.toLowerCase());
-          if (prev && Math.hypot(prev.x - c[0], prev.z - c[1]) < 80) continue;
+          if (prev && Math.hypot(prev.x - c[0], prev.z - c[1]) < 80) return;
           // la Jefatura de la Policía Local (censo de fachadas): icono de Policía Local (base de las patrullas)
           const kind = /polic[ií]a local/i.test(name) ? 'police' : SHOP_KIND[f.shopKind] || 'shop';
           const p2 = { k: kind, n, x: c[0], z: c[1], st: POI_STYLE[kind] || POI_STYLE.shop };

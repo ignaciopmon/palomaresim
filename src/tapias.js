@@ -1,8 +1,13 @@
+import { accesosPadel } from './padel.js';
 import * as THREE from 'three';
 import { freeAfterUpload, disposeTree, slice } from './stream.js';
 import { surveyOf, surveyParcel, prepareSurvey, surveyZone } from './facades.js';
 import { LOD } from './lod.js';
 import { pathClearance } from './parks.js';
+import { storefront, numberOnWall } from './storefronts.js';
+import { matchCasa, puertasPatio } from './casas.js';
+import { escalerasArriaga } from './comercios.js';
+import { patiosNave, entradaNave } from './naves.js';
 import { matchEntrances, gateLayout } from './entrances.js';
 
 // Tapias encaladas, números de portal y placas de calle de Palomares del Río.
@@ -361,6 +366,19 @@ function climbProf(wo, wi, top, drop) {
 }
 
 // ───────────────────────── API ─────────────────────────
+// Cada testero termina un tramo visible. Si se recorta una tapia por una
+// entrada o un carril, el borde se desplaza al corte y no queda flotando.
+export function testeros(mask, closed) {
+  const ends=[], n=mask.length;
+  for(let i=0;i<n;i++){
+    if(mask[i])continue;
+    const j=(i+1)%n;
+    if((!closed && i===0) || mask[(i+n-1)%n]) ends.push([i,i,1]);
+    if((!closed && j===0) || mask[j]) ends.push([closed ? j : i+1,i,-1]);
+  }
+  return ends;
+}
+
 export function buildTapias(town, groundHeight, opt = {}) {
   const t0 = performance.now();
   const gh = typeof groundHeight === 'function' ? groundHeight : () => 0;
@@ -583,7 +601,28 @@ export function buildTapias(town, groundHeight, opt = {}) {
       const k1 = (s + 1) % n;
       const nx = N[s][0], nz = N[s][1];
       const L = Math.hypot(ctr[k1][0] - ctr[k0][0], ctr[k1][1] - ctr[k0][1]);
-      if (spec.open && Math.floor((u + 0.01) / spec.open) !== Math.floor((u + L) / spec.open)) { u += L; continue; }   // paso abierto (parques)
+      if(!sink && spec.panel==='malla'){
+        // Entradas a las pistas desde Almensilla y Umbrete, plano 02.
+        const x=(ctr[k0][0]+ctr[k1][0])/2,z=(ctr[k0][1]+ctr[k1][1])/2;
+        if(x<-1244 && x>-1301 && z>387 && z<421 && accesosPadel.some(a=>Math.hypot(x-a.x,z-a.z)<.8)){
+          mask[s]=1;continue;
+        }
+      }
+      if (!sink && spec.paso) {
+        const {x,z,n,w}=spec.paso, dx=(ctr[k0][0]+ctr[k1][0])*.5-x, dz=(ctr[k0][1]+ctr[k1][1])*.5-z;
+        // El lindero pasa por el centro de algunos tramos de escalera.
+        // Conservar los cierres de patio por detrás del rellano.
+        const depth=-(dx*n[0]+dz*n[1]), offset=Math.abs(dx*n[1]-dz*n[0]);
+        if((Math.abs(depth)<.39 && offset<w/2+.24) ||
+           (spec.med && depth>=0 && depth<5.68 && offset<w/2+.06)){
+          mask[s]=1;
+          continue;
+        }
+      }
+      if (spec.open && Math.floor((u + 0.01) / spec.open) !== Math.floor((u + L) / spec.open)) {
+        if(!sink) mask[s]=1;
+        u += L; continue;   // paso abierto (parques)
+      }
       if (sink ? mask[s] : (mask[s] = intrudes(ctr[k0],ctr[k1]) || onLane((ctr[k0][0] + ctr[k1][0]) / 2, (ctr[k0][1] + ctr[k1][1]) / 2, 1.7) ? 1 : 0)) { if (!sink) { stats.laneDrop = (stats.laneDrop || 0) + L; if (DBG) (window.__tapiasDrop ||= []).push([ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]); } u += L; continue; }   // dejaría la calle impracticable
       if (!sink) {
         { const sg = [ctr[k0][0], ctr[k0][1], ctr[k1][0], ctr[k1][1]]; sg.h = spec.H; sg.hTotal = totalH(spec); sg.tipo = tipoOf(spec); if (DBG) sg.pid = spec.pid; segs.push(sg); }   // h: murete (obra); hTotal: cerramiento entero (contrato con collide.js)
@@ -678,9 +717,10 @@ export function buildTapias(town, groundHeight, opt = {}) {
       u += L;
     }
     if (!sink) return mask;
-    if (!closed && !spec.hedgeOnly && !sink.plain) {   // testeros (jambas de cancela incluidas)
-      for (const [k, sg] of [[0, 0], [n - 1, nsg - 1]]) {
-        const dx = ctr[k === 0 ? 1 : n - 2][0] - ctr[k][0], dz = ctr[k === 0 ? 1 : n - 2][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
+    if (!spec.hedgeOnly && !sink.plain) {
+      for (const [k, sg, dir] of testeros(mask,closed)) {
+        const next=(k+dir+n)%n;
+        const dx = ctr[next][0] - ctr[k][0], dz = ctr[next][1] - ctr[k][1], l = Math.hypot(dx, dz) || 1;
         const en = [-dx / l, 0, -dz / l];
         const y0 = G[k] - 0.35, y1 = G[k] + spec.H;
         if (spec.zoc != null) {
@@ -700,6 +740,95 @@ export function buildTapias(town, groundHeight, opt = {}) {
     }
   }
 
+  // El mismo borde que cierra el patio define la anchura del portón y su
+  // colisión. La cerrajería se hornea en los lotes de tapias de esta celda.
+  function patio(a,b,n,observed,y,top,col,sink) {
+    const L=Math.hypot(b[0]-a[0],b[1]-a[1]), dx=(b[0]-a[0])/L, dz=(b[1]-a[1])/L;
+    const point=(u,h)=>[a[0]+u*L*dx,h,a[1]+u*L*dz];
+    const post=(u,lo,hi,w,d,c,out=0)=>{
+      const [x,,z]=point(u,0);
+      boxW(sink.W,x+n[0]*out,z+n[1]*out,lo,hi,dx,dz,w/2,d/2,c);
+    };
+    const bars=observed.type==='bars';
+    const base=bars ? y+.56 : y-.04, rise=bars ? 0 : .19;
+    const height=u=>top+4*rise*u*(1-u);
+    const [v0,v1]=bars ? MB.reja : MB.chapa;
+    const count=bars ? 1 : sink.plain ? 4 : 16;
+    for(let i=0; i<count; i++){
+      const u=i/count, v=(i+1)/count;
+      sink.M.quad(point(u,base),point(v,base),point(v,height(v)),point(u,height(u)),
+        [n[0],0,n[1]],col,[3*u,v0,3*v,v0,3*v,v1,3*u,v1]);
+    }
+    if(bars) post(.5,y-.04,base,L,.045,col);
+    if(sink.plain) return;
+    const edge=col.clone().multiplyScalar(.69);
+    for(const u of [.005,.5,.995]) post(u,y,height(u),.043,.08,edge);
+    if(bars){
+      for(const h of [base,top]) post(.5,h-.036,h+.02,L,.064,edge);
+      post(.934,top-.58,top-.32,.26,.124,edge,.035);
+    }else{
+      const stud=C(0x937763);
+      for(let j=0; j<22; j++){
+        const u=(j+.5)/22;
+        for(const h of [top-.94,top-.21,height(u)-.09]) post(u,h,h+.018,.018,.02,stud,.016);
+      }
+      if(observed.pillar){
+        const u=-.13/L, cap=C(0x233555);
+        post(u,y-.02,top+.32,.225,.245,C(0xe4b48a));
+        post(u,top+.32,top+.36,.305,.296,C(0xedd7b8));
+        for(const [lo,hi,w] of [[.36,.41,.109],[.41,.52,.148],[.52,.62,.065],[.62,.66,.08]])
+          post(u,top+lo,top+hi,w,w,cap);
+      }
+    }
+  }
+
+  function escalera(a,b,n,base,top,L,sink){
+    const dx=(b[0]-a[0])/L,dz=(b[1]-a[1])/L;
+    const tile=C(0x293d80), tread=C(0xa67254), iron=C(0x393834), shade=C(0x71503c);
+    const box=(u,depth,y,h,w,d,c)=>boxW(sink.W,a[0]+dx*u-n[0]*depth,a[1]+dz*u-n[1]*depth,
+      base+y,base+y+h,dx,dz,w/2,d/2,c);
+    if(sink.plain){
+      box(L/2,.27,0,top-base,L,.11,shade);
+      return;
+    }
+    // Escalones con contrahuella azul y peldaño de barro cocido, detrás de la verja.
+    for(let i=0;i<17;i++){
+      const depth=.37+i*.279;
+      box(L/2,depth,i*.18,.179,L-.029,.28,tile);
+      box(L/2,depth,(i+1)*.18-.029,.032,L-.022,.306,tread);
+    }
+    box(L/2,5.25,2.96,.14,L,.88,tread);
+    const count=Math.ceil(L/.112), height=top-base;
+    for(let i=0;i<=count;i++){
+      const end=i===0||i===count;
+      const u=.019+i*(L-.038)/count;
+      box(u,0,0,height-.107,end ? .043 : .019,.037,iron);
+    }
+    for(const y of [.107,.89,height-.145])box(L/2,0,y,.034,L,.055,iron);
+    box(.082,-.036,.898,.127,.106,.043,iron);
+    // Abanico de forja en el remate y pasamanos de la escalera. Emitir en
+    // el mismo lote de hierro y fábrica, sin mallas por barrote.
+    const line=(u,y,v,h,depth,d,r)=>{
+      const length=Math.hypot(v-u,h-y,d-depth), sy=(v-u)/length*r, sx=(y-h)/length*r;
+      const point=(t,z,Y,s)=>[a[0]+dx*(t+s*sx)-n[0]*z,base+Y+s*sy,a[1]+dz*(t+s*sx)-n[1]*z];
+      const front=depth===d;
+      const normal=front ? [n[0],0,n[1]] : [-dx,0,-dz];
+      const quad=[point(u,depth,y,-1),point(v,d,h,-1),point(v,d,h,1),point(u,depth,y,1)];
+      const uv=[0,0,.1,0,.1,.1,0,.1];
+      sink.W.quad(...quad,normal,iron,uv);
+      sink.W.quad(...quad.reverse(),normal.map(k=>-k),iron,uv);
+    };
+    const R=L/2-.022,Y=height-.133;
+    for(let i=0;i<16;i++){
+      const angle=Math.PI*i/16, next=angle+Math.PI/16;
+      const u=L/2+R*Math.cos(angle), y=Y+R*.84*Math.sin(angle);
+      line(u,y,L/2+R*Math.cos(next),Y+R*.84*Math.sin(next),0,0,.013);
+      if(i%2===0 && i)line(L/2,Y,u+.085*Math.cos(angle),y+.085*Math.sin(angle),0,0,.009);
+    }
+    line(.062,1.04,.062,3.92,.38,4.84,.045);
+    for(let i=0;i<=16;i+=4) box(.062,.38+i*.279,.18*(i+1),.87,.028,.028,iron);
+  }
+
   // cancela/portón entre dos puntos de la línea del muro
   // kind: 0 cancela sola, 1 portón de coches (corredera de chapa), 2 puerta peatonal (con buzón y contador al lado)
   function gate(a, b, n, spec, hsh, sink, kind = 0) {
@@ -714,6 +843,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const band = reja ? MB.reja : spec.gatePanel ? MB[spec.gatePanel] : MB.chapa;
     const rep = Math.max(1, Math.round(L)), v0 = band[0], v1 = band[1];
     if (sink) {
+      if (spec.stairs) return escalera(pa,pb,n,g0,top,L,sink);
+      if (spec.observed) return patio(pa,pb,n,spec.observed,g0,top,col,sink);
       sink.M.quad([pa[0], g0 - 0.05, pa[1]], [pb[0], g0 - 0.05, pb[1]], [pb[0], top, pb[1]], [pa[0], top, pa[1]], [n[0], 0, n[1]], col, [0, v0, rep, v0, rep, v1, 0, v1]);
       if (sink.plain) return;
       if (kind === 1 && !reja) {        // portón: guía inferior y marco
@@ -923,6 +1054,18 @@ export function buildTapias(town, groundHeight, opt = {}) {
   const measured = new Map(), gateAddresses = new Set();
   for (const [front,m] of matchEntrances(fronts,town.addresses)) if (m) measured.set(front.a,m);
 
+  // No retirar una tapia hasta que la cancela haya pasado los controles
+  // de calzada y tenga colisión. Una sola hoja aunque haya dos linderos.
+  const pasos=new Map();
+  for(const {ids,a,b} of escalerasArriaga){
+    if(!ids.every((id,i)=>town.buildings.find(o=>o.id===id)?.parts.some(part=>part.p.some(
+      ([x,z])=>Math.hypot(x-[a,b][i][0],z-[a,b][i][1])<.04)))) continue;
+    const w=Math.hypot(b[0]-a[0],b[1]-a[1]), n=[(b[1]-a[1])/w,(a[0]-b[0])/w];
+    const before=segs.length;
+    putGate(a,b,n,{stairs:true,H:2.08,d0:.081,gateReja:true,t:T_STREET},0);
+    if(segs.length>before)for(const id of ids)pasos.set(id,{x:(a[0]+b[0])/2,z:(a[1]+b[1])/2,w,n});
+  }
+
   parcels.forEach((q, pi) => {
     const pcs = allPcs[pi]; if (!pcs) return;
     allPcs[pi] = null;
@@ -989,6 +1132,19 @@ export function buildTapias(town, groundHeight, opt = {}) {
       const total = straights.reduce((a, st) => a + len(st), 0);
       if (total < 0.1) continue;                 // (antes 0,8 m: dejaba rendijas junto a las esquinas)
       const closed = allSame && runs.length === 1;
+      const nave=run.cls!==CLS_MED ? patiosNave.get(q.id) : null;
+      if(nave?.datos.dos)continue; // dos portones, explanada abierta en todo el frente
+      // En la primera nave de Umbrete el portón recto abarca tres tramos
+      // de lindero consecutivos. Conservar el resto del chaflán.
+      if(nave?.datos.numero===38){
+        const k=straights.findIndex(s=>Math.hypot(s.A[0]+1200.24,s.A[1]-375.85)<.02);
+        const fin=straights[k+2];
+        if(k>=0 && fin && straights[k].t0===0 && fin.t1===1 &&
+           Math.hypot(fin.B[0]+1197.51,fin.B[1]-371.43)<.02){
+          const A=straights[k].A,B=fin.B,L=Math.hypot(B[0]-A[0],B[1]-A[1]);
+          straights.splice(k,3,{A,B,t0:0,t1:1,n:[(B[1]-A[1])/L,(A[0]-B[0])/L]});
+        }
+      }
       if (fence && fence.type === 'ninguna' && run.cls !== CLS_MED) continue;
       const street = run.cls === CLS_STREET || (fence && run.cls === CLS_LOW);
       let spec = run.cls === CLS_MED ? { t: T_MED, d0: 0, H: H_MED, zoc: null, cope: null, cal: calC.clone().multiplyScalar(0.97), med: true }
@@ -1008,13 +1164,40 @@ export function buildTapias(town, groundHeight, opt = {}) {
           }
         }
       }
+      if (pasos.has(q.id)) spec.paso=pasos.get(q.id);
       if (DBG) spec = { ...spec, pid: q.id };
       stats[run.cls === CLS_MED ? 'med' : run.cls === CLS_LOW ? 'low' : 'street'] += total;
       // ¿cancela? en tramos largos a calle
       let gateAt = -1, gw = 0, gt = 0, pair = false;
       const wantGate = fence ? fence.gate && fence.gate !== 'ninguna' : true;
       let layout;
-      if (wantGate && run.cls !== CLS_MED && spec.d0 < .5) {
+      if(nave){
+        const col=C(nave.datos.metal);
+        spec={t:T_STREET,d0:spec.d0,H:.71,rh:.72,low:true,cal:C(0x9f988b),
+          cope:C(0xbcb7a9),iron:col,gateCol:col,gateReja:true};
+        for(let i=0;i<straights.length;i++){
+          const vado=entradaNave(nave,straights[i]);
+          if(!vado)continue;
+          layout=vado; gateAt=i; gw=vado.width;
+          break;
+        }
+      }
+      const observed = puertasPatio[q.id];
+      if (observed && street && spec.d0 < .5) {
+        const [x,z,bearing,width]=observed.at, a=bearing*Math.PI/180;
+        const i=straights.findIndex(st=>{
+          const t=(st.t0+st.t1)/2;
+          return Math.abs(len(st)-width)<.06 && st.n[0]*Math.sin(a)-st.n[1]*Math.cos(a)>.999 &&
+            Math.hypot(st.A[0]+t*(st.B[0]-st.A[0])-x,st.A[1]+t*(st.B[1]-st.A[1])-z)<.08;
+        });
+        if(i>=0){
+          const bars=observed.type==='bars';
+          gateAt=i; gw=len(straights[i])-.26; layout={center:len(straights[i])/2};
+          spec={observed, t:T_STREET, d0:spec.d0, H:bars ? 2.12 : 2.25, cal:bars ? calC : C(0xdda98b),
+            gateCol:C(bars ? 0x515354 : 0x382a26), gateReja:bars};
+        }
+      }
+      if (!nave && !layout && wantGate && run.cls !== CLS_MED && spec.d0 < .5) {
         for (let i=0; i<straights.length; i++) {
           const st = straights[i], m = measured.get(st.A);
           if (!m || gateAddresses.has(m.a)) continue;
@@ -1024,7 +1207,7 @@ export function buildTapias(town, groundHeight, opt = {}) {
           break;
         }
       }
-      if (!layout && street && wantGate && total >= (fence?.gate ? 3 : 6.5)) {
+      if (!nave && !layout && street && wantGate && total >= (fence?.gate ? 3 : 6.5)) {
         gw = rnd01(hsh, 5) < 0.45 ? 1.1 : 2.8;
         let best = -1, bl = 0;
         straights.forEach((st, i) => { const l = len(st); if (l >= gw + 1.4 && l > bl) { bl = l; best = i; } });
@@ -1061,8 +1244,8 @@ export function buildTapias(town, groundHeight, opt = {}) {
           putGate(pt(st, ga), pt(st, ta), st.n, spec, hsh + i, ord ? 1 : 2);
           putWall([pt(st, ta), pt(st, tb)], [st.n], false, spec);
           putGate(pt(st, tb), pt(st, gb), st.n, spec, hsh + i + 7, ord ? 2 : 1);
-        } else putGate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i, gw < 2 ? 2 : 1);
-        if (layout && segs.slice(firstSeg).some(s => s.tipo === 'cancela')) gateAddresses.add(measured.get(st.A).a);
+        } else if(!nave?.datos.abierto)putGate(pt(st, ga), pt(st, gb), st.n, spec, hsh + i, gw < 2 ? 2 : 1);
+        if (layout && !spec.observed && segs.slice(firstSeg).some(s => s.tipo === 'cancela')) gateAddresses.add(measured.get(st.A).a);
         Bp.push(pt(st, gb)); pushRange(st, gb, st.t1);
       });
       if (Bp.length > 1) lines.push([Bp, Np]);
@@ -1134,9 +1317,18 @@ export function buildTapias(town, groundHeight, opt = {}) {
     const atlas = makeAtlas([...new Set(addrs.map(a => a.n))].sort((a, b) => parseInt(a) - parseInt(b) || a.localeCompare(b)), 96, 96, drawNumber);
     tile.kind = 0;
     for (const a of addrs) {
-      const { e, sp } = a;
+      const { e } = a;
+      let sp = a.sp;
+      const casa = e.kind === 'b' && matchCasa(e.v.b.id,(e.ax+e.bx)/2,(e.az+e.bz)/2,e.nx,e.nz,e.L);
+      const front = casa ? {bays:casa.bays.filter(b=>b[3]<3),margin:.245,edge:casa.posts ? .36 : casa.pipe ? .26 : .14}
+        : e.kind === 'b' && e.L > 4 && storefront(e.v.b.id);
+      if (front) {
+        const forward = (e.bx-e.ax)*e.nz-(e.bz-e.az)*e.nx > 0;
+        const u = numberOnWall(front,forward ? sp.t : 1-sp.t,e.L);
+        if (u !== undefined) sp = spot(e,forward ? u : 1-u,.12) || sp;
+      }
       const item = tile(null, e, sp.x, sp.z, yOn(e, sp.x, sp.z, 2.1, 0.09), 0.18, 0.18, atlas.uv.get(a.n));
-      if (e.kind === 'b' && a.address.k === 'e') numberPlates.set(a.address, {
+      if (!front && e.kind === 'b' && a.address.k === 'e') numberPlates.set(a.address, {
         nx: e.nx, nz: e.nz, move(x,z) { item[2] = x; item[3] = z; },
       });
     }

@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import { integrarOlivares } from './olivar.js';
+import { integrarCatastro } from './catastro.js';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { loadTerrain } from './terrain.js';
 import { buildBuildings } from './buildings.js';
@@ -71,8 +73,8 @@ scene.add(sun, sun.target);
 // perfil de arranque: tiempo y heap por fase (window.__phases); ?prof=1 fuerza GC entre fases (Chromium con --js-flags=--expose-gc)
 const PH = window.__phases = []; let phT = performance.now(); const T0 = performance.now();
 const loadEl = document.getElementById('load'), barEl = document.getElementById('load-bar'), msgEl = document.getElementById('load-msg');
-const STEPS = ['datos', 'modulos', 'terreno', 'edificios', 'tapias', 'props', 'hitos', 'aparcados', 'colision', 'jugador', 'hud', 'sistemas', 'entorno'];
-const WEIGHT = [5, 3, 4, 2, 8, 25, 9, 3, 1, 2, 2, 26, 10];     // reparto aproximado del tiempo de carga (%)
+const STEPS = ['datos', 'modulos', 'terreno', 'edificios', 'tapias', 'hitos', 'props', 'aparcados', 'colision', 'jugador', 'hud', 'sistemas', 'entorno'];
+const WEIGHT = [5, 3, 4, 2, 8, 9, 25, 3, 1, 2, 2, 26, 10];     // reparto aproximado del tiempo de carga (%)
 const ACC = WEIGHT.map((w, i) => WEIGHT.slice(0, i + 1).reduce((a, b) => a + b, 0));
 const LABEL = { datos: 'Datos del pueblo', modulos: 'Código', terreno: 'Terreno y ortofoto', edificios: 'Edificios', props: 'Árboles y mobiliario', hitos: 'Monumentos', tapias: 'Tapias y azulejos', aparcados: 'Coches aparcados', colision: 'Colisiones', jugador: 'Jugador', hud: 'Mapa', sistemas: 'Vecinos, tráfico y misiones', entorno: 'Calles cercanas' };
 const tick = () => new Promise(r => setTimeout(r, 0));          // deja pintar la pantalla de carga entre fases
@@ -110,8 +112,20 @@ async function start() {
   };
   const TOWN_MB = 6.7;                                       // tamaño aproximado de town.json sin comprimir
   const onTown = n => { if (barEl) barEl.style.width = Math.min(WEIGHT[0], n / (TOWN_MB * 1048576) * WEIGHT[0]) / ACC[ACC.length - 1] * 100 + '%'; if (msgEl) msgEl.textContent = `${LABEL.datos}… ${(n / 1048576).toFixed(1)} MB`; };
-  const [town, roofKinds, lidar, realTrees] = await Promise.all([json('town.json', 0, onTown), json('roofs.json', 1), json('heights.json', 1), json('trees.json', 1)]);
-  if (realTrees) town.realTrees = realTrees;
+  const [town, roofKinds, lidar, baseTrees, olivares, catalogo] = await Promise.all([
+    json('town.json', 0, onTown), json('roofs.json', 1), json('heights.json', 1),
+    json('trees.json', 1), json('olivar.json', 1), json('catastro.json', 1)
+  ]);
+  integrarCatastro(town,catalogo,lidar,roofKinds);
+  const realTrees=integrarOlivares(baseTrees,olivares);
+  if (realTrees) {
+    // PNOA-MA, San Sebastián. La detección alta entre las dos cocheras
+    // corresponde al edificio con placas solares. Mantener el resto de copas.
+    // También se detectó una copa sobre el borde de la sucursal de Coria.
+    // La foto de esquina y la ortofoto muestran la acera libre en ese punto.
+    town.realTrees = realTrees.filter(([x,z,r,h])=>!(r===2.94 && h===7 &&
+      ((x===9.5 && z===107.5) || (x===-133.5 && z===117.5))));
+  }
   // solo Palomares: lo que cae fuera del término municipal no se construye ni sale en el mapa (?todo=1 lo deja)
   if (!Q.has('todo')) { try { const muni = await json('muni.json', 1); if (muni) (await import('./termino.js')).soloTermino(town, muni); } catch (e) { console.warn('término municipal:', e); } }
   completeParks(town);
@@ -138,35 +152,38 @@ async function start() {
       light = sun.shadow.getFrustum();
     }
     blds?.cull(frustum,light);
+    street?.cullTrees?.(frustum,light);
+    parkedView?.cull?.(frustum,light);
     street?.updateStreet?.(cam.position.x, cam.position.z);
-    landmarks?.updateLOD?.(scene, cam);
+    landmarks?.updateLOD?.(cam,frustum,light);
   };
   await phase('terreno');
   blds = buildBuildings(town, terrain, facades?.wallMaterial, lm?.LANDMARK_IDS, roofKinds, lidar, { stream });
   scene.add(blds.group);
   await phase('edificios');
   // Conocer la altura y el retranqueo reales de los cerramientos al podar copas.
-  let fences, parkedUpd = null;
+  let fences, parkedView = null;
   try { fences = tapiasMod?.buildTapias?.(town, terrain.height, { stream, lod: LOD, streets, msaa:renderer.getContext().getContextAttributes()?.antialias }); }
   catch (e) { console.warn(e); }
   const tapiasUpd = fences?.update;
   await phase('tapias');
-  if (props?.buildProps) { try {
-    const g = props.buildProps(town, terrain.height, { stream, streets, walls:fences?.segs });
-    scene.add(g); street = g.userData;
-  } catch (e) { console.warn(e); } }
-  await phase('props');
   if (lm?.buildLandmarks) { try {
     const g = lm.buildLandmarks(town, terrain.height, terrain.hTri);
     scene.add(g); landmarks = g.userData;
   } catch (e) { console.warn(e); } }
   await phase('hitos');
+  if (props?.buildProps) { try {
+    const g = props.buildProps(town, terrain.height, { stream, streets, walls:fences?.segs, exclusiones:landmarks?.exclusiones });
+    scene.add(g); street = g.userData;
+  } catch (e) { console.warn(e); } }
+  await phase('props');
   const segs = blds.segs.concat(landmarks?.segs || [],fences?.segs || []);
   if (fences) scene.add(fences.group);
   terrain.indexWalls(segs);
-  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }, { lod: LOD, gates: fences?.segs }); parkedUpd = t.update; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
+  if (trafficMod?.buildParked) { try { const t = trafficMod.buildParked(town, terrain.height, undefined, { x: +(Q.get('x') ?? 20), z: +(Q.get('z') ?? 18), r: 38 }, { lod: LOD, gates: fences?.segs }); parkedView = t; scene.add(t.group); if (t.segs) segs.push(...t.segs); } catch (e) { console.warn(e); } }
   await phase('aparcados');
   const collider = makeCollider(segs);
+  for (const [x,z,r] of landmarks?.troncos || []) collider.addCircle(x,z,r,{kind:'tronco'},Infinity);
   await phase('colision');
 
   // punto de inicio: Plaza de Andalucía, frente al Ayuntamiento (fuera de edificios)
@@ -222,7 +239,7 @@ async function start() {
   const G = window.__game = { town, player, terrain, scene, camera, renderer, ctx, systems, plan, stream, get freeCam() { return freeCam; }, set freeCam(v) { freeCam = v; } };
   // primer fotograma: lo cercano (≲ 250 m) se construye ya; lo demás llega en segundo plano
   player.update(0); if (freeCam) placeFreeCam();
-  plan(camera.position.x, camera.position.z, true); parkedUpd?.(camera.position.x, camera.position.z);
+  plan(camera.position.x, camera.position.z, true); parkedView?.update(camera.position.x, camera.position.z);
   // Cargar primero el entorno inmediato. El resto de celdas ya está en la
   // cola por distancia y se termina durante el juego con el presupuesto de pump.
   stream.flush(+(Q.get('flushms') ?? (QUALITY === 'alta' ? 4800 : 3400)), 250);
@@ -264,7 +281,7 @@ async function start() {
     terrain.update(camera.position.x, camera.position.z, dt);   // el detalle se carga alrededor de la cámara
     plT += dt; plan(camera.position.x, camera.position.z);
     const tp = performance.now(); stream.pump(BUDGET); perf.pump(performance.now() - tp);
-    parkedUpd?.(camera.position.x, camera.position.z);       // coches aparcados cercanos (y los que mueve la física)
+    parkedView?.update(camera.position.x, camera.position.z);       // coches aparcados cercanos (y los que mueve la física)
     const s = player.state, y = terrain.height(s.x, s.z);
     sun.target.position.set(s.x, y, s.z); sun.position.copy(sun.target.position).addScaledVector(sunDir, 300);
     let t = performance.now();

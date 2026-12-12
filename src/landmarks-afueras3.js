@@ -169,6 +169,7 @@ function fanLeaf(ms, M, len, w, col) {
   return [p0, p1];
 }
 function palmFan(H, ms, R, x, y, z, h, tall) {
+  if (tall) H.troncos.push([x,z,.29]);
   // tronco: esbelto y algo engrosado en la base; enagua de hojas secas bajo la copa (Washingtonia)
   const tw = tall ? 0.24 : 0.22, M = tr0(x, y, z);
   const lean = (R() - 0.5) * 0.05;
@@ -187,6 +188,7 @@ function palmFan(H, ms, R, x, y, z, h, tall) {
 }
 // Phoenix canariensis: tronco grueso con cicatrices y copa de hojas pinnadas arqueadas
 function palmPhoenix(H, ms, R, x, y, z, h) {
+  H.troncos.push([x,z,.45]);
   const M = tr0(x, y, z);
   ms.geo('pintura', H.lathe([[0, 0], [0.55, 0], [0.45, 0.5], [0.38, h * 0.5], [0.4, h], [0, h]], 10), M, C(0x7d6a52));
   ms.geo('pintura', H.lathe([[0, -0.4], [0.42, -0.4], [0.62, 0.1], [0.3, 0.5], [0, 0.55]], 10), H.mul(M, tr0(0, h, 0)), C(0x8a7a40));

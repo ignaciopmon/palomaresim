@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { parkSurfaces } from './park-surfaces.js';
+import { cotaPadel } from './padel.js';
 import { LOD } from './lod.js';
 import { freeAfterUpload } from './stream.js';
 const DATA = new URLSearchParams(location.search).get('d') || 'data';   // carpeta de datos (?d=data_full para el pueblo completo)
@@ -252,6 +253,7 @@ const HI_R = 650, HI_DROP = 900;
 export async function loadTerrain(meta, renderer, town, opt = {}) {
   const n = meta.grid, cell = meta.cell, half = meta.half;
   const { h, off: hOff, sc: hSc } = await loadHeights(n);
+  const padel=town?.areas?.some(a=>a.padel);
 
   function rawHeight(x, z) {
     let fx = (x + half) / cell, fz = (z + half) / cell;
@@ -280,6 +282,10 @@ export async function loadTerrain(meta, renderer, town, opt = {}) {
   const inOb = (x, z) => ob && x > ob[0] && x < ob[2] && z > ob[1] && z < ob[3];
   function height(x, z) {
     const r = rawHeight(x, z);
+    if(padel && x<-1232 && x>-1315 && z>369 && z<441){
+      const y=cotaPadel(x,z,r);
+      if(Number.isFinite(y))return y;
+    }
     if (!TER.length) return r;
     for (const T of TER) { const v = terraceAt(T, x, z, r); if (!Number.isNaN(v)) return v; }
     return r;

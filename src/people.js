@@ -32,6 +32,8 @@ export const HAIR_STYLES = ['corto', 'media melena', 'moño', 'melena', 'coronil
 const NTOP = HAIR_STYLES.length;
 // índice del ángulo X del hueso libre (17) en la pose: se usa como «móvil en la mano» (0..1)
 const PHONE_I = 17 * 3;
+// Los otros dos canales del hueso libre viajan con la pose y sus transiciones.
+const BLINK_I = PHONE_I+1, SPEECH_I = PHONE_I+2;
 // uniformes (texel 71.x)
 export const UNIFORM = { none: 0, policia: 1, sanitario: 2, repartidor: 3 };
 
@@ -284,7 +286,7 @@ const faceUV = p => (p[2] > 0.004 ? [-3, -3] : [0.5 + p[0] / 0.2, 0.5 + (p[1] - 
 function addHead(gb, D) {
   const nLat = D.headLat, nLon = D.headLon;
   loft(gb, nLat, nLon, (i, j) => {
-    const e = -Math.PI / 2 + (i + 1) / (nLat + 1) * Math.PI, a = j / nLon * TAU;
+    const e = -Math.PI / 2 + (i + 1) / (nLat + 1) * Math.PI, a = wrapA(j / nLon * TAU);
     const p = headPt(a, e);
     return { p, uv: faceUV(p), w: e < -1.1 ? [[3, 0.3], [4, 0.7]] : [[4, 1]], part: PART.FACE, ao: e < -0.9 ? 0.85 : 1 };
   }, { cap0: true, cap1: true });
@@ -348,8 +350,17 @@ const capLine = a => 0.2 + 0.12 * Math.cos(a);
 const SIDE = (lineFn) => (a, e) => { const hl = hairline(Math.abs(a)), top = lineFn(a) + 0.06; return e > hl && e < top ? 0.009 * smooth(hl, hl + 0.12, e) : -0.004; };
 function shell(gb, D, tk, eMin, mask, part = PART.HAIR, wfn) {
   const nLat = D.hairLat, nLon = D.hairLon;
+  // Ajustar el primer anillo a la raíz del cabello. Una retícula de latitud
+  // constante dejaba escalones de varios centímetros en flequillo y patillas.
+  const roots = D.full && part===PART.HAIR && tk(0,1.3)>0 ? Array.from({length:nLon},(_,j)=>{
+    const a=wrapA(j/nLon*TAU);
+    let lo=eMin, hi=1.3;
+    for(let n=0;n<10;n++){const e=(lo+hi)*.5; if(tk(a,e)>0) hi=e; else lo=e;}
+    return hi;
+  }) : null;
   loft(gb, nLat, nLon, (i, j) => {
-    const e = lerp(eMin, Math.PI / 2, (i + 0.5) / nLat), a = wrapA(j / nLon * TAU);
+    const a=wrapA(j/nLon*TAU);
+    const e=roots ? lerp(roots[j]-.018,Math.PI/2,i/(nLat-.5)) : lerp(eMin,Math.PI/2,(i+.5)/nLat);
     const k = tk(a, e), p = headPt(a, e, k);
     return { p, uv: [0.5 + a / TAU, (e + 1) / 2.6], w: wfn ? wfn(p) : [[4, 1]], part, mask, ao: k < 0.002 ? 0.75 : 0.95 + 0.05 * smooth(-0.5, 0.5, e) };
   }, { cap1: true });
@@ -368,7 +379,7 @@ function curtain(gb, D, mask) {        // melena larga que cae por la espalda
 }
 function sphereAt(gb, c, r, nLat, nLon, spec) {
   loft(gb, nLat, nLon, (i, j) => {
-    const e = -Math.PI / 2 + (i + 1) / (nLat + 1) * Math.PI, a = j / nLon * TAU;
+    const e = -Math.PI / 2 + (i + 1) / (nLat + 1) * Math.PI, a = wrapA(j / nLon * TAU);
     const p = [c[0] + r[0] * Math.cos(e) * Math.sin(a), c[1] + r[1] * Math.sin(e), c[2] - r[2] * Math.cos(e) * Math.cos(a)];
     return { p, uv: [j / nLon, (e + 1.6) / 3.2], ...spec(p, e) };
   }, { cap0: true, cap1: true });
@@ -626,9 +637,12 @@ function faceTextures() {
       const almond = g => { g.beginPath(); g.moveTo(cx - eW, cy + tilt * (s < 0 ? -1 : 1) * 0); g.quadraticCurveTo(cx - eW * 0.1, cy - eH * 2.0, cx + eW, cy - 0.5); g.quadraticCurveTo(cx + eW * 0.1, cy + eH * 1.5, cx - eW, cy); g.closePath(); };
       blur(A, 0.6); A.fillStyle = col(0, 0, 230); almond(A); A.fill();
       A.save(); almond(A); A.clip(); blur(A, 0.4);
-      A.fillStyle = col(0, 145, 0); A.beginPath(); A.arc(cx + s * 0.8, cy - eH * 0.25, eH * 1.25, 0, TAU); A.fill();
-      A.fillStyle = col(0, 110, 0); A.beginPath(); A.arc(cx + s * 0.8, cy - eH * 0.25, eH * 0.55, 0, TAU); A.fill();
+      A.fillStyle = col(0, 145, 0); A.beginPath(); A.arc(cx - s * 0.45, cy - eH * 0.18, eH * 1.12, 0, TAU); A.fill();
+      A.fillStyle = col(0, 110, 0); A.beginPath(); A.arc(cx - s * 0.45, cy - eH * 0.18, eH * 0.55, 0, TAU); A.fill();
       A.restore();
+      // Reflejo corneal en el canal azul libre del segundo atlas.
+      B.save(); almond(B); B.clip(); blur(B,.32); B.fillStyle=col(0,0,220);
+      B.beginPath(); B.arc(cx-2.25,cy-2.65,1.65,0,TAU); B.fill(); B.restore();
       A.strokeStyle = col(0, 235, 0); A.lineWidth = fem ? (F.lash ? 3.4 : 2.6) : 2.1;
       A.beginPath(); A.moveTo(cx - eW * 1.02, cy + 0.3); A.quadraticCurveTo(cx - eW * 0.1, cy - eH * 2.0, cx + eW * 1.02, cy - 0.5); A.stroke();
       if (F.lash) { A.beginPath(); A.moveTo(cx + s * eW * 0.95, cy - 0.8); A.lineTo(cx + s * eW * 1.3, cy - eH * 1.0); A.stroke(); }
@@ -767,7 +781,24 @@ else if (pePt == 1) {
     peCol = mix(peCol, lip, min(1.0, m2.r * 1.7));
     peCol = mix(peCol, vec3(0.9, 0.88, 0.84), m1.b * 0.92);
     peCol = mix(peCol, peC(1) * 0.55 + vec3(0.02), m1.r);
-    peCol = mix(peCol, vec3(0.05, 0.035, 0.03), m1.g);
+    peCol = mix(peCol, vec3(0.035, 0.023, 0.019), m1.g);
+    peCol += m2.b * vec3(0.82,0.87,0.91);
+    // Las gafas, las cejas y la nariz quedan fuera de la zona de los párpados.
+    vec2 motion = peP(4).zw;
+    if (motion.x > 0.001) {
+      vec2 eye = vec2(abs(uv.x-0.5)-0.155,uv.y-0.5083);
+      float side = 1.0-smoothstep(0.056,0.073,abs(eye.x));
+      float line = mix(0.034,-0.022,motion.x) + 2.4*eye.x*eye.x;
+      float lid = smoothstep(line-0.005,line+0.001,eye.y)*(1.0-smoothstep(0.03,0.041,eye.y));
+      float lash = 1.0-smoothstep(0.002,0.006,abs(eye.y-line));
+      peCol = mix(peCol, mix(peSk*0.78,vec3(0.045,0.027,0.02),lash), side*max(lid,lash)*min(1.0,4.0*motion.x));
+    }
+    if (motion.y > 0.001) {
+      vec2 mouth=vec2(uv.x-0.5,uv.y-0.257);
+      float opening=motion.y*max(0.0,1.0-188.0*mouth.x*mouth.x);
+      float gap=1.0-smoothstep(0.010*opening,0.010*opening+0.004,abs(mouth.y));
+      peCol=mix(peCol,vec3(0.063,0.016,0.012),gap*min(1.0,opening*6.0));
+    }
   }
 }
 else if (pePt == 2 || pePt == 15) {
@@ -869,7 +900,9 @@ else if (pePt == 5) {
   else if (ss == 2) peCol *= 0.88 + 0.12 * peNoise(pL.xz * 500.0);
 }
 else if (pePt == 6) {
-  peCol = peC(1) * (0.78 + 0.34 * peNoise(vec2(vPeUv.x * 120.0, vPeUv.y * 5.0))) * (0.9 + 0.1 * peNoise(vec2(vPeUv.x * 30.0, vPeUv.y * 40.0)));
+  float strand = vPeUv.x + .025*vPeUv.y*(vPeUv.y-.6);
+  float lock = peNoise(vec2(strand*78.0,vPeUv.y*3.0));
+  peCol = peC(1)*(.64+.55*lock) + vec3(.021,.017,.013)*lock*peNoise(vec2(strand*350.0,vPeUv.y*4.0));
   peRough = 0.5; fab = 0.0;
 }
 else if (pePt == 7) {
@@ -1106,6 +1139,14 @@ export function newAnim(seed = 0) {
 }
 function zero(P, look) { P.fill(0); P[RO + 1] = look.hipY; }
 const BX = b => b * 3;
+function blink(a,P,dt) {
+  // Cierre rápido y apertura algo más larga, con ritmo propio por vecino.
+  if (a.blinkIn == null) a.blinkIn = .35 + (a.idle%31)*.126;
+  a.blinkIn -= dt;
+  if (a.blinkIn<-.19) a.blinkIn = 2.1 + ((a.idle+Math.floor(a.t*13))%29)*.112;
+  const t=-a.blinkIn;
+  P[BLINK_I] = t<0 ? 0 : smooth(0,.068,t)*(1-smooth(.086,.19,t));
+}
 // andar / correr / parado (con la velocidad real en m/s)
 export function poseLoco(a, P, dt, v, look) {
   const k = look.legK, thL = 0.425 * k, shL = 0.42 * k, an = 0.075 * k;
@@ -1120,7 +1161,7 @@ export function poseLoco(a, P, dt, v, look) {
   const beta = lerp(0.6, 0.31, r), L = thL + shL, exc = 2 * beta * step;
   const thF = Math.min(lerp(0.62, 0.72, r), Math.asin(clamp(0.56 * exc / L, 0, 0.95))), thB = Math.min(0.5, Math.asin(clamp(0.44 * exc / L, 0, 0.95)));
   const kSw = lerp(1.05, 1.95, r), kSt = lerp(0.14, 0.45, r);
-  zero(P, look);
+  zero(P, look); blink(a,P,dt);
   let hip = 1e9, any = false; const th2 = [0, 0], st = [0, 0];
   for (let s = 0; s < 2; s++) {
     const psi = (a.ph + s * 0.5) % 1;
@@ -1237,6 +1278,7 @@ function idleArms(P, g, w, t) {
 // sentado en un banco (asiento a 0,46 m)
 export function poseSit(a, P, dt, look, variant = 0) {
   zero(P, look); a.t += dt;
+  blink(a,P,dt);
   const g = look.g, kid = g < 0.8;
   P[RO + 1] = 0.555 / g; P[RO + 2] = 0.03 / g;
   P[0] = 0.06;
@@ -1261,6 +1303,7 @@ const mixTo = (P, i, v, w) => { P[i] += (v - P[i]) * w; };
 export function overlayTalk(a, P, dt, w, sitting = false) {
   a.gest += dt * 5.0;
   if (w < 0.01) return;
+  P[SPEECH_I]=w*(.5+.5*Math.sin(5.1*a.gest))*(.68+.32*Math.sin(2.32*a.gest));
   const g1 = Math.sin(a.gest), g2 = Math.sin(a.gest * 0.73 + 1.3), g3 = Math.sin(a.gest * 1.37 + 0.5);
   const up = sitting ? 0.2 : 0, wl = a.busyL ? w * 0.2 : w;    // con la bolsa colgada, esa mano apenas gesticula
   mixTo(P, BX(5), 0.45 + up + 0.3 * g1, wl); mixTo(P, BX(5) + 2, -0.22 - 0.1 * g2, wl); mixTo(P, BX(7), 1.3 + 0.35 * g2, wl); mixTo(P, BX(9) + 1, 0.9, wl); mixTo(P, BX(9), -0.25, wl);
@@ -1424,6 +1467,8 @@ export function writeBones(data, row, R, tx, ty, tz, P, look, propMode = 0, grou
   // falda sobre el regazo según lo flexionados que estén los muslos (sentado, levantándose)
   data[row * TEXW * 4 + 70 * 4] = sit || clamp(((P[33] + P[36]) / 2 + P[0] - 0.6) / 0.7, 0, 1);
   data[row * TEXW * 4 + 70 * 4 + 1] = P[PHONE_I] || 0;
+  data[row * TEXW * 4 + 70 * 4 + 2] = P[BLINK_I] || 0;
+  data[row * TEXW * 4 + 70 * 4 + 3] = P[SPEECH_I] || 0;
 }
 
 // ======================================================================= multitud (vecinos)
@@ -1443,6 +1488,9 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
   const tops = G0.tops.map((g, i) => mk(g, 'people-top' + i, false));
   const body2 = mk(G3.body, 'people-body2', false);
   const B2 = 3 + tops.length;
+  const frustum = new THREE.Frustum(), vp = new THREE.Matrix4();
+  const bounds = new THREE.Sphere(new THREE.Vector3(),3);
+  let recortar = false;
   const meshes = [body0, body1, extra, ...tops, body2], cnt = new Int32Array(meshes.length);
   const XM = XMASK;                 // falda, delantal, bolso, mochila, carrito, bastón, pan, bolsa, andador (+ móvil según la pose)
   const R = new Float32Array(9);
@@ -1450,10 +1498,23 @@ export function createCrowd(scene, max, { lodDist = 40 } = {}) {
   return {
     data, tex, meshes, lodDist,
     setLook(row, look) { writeLook(data, row, look); },
-    begin() { cnt.fill(0); },
+    begin(camera) {
+      cnt.fill(0);
+      recortar=!!camera;
+      if (camera) {
+        camera.updateMatrixWorld();
+        frustum.setFromProjectionMatrix(vp.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+      }
+    },
     // pose: Float32Array POSE_N; root: posición, yaw/pitch/roll (YXZ); d2: distancia² a la cámara
     add(row, look, pose, x, y, z, pitch, yaw, roll, d2, propMode = 0, groundY = y, sit = 0) {
       if (d2 >= LOD.peopleFar * LOD.peopleFar) return;             // no se dibuja: ni huesos que escribir
+      // Los lejanos no proyectan sombra. Mantener la simulación y las
+      // poses, pero omitir el envío de sus huesos si están fuera de cámara.
+      if (recortar && d2>=LOD.peopleShadow*LOD.peopleShadow) {
+        bounds.center.set(x,y+.9,z);
+        if (!frustum.intersectsSphere(bounds)) return;
+      }
       rootYXZ(R, pitch, yaw, roll);
       writeBones(data, row, R, x, y, z, pose, look, propMode, groundY, sit);
       const put = mi => { meshes[mi].geometry.attributes.aRow.array[cnt[mi]++] = row; };

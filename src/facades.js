@@ -1221,21 +1221,8 @@ function drawGarage(G, S, R, o = {}) {
   fill(G, 'rgba(40,35,30,0.35)', x, 0, w, 0.05);
 }
 
-function drawSign(G, S, R, x, w) {
-  fill(G, 'rgba(0,0,0,0.2)', x + 0.03, 2.4, w, 0.5);
-  fill(G, S.sign, x, 2.43, w, 0.5);
-  fill(G, shade(S.sign, 0.25), x, 2.9, w, 0.03);
-  fill(G, shade(S.sign, -0.25), x, 2.43, w, 0.03);
-  // "letras" ilegibles
-  let lx = x + 0.3;
-  const end = x + w - 0.3;
-  while (lx < end) {
-    const lw = 0.08 + R() * 0.1;
-    if (R() > 0.15) fill(G, 'rgba(250,246,230,0.92)', lx, 2.58, lw, 0.2);
-    lx += lw + 0.045;
-  }
-  rough(G, 0.4, x, 2.43, w, 0.5);
-}
+// Los nombres documentados se pintan una sola vez en el atlas de facade3d.
+// El módulo base deja el friso libre, incluso detrás de los toldos.
 
 function drawPier(G, R, x, w) {                                 // machón de ladrillo entre locales
   bricks(G, R, '#b0603e', x, 0, w, 2.98, 0.24, 0.07, '#d2c2aa', 0.2);
@@ -1287,7 +1274,6 @@ function drawShop(G, S, R) {
   fill(G, alu, dx, 0.03, 1.0, 0.05);
   rough(G, 0.1, dx, 0.07, 0.95, y);
   drawRecess(G, x, y, w, h);
-  if (!S.noSign) drawSign(G, S, R, 0.25, MODULE_W - 0.5);
 }
 
 function drawShutter(G, S, R) {
@@ -1306,7 +1292,6 @@ function drawShutter(G, S, R) {
   grime(G, x, h, w, 1.2);
   rough(G, 0.45, x, 0, w, h);
   drawRecess(G, x, 0, w, h);
-  if (!S.noSign) drawSign(G, S, R, 0.25, MODULE_W - 0.5);
 }
 
 function drawPortal(G, S, R) {
@@ -1530,7 +1515,7 @@ function paintMask(S, rc) {
     const base = row === 0 ? H : H / 2;
     g.fillStyle = css; g.fillRect((col * MODULE_W + x0) * sx, base - y1 * sy, (x1 - x0) * sx, (y1 - y0) * sy);
   };
-  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)', SHOPGL = 'rgb(40,0,20)', SIGN = 'rgb(20,0,40)';
+  const TRIM = 'rgb(0,0,255)', OPEN = 'rgb(0,0,128)', NONE = 'rgb(0,0,0)', SHOPGL = 'rgb(40,0,20)';
   for (let col = 0; col < FACADE_COLS; col++) {
     for (const row of [0, 1]) {
       const ground = row === 0;
@@ -1547,17 +1532,15 @@ function paintMask(S, rc) {
         const { k, cx, d, ext } = h;
         if (k === 'shop') {
           // escaparate: solo el marco y el vidrio quedan fuera del muro; las fajas de 5 cm a los lados y el paño
-          // de encima (si no hay rótulo pintado) son muro y toman el color de la ficha (antes salían blancas)
+          // de encima son muro y toman el color de la ficha (antes salían blancas)
           rect(col, row, S.pierBrick ? ext.x0 : 0.25, 0, S.pierBrick ? ext.x1 : MODULE_W - 0.25, 2.4, NONE);
-          if (!S.noSign) rect(col, row, ext.x0, 2.4, ext.x1, ext.y1, NONE);
         }
         if (!d || /^(shop|shutter|portal)$/.test(k)) {
-          if (k !== 'shop') rect(col, row, ext.x0, ext.y0, ext.x1, ext.y1, NONE);
+          if (k !== 'shop') rect(col, row, ext.x0, ext.y0, ext.x1, k==='shutter' ? 2.4 : ext.y1, NONE);
           // marcas para la noche (R y B < 0,2: no tocan muro/zócalo/recercado/carpintería del censo), con R y B a
           // la vez para que el filtrado en los bordes muro↔hueco (solo R o solo B intermedios) no las imite:
-          // vidrio del escaparate (R ≈ 0,16, B ≈ 0,08) y rótulo pintado (R ≈ 0,08, B ≈ 0,16)
+          // vidrio del escaparate (R ≈ 0,16, B ≈ 0,08)
           if (k === 'shop') { rect(col, row, 0.3, 0.07, MODULE_W - 0.3, 2.35, SHOPGL); }
-          if ((k === 'shop' || k === 'shutter') && !S.noSign) rect(col, row, 0.25, 2.43, MODULE_W - 0.25, 2.93, SIGN);
           continue;
         }
         const x0 = cx - d.w / 2, x1 = cx + d.w / 2;
@@ -1803,7 +1786,7 @@ vec4 svTex( int e, int s ) { vec4 t = texelFetch( svPal, ivec2( ( e % 32 ) * 8 +
 // ventanas encendidas de noche: el vidrio (zona «hueco» de la máscara y oscuro en la textura) y, muy tenue, la
 // persiana bajada o el marco de esa ventana (la luz se cuela por las rendijas); cada
 // ventana (módulo × planta × paño) se enciende o no de forma estable con un hash de su posición; luz cálida
-// y alguna fría (televisor). Escaparates y rótulos pintados (marcas propias de la máscara) aparte.
+// y alguna fría (televisor). El vidrio comercial tiene su propia marca.
 const SHADER_EMIS = /* glsl */ `
 #include <emissivemap_fragment>
 #if defined( USE_MAP ) && defined( USE_ROUGHNESSMAP )
@@ -1819,8 +1802,7 @@ if ( facGlow.x + facGlow.z > 0.001 ) {
 		totalEmissiveRadiance += fgC * ( fgWin * max( fgDark, 0.1 ) * step( fgHash, facGlow.y ) * facGlow.x * ( 0.7 + 0.8 * fract( fgHash * 91.7 ) ) * 2.2 );
 		vec2 fgRB = facMk.rb * 255.0;
 		float fgShop = ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.x - 40.0 ) ) ) * ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.y - 20.0 ) ) );
-		float fgSign = ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.x - 20.0 ) ) ) * ( 1.0 - smoothstep( 6.0, 11.0, abs( fgRB.y - 40.0 ) ) );
-		totalEmissiveRadiance += facGlow.z * ( fgShop * ( vec3( 1.0, 0.8, 0.55 ) * 0.22 + facTex * 3.0 ) + fgSign * facTex * 1.6 );
+		totalEmissiveRadiance += facGlow.z * fgShop * ( vec3( 1.0, 0.8, 0.55 ) * 0.22 + facTex * 3.0 );
 	}
 }
 #endif
@@ -1896,7 +1878,9 @@ function buildMaterial(idx) {
   const S = STYLES[idx];
   const cc = makeCanvas(TW, TH);
   const rc = makeCanvas(TW / 2, TH / 2);
-  const G = { c: cc.getContext('2d', { willReadFrequently: true }), r: rc.getContext('2d') };
+  // paintMask lee también el mapa de rugosidad. La opción se decide al crear el
+  // contexto: pedirla después en paintMask no evita sincronizar la cola de la GPU.
+  const G = { c: cc.getContext('2d', { willReadFrequently: true }), r: rc.getContext('2d', { willReadFrequently: true }) };
   paintStyle(G, S, rng(0x9e3779b9 ^ (idx * 7919)));
   paintMask(S, rc);
 

@@ -2,7 +2,11 @@
 // farolas, señales, bancos, papeleras, contenedores, marquesinas, cableado…).
 // Todo va en InstancedMesh / mallas fusionadas (un draw call por tipo de objeto).
 import * as THREE from 'three';
+import { repartirOlivos } from './olivar.js';
+import { anteNave } from './naves.js';
+import { cotaPadel, pasoPadel } from './padel.js';
 import { streetIndex, polyIndex, edgeIndex } from './street-space.js';
+import { ARBOLADO_MORERAS } from './moreras.js';
 import { parkEquipment, pathClearance } from './parks.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { buildStreet, setStreetGlow, vegZoneAt } from './props-street.js';
@@ -172,13 +176,39 @@ function leafTexture() {
   g.save(); g.scale(2,2);
   g.clearRect(0, 0, S, S); g.fillStyle = '#fff'; g.fillRect(0, 0, S * 0.22, S);
   const R = rng(4242);
-  for (let i = 0; i < 70; i++) {
-    const x = S * (0.36 + R() * 0.58), y = S * (0.06 + R() * 0.88), l = 16 + R() * 20, w = l * (0.32 + R() * 0.2), v = 190 + R() * 65 | 0;
-    g.save(); g.translate(x, y); g.rotate(R() * Math.PI * 2);
-    const yl = R() * 22 | 0; g.fillStyle = `rgb(${v - 18 + yl},${v},${v - 30})`; g.beginPath(); g.ellipse(0, 0, l / 2, w / 2, 0, 0, Math.PI * 2); g.fill();
-    g.strokeStyle = 'rgba(0,0,0,.25)'; g.lineWidth = 1; g.beginPath(); g.moveTo(-l / 2, 0); g.lineTo(l / 2, 0); g.stroke(); g.restore();
+  // Dos zonas transparentes del atlas: hoja ancha y lanceolada. Cada brote
+  // nace de una rama, con una mitad en sombra y un nervio central.
+  for (let type=0; type<2; type++) {
+    g.save(); g.beginPath(); g.rect(62,type*128,194,128); g.clip();
+    g.translate(159,type*128+65);
+    const twig=(x,y,angle,n,step)=>{
+      g.save(); g.translate(x,y); g.rotate(angle);
+      g.strokeStyle='#807c56'; g.lineWidth=1.1;
+      g.beginPath(); g.moveTo(0,0); g.quadraticCurveTo(5,-n*step*.52,0,-n*step); g.stroke();
+      for(let j=1;j<=n;j++) for(const side of [-1,1]) {
+        const length=(type?23:19)*(.65+.52*R()), width=length*(type ? .115:.245);
+        const lum=145+R()*85+25*j/n|0;
+        g.save(); g.translate(2.5*Math.sin(Math.PI*j/n),-step*(j-.3*R()));
+        g.rotate(side*(.5+.7*R()));
+        g.fillStyle='rgb('+(lum-9)+','+lum+','+(lum-21)+')';
+        g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-width*1.3,-length*.24,-width,-length*.72,0,-length);
+        g.bezierCurveTo(width*1.2,-length*.64,width*1.25,-length*.23,0,0);g.fill();
+        g.fillStyle='#182a2242';
+        g.beginPath();g.moveTo(0,0);g.bezierCurveTo(-width*1.3,-length*.24,-width,-length*.72,0,-length);
+        g.quadraticCurveTo(-.5,-length*.65,0,0);g.fill();
+        g.strokeStyle='#fdffdbc2';g.lineWidth=.32;
+        g.beginPath();g.moveTo(0,0);g.lineTo(0,-length*.87);g.stroke();
+        g.restore();
+      }
+      g.restore();
+    };
+    for(let i=0;i<10;i++) twig((R()-.5)*60,16+R()*31,(R()-.5)*1.8,6+type*2,9-type*1.9);
+    g.restore();
   }
   g.restore();
+  // La esquina superior izquierda comparte corteza y estípite sin
+  // aumentar el atlas. Reservar un margen alrededor del blanco en (31,256).
+  g.save(); g.translate(0,240); g.scale(1,272/512);
   // Corteza: surcos que se ramifican y se estrechan en vertical.
   g.fillStyle = '#e5e2dc'; g.fillRect(48,0,64,512);
   for (let i=0; i<600; i++) {
@@ -187,6 +217,8 @@ function leafTexture() {
     g.lineWidth = .4+R()*1.6;
     g.beginPath(); g.moveTo(x,y); g.lineTo(x+2*R()-1,y+l*.55); g.lineTo(x-3+R()*6,y+l); g.stroke();
   }
+  g.restore();
+  pintarEstipite(g);
   // Palma: raquis continuo y foliolos a ambos lados. Comparte el recorte
   // alfa de los demás árboles, también al proyectar la sombra.
   g.fillStyle = '#ded7ac'; g.fillRect(573,20,6,492);
@@ -222,6 +254,21 @@ function taper(g, y0, y1, k) {
   for (let i = 0; i < P.count; i++) { const f = 1 + (k - 1) * THREE.MathUtils.clamp((P.getY(i) - y0) / (y1 - y0), 0, 1); P.setX(i, P.getX(i) * f); P.setZ(i, P.getZ(i) * f); }
   return g;
 }
+// Proyección por la cara dominante del triángulo. Cerca de los polos y de la
+// costura esférica la UV anterior estiraba un solo texel en franjas de metros.
+function canopyUV(geo,uv) {
+  const p=geo.attributes.position;
+  for(let i=0;i<p.count;i+=3) {
+    const x=Math.abs(p.getX(i)+p.getX(i+1)+p.getX(i+2));
+    const y=Math.abs(p.getY(i)+p.getY(i+1)+p.getY(i+2));
+    const z=Math.abs(p.getZ(i)+p.getZ(i+1)+p.getZ(i+2));
+    const top=y>=x && y>=z, side=!top && x>=z;
+    for(let k=i;k<i+3;k++) {
+      const px=p.getX(k),py=p.getY(k),pz=p.getZ(k), d=Math.hypot(px,py,pz)||1;
+      uv.setXY(k,.8125+.177*(side?pz:px)/d,.5+.48*(top?pz:py)/d);
+    }
+  }
+}
 // masa de follaje: núcleo irregular de sombreado suave + ramilletes de hojas que rompen la silueta
 function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   // A distancia, los lóbulos secundarios solo ocupan unos píxeles.
@@ -244,8 +291,7 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   const uv = g0.attributes.uv;
   const g = paint(g0, null, (x, y, z) => shadeAt(x, y, z, leafy ? -.07 : 0));
   if (leafy) {
-    // IcosahedronGeometry prolonga U más allá de 1 en la costura.
-    for (let i=0; i<uv.count; i++) uv.setXY(i,.63+.36*Math.min(1,uv.getX(i)),.01+.98*uv.getY(i));
+    canopyUV(g0,uv);
     g.setAttribute('uv',uv);
     g.attributes.color.array.forEach((v,i,a) => { a[i] = v*1.46; });
   }
@@ -255,22 +301,25 @@ function blob(radius, detail, seed, dark, light, squash = 1, wobble = 0.16) {
   withSolidUv(g);
   if (!leafy || !LEAF_CARDS) return g;
   const R = rng(seed * 131 + 7), n = Math.max(14, Math.min(64, Math.round(radius * radius * 15)));
-  const sz = 0.5 + radius * 0.3, ps = [], ns = [], cs = [], us = [];
+  const narrow = seed>=50 && seed<90 || seed>=180;
+  const sz = 0.54 + radius * 0.28, ps = [], ns = [], cs = [], us = [];
   const d = new THREE.Vector3(), t1 = new THREE.Vector3(), t2 = new THREE.Vector3(), c = new THREE.Vector3(), up = new THREE.Vector3(0, 1, 0), ax = new THREE.Vector3();
   for (let i = 0; i < n; i++) {
     const dy = 1 - 2*(i+.5)/n, radial = Math.sqrt(1-dy*dy), angle = i*2.39996 + seed;
     d.set(radial*Math.cos(angle),dy,radial*Math.sin(angle));
-    const rr = radius * (0.84 + R() * 0.2);
+    const rr = radius * (0.8 + R() * 0.17);
     c.set(d.x * rr, d.y * rr * squash, d.z * rr);
     t1.crossVectors(Math.abs(d.y) > 0.95 ? ax.set(1, 0, 0) : up, d).normalize(); t2.crossVectors(d, t1);
-    const a = R() * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a), tilt = (R() - 0.5) * 1.1;
+    const a = (R()-.5)*2.8, ca=Math.cos(a), sa=Math.sin(a), tilt=.2+R()*.55;
     const e1 = t1.clone().multiplyScalar(ca).addScaledVector(t2, sa), e2 = t1.clone().multiplyScalar(-sa).addScaledVector(t2, ca).addScaledVector(d, tilt).normalize();
     const h = sz * (0.8 + R() * 0.5) / 2, col = shadeAt(c.x, c.y, c.z, (R() - 0.4) * 0.3).clone();
     const q = [[-1, -1, 0.26, 0.02], [1, -1, 0.98, 0.02], [1, 1, 0.98, 0.98], [-1, 1, 0.26, 0.98]];
     for (const k of [0, 1, 2, 0, 2, 3]) {
       const [sx, sy, u, vv] = q[k];
       ps.push(c.x + e1.x * sx * h + e2.x * sy * h, c.y + e1.y * sx * h + e2.y * sy * h, c.z + e1.z * sx * h + e2.z * sy * h);
-      ns.push(d.x, d.y+.28, d.z); cs.push(col.r, col.g, col.b); us.push(u*.5, vv);
+      const shade=sy>0?1.26:.92;
+      ns.push(d.x, d.y+.28, d.z); cs.push(col.r*shade,col.g*shade,col.b*shade);
+      us.push(u*.5,(narrow?0:.5)+vv*.5);
     }
   }
   const cards = new THREE.BufferGeometry();
@@ -287,7 +336,7 @@ function trunk(r0, r1, h, color, sides = 6) {
   const uv = g.attributes.uv;
   paint(g, color);
   if (LEAF_CARDS) {
-    for (let i=0; i<uv.count; i++) uv.setX(i,.053+.05*uv.getX(i));
+    for (let i=0; i<uv.count; i++) uv.setXY(i,.053+.05*uv.getX(i),.51*uv.getY(i));
     g.setAttribute('uv',uv);
   }
   return g;
@@ -300,7 +349,13 @@ const ORANGE_SEASON = (() => { const m = new Date().getMonth(); return m >= 10 |
 // (el encalado es cosa del arbolado público: el naranjo de un jardín privado lleva el tronco al natural)
 function geoNaranjo(encalado = true) {
   const parts = [trunk(0.12, 0.085, 2.25, '#6a5e52')];
-  if (encalado) parts.push(trunk(0.135, 0.12, 1.5, '#f1efe8', 7).deleteAttribute('uv'));
+  if (encalado) {
+    const lime = trunk(.13,.105,1.5,'#e7e4dc',7);
+    const p=lime.attributes.position;
+    for(let i=0;i<p.count;i++) if(p.getY(i)>1)
+      p.setY(i,1.5+.047*Math.sin(74*p.getX(i)+33*p.getZ(i)));
+    parts.push(lime);
+  }
   // copa recortada: bola algo aplanada por abajo, con un lóbulo que rompe la silueta
   const canopy = blob(1.22, 1, 11, '#35552a', '#7c9f48', 0.85, 0.15);
   canopy.translate(0, 3.1, 0);
@@ -311,8 +366,8 @@ function geoNaranjo(encalado = true) {
   for (let i = 0; i < (LEAF_CARDS ? (ORANGE_SEASON ? 12 : 3) : 0); i++) {
     const th = R() * Math.PI * 2;
     const y = (R() - 0.55) * 1.5;
-    const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.2;
-    const o = new THREE.IcosahedronGeometry(0.063, 0);
+    const rr = Math.sqrt(Math.max(0.1, 1 - (y / 1.2) ** 2)) * 1.09;
+    const o = new THREE.IcosahedronGeometry(.05+.01*Math.sin(3*th), 0);
     paint(o, ORANGE_SEASON ? '#e8841e' : '#6f8a3a');
     o.setAttribute('normal', o.attributes.position.clone().applyNormalMatrix(new THREE.Matrix3()));
     o.translate(Math.cos(th) * rr, 3.05 + y * 0.8, Math.sin(th) * rr);
@@ -361,6 +416,22 @@ function geoOlivo() {
   return mergeTree(parts);
 }
 
+// A media distancia conservar la bifurcación de la copa y el fuste, en
+// 48 triángulos. La altura coincide con la del olivo de primer plano.
+function olivoDeCampo(height){
+  const madera=trunk(.34,.21,1.58,'#5b5248',4);
+  const copa=(x,y,z,seed)=>{
+    const g=blob(1.42,0,seed,'#434d39','#939e80',.81,.16);
+    g.scale(1.05,1,1.37);
+    return g.translate(x,y,z);
+  };
+  const g=mergeTree([madera,copa(.79,2.2,.12,50),copa(-.71,2.61,-.14,51)]);
+  g.computeBoundingBox();
+  g.scale(1,height/g.boundingBox.max.y,1);
+  g.userData.shared=true;
+  return g;
+}
+
 // pino piñonero: tronco largo, algo inclinado y rojizo, que se abre arriba en tres brazos; copa en sombrilla,
 // ancha, plana por debajo y hecha de varias masas oscuras con huecos entre ellas
 function geoPino() {
@@ -380,15 +451,44 @@ function geoPino() {
   return mergeTree(parts);
 }
 
+function pintarEstipite(g) {
+  const R = rng(7123);
+  g.save(); g.beginPath(); g.rect(0,0,112,232); g.clip();
+  g.fillStyle = '#d1c9b9'; g.fillRect(0,0,112,232);
+  // Cicatrices de las bases foliares en espiral, con la arista clara
+  // por arriba y fibras cortas oscuras por debajo.
+  for (let j=-1; j<=20; j++) for (let k=-1; k<9; k++) {
+    const x = 8+12*k+6*(j&1), y = 8+12*j+R()*2;
+    const c = 167+(R()*76|0);
+    g.fillStyle = 'rgb('+c+','+(c-4)+','+(c-11)+')';
+    g.beginPath(); g.moveTo(x-6,y-3); g.lineTo(x+6,y-3);
+    g.lineTo(x+5,y+4); g.lineTo(x,y+8); g.lineTo(x-5,y+4); g.fill();
+    g.lineWidth = 1.6; g.strokeStyle = '#786651';
+    g.beginPath(); g.moveTo(x-6,y-3); g.quadraticCurveTo(x,y+5,x+6,y-3); g.stroke();
+    g.strokeStyle = '#fff8e9'; g.lineWidth = .9;
+    g.beginPath(); g.moveTo(x-5,y-1); g.quadraticCurveTo(x,y+6,x+5,y-1); g.stroke();
+    for(let n=0;n<6;n++) {
+      g.fillStyle = R()>.35 ? '#4b392946' : '#ffffff66';
+      g.fillRect(x-5+10*R(),y+7*R(),.8,1+5*R());
+    }
+  }
+  g.restore();
+}
+
 function geoPalmera() {
   const parts = [];
   const H = 7.2;
-  // estípite con anillos
-  const n = 8;
-  for (let i = 0; i < n; i++) {
-    const g = new THREE.CylinderGeometry(0.27 + (i % 2) * 0.03, 0.31 - (i % 2) * 0.02, H / n, 7, 1, true);
-    g.translate(0, (i + 0.5) * (H / n), 0);
-    parts.push(paint(g, i % 2 ? '#7b6a52' : '#6b5b46'));
+  // Secciones continuas, más gruesas en la base y bajo la corona.
+  const radios = LEAF_CARDS ? [.405,.30,.264,.245,.238,.263,.335] : [.405,.264,.238,.335];
+  const n = radios.length-1;
+  for(let i=0;i<n;i++) {
+    const g = new THREE.CylinderGeometry(radios[i+1],radios[i],H/n,LEAF_CARDS?9:6,1,true).toNonIndexed();
+    const uv = g.attributes.uv, normals = g.attributes.normal.clone();
+    g.translate(0,(i+.5)*H/n,0);
+    paint(g,i===0 ? '#99836e' : '#b19b7c');
+    for(let j=0;j<uv.count;j++) uv.setXY(j,(8+96*uv.getX(j))/1024,1-(8+216*(1-uv.getY(j)))/512);
+    g.setAttribute('uv',uv); g.setAttribute('normal',normals);
+    parts.push(g);
   }
   const pine = blob(0.55, 0, 90, '#7a5a30', '#a8823c', 1.1, 0.05);
   pine.translate(0, H + 0.1, 0);
@@ -565,7 +665,22 @@ export function buildProps(town, groundHeight, opt = {}) {
     }
     return false;
   };
-  const occupied = (x,z) => parkEquipment(x,z) || !!inUse(x,z) || rim.dist(x,z,.35) < .33;
+  const parque = town.areas?.find(a => a.k === 'park' && /morera/i.test(a.n));
+  const enMoreras = (x,z) => parque && x > -14 && x < 85 && z > 32 && z < 96 && pointInPoly(x,z,parque.p);
+  const exclusiones = new Grid(12);
+  for (const q of opt.exclusiones || []) {
+    const [x,z,r] = q;
+    exclusiones.insertBox(x-r,z-r,x+r,z+r,q);
+  }
+  function enHito(x,z) {
+    const list = exclusiones.at(x,z);
+    if (list) for (const [cx,cz,r] of list) {
+      if (Math.abs(x-cx)<r && Math.abs(z-cz)<r) return true;
+    }
+    return false;
+  }
+  const occupied = (x,z,observado=false) => (!observado && (parkEquipment(x,z) || enMoreras(x,z) || enHito(x,z) || anteNave(x,z) ||
+    Number.isFinite(cotaPadel(x,z,0)) || pasoPadel(x,z,.55))) || !!inUse(x,z) || rim.dist(x,z,.35) < .33;
   const sGrid = new Grid(24);
   if (!roadway.length) (town.roads || []).forEach((r, ri) => {
     const hw = roadHalfWidth(r);
@@ -593,7 +708,7 @@ export function buildProps(town, groundHeight, opt = {}) {
   const trees = Object.fromEntries(TYPES.map(t => [t, []]));
   const allTrees = [];         // registros {type, x, z, r, hgt, ...}: las fichas de calle (props-street.js) pueden cambiar la especie
   const tGrid = new Grid(8);
-  const validTree = (x,z) => !tGrid.near(x,z,.85) && !occupied(x,z) && !onPath(x,z) && !onRamp(x,z) && !onRoad(x,z,.25);
+  const validTree = (x,z,observado=false) => !tGrid.near(x,z,.85) && !occupied(x,z,observado) && !onPath(x,z) && !onRamp(x,z) && !onRoad(x,z,.25);
   const tint = (x, z) => {
     // cada ejemplar con su tono: más o menos luz y un sesgo amarillento (seco) o azulado (umbría)
     const v = 0.8 + h2(x, z, 3) * 0.34, w = h2(x, z, 4) - 0.5;
@@ -635,7 +750,7 @@ export function buildProps(town, groundHeight, opt = {}) {
     return t;
   };
   const addTree = (type, x, z, r = 0, hgt = 0, src = 'osm', young = false) => {
-    if (!validTree(x,z)) return;
+    if (!validTree(x,z,src==='moreras')) return;
     const t = sizeTree({ type, x, z, r, hgt, src, young, ax: 0.86 + h2(x, z, 11) * 0.28, az: 0.86 + h2(x, z, 12) * 0.28, y: gh(x, z) - 0.06, yaw: h2(x, z, 1) * Math.PI * 2, tiltX: (h2(x, z, 7) - 0.5) * 0.06, tiltZ: (h2(x, z, 8) - 0.5) * 0.06, tint: tint(x, z) });
     allTrees.push(t); tGrid.addPoint(x, z);
     return t;
@@ -680,10 +795,21 @@ export function buildProps(town, groundHeight, opt = {}) {
   // Plaza de Andalucía: los alcorques cartografiados son los naranjos reales; las copas LiDAR fundidas sobran
   const pAnd = (town.areas || []).find(a => a.k === 'plaza' && /andaluc/i.test(a.n || ''));
   const inAnd = (x, z) => !!pAnd && pointInPoly(x, z, pAnd.p);
+  // Solo las dos palmeras observadas pueden ocupar los alcorques del caucho.
+  if (parque) for (const [type,x,z,r,h] of ARBOLADO_MORERAS) {
+    if (!inBounds(x,z) || inBuilding(x,z,.3)) continue;
+    const t = addTree(type,x,z,r,h,'moreras');
+    if (t) {
+      t.ax = t.az = r / (t.s * BASE_R[type]);
+      t.tiltX = t.tiltZ = 0;
+    }
+  }
   for (const t of real) {
     let [x, z, r, hgt] = t;
+    const crop = t[5]==='olivar';
     if (!inBounds(x, z) || inBuilding(x, z, 0.3) || inAnd(x, z) || occupied(x,z)) continue;
     if (onRoad(x, z, 0.4) || onPath(x,z) || onRamp(x,z)) {            // la copa vuela sobre la calzada: el tronco va en la acera más cercana
+      if (crop) continue;
       let found = null;
       for (let d = 1; d <= r + 2.5 && !found; d += 0.75) for (let a = 0; a < 12; a++) {
         const nx = x + Math.cos(a * Math.PI / 6) * d, nz = z + Math.sin(a * Math.PI / 6) * d;
@@ -692,12 +818,16 @@ export function buildProps(town, groundHeight, opt = {}) {
       if (!found) continue;
       [x, z] = found;
     }
-    const tree = addTree(classify(x, z, r, hgt), x, z, r, hgt, 'real');
+    const tree = addTree(crop ? 'olivo' : classify(x, z, r, hgt), x, z, r, hgt, 'real');
+    if (tree && crop) tree.crop = true;
     if (tree && t[4] != null) applyCanopy(tree,t[4]);
   }
   // árboles cartografiados (alcorques de calle y plaza): sobre todo naranjos
   for (const t of town.trees || []) {
     const and = inAnd(t[0], t[1]);
+    // En Colón la copa detectada está desplazada del alcorque al este.
+    // PNOA muestra un árbol en esta fila de aparcamientos, no dos pegados.
+    if (t[0]===-57.8 && t[1]===-77.37 && tGrid.near(-55.5,-75.75,.65)) continue;
     if (real.length && !and && tGrid.near(t[0], t[1], 2.5)) continue;
     if (!inBounds(t[0], t[1]) || inBuilding(t[0], t[1], 0.3)) continue;
     addTree(and ? 'naranjo' : pick(t[0], t[1], [0.72, 0.14, 0, 0, 0.14]), t[0], t[1]);
@@ -725,8 +855,8 @@ export function buildProps(town, groundHeight, opt = {}) {
   };
   for (const a of real.length ? [] : town.areas || []) {
     if (a.k === 'park' || a.k === 'garden') {
-      const moreras = /morera/i.test(a.n || '');
-      scatter(a, 8.5, 0.85, 0.62, moreras ? [0.1, 0.8, 0.02, 0.04, 0.04] : [0.3, 0.3, 0.1, 0.2, 0.1], 4.5);
+      if (a === parque) continue;
+      scatter(a, 8.5, 0.85, 0.62, [0.3, 0.3, 0.1, 0.2, 0.1], 4.5);
     } else if (a.k === 'orchard') {
       scatter(a, 7.5, 0.12, 0.94, [0, 0, 1, 0, 0], 4);
     } else if (a.k === 'wood') {
@@ -786,7 +916,7 @@ export function buildProps(town, groundHeight, opt = {}) {
     const k = Math.max(.28, Math.min(1, Math.min(facade,wall)/R));
     if (k < 1) { t.ax *= k; t.az *= k; clipped++; }
   }
-  const counts = { copasRecortadas: clipped, copasPNOA: 0, ejesPNOA: 0, alturasLidar: 0 };
+  const counts = { copasRecortadas: clipped, copasPNOA: 0, ejesPNOA: 0, alturasLidar: 0, olivosSIGPAC: 0 };
   // naranjos dentro de una parcela catastral (jardín, patio) que no es parque ni plaza: tronco sin encalar
   const pGrid = new Grid(32), pubGrid = new Grid(32);
   for (const pa of town.parcels || []) if (pa.p?.length >= 3) { const bb = bbox(pa.p); pGrid.insertBox(bb[0], bb[1], bb[2], bb[3], { p: pa.p, bb }); }
@@ -796,6 +926,7 @@ export function buildProps(town, groundHeight, opt = {}) {
   for (const t of allTrees) if (!t.drop && t.type === 'naranjo' && t.src === 'real' && inG(pGrid, t.x, t.z) && !inG(pubGrid, t.x, t.z)) { t.type = 'naranjojardin'; jard++; }
   counts.naranjosJardin = jard;
   for (const t of allTrees) if (!t.drop) {
+    if(t.crop) counts.olivosSIGPAC++;
     if (t.measured) { counts.copasPNOA++; if (t.ax !== t.az) counts.ejesPNOA++; }
     trees[t.type].push(t);
   }
@@ -826,24 +957,32 @@ export function buildProps(town, groundHeight, opt = {}) {
     // Altura física de las dos mallas. Corregir el salto entre niveles sin
     // estirar copas en las que el máximo LiDAR pertenece a un árbol contiguo.
     const height = U_SPEC[type].height;
+    let fieldGeo;
+    if(type==='olivo'){
+      LEAF_CARDS=false;
+      fieldGeo=olivoDeCampo(height);
+      LEAF_CARDS=true;
+    }
     gNear.computeBoundingBox();
     gNear.scale(1,height / gNear.boundingBox.max.y,1);
     for (const t of trees[type]) {
+      if (t.src === 'moreras') { t.sy = t.hgt / (height * t.s); continue; }
       if (!t.hgt || t.young || t.src !== 'real') continue;
       const ratio = t.hgt / (height * t.s * t.sy);
-      if (ratio < .76 || ratio > 1.24) continue;
+      if (!t.crop && (ratio < .76 || ratio > 1.24)) continue;
       t.sy *= ratio;
       counts.alturasLidar++;
     }
     // registro de TODOS los árboles de la especie (nunca se dibuja ni se sube a la GPU): es la fuente de las
-    // matrices de las mallas por celdas, y lo leen fisica.js (troncos) y landmarks.js (árboles que ocultar)
+    // matrices de las mallas por celdas, y lo lee fisica.js (troncos)
     const reg = instanced('trees-' + type, gFar, treeMat, trees[type], { cast: false }); reg.visible = false; group.add(reg);
     const byCell = new Map();
     trees[type].forEach((t, i) => { const c = cellOf(t.x, t.z); let a = byCell.get(c); if (!a) byCell.set(c, a = []); a.push(i); });
     for (const [c, ids] of byCell) {
       const I = Uint32Array.from(ids);
-      c.near.push({ key: 'tn' + type + c.k, reg, ids: I, geo: gNear, name: 'trees-' + type + '-cerca', cast: true, mesh: null, group });
-      c.far.push({ key: 'tf' + type + c.k, reg, ids: I, geo: gFar, name: 'trees-' + type + '-lejos', cast: 'far', mesh: null, group });
+      const campo = fieldGeo && ids.length>=16 && ids.some(i=>trees[type][i].crop) ? fieldGeo : null;
+      c.near.push({ key: 'tn' + type + c.k, reg, ids: I, geo: gNear, lejana:gFar, campo, name: 'trees-' + type + '-cerca', cast: true, mesh: null, group });
+      c.far.push({ key: 'tf' + type + c.k, reg, ids: I, geo: campo || gFar, name: 'trees-' + type + '-lejos', cast: 'far', mesh: null, group });
       c.U.parts.push({ type, reg, ids: I }); c.blk.U.parts.push({ type, reg, ids: I });
     }
   }
@@ -853,6 +992,7 @@ export function buildProps(town, groundHeight, opt = {}) {
 
   group.add(street.group);
   group.userData.updateStreet = street.update;
+  group.userData.cullTrees = cullTrees;
   Object.assign(counts, street.counts);
   counts.farolas = street.lampPositions.length;
   group.userData.lampPositions = street.lampPositions;
@@ -887,21 +1027,61 @@ function buildTreeMesh(L) {
   if (L.mesh) return;
   const n = L.ids.length, reg = L.reg, M = reg.instanceMatrix.array, C = reg.instanceColor?.array;
   const mesh = new THREE.InstancedMesh(L.geo, reg.material, n);
+  mesh.matrixAutoUpdate=false;
   mesh.name = L.name;
   const dm = mesh.instanceMatrix.array, dc = C ? new Float32Array(n * 3) : null;
   for (let i = 0; i < n; i++) { const id = L.ids[i]; dm.set(M.subarray(id * 16, id * 16 + 16), i * 16); if (dc) { dc[i * 3] = C[id * 3]; dc[i * 3 + 1] = C[id * 3 + 1]; dc[i * 3 + 2] = C[id * 3 + 2]; } }
   if (dc) mesh.instanceColor = new THREE.InstancedBufferAttribute(dc, 3);
   mesh.castShadow = L.cast === 'far' ? LOD.treeFarCast : L.cast; mesh.receiveShadow = false; mesh.visible = false;
   mesh.computeBoundingSphere();
+  if(L.lejana && !L.campo) {
+    // Conservar un límite que valga también para la copa lejana.
+    mesh.geometry=L.lejana;
+    const cerca=mesh.boundingSphere.clone();
+    mesh.computeBoundingSphere();
+    mesh.boundingSphere.union(cerca);
+    mesh.boundingSphere.radius+=.55;
+    mesh.geometry=L.geo;
+    if(n>=3){
+      // Centros de las dos copas en coordenadas del mundo. La esfera
+      // abarca ambos modelos, la deformación de copa y la brisa del shader.
+      const base=L.geo.boundingSphere.clone().union(L.lejana.boundingSphere);
+      base.radius+=.1;
+      const m=new THREE.Matrix4(), s=new THREE.Sphere();
+      L.bounds=new Float32Array(4*n);
+      L.selected=new Uint32Array(L.ids);
+      for(let i=0;i<n;i++){
+        mesh.getMatrixAt(i,m);
+        s.copy(base).applyMatrix4(m);
+        s.center.toArray(L.bounds,i*4);
+        L.bounds[i*4+3]=s.radius+.01;
+      }
+    }
+  }
+  if(L.campo){
+    const m=new THREE.InstancedMesh(L.campo,reg.material,n);
+    m.matrixAutoUpdate=false;
+    m.name='trees-olivo-campo';
+    m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(3*n),3);
+    // Los dos lotes son subconjuntos de la celda original. Sus límites
+    // deben seguir cubriendo toda la celda al cambiar de punto de vista.
+    m.boundingSphere=mesh.boundingSphere.clone();
+    m.boundingSphere.radius+=2;
+    m.castShadow=true;
+    m.count=0;
+    mesh.add(m); L.compacto=m; L.radio=null;
+  }
   L.mesh = mesh; L.group.add(mesh);
 }
 function dropTreeMesh(L) {
   treeStream?.cancel(L.key);
   if (!L.mesh) return;
   L.mesh.removeFromParent();
+  if(L.compacto){ L.compacto.dispose(); L.compacto=null; }
   if (L.parts) L.mesh.geometry.dispose(); // perfil por celda, no compartido
   L.mesh.dispose();
   L.mesh = null;
+  L.bounds=L.selected=null;
 }
 function want(L, pri, gen) { if (!L.mesh && treeStream) treeStream.request(L.key, pri, gen || function* () { buildTreeMesh(L); }); }
 
@@ -910,7 +1090,9 @@ function want(L, pri, gen) { if (!L.mesh && treeStream) treeStream.request(L.key
 const U_SPEC = {};
 const _um = new THREE.Matrix4(), _us = new THREE.Matrix4();
 function makeDistantMat(map) {
-  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9, map, side:THREE.DoubleSide });
+  // Solo para las copas lejanas opacas y cerradas. Las hojas y hojas de
+  // palma cercanas mantienen sus dos caras y el recorte de transparencia.
+  const mat = new THREE.MeshStandardMaterial({ vertexColors:true, roughness:.9, map });
   // Las dos partes viajan en la misma instancia. Guardar proporciones de copa
   // y tronco, y dejar que Three calcule los límites con la altura completa.
   mat.onBeforeCompile = shader => {
@@ -940,7 +1122,7 @@ function ultraGeos() {
   }
   ico.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); ico.setAttribute('color', new THREE.BufferAttribute(col, 3));
   const uv = ico.attributes.uv;
-  for (let i=0; i<n; i++) uv.setXY(i,.63+.36*Math.min(1,uv.getX(i)),.01+.98*uv.getY(i));
+  canopyUV(ico,uv);
 
   const cyl = new THREE.CylinderGeometry(1, 1, 1, 3, 1, true).translate(0, 0.5, 0); cyl.deleteAttribute('uv');
   const c2 = new Float32Array(cyl.attributes.position.count * 3).fill(1); cyl.setAttribute('color', new THREE.BufferAttribute(c2, 3));
@@ -991,13 +1173,22 @@ function* buildUltra(U) {
   geo.setAttribute('bark', new THREE.InstancedBufferAttribute(tc,3));
   mesh.count = k;
   mesh.instanceColor = new THREE.InstancedBufferAttribute(cc,3);
+  mesh.matrixAutoUpdate=false;
   mesh.name = 'trees-ultra';
   mesh.visible = false;
   mesh.computeBoundingSphere();
+  // El perfil del shader comprime la copa dentro de la altura de instancia.
+  // Reservar margen para el viento en los extremos del bloque.
+  mesh.computeBoundingBox();
+  mesh.boundingBox.expandByScalar(2);
   U.mesh = mesh;
   U.group.add(mesh);
 }
-const rectD = (x0, z0, S, x, z) => Math.hypot(Math.max(x0 - x, 0, x - x0 - S), Math.max(z0 - z, 0, z - z0 - S));
+const rectD2 = (x0,z0,S,x,z) => {
+  const dx=Math.max(x0-x,0,x-x0-S), dz=Math.max(z0-z,0,z-z0-S);
+  return dx*dx+dz*dz;
+};
+const rectD = (x0,z0,S,x,z) => Math.sqrt(rectD2(x0,z0,S,x,z));
 const allBuilt = Ls => { for (const L of Ls) if (!L.mesh) return false; return true; };
 let lodQ = null;
 /** Pide/libera las mallas de árboles según la posición de la cámara (lo llama main.js con el gestor de carga). */
@@ -1022,27 +1213,106 @@ export function planProps(x, z) {
 }
 const vis = (Ls, v) => { for (const L of Ls) if (L.mesh) L.mesh.visible = v; };
 
+// Las celdas miden 100 m. En una esquina cercana a la cámara puede que
+// no haya ningún ejemplar de una especie hasta el extremo opuesto.
+// Mantener instancias, colores y sombras. Cambiar solo el modelo compartido.
+function detalleDeGrupo(L,x,z,near) {
+  if(L.compacto) {
+    repartirOlivos(L,x,z,Math.min(near,30));
+    return;
+  }
+  // La lista de dibujado se recorta según el encuadre. Para cambiar el
+  // modelo de detalle importa la distancia a todos los árboles del lote.
+  const m=L.mesh, a=L.reg.instanceMatrix.array;
+  const r=near+(m.geometry===L.geo ? 14 : 6);
+  for(let j=0;j<L.ids.length;j++) {
+    const i=16*L.ids[j]+12;
+    if ((a[i]-x)**2+(a[i+2]-z)**2<r*r) {
+      m.geometry=L.geo;
+      return;
+    }
+  }
+  m.geometry=L.lejana;
+}
+
+const copa=new THREE.Sphere();
+// Solo se recorta la lista de dibujo. Mantener el inventario completo en
+// el registro de especie para física, navegación y cambios de cámara.
+export function recortarCopas(L,frustum,light) {
+  const {mesh,ids,selected,bounds,reg}=L;
+  const M=reg.instanceMatrix.array,C=reg.instanceColor?.array;
+  let n=0,dirty=false;
+  for(let i=0;i<ids.length;i++){
+    copa.center.fromArray(bounds,4*i);copa.radius=bounds[4*i+3];
+    if(!frustum.intersectsSphere(copa) && !light?.intersectsSphere(copa))continue;
+    const src=ids[i];
+    if(selected[n]!==src){
+      selected[n]=src;
+      const dest=mesh.instanceMatrix.array;
+      for(let k=0;k<16;k++)dest[16*n+k]=M[16*src+k];
+      if(C)for(let k=0;k<3;k++)mesh.instanceColor.array[3*n+k]=C[3*src+k];
+      dirty=true;
+    }
+    n++;
+  }
+  mesh.count=n;
+  if(dirty){
+    mesh.instanceMatrix.needsUpdate=true;
+    if(C)mesh.instanceColor.needsUpdate=true;
+  }
+}
+function cullTrees(frustum,light){
+  // updateProps vuelve a seleccionar la malla de cada bloque al cambiar
+  // de distancia. Mantener la selección también al mover sólo la cámara.
+  for(const b of treeBlocks)if(b.U.mesh){
+    const m=b.U.mesh;
+    m.visible=b.on && b.inRange && frustum.intersectsBox(m.boundingBox);
+  }
+  for(const c of treeCells)if(c.lv===2 && c.U.mesh){
+    c.U.mesh.visible=frustum.intersectsBox(c.U.mesh.boundingBox);
+  }
+  for(const c of treeCells)if(c.lv===0)for(const L of c.near){
+    if(!L.bounds || !L.mesh?.visible)continue;
+    const s=L.mesh.boundingSphere;
+    if(frustum.intersectsSphere(s) || light?.intersectsSphere(s))
+      recortarCopas(L,frustum,light);
+  }
+}
+
 /** Actualización por fotograma: niveles de detalle de los árboles (con lo que ya esté construido). */
 export function updateProps(dt, camera) {
   treeTime.value += dt;
   const x = camera.position.x, z = camera.position.z, NEAR = LOD.treeNear, FAR = LOD.treeFar, FROM = LOD.treeBlockFrom, MAX = LOD.treeMax;
+  const out2=(FROM+10)**2, in2=(FROM-10)**2, shadow2=LOD.shadowFar**2;
+  const nearIn=(NEAR-8)**2, nearOut=(NEAR+8)**2, farIn=(FAR-10)**2, farOut=(FAR+10)**2;
   for (const b of treeBlocks) {
-    const d = rectD(b.x0, b.z0, T_BLK, x, z);
-    b.on = !!b.U.mesh && (b.on ? d > FROM - 10 : d > FROM + 10);
-    if (b.U.mesh) b.U.mesh.visible = b.on && d < MAX;          // más allá, los árboles no se dibujan
+    if (!b.U.mesh) { b.on=false; continue; }
+    const d2 = rectD2(b.x0,b.z0,T_BLK,x,z);
+    b.on = d2 > (b.on ? in2 : out2);
+    b.inRange = d2 < MAX*MAX;
+    b.U.mesh.visible = b.on && b.inRange;
   }
   for (const c of treeCells) {
-    if (c.blk.on) { vis(c.near, false); vis(c.far, false); if (c.U.mesh) c.U.mesh.visible = false; c.lv = 3; continue; }
-    const d = rectD(c.x0, c.z0, T_CELL, x, z), p = c.lv;
+    if (c.blk.on) {
+      // Al entrar en el bloque basta ocultar las celdas una vez. Las mallas
+      // nuevas de la cola de carga se construyen siempre con visible=false.
+      if (c.lv!==3) {
+        vis(c.near,false); vis(c.far,false); if (c.U.mesh) c.U.mesh.visible=false;
+        c.lv=3;
+      }
+      continue;
+    }
+    const d2 = rectD2(c.x0,c.z0,T_CELL,x,z), p = c.lv;
     // nivel deseado con histéresis (0 cerca, 1 lejos, 2 genérico)
-    let want = d < NEAR ? 0 : d < FAR ? 1 : 2;
-    if (p === 0 && want === 1 && d < NEAR + 8) want = 0; else if (p === 1 && want === 0 && d > NEAR - 8) want = 1;
-    if (p === 1 && want === 2 && d < FAR + 10) want = 1; else if (p === 2 && want === 1 && d > FAR - 10) want = 2;
+    let want = d2 < NEAR*NEAR ? 0 : d2 < FAR*FAR ? 1 : 2;
+    if (p === 0 && want === 1 && d2 < nearOut) want = 0; else if (p === 1 && want === 0 && d2 > nearIn) want = 1;
+    if (p === 1 && want === 2 && d2 < farOut) want = 1; else if (p === 2 && want === 1 && d2 > farIn) want = 2;
     // con lo que haya construido: el deseado o el más parecido
     const okN = c.near.length && allBuilt(c.near), okF = allBuilt(c.far), okU = !!c.U.mesh;
     let lv = want === 0 ? (okN ? 0 : okF ? 1 : okU ? 2 : -1) : want === 1 ? (okF ? 1 : okU ? 2 : okN ? 0 : -1) : (okU ? 2 : okF ? 1 : -1);
+    if(lv===0) for(const L of c.near) detalleDeGrupo(L,x,z,NEAR);
     vis(c.near, lv === 0); vis(c.far, lv === 1); if (c.U.mesh) c.U.mesh.visible = lv === 2;
-    if (lv === 1) { const cs = LOD.treeFarCast && d < LOD.shadowFar; for (const L of c.far) if (L.mesh) L.mesh.castShadow = cs; }
+    if (lv === 1) { const cs = LOD.treeFarCast && d2 < shadow2; for (const L of c.far) if (L.mesh) L.mesh.castShadow = cs; }
     c.lv = lv;
   }
 }

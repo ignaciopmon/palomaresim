@@ -733,7 +733,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     if (edgeCD > 0 && noteT > 0) { noteT = Math.max(noteT, 1.5); return; }
     edgeCD = 6;
     const dir = ax_ > az_ ? (x > 0 ? 'e' : 'w') : (z > 0 ? 's' : 'n');
-    notice(`<b>Fin del término municipal… por ahora</b><br><small>Más allá, camino de ${SIDE[dir]}. Da la vuelta: Palomares sigue a tus espaldas.</small>`, 4);
+    notice(`<b>Límite del mapa de Palomares del Río</b><br><small>Más allá, camino de ${SIDE[dir]}. Da la vuelta para volver al pueblo.</small>`, 4);
   }
 
   // ------------------------------------------------------------ término municipal (src/termino.js: town.muni)
@@ -761,7 +761,7 @@ export function createPlayer(scene, camera, dom, terrain, collider, spawn) {
     const a = Math.atan2(x - 20, -(z - 12));
     let lado = 'Coria del Río'; for (const [a0, n] of NEIGH) if (a < a0) { lado = n; break; }
     if (a >= Math.PI * 0.75) lado = 'Almensilla';
-    notice(`<b>Fin del término municipal de Palomares del Río</b><br><small>Más allá, camino de ${lado}. Da la vuelta: el pueblo sigue a tus espaldas.</small>`, 4);
+    notice(`<b>Límite del mapa de Palomares del Río</b><br><small>Más allá, camino de ${lado}. Da la vuelta para volver al pueblo.</small>`, 4);
   }
   api.muniLevel = muniLevel;
 

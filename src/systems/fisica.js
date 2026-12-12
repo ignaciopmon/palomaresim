@@ -18,6 +18,8 @@
 // (nombres M/pos/update, o el formato del búfer) esto deja de ocultar las piezas, pero no rompe nada.
 import { geoSenal, geoEspejo, geoMacetero } from '../props-models.js';
 import { makeParticles } from '../fisica-particulas.js';
+import { vehicleContact } from '../vehicle-contact.js';
+import { CAR_KINDS } from '../models.js';
 
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const G = 9.81;
@@ -439,14 +441,13 @@ export function init(ctx) {
   }
   const awake = new Set();
   const _pm4 = new THREE.Matrix4(), _pe = new THREE.Euler(), _pq = new THREE.Quaternion(), _pp = new THREE.Vector3(), ONE = new THREE.Vector3(1, 1, 1);
+  const parkedContact = {};
   function placeParked(b) {
     if (!parkedMeshes.length) return;
-    const fx = Math.sin(b.h), fz = -Math.cos(b.h), rx = -fz, rz = fx;
-    const hF = terrain.height(b.x + fx * 1.3, b.z + fz * 1.3), hB = terrain.height(b.x - fx * 1.3, b.z - fz * 1.3);
-    const hR = terrain.height(b.x + rx * 0.75, b.z + rz * 0.75), hL = terrain.height(b.x - rx * 0.75, b.z - rz * 0.75);
+    const contact = vehicleContact(parkedContact,terrain.height,b.x,b.z,b.h,CAR_KINDS[b.info?.kind] || CAR_KINDS.default);
     const bounce = b.bounce || 0;
-    _pe.set(Math.atan2(hF - hB, 2.6) + bounce * 0.03, -b.h, -Math.atan2(hR - hL, 1.5) + (b.rock || 0) * 0.04, 'YXZ'); _pq.setFromEuler(_pe);
-    _pp.set(b.x, (hF + hB + hR + hL) / 4 - 0.02 + Math.abs(bounce) * 0.03, b.z);
+    _pe.set(contact.pitch + bounce * 0.03, -b.h, contact.roll + (b.rock || 0) * 0.04, 'YXZ'); _pq.setFromEuler(_pe);
+    _pp.set(b.x, contact.y - 0.02 + Math.abs(bounce) * 0.03, b.z);
     _pm4.compose(_pp, _pq, ONE);
     for (const im of parkedMeshes) { im.setMatrixAt(b.car, _pm4); im.instanceMatrix.needsUpdate = true; }
   }

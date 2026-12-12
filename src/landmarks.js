@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OMBU, FUENTE } from './moreras.js';
 import { buildAfueras } from './landmarks-afueras.js';
 import { TERRACES } from './terrain.js';
 import { cableMaterial } from './cables.js';
@@ -227,6 +228,21 @@ function stoneTex() {
     for (let i = 0; i < 8; i++) { let x = rnd() * w, y = rnd() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (rnd() - 0.5) * 14; y += rnd() * 9; g.lineTo(x, y); } g.stroke(); }
   }, 2);
 }
+function cortezaTex() {
+  const R = mulberry(9891);
+  return canvasTex(256,256,(g,w,h)=>{
+    g.fillStyle = '#e2e0d9'; g.fillRect(0,0,w,h);
+    for(let i=0;i<1050;i++) {
+      const x=R()*w, y=R()*h, l=3+R()**3*53, ancho=.4+R()**3*3;
+      g.lineWidth=ancho; g.strokeStyle=R()>.38?'#53493f66':'#ffffffae';
+      const dx=R()*9-4.5;
+      for(const v of y+l>h ? [y,y-h] : [y]) {
+        g.beginPath(); g.moveTo(x,v); g.quadraticCurveTo(x+dx,v+l*.5,x+dx*.5,v+l); g.stroke();
+      }
+    }
+  });
+}
+
 function stuccoTex() {
   return canvasTex(128, 128, (g, w, h) => {
     g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h);
@@ -1275,12 +1291,8 @@ function buildCruzColon(ms, town, gh) {
 // ───────────────────────── 6. PARQUE DE LAS MORERAS ─────────────────────────
 function buildMoreras(ms, town, gh) {
   const park = findArea(town, 'park', /morera/i);
-  const ppoi = findPoi(town, 'park', /morera/i);
   if (!park) return;
-  const ref = ppoi ? ppoi.p : centroid(park.p);
-  // fuente ornamental (ortofoto: glorieta circular ~16 m al E del POI del parque)
-  let fx = ref[0] + 15.7, fz = ref[1] - 6.1;
-  if (!pointInPoly(fx, fz, park.p)) [fx, fz] = centroid(park.p);
+  const {x:fx,z:fz} = FUENTE;
   const y = gh(fx, fz), m = tr(fx, y, fz);
   // vaso lobulado blanco
   const s = new THREE.Shape(), lobes = 8, R0 = 2.9;
@@ -1297,12 +1309,8 @@ function buildMoreras(ms, town, gh) {
   // parterre circular
   ms.geo('seto', ringGeo(4.2, 4.85, 0.5, 40), mul(m, tr(0, 0.45, 0), rotX(Math.PI / 2)));
 
-  // ombú: el gran árbol de copa redonda entre la fuente y la Casa de las Luces (ortofoto: copa
-  // de ~13 m centrada ~11 m al E de la fuente; LiDAR de vegetación 8–9 m)
-  let ox = fx + 11.0, oz = fz + 1.2;
-  if (!pointInPoly(ox, oz, park.p)) [ox, oz] = [fx + 8, fz];
-  buildOmbu(ms, ox, gh(ox, oz), oz);
-  return [ox, oz];
+  buildOmbu(ms, OMBU.x, gh(OMBU.x, OMBU.z), OMBU.z);
+  return [OMBU, FUENTE];
 }
 
 // ───────────────────────── utilidades para los hitos nuevos ─────────────────────────
@@ -1670,6 +1678,8 @@ function buildOmbu(ms, x, y, z) {
     const k = 1 + 0.12 * Math.sin(a * 3 + 0.7) + 0.08 * Math.sin(a * 5 + Y * 1.3) + 0.25 * Math.max(0, 0.8 - Y) * Math.max(0, Math.cos(a * 4 + 0.4));
     p.setXYZ(i, X * k, Y, Z * k);
   }
+  const uv = tg.attributes.uv;
+  for (let i=0;i<p.count;i++) uv.setXY(i,3*uv.getX(i),p.getY(i)/2);
   tg.computeVertexNormals();
   ms.geo('corteza', tg, om);
   // raíces tabulares: aletas que bajan del tronco al suelo
@@ -1740,23 +1750,6 @@ function ombuLeafTex() {
   }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
-// los árboles genéricos (props) que caen dentro de la copa del ombú se ocultan en el primer fotograma
-function hideTreesUnder(group, x, z, r) {
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 0, 0, 0, 0, 0, 0], 3));
-  const probe = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false }));
-  probe.frustumCulled = false; probe.name = 'landmark-ombu-limpieza';
-  let done = false; const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
-  probe.onBeforeRender = (renderer, scene) => {
-    if (done) return; done = true;
-    scene.traverse(o => {
-      if (!o.isInstancedMesh || !/^trees-/.test(o.name)) return;
-      let ch = false;
-      for (let i = 0; i < o.count; i++) { o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld); if (Math.hypot(P.x - x, P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; } }
-      if (ch) o.instanceMatrix.needsUpdate = true;
-    });
-  };
-  group.add(probe);
-}
 
 // parte una malla (sin instancias) en trozos por celdas de C m según el centroide de cada triángulo
 function splitByCell(mesh, C) {
@@ -1806,21 +1799,26 @@ function addAfueras(group, afu, mats) {
     const lg = new THREE.BufferGeometry(); lg.setAttribute('position', new THREE.BufferAttribute(afu.lines, 3)); lg.computeBoundingSphere();
     const ls = new THREE.LineSegments(lg, cableMaterial(0x2e3032)); ls.name = 'landmarks-cables'; group.add(ls);
   }
-  const hide = afu.hide;
-  let hidden = !hide.length;
-  group.userData.updateLOD = (scene, camera) => {
-    for (const [o, x, z, r2] of lod) { const dx = camera.position.x - x, dz = camera.position.z - z; o.visible = dx * dx + dz * dz < r2; }
-    if (hidden) return; hidden = true;
-    const M = new THREE.Matrix4(), P = new THREE.Vector3(), Z = new THREE.Matrix4().makeScale(0, 0, 0);
-    scene.traverse(o => {
-      if (!o.isInstancedMesh || !/^trees-/.test(o.name)) return;
-      let ch = false;
-      for (let i = 0; i < o.count; i++) {
-        o.getMatrixAt(i, M); P.setFromMatrixPosition(M).applyMatrix4(o.matrixWorld);
-        for (const [x, z, r] of hide) if (Math.abs(P.x - x) < r && Math.abs(P.z - z) < r) { o.setMatrixAt(i, Z); ch = true; break; }
-      }
-      if (ch) o.instanceMatrix.needsUpdate = true;
-    });
+  // Las exclusiones se aplican antes de construir árboles y colisiones.
+  group.userData.exclusiones = afu.hide;
+  // Mesher escribe directamente en coordenadas mundiales. Una esfera es
+  // demasiado amplia para una hilera de gradas o un recinto largo y bajo.
+  const medir = o => { for (const m of o.children) m.geometry.computeBoundingBox(); };
+  medir(fg);
+  for (const [o] of lod) medir(o);
+  function recortar(o,frustum,light) {
+    for (const m of o.children) {
+      const box = m.geometry.boundingBox;
+      m.visible = !frustum || frustum.intersectsBox(box) || !!(m.castShadow && light?.intersectsBox(box));
+    }
+  }
+  group.userData.updateLOD = (camera,frustum,light) => {
+    recortar(fg,frustum,light);
+    for (const [o, x, z, r2] of lod) {
+      const dx = camera.position.x - x, dz = camera.position.z - z;
+      o.visible = dx * dx + dz * dz < r2;
+      if(o.visible) recortar(o,frustum,light);
+    }
   };
 }
 
@@ -1838,14 +1836,15 @@ export function buildLandmarks(town, groundHeight, surfaceHeight = groundHeight)
   safe('plaza de Andalucía', () => buildPlazaAndalucia(ms, town, gh, used, plazaSegs));
   safe('hacienda Ulloa', () => buildHaciendaUlloa(ms, town, gh));
   safe('cruz de Colón', () => buildCruzColon(ms, town, gh));
-  let ombu = null;
-  safe('parque de las Moreras', () => { ombu = buildMoreras(ms, town, gh); });
+  let moreras = null;
+  safe('parque de las Moreras', () => { moreras = buildMoreras(ms, town, gh); });
   safe('torre de San Rafael', () => buildSanRafael(ms, town, gh));
   safe('hacienda de Santa María', () => buildSantaMaria(ms, town, gh));
   safe('Casa de las Luces y teatro', () => buildCasaLuces(ms, town, gh));
   // lugares reconocibles fuera del centro (módulo aparte; comparte utilidades y materiales)
   let afu = null;
-  const H = { Mesher, box, boxGeo, tr, rotX, rotY, rotZ, mul, lathe, ringGeo, pyramidGeo, beam, flatBlock, frameOf, outN, cleanRing, surfaceHeight };
+  const troncos = [];
+  const H = { troncos, Mesher, box, boxGeo, tr, rotX, rotY, rotZ, mul, lathe, ringGeo, pyramidGeo, beam, flatBlock, frameOf, outN, cleanRing, surfaceHeight };
   safe('afueras', () => { afu = buildAfueras(town, gh, H); return afu.ids; });
   LANDMARK_IDS.clear(); for (const id of used) LANDMARK_IDS.add(id);
 
@@ -1897,7 +1896,7 @@ export function buildLandmarks(town, groundHeight, surfaceHeight = groundHeight)
     seto: std(0xffffff, { map: hedgeTexture(), roughness: 1 }),
     cesped: std(0x4c8a3c, { roughness: 1 }),
     fundicion: std(0x2c2f2e, { roughness: 0.55, metalness: 0.35, side: THREE.DoubleSide }),
-    corteza: std(0x7b6d5c, { roughness: 1, flatShading: true }),
+    corteza: std(0x93806a, { map:cortezaTex(), roughness: 1 }),
     copa: std(0x4e6e2c, { roughness: 0.95, flatShading: true }),
     pintura: std(0xffffff, { vertexColors: true, roughness: 0.5 }),
     tela: std(0xffffff, { vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
@@ -1917,7 +1916,7 @@ export function buildLandmarks(town, groundHeight, surfaceHeight = groundHeight)
       long.rotation.z = -hour * Math.PI * 2;
     };
   }
-  if (ombu) hideTreesUnder(group, ombu[0], ombu[1], 6.2);
+  group.userData.troncos = troncos;
   if (afu) addAfueras(group, afu, mats);
   // segmentos de colisión de las huellas sustituidas (por si se filtran de buildBuildings)
   const segs = [];
@@ -1926,6 +1925,17 @@ export function buildLandmarks(town, groundHeight, surfaceHeight = groundHeight)
     for (const pa of b.parts) {
       if (!(pa.f > 0) || pa.p.length < 3) continue;
       for (let i = 0; i < pa.p.length; i++) { const a = pa.p[i], c = pa.p[(i + 1) % pa.p.length]; segs.push([a[0], a[1], c[0], c[1]]); }
+    }
+  }
+  // El índice de círculos solo cubre radios de hasta 1 m. Usar el
+  // perímetro de cada pieza grande, igual que el resto del equipamiento.
+  for (const {x,z,r,kind} of moreras || []) {
+    const n = kind === 'fuente' ? 40 : 16;
+    let a = x+r, b = z;
+    for (let i=1; i<=n; i++) {
+      const t = 2*Math.PI*i/n, c = x+r*Math.cos(t), d = z+r*Math.sin(t);
+      segs.push(Object.assign([a,b,c,d], { tipo:'equipamiento', pieza:kind }));
+      a=c; b=d;
     }
   }
   segs.push(...plazaSegs);                  // murete y zancas de la plaza de Andalucía

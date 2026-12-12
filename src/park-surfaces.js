@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { CAMPO, GINES, COURT, GAMES, SKATING } from './parks.js';
+import { ALCORQUES, FUENTE, JUEGOS_MORERAS } from './moreras.js';
+import { CAMPO, GINES, COURT, GAMES, SKATING, PISTA_GINES } from './parks.js';
 
 // Detalles trazados sobre ground_8_7, ground_7_6 y ground_6_9 (PNOA).
 // Cada zona se comparte entre las teselas que toca. El shader de terreno y
@@ -55,18 +56,32 @@ function moreras(g) {
   ring(g, [[33,45],[66,34],[74,62],[54,67],[35,65]],3);
   g.strokeStyle = '#a57c60'; g.lineWidth = 0.6; g.stroke();
   g.fillStyle = '#d6b883'; g.fill();
-  disk(g,48.74,56.26,5.75,'#ad7557');
-  disk(g,48.74,56.26,5.44,'#cfbda1');
-  disk(g,48.74,56.26,4.7,'#705a43');
-  // Dos franjas de loseta de caucho y círculos de juego.
-  g.translate(41,83); g.rotate(-0.04);
-  g.fillStyle = '#9b8778'; g.fillRect(-12,-7,24,14);
-  g.fillStyle = '#749da9'; g.fillRect(-11.7,-6.7,23.4,6.7);
-  g.fillStyle = '#be7960'; g.fillRect(-11.7,0,23.4,6.7);
-  for (const [x,z,r,c] of [[-6,1,3.8,'#e1ba76'],[4,-1,4.6,'#769d8c'],[9,4,1.4,'#dbaf71']]) disk(g,x,z,r,c);
-  g.fillStyle = 'rgba(58,38,27,0.2)';
-  for (let x = -11; x < 12; x++) g.fillRect(x,-6.7,.045,13.4);
-  for (let z = -6; z < 7; z++) g.fillRect(-11.7,z,23.4,.045);
+  disk(g,FUENTE.x,FUENTE.z,5.75,'#ad7557');
+  disk(g,FUENTE.x,FUENTE.z,5.44,'#cfbda1');
+  disk(g,FUENTE.x,FUENTE.z,4.7,'#705a43');
+  // Dos paños azules, franja de columpios y motivos circulares del PNOA.
+  const {x,z,ang} = JUEGOS_MORERAS;
+  g.save();
+  g.translate(x,z); g.rotate(ang);
+  g.fillStyle = '#915e46'; g.fillRect(-12.1,-6.8,24.2,13.6);
+  g.fillStyle = '#cbb092'; g.fillRect(-11.86,-6.56,23.72,13.12);
+  g.fillStyle = '#80a6b0';
+  g.fillRect(-11.65,-6.25,7.85,12.65);
+  g.fillRect(-4,1.9,15.4,4.45);
+  g.fillRect(.1,-6.25,7.9,4.9);
+  g.fillStyle = '#b87568'; g.fillRect(-5.4,.15,16.9,5.9);
+  g.fillStyle = '#dab6ad'; g.fillRect(-5.15,2.1,7,3.8);
+  for (const [u,v,r] of [[-3.85,-3.85,1.85],[-5.15,-1.7,.76],[-6.3,0,1.24],[-8,3.7,2.55],[7.2,1.6,2.1]]) disk(g,u,v,r,'#dfc99e');
+  g.strokeStyle = '#f1dcc1'; g.lineWidth = .16;
+  g.beginPath(); g.arc(-8,3.7,1.5,0,2*Math.PI); g.stroke();
+  g.fillStyle = 'rgba(58,38,27,0.17)';
+  for (let u = -11; u < 12; u++) g.fillRect(u,-6.56,.045,13.12);
+  for (let v = -6; v < 7; v++) g.fillRect(-11.86,v,23.72,.045);
+  g.restore();
+  for (const [px,pz] of ALCORQUES) {
+    g.fillStyle = '#c8b9a2'; g.fillRect(px-.54,pz-.54,1.08,1.08);
+    g.fillStyle = '#63462e'; g.fillRect(px-.425,pz-.425,.85,.85);
+  }
 }
 
 function gines(g) {
@@ -76,16 +91,23 @@ function gines(g) {
   ring(g, SKATING);
   g.strokeStyle = '#a69987'; g.lineWidth = 0.8; g.stroke();
   g.fillStyle = '#c9c4b8'; g.fill();
+  const { x, z, angle, halfLength: l, halfWidth: w } = PISTA_GINES;
+  g.save(); g.translate(x,z); g.rotate(angle);
+  g.strokeStyle = '#f8f6e8'; g.lineWidth = .11;
+  g.strokeRect(-l,-w,2*l,2*w);
+  for (const start of [-l,l-2]) g.strokeRect(start,-1.45,2,2.9);
+  g.beginPath(); g.moveTo(0,-w); g.lineTo(0,w); g.stroke();
+  g.restore();
   g.save();
   ring(g, GAMES, 3.2);
   g.strokeStyle = '#b4906e'; g.lineWidth = .55; g.stroke();
-  g.fillStyle = '#749052'; g.fill(); g.clip();
-  for (const [z,w,c] of [[699,3.2,'#439fb6'],[706,2.4,'#478baa']]) {
+  g.fillStyle = '#548635'; g.fill(); g.clip();
+  for (const [z,w,c] of [[699,3.2,'#229bd3'],[706,2.4,'#229bd3']]) {
     g.beginPath(); g.moveTo(-386,z-3); g.bezierCurveTo(-379,z-4,-374,z+3,-361,z+6);
     g.strokeStyle = c; g.lineWidth = w; g.stroke();
   }
-  for (const [x,z,r,c] of [[-372,689,3,'#b56341'],[-378,693,2.4,'#d39061'],[-362,700,4,'#dfc384']]) {
-    disk(g,x,z,r,c); disk(g,x,z,r*.55,'#e1b979');
+  for (const [x,z,r,c] of [[-372,689,3,'#7caa41'],[-378,693,2.4,'#7bab41'],[-362,699,5,'#77aa44']]) {
+    disk(g,x,z,r,c);
   }
   g.restore();
 }

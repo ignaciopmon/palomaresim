@@ -1,5 +1,8 @@
 import * as THREE from 'three';
+import { JUEGOS_MORERAS } from './moreras.js';
 import { CAMPO, GINES } from './parks.js';
+import { buildGines } from './gines.js';
+import { buildPadel } from './padel-modelo.js';
 import { buildAfueras2 } from './landmarks-afueras2.js';
 import { buildAfueras3 } from './landmarks-afueras3.js';
 
@@ -332,6 +335,7 @@ function buildRotonda(H, far, near, gh, mats, town, hide) {
 export const tr0 = (x, y, z) => new THREE.Matrix4().makeTranslation(x, y, z);
 // olivo: tronco grueso y retorcido, ramas abiertas y copa de masas gris verdosas
 export function olive(H, ms, M, R, h) {
+  H.troncos.push([M.elements[12], M.elements[14], .26]);
   const g = H.lathe([[0, 0], [0.32, 0], [0.26, 0.3], [0.2, 0.9], [0.23, 1.4], [0.12, 1.7], [0, 1.75]], 8), p = g.attributes.position;
   const tw = R() * 6;
   for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), a = Math.atan2(z, x) + y * 0.8, r = Math.hypot(x, z) * (1 + 0.25 * Math.sin(a * 3 + tw)); p.setXYZ(i, Math.cos(a) * r + Math.sin(y * 1.7 + tw) * 0.12, y, Math.sin(a) * r); }
@@ -436,7 +440,7 @@ export function fenceRing(ms, H, gh, ring, h, opts = {}) {
 function buildPitches(H, far, near, town, gh) {
   const done = [];
   for (const a of town.areas || []) {
-    if (a.k !== 'pitch' || /skate/i.test(a.n || '')) continue;
+    if (a.k !== 'pitch' || a.padel || /skate/i.test(a.n || '')) continue;
     const c = a.p.reduce((s, q) => [s[0] + q[0] / a.p.length, s[1] + q[1] / a.p.length], [0, 0]);
     const hm = (town.meta?.half ?? 1200) - 20; if (Math.abs(c[0]) > hm || Math.abs(c[1]) > hm) continue;
     const sport = (PITCH_SPORT.find(q => Math.hypot(q[0] - c[0], q[1] - c[1]) < 10) || [])[2];
@@ -612,6 +616,7 @@ function buildCementerio(H, far, near, town, gh, mats, hide) {
     const g = H.lathe(prof, 9), p = g.attributes.position;
     for (let i = 0; i < p.count; i++) { const X = p.getX(i), Y = p.getY(i), Zz = p.getZ(i), a = Math.atan2(Zz, X), k = 1 + 0.13 * Math.sin(a * 3 + Y * 1.7 + x) + 0.08 * Math.sin(Y * 4.1 + z); p.setXYZ(i, X * k, Y, Zz * k); }
     g.computeVertexNormals();
+    H.troncos.push([x,z,.3]);
     far.geo('cipres', g, tr0(x, gh(x, z), z));
     far.geo('corteza', new THREE.CylinderGeometry(0.12, 0.16, 0.8, 6).translate(0, 0.2, 0), tr0(x, gh(x, z), z));
   }
@@ -725,16 +730,15 @@ function buildSkate(H, far, near, town, gh) {
 }
 
 // ═════════════════════════ 8. PARQUES INFANTILES ═════════════════════════
-// Posición y tamaño de las áreas de juego de OSM (leisure=playground: parque el Caballo y dos áreas sin
-// nombre fuera del centro); los juegos (columpio, tobogán con torre, balancín de muelle) son genéricos.
-function playKit(H, ms, gh, x, z, ang, small, painted) {
+// Juegos genéricos para los parques de OSM sin inventario fotográfico.
+function playKit(H, ms, gh, x, z, ang, small, painted, sand) {
   const F = frameAt(x, z, ang), y = gh(x, z);
   const M = fm(F, 0, y, 0);
   // suelo de caucho
-  if (!painted) H.box(ms, 'caucho', M, 0, 0.0, 0, small ? 7 : 11, 0.06, small ? 6 : 7);
+  if (!painted && !sand) H.box(ms, 'caucho', M, 0, 0.0, 0, small ? 7 : 11, 0.06, small ? 6 : 7);
   // tobogán con torre y tejadillo
   const place = (u,v) => fm(F,u,gh(...F.w(u,v)),v);
-  const tower = small ? 1.5 : painted ? 4 : 2.5, Mt = place(tower, 0);
+  const tower = small ? 1.5 : painted ? -3.94 : 2.5, Mt = place(tower, 0);
   for (const s of [-1,1]) {
     support(F,tower-.6,s*.6,tower+.6,s*.6,2.5);
     support(F,tower+s*.6,-.6,tower+s*.6,.6,2.5);
@@ -752,8 +756,9 @@ function playKit(H, ms, gh, x, z, ang, small, painted) {
   for (let i = 1; i <= 5; i++) H.box(ms, 'pintura', Mt, -1.3 + .113*i, i*.2, 0, .15,.05,.6,P.gris);
   for (const s of [-1, 1]) H.beam(ms, 'pintura', new THREE.Vector3(-1.3, 0, s * 0.3).applyMatrix4(Mt).toArray(), new THREE.Vector3(-0.62, 1.2, s * 0.3).applyMatrix4(Mt).toArray(), 0.06, 0.06);
   // columpio de dos asientos
-  const swing = small ? -1.6 : painted ? -5 : -2.6, Ms = place(swing, 0);
-  for (const s of [-1,1]) support(F,swing+s*1.55,-.9,swing+s*1.55,.9,2.3);
+  const swing = small ? -1.6 : painted ? 1.65 : -2.6;
+  const swingZ = painted ? -4.06 : 0, Ms = place(swing, swingZ);
+  for (const s of [-1,1]) support(F,swing+s*1.55,swingZ-.9,swing+s*1.55,swingZ+.9,2.3);
   for (const sx of [-1, 1]) for (const sz of [-1, 1]) H.beam(ms, 'pintura', new THREE.Vector3(sx * 1.6, 0, sz * 0.9).applyMatrix4(Ms).toArray(), new THREE.Vector3(sx * 1.5, 2.3, 0).applyMatrix4(Ms).toArray(), 0.1, 0.1);
   H.box(ms, 'pintura', Ms, 0, 2.3, 0, 3.3, 0.1, 0.1, P.rojo);
   for (const sx of [-0.7, 0.7]) {
@@ -762,7 +767,7 @@ function playKit(H, ms, gh, x, z, ang, small, painted) {
   }
   // balancín de muelle
   if (!small) {
-    const Mr = place(0, 2.6);
+    const Mr = painted ? place(3.7,3.8) : place(0, 2.6);
     ms.geo('acero', new THREE.CylinderGeometry(0.12, 0.12, 0.45, 8).translate(0, 0.22, 0), Mr);
     H.box(ms, 'pintura', Mr, 0, 0.6, 0, 0.9, 0.35, 0.25, P.verde);
     H.box(ms, 'pintura', Mr, 0.35, 0.85, 0, 0.2, 0.35, 0.2, P.verde);
@@ -774,32 +779,23 @@ function buildPlaygrounds(H, far, near, town, gh) {
   for (const a of town.areas || []) {
     if (a.k !== 'playground') continue;
     const c = a.p.reduce((s, q) => [s[0] + q[0] / a.p.length, s[1] + q[1] / a.p.length], [0, 0]);
-    if (Math.hypot(c[0]-41,c[1]-85)<10) { spots.push([41,83,-.04,false,true]); continue; }
+    const {x,z,ang} = JUEGOS_MORERAS;
+    if (Math.hypot(c[0]-x,c[1]-z)<10) { spots.push([x,z,Math.PI+ang,false,true]); continue; }
     if (a.parcel === GINES) {
-      spots.push([-368,696,.55,false,true]);
-      // Pista rectangular junto a los juegos de Gines, barandas en los fondos.
-      const F = frameAt(-392.3,676,1.01), ms = near(-392,676,200);
-      for (const s of [-1,1]) {
-        const u = s*7.5;
-        support(F,u,-4,u,4,.9);
-        const at = v => { const [x,z] = F.w(u,v); return [x,gh(x,z)+.89,z]; };
-        for (const v of [-4,-2,0,2,4]) {
-          const [x,y,z] = at(v);
-          H.box(ms,'pintura',tr0(x,y,z),0,-.45,0,.065,.96,.065,P.azul);
-          if (v<4) H.beam(ms,'hierro',at(v),at(v+2),.07,.07);
-        }
-      }
+      const ms=near(-377,688,200); ms.cast=true;
+      buildGines(H,ms,H.surfaceHeight || gh,{frameAt,fm,support});
       continue;
     }
     const F = H.frameOf([a.p]);
     spots.push([c[0], c[1], Math.atan2(F.e1[1], F.e1[0]), Math.min(F.u1 - F.u0, F.v1 - F.v0) < 15]);
   }
   const cab = (town.pois || []).find(p => p.k === 'playground' && /caballo/i.test(p.n || ''));
-  if (cab) spots.push([cab.p[0], cab.p[1], 0, false]);
-  for (const [x,z,ang,small,painted] of spots) {
+  // En la ortofoto de El Caballo se distingue albero continuo, sin losa roja.
+  if (cab) spots.push([cab.p[0], cab.p[1], 0, false, false, true]);
+  for (const [x,z,ang,small,painted,sand] of spots) {
     const ms = near(x,z,200);
     ms.cast = true;
-    playKit(H,ms,H.surfaceHeight || gh,x,z,ang,small,painted);
+    playKit(H,ms,H.surfaceHeight || gh,x,z,ang,small,painted,sand);
   }
 }
 
@@ -1030,6 +1026,8 @@ export function buildAfueras(town, gh, H) {
   safe('rotonda del molino', () => buildRotonda(H, far, near, gh, mats, town, hide));
   safe('CEIP Vicente Aleixandre', () => buildAleixandre(H, far, near(40, -230, 260), gh, mats));
   safe('pistas deportivas', () => buildPitches(H, far, near, town, gh));
+  if(town.areas.some(a=>a.padel))safe('pádel de Umbrete', ()=>
+    buildPadel(H,far,near,H.surfaceHeight || gh,mats,{frameAt,fm,support,segRect,mallaTex}));
   safe('Baños Árabes', () => buildBanos(H, far, near, gh, mats));
   safe('cementerio', () => buildCementerio(H, far, near, town, gh, mats, hide));
   safe('gasolinera BP', () => { const n = near(-1160, 305, 240); buildBP(H, far, { ms: n }, gh, mats); });

@@ -1,6 +1,6 @@
 # PalomareSim
 
-Reconstrucción 3D jugable de **Palomares del Río** (Sevilla), generada a partir de datos oficiales. El mapa cubre todo el término municipal (12,9 km², en una malla de 6,4 × 6,4 km centrada en la Plaza de Andalucía).
+Reconstrucción 3D jugable de **Palomares del Río** (Sevilla), generada a partir de datos oficiales. El contorno de [la zona jugable](public/data/muni.json) abarca 4,60 km² en una malla de terreno de 6,4 × 6,4 km centrada en la Plaza de Andalucía.
 
 ## Arrancar
 
@@ -19,13 +19,39 @@ Cámara libre para capturas: `/?cam=x,altura,z,tx,talt,tz` (metros locales; orig
 |---|---|
 | Huellas y plantas de los edificios | Centro: Sede Electrónica del Catastro (INSPIRE). Resto del término: Overture Maps (fuente Instituto Geográfico Nacional) |
 | Parcelas, piscinas y portales (solo centro, de momento) | Sede Electrónica del Catastro (INSPIRE) |
-| Alturas reales de edificios y árboles | LiDAR PNOA, modelos MDSn de edificación y vegetación (IGN) |
+| Olivares y arbolado de Las Moreras | [Inventario, límites, fuentes y reproducción](docs/vegetacion.md) |
+| Alturas de edificios y árboles | LiDAR PNOA, modelos MDSn de edificación y vegetación (IGN) |
 | Relieve | MDT05 (IGN) |
 | Suelo y tejados | Ortofoto PNOA máxima actualidad; vuelos 2019 y 2016 para borrar vehículos |
 | Calles, nombres, plazas, equipamientos | OpenStreetMap |
 | Iglesia, Ayuntamiento, Hacienda Ulloa, fuentes, Cruz de Ugena | Modelado a mano sobre huella real y fotografías |
+| Frentes de viviendas del casco | [Alzados por referencia catastral](src/casas.js) y fotos de fachada del Catastro. Cubiertas y patios contrastados con la ortofoto del IGN en los tramos indicados |
+| Escaparates, toldos y rótulos | [Fichas del proyecto](public/data/survey), [frentes comerciales](src/storefronts.js) y [fuentes por portal de Arriaga y Coria](docs/comercios.md) |
+| Polígono, portales y piscinas | [Catastro municipal y contraste con LiDAR](docs/catastro.md). 50 paños de 33 naves de Umbrete y Puebla del Río, 217 edificios con alturas diferenciadas y 916 entradas adicionales |
+| Juegos de la calle Gines | [Fotografías del Ayuntamiento](https://www.palomaresdelrio.es/es/actualidad/noticias/Nuevo-Parque-Infantil-en-Palomares-del-Rio-Un-Espacio-Seguro-y-Divertido-para-los-Mas-Pequenos/) y ortofoto del IGN |
 
-No son reales (son verosímiles): el alzado de cada fachada, la especie de cada árbol, las farolas y bancos.
+Las fotos catastrales pueden mostrar un estado anterior del edificio. Algunas son de 2010 o 2014. El juego conserva los datos del alzado y genera su textura localmente. Para consultar la foto se usa la referencia de 14 caracteres, como en [esta casa de la plaza de Colón](https://ovc.catastro.meh.es/OVCServWeb/OVCWcfLibres/OVCFotoFachada.svc/RecuperarFotoFachadaGet?ReferenciaCatastral=0749503QB6304N).
+
+La posición relativa de puertas y ventanas, los colores y las tipografías se estiman a partir de las referencias. Los frentes sin datos individuales se generan con perfiles de la zona. La especie de cada árbol, el mobiliario y los modelos de peatones y coches también se interpretan. Las matrículas son ficticias.
+
+### Comprobar el detalle
+
+Con el servidor local en marcha, abre estas rutas para revisar el mismo encuadre a mediodía.
+
+| Vista | Ruta |
+|---|---|
+| Cocheras y terrazas de San Sebastián | `/?hora=13&cam=10.2,2.1,116.5,12.19,2.8,108.79` |
+| Cubiertas y paneles solares | `/?hora=13&cam=9.4,16,112.3,9.47,6.1,101.4` |
+| Portón y balaustrada de Antonio Machado | `/?hora=13&cam=23.77,1.95,-83.86,23.45,1.9,-79.17` |
+| Cancela del patio de Iglesia | `/?hora=13&cam=-45.93,1.83,63.68,-43.1,1.63,68.85` |
+| Dos locales en Arriaga 15 | `/?hora=13&cam=-190.1,1.92,-182.8,-196,2.09,-183.7` |
+| Escalera entre Arriaga 19 y 21 | `/?hora=13&cam=-187.84,1.85,-202.36,-192.21,1.63,-203.33` |
+| Las Moreras y la fuente | `/?hora=13&cam=37,58,68,35,0,64` |
+| Alcorques y juegos de Las Moreras | `/?hora=13&cam=54,2.4,76,45,2,81` |
+| Olivares del oeste | `/?hora=13&cam=-2341,11,408,-2401,4,375` |
+| Esquina de Caja Rural | `/?hora=13&cam=-126,2.2,107,-136,2.4,115` |
+
+Las pruebas de `node --test tests/*.test.js` verifican las referencias y las dimensiones de los elementos. Con Chromium disponible, `node tests/run.js --only arranque,geometria,simulacion,juego` comprueba también los alzados cargados, las colisiones y los accesos a parques. Para medir solo los tres recorridos en GPU se puede ejecutar `node tests/recorrido.js revision --solo-rutas`. Los resultados se guardan en `tests/out/revision.json`. Para repetir dos pasadas de las cuatro rutas comerciales y capturar los locales y escaleras, usa `node tests/recorrido.js locales --comercios`. Las cinco rutas y las 29 vistas de vegetación se ejecutan con `node tests/recorrido.js vegetacion --vegetacion --precompilar`. Con `--solo-rutas` se omiten las capturas.
 
 ## Regenerar los datos
 

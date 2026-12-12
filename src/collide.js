@@ -170,6 +170,13 @@ export function makeCollider(segs, cell = 12) {
   // ¿cruza el tramo (x0,z0)→(x1,z1) algún muro? (para no atravesar tapias por empujones externos)
   // skip: cuerpo móvil que no cuenta (p. ej. el propio coche aparcado que se está moviendo)
   function crosses(x0, z0, x1, z1, skip = null) {
+    return intersection(x0,z0,x1,z1,skip,true)<1;
+  }
+  // Fracción hasta el primer cruce del tramo abierto, o 1 si queda libre.
+  // El perfil de carril necesita el más cercano, aunque la rejilla guarde
+  // los segmentos en otro orden. Para el veto de paso basta cualquier cruce.
+  function intersection(x0,z0,x1,z1,skip=null,any=false) {
+    let best=1;
     const i0 = Math.floor(Math.min(x0, x1) / cell), i1 = Math.floor(Math.max(x0, x1) / cell);
     const j0 = Math.floor(Math.min(z0, z1) / cell), j1 = Math.floor(Math.max(z0, z1) / cell);
     const dx = x1 - x0, dz = z1 - z0;
@@ -180,10 +187,13 @@ export function makeCollider(segs, cell = 12) {
         const s = segs[id], ex = s[2] - s[0], ez = s[3] - s[1], den = dx * ez - dz * ex;
         if (Math.abs(den) < 1e-12) continue;
         const wx = s[0] - x0, wz = s[1] - z0, t = (wx * ez - wz * ex) / den, u = (wx * dz - wz * dx) / den;
-        if (t > 0 && t < 1 && u >= 0 && u <= 1) return true;
+        if (t > 0 && t < best && u >= 0 && u <= 1) {
+          if (any) return t;
+          best=t;
+        }
       }
     }
-    return false;
+    return best;
   }
   // ¿tapa la vista entre dos puntos (a la altura de los ojos) algún muro alto? (tapias y fachadas; los muretes
   // bajos, h < minH, y los coches no cuentan). Para los testigos: sin línea de visión no hay aviso.
@@ -225,7 +235,7 @@ export function makeCollider(segs, cell = 12) {
     for (const id of b.ids) { unindex(id); segCells[id] = null; }
     b.removed = true;
   }
-  return { resolve, clearance, crosses, sightBlocked, segs, bodies, segBody, setBodyPose, moveBody, addBody, removeBody, addCircle, removeCircle, restoreCircle, circlesNear, circles };
+  return { resolve, clearance, crosses, intersection, sightBlocked, segs, bodies, segBody, setBodyPose, moveBody, addBody, removeBody, addCircle, removeCircle, restoreCircle, circlesNear, circles };
 }
 
 export function pointInPoly(x, z, p) {

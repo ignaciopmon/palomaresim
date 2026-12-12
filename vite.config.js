@@ -13,6 +13,9 @@ export default defineConfig({
         manualChunks(id) {
           if (id.includes('node_modules/three/examples')) return 'three-addons';
           if (id.includes('node_modules/three')) return 'three';
+          // Los alzados y sus materiales se comparten entre edificios, tapias
+          // y comercios. Una revisión de una calle no invalida todo el motor.
+          if (/\/src\/(casas|comercios|naves)(-material)?\.js$/.test(id)) return 'alzados';
         },
       },
     },
